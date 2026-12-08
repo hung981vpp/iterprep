@@ -3,7 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/theme.dart';
+import '../core/theme/admin_theme.dart';
 import 'router.dart';
 
 class AdminApp extends ConsumerWidget {

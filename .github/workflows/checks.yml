@@ -26,6 +26,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart run build_runner build
       - run: flutter analyze
       - run: flutter test
 

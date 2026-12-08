@@ -15,15 +15,20 @@
 | Supabase/research | Chỉ cấu trúc thư mục, chưa schema/RLS/thuật toán |
 | Deploy | Compose local và Caddy mẫu; chưa triển khai hoặc xác minh Docker runtime |
 | CI | File workflow; chưa chạy trên GitHub |
+| Thư viện API/Auth/model | Đã thêm dependency và lockfile; chưa nối dịch vụ hoặc lưu phiên thật |
+| Tổ chức mã nguồn | Flutter chia feature; career tách domain/data/presentation, route từng feature, widget dùng chung tách file; Operations backend tách router/schema/service |
 
 ## Kiểm tra local ngày 08/12/2026
 
-- Mobile: `flutter analyze` sạch; 4 widget test qua, gồm lưu mục tiêu, chặn đánh giá,
+- Mobile: `flutter analyze` sạch; 11 test qua: 4 widget test và 7 test repository/controller.
+  Bao gồm đọc cache cũ, dữ liệu lỗi, lưu/đọc lại, lỗi lưu và phục hồi, chặn lưu lặp,
   các route, màn hình hẹp/ngang/tablet, theme tối và chữ lớn.
 - Admin: `flutter analyze` sạch; 3 widget test qua cho menu và các route ở desktop/hẹp/ngang.
 - Hai app: Dart format sạch; đã build Web release với tài nguyên renderer đóng gói cục bộ.
 - Backend: Ruff check/format sạch; 2 test qua. Có một cảnh báo deprecation từ
   Starlette/httpx trong dependency kiểm thử, không làm thất bại test.
+- Cấu trúc: kiểm tra import và ranh giới source không phát hiện domain phụ thuộc
+  UI/IO hoặc presentation gọi Dio/Supabase/SharedPreferences trực tiếp.
 - Cấu hình: JSON và metadata Android/iOS hợp lệ; `docker compose config --quiet` qua.
 
 Đây là kiểm tra khung local. Chưa xác minh APK, iOS, trình đọc màn hình, kết nối

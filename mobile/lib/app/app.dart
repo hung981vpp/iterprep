@@ -3,8 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/theme.dart';
-import '../features/profile/settings.dart';
+import '../core/theme/app_theme.dart';
+import '../features/profile/presentation/appearance_controller.dart';
 import 'router.dart';
 
 class TracNghiemApp extends ConsumerWidget {

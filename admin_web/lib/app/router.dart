@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../features/overview/section_screen.dart';
 import 'sections.dart';
 import 'shell.dart';
 
@@ -14,16 +13,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (context, state, child) =>
             AdminShell(location: state.uri.path, child: child),
-        routes: [
-          for (final section in adminSections)
-            GoRoute(
-              path: section.path,
-              pageBuilder: (context, state) => NoTransitionPage(
-                key: state.pageKey,
-                child: SectionScreen(section: section),
-              ),
-            ),
-        ],
+        routes: adminRoutes(),
       ),
     ],
     errorBuilder: (context, state) => CupertinoPageScaffold(

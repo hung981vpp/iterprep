@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/theme.dart';
+import '../core/theme/admin_theme.dart';
 import 'sections.dart';
 
 class AdminShell extends StatelessWidget {

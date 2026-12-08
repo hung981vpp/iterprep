@@ -50,7 +50,34 @@ flutter run -d chrome --web-port 8081
 ```
 
 Android: chạy `flutter devices`, sau đó `flutter run -d <device-id>` từ `mobile/`.
-Build iOS cần macOS/Xcode. Việc kiểm tra Web không thay cho kiểm thử thiết bị thật.
+Build iOS trên máy Windows này dùng bộ xcross portable như phần dưới.
+Việc kiểm tra Web không thay cho kiểm thử thiết bị thật.
+
+### iOS với xcross portable trên Windows
+
+Máy hiện có bộ công cụ tại `E:\DATN\xcross`. Dùng launcher để cache, cấu hình và
+tệp tạm đi đúng thư mục của bộ portable. Với các lệnh Flutter thông thường, dùng
+`E:\DATN\xcross\flutter.cmd` hoặc nạp môi trường bằng:
+
+```powershell
+. 'E:\DATN\xcross\portable-env.ps1'
+```
+
+Từ gốc repository, kiểm tra và build iOS:
+
+```powershell
+cd mobile
+& 'E:\DATN\xcross\xcross.cmd' flutter doctor
+& 'E:\DATN\xcross\xcross.cmd' flutter build --debug
+# Khi cần build release ra IPA:
+& 'E:\DATN\xcross\xcross.cmd' flutter build --release --ipa
+```
+
+Cú pháp trên đã được đối chiếu với CLI xcross cục bộ. Chưa chạy doctor hoặc build
+iOS cho Trắc Nghiệm 247, chưa xác minh ký, cài hoặc chạy trên iPhone. Không tự chạy
+`flutter run`/`xcross flutter run` nếu chỉ cần build, vì lệnh run có thể cài app lên thiết bị.
+Luồng Flutter iOS tiêu chuẩn dùng macOS/Xcode vẫn là một lựa chọn khác; xcross là
+luồng công cụ riêng của máy Windows này và cần kiểm chứng với các plugin của dự án.
 
 Các file `config/development.example.json` dành cho cấu hình công khai trong tương lai:
 
@@ -114,6 +141,7 @@ không tạo database local. Mẫu Caddy chưa được bật. Chưa triển kha
 - [Kiến trúc và quy tắc nền tảng](docs/architecture.md)
 - [Trạng thái và trình tự triển khai](docs/implementation-status.md)
 - [Quy ước giao diện Warm Editorial](docs/design-system.md)
+- [Thư viện và quy ước tích hợp](docs/dependencies.md)
 
 Tài liệu đầu vào do người dùng cung cấp được dùng làm đặc tả tham khảo. Các ngưỡng,
 trọng số, tham số IRT và kết quả prototype chưa được coi là dữ liệu đã kiểm định.

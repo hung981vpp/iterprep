@@ -2,9 +2,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api.health import router as health_router
 from app.api.v1.router import router as v1_router
 from app.core.settings import Settings, get_settings
+from app.operations.router import router as health_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
