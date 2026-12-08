@@ -6,6 +6,7 @@
 **/key.properties
 **/*.jks
 .env
+/mobile/config/development.json
 .env.*
 !.env.example
 **/.venv/

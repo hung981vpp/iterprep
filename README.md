@@ -16,18 +16,31 @@ docs/                   Kiến trúc, phạm vi và trạng thái hiện thực
 .github/workflows/      Kiểm tra Flutter và Python
 ```
 
+Kiến trúc đã chọn: **Supabase Cloud** cho Auth và PostgreSQL/pgvector;
+**Cloudflare R2** cho ảnh, avatar, PDF và tài liệu; **FastAPI + Caddy** trên VPS.
+Database lưu metadata/object key; backend kiểm tra quyền và cấp URL truy cập file
+có thời hạn. R2 hiện mới là lựa chọn kiến trúc, chưa có bucket hoặc adapter kết nối.
+
 ## Đã có gì
 
 - Mobile: khởi chạy, 5 tab, chọn mục tiêu mẫu lưu trên thiết bị, chuyển sáng/tối.
+- Mobile Auth: Google/GitHub qua Supabase, theo dõi phiên, hiển thị tài khoản và đăng xuất.
 - Web quản trị: menu theo nhóm Content Expert và Admin; màn hình trạng thái trống.
 - Backend: cấu hình môi trường, router `/v1`, endpoint `/health`, kiểm thử khởi động.
 - Khung thư mục cho dữ liệu, thuật toán, AI, nghiên cứu và triển khai.
 
-Chưa có xác thực Supabase, database/RLS, ngân hàng câu hỏi, đánh giá IRT/GACAT,
-AI/RAG hoặc nghiệp vụ quản trị. Hai client chưa gọi backend. Menu quản trị hiện
+Auth mobile đã có mã tích hợp; hai provider đã bật, callback và khôi phục phiên sau
+hot restart đã qua trên iPhone. Chưa kiểm thử riêng từng provider/logout/cold launch.
+Xem [cấu hình Google/GitHub](docs/auth-setup.md). Chưa có database/RLS nghiệp vụ,
+ngân hàng câu hỏi, đánh giá IRT/GACAT, AI/RAG hoặc nghiệp vụ quản trị. Hai client chưa gọi backend. Menu quản trị hiện
 chỉ là bản khung, chưa có phiên đăng nhập hoặc cơ chế cấp quyền.
 
 ## Chạy Flutter
+
+Đã chạy debug trên iPhone bằng xcross và Android trên BlueStacks 5.
+Với BlueStacks, dùng [launcher Android](scripts/debug-android.ps1) từ gốc repo;
+xem [SDK/JDK và debug loop](docs/android-debug.md). Giữ phiên debug mở, dùng hot
+reload/hot restart cho các lần sửa UI tiếp theo.
 
 Yêu cầu Flutter **3.50.2** / Dart **3.14.2** (bản SDK đang dùng để kiểm tra).
 `cupertino_ui` được dùng theo API của SDK này. Nếu `flutter` chưa nằm trong PATH,
@@ -73,19 +86,22 @@ cd mobile
 & 'E:\DATN\xcross\xcross.cmd' flutter build --release --ipa
 ```
 
-Cú pháp trên đã được đối chiếu với CLI xcross cục bộ. Chưa chạy doctor hoặc build
-iOS cho Trắc Nghiệm 247, chưa xác minh ký, cài hoặc chạy trên iPhone. Không tự chạy
+Cú pháp đã được đối chiếu với CLI. Đã chạy doctor, build/ký/cài/chạy debug màn chào mừng
+trên iPhone iOS 27, attach debugger và hot reload thành công. Xem [debug iOS](docs/ios-debug.md).
+Callback OAuth và khôi phục phiên sau hot restart đã qua; cold launch/logout vẫn cần thử. Không tự chạy
 `flutter run`/`xcross flutter run` nếu chỉ cần build, vì lệnh run có thể cài app lên thiết bị.
 Luồng Flutter iOS tiêu chuẩn dùng macOS/Xcode vẫn là một lựa chọn khác; xcross là
 luồng công cụ riêng của máy Windows này và cần kiểm chứng với các plugin của dự án.
 
-Các file `config/development.example.json` dành cho cấu hình công khai trong tương lai:
+Các file `config/development.example.json` dành cho cấu hình công khai.
+Với mobile, sao chép thành `config/development.json` và điền URL/publishable key:
 
 ```powershell
-flutter run -d chrome --web-port 8080 --dart-define-from-file=config/development.example.json
+flutter run -d chrome --web-port 8080 --dart-define-from-file=config/development.json
 ```
 
-Hiện đổi cấu hình không tự bật kết nối dịch vụ. Khi nối API trên Android Emulator,
+Mobile khởi tạo Supabase Auth khi có cấu hình hợp lệ. Admin vẫn là preview.
+Khi nối API trên Android Emulator,
 dùng `http://10.0.2.2:8000/v1` thay cho `localhost`; thiết bị thật cần địa chỉ máy chủ
 truy cập được. Chỉ URL và publishable key được đưa vào client.
 

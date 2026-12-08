@@ -11,12 +11,15 @@ import '../features/profile/presentation/profile_routes.dart';
 import '../features/competency/presentation/competency_routes.dart';
 import '../features/history/presentation/history_routes.dart';
 import '../features/auth/presentation/auth_routes.dart';
+import '../features/auth/auth_providers.dart';
 import '../shared/widgets/feature_placeholder.dart';
 import 'shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
-    initialLocation: '/home',
+    initialLocation: ref.read(authRepositoryProvider).current.account == null
+        ? '/login'
+        : '/home',
     routes: [
       GoRoute(path: '/', redirect: (context, state) => '/home'),
       StatefulShellRoute.indexedStack(

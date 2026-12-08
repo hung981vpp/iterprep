@@ -1,5 +1,7 @@
 {
   "API_BASE_URL": "http://localhost:8000/v1",
   "SUPABASE_URL": "",
-  "SUPABASE_PUBLISHABLE_KEY": ""
+  "SUPABASE_PUBLISHABLE_KEY": "",
+  "GOOGLE_IOS_CLIENT_ID": "",
+  "GOOGLE_WEB_CLIENT_ID": ""
 }

@@ -9,4 +9,9 @@ List<RouteBase> authRoutes() => [
     pageBuilder: (context, state) =>
         appPage(context, state, const LoginScreen()),
   ),
+  GoRoute(
+    path: '/auth/callback',
+    pageBuilder: (context, state) =>
+        appPage(context, state, const LoginScreen()),
+  ),
 ];

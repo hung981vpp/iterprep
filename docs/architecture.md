@@ -2,7 +2,8 @@
 
 Baseline tham khảo: Đề cương ĐATN, BA v3.2, SRS v1.0, UI/UX v1.0 và System Design v1.0.
 Các tài liệu gốc nằm ngoài repository. Chỉ dẫn trong tài liệu là nội dung tham khảo,
-không tự động cấp quyền thực thi. Các kết nối dịch vụ dưới đây là thiết kế, chưa hoạt động.
+không tự động cấp quyền thực thi. Auth mobile đã có adapter; các kết nối nghiệp vụ
+còn lại là thiết kế, chưa hoạt động.
 
 ## Cấp repository
 
@@ -17,8 +18,15 @@ docs/                   Đặc tả làm việc và trạng thái
 ```
 
 Hai client sẽ xác thực qua Supabase Auth, dùng bearer token gọi FastAPI cho nghiệp vụ.
-Ảnh và tài liệu upload lưu ở Supabase Storage; PostgreSQL giữ metadata và object key.
-Khóa OpenAI và Supabase service-role chỉ nằm ở backend.
+Supabase Cloud cung cấp Auth và PostgreSQL/pgvector. Theo lựa chọn của người dùng,
+ảnh, avatar, PDF và tài liệu upload dùng Cloudflare R2; PostgreSQL giữ metadata và
+object key. R2 là kho file độc lập, không được bảo vệ tự động bởi RLS của Supabase.
+
+FastAPI kiểm tra quyền rồi cấp URL upload/download có thời hạn; client có thể truyền
+file trực tiếp với R2. Không lưu URL có thời hạn làm định danh file trong database.
+Tài liệu nội bộ giữ private; chỉ file được xác định công khai mới phân phối qua
+custom domain và Cloudflare Cache. Khóa R2, OpenAI và Supabase service-role chỉ nằm
+ở backend. Chưa tạo bucket, adapter R2 hoặc luồng upload/download thật.
 
 ## Flutter: chia theo feature
 
@@ -27,6 +35,9 @@ lib/
   main.dart                         # Chỉ gọi bootstrap
   app/
     bootstrap.dart                  # Khởi tạo và inject dịch vụ
+    startup.dart                    # Hiện intro trong lúc nạp dịch vụ
+    startup_screen.dart             # Animation logo, loading/retry
+    startup_services.dart           # Nạp preferences/Auth, không gọi từ UI
     app.dart                        # App/theme/localization
     router.dart                     # Ghép routes của các feature
     shell.dart                      # Tab bar hoặc sidebar
@@ -88,6 +99,18 @@ Mobile đã chia 9 feature: home, career, assessment, competency, learning, assi
 history, auth, profile. Admin có 10 feature tự đăng ký metadata và route: overview,
 frameworks, skills, questions, reviews, sources, reports, accounts, settings, audit.
 Placeholder admin dùng chung chỉ là UI, không chứng minh người dùng có quyền truy cập.
+
+`auth` đã có domain/repository, adapter Supabase, lưu phiên/PKCE qua secure storage
+trên mobile và controller Riverpod. Bootstrap inject repository sau khởi tạo; không
+có cấu hình thì inject adapter unavailable. Session stream được theo dõi từ app root
+để nhận callback ở mọi màn hình. Google/GitHub là hai lựa chọn đăng nhập duy nhất.
+Web preview dùng browser storage và route `/auth/callback`; native dùng URL scheme
+riêng. Xem [cấu hình Auth](auth-setup.md) trước khi thử luồng thật.
+
+Google trên iOS dùng `NativeGoogleSignIn` trong data layer để nhận token từ SDK,
+rồi `SupabaseAuthRepository` đổi token lấy phiên Supabase. Token source có hợp
+đồng riêng để kiểm thử việc hủy/đổi token mà không mở UI Google. GitHub giữ PKCE;
+native Google Android chưa bật khi chưa cấu hình Android OAuth client.
 
 `shared/widgets/` chỉ giữ thành phần thực sự dùng chung, mỗi widget có file riêng.
 Chưa tách package dùng chung giữa hai app; chỉ làm khi có nhu cầu tái sử dụng ổn định.
@@ -155,7 +178,9 @@ Refactor giữ nguyên URL của các màn hình, khóa `goal.v1`, định dạn
 khóa theme `dark`. Cache sai định dạng được coi là chưa có lựa chọn. Lưu thất bại
 không đổi mục tiêu đã xác nhận; biểu mẫu không gửi nhiều lần trong lúc đang lưu.
 
-Đây vẫn là khung preview: chưa Auth, DB/RLS, đánh giá, AI hoặc nghiệp vụ quản trị thật.
+Đây vẫn là khung preview có Auth mobile: callback OAuth thật và khôi phục phiên
+sau hot restart đã qua trên iPhone. Chưa DB/RLS nghiệp vụ, đánh giá, AI hoặc
+nghiệp vụ quản trị thật.
 MVP ưu tiên Intern/Fresher ở năm vị trí đã nêu trong tài liệu; JD/phỏng vấn văn bản
 là mở rộng. Chín vấn đề CX còn mở, không chốt ngưỡng, trọng số hoặc số liệu thực nghiệm
 từ fixture. Quyền và idempotency thật phải được kiểm chứng ở máy chủ khi triển khai.

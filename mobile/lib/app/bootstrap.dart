@@ -1,17 +1,13 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 
-import '../core/storage/preferences_provider.dart';
-import 'app.dart';
+import 'startup.dart';
+import 'ios_debug_plugins.dart';
+import 'startup_services.dart';
 
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final preferences = await SharedPreferences.getInstance();
-  runApp(
-    ProviderScope(
-      overrides: [preferencesProvider.overrideWithValue(preferences)],
-      child: const TracNghiemApp(),
-    ),
-  );
+  registerIosDebugPlugins();
+  usePathUrlStrategy();
+  runApp(const AppStartup(load: loadStartupServices));
 }

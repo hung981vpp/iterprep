@@ -23,6 +23,7 @@ Future<ProviderContainer> mountApp(
       child: const TracNghiemApp(),
     ),
   );
+  container.read(routerProvider).go('/home');
   await tester.pumpAndSettle();
   return container;
 }
@@ -88,6 +89,7 @@ void main() {
         '/competency',
         '/history',
         '/login',
+        '/auth/callback',
         '/unknown',
       ]) {
         container.read(routerProvider).go(route);
