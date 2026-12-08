@@ -1,0 +1,5 @@
+# Example for a later production deployment; not started by compose.yaml.
+# Set API_DOMAIN, route DNS, and review deployment/auth before enabling.
+{$API_DOMAIN} {
+    reverse_proxy backend:8000
+}

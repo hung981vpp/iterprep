@@ -1,0 +1,119 @@
+# Trắc Nghiệm 247
+
+Hệ thống ôn phỏng vấn IT và đánh giá thích ứng theo mục tiêu nghề nghiệp.
+Repository hiện ở giai đoạn **khung phát triển**, chưa phải sản phẩm hoàn chỉnh.
+
+## Cấu trúc
+
+```text
+mobile/                 Flutter Android/iOS, có Web để xem trước
+admin_web/              Flutter Web quản trị, tách khỏi app người học
+backend/                Một dịch vụ FastAPI chia module
+supabase/migrations/    Nơi đặt DDL, grants và RLS sau khi thiết kế schema
+research/               Mô phỏng và thực nghiệm, tách khỏi dữ liệu người học
+deploy/                 Docker Compose local và mẫu Caddy
+docs/                   Kiến trúc, phạm vi và trạng thái hiện thực
+.github/workflows/      Kiểm tra Flutter và Python
+```
+
+## Đã có gì
+
+- Mobile: khởi chạy, 5 tab, chọn mục tiêu mẫu lưu trên thiết bị, chuyển sáng/tối.
+- Web quản trị: menu theo nhóm Content Expert và Admin; màn hình trạng thái trống.
+- Backend: cấu hình môi trường, router `/v1`, endpoint `/health`, kiểm thử khởi động.
+- Khung thư mục cho dữ liệu, thuật toán, AI, nghiên cứu và triển khai.
+
+Chưa có xác thực Supabase, database/RLS, ngân hàng câu hỏi, đánh giá IRT/GACAT,
+AI/RAG hoặc nghiệp vụ quản trị. Hai client chưa gọi backend. Menu quản trị hiện
+chỉ là bản khung, chưa có phiên đăng nhập hoặc cơ chế cấp quyền.
+
+## Chạy Flutter
+
+Yêu cầu Flutter **3.50.2** / Dart **3.14.2** (bản SDK đang dùng để kiểm tra).
+`cupertino_ui` được dùng theo API của SDK này. Nếu `flutter` chưa nằm trong PATH,
+thêm `<thu-muc-flutter>/bin` vào PATH của terminal hiện tại.
+
+App người học:
+
+```powershell
+cd mobile
+flutter pub get
+flutter run -d chrome --web-port 8080
+```
+
+Web quản trị, trong terminal khác:
+
+```powershell
+cd admin_web
+flutter pub get
+flutter run -d chrome --web-port 8081
+```
+
+Android: chạy `flutter devices`, sau đó `flutter run -d <device-id>` từ `mobile/`.
+Build iOS cần macOS/Xcode. Việc kiểm tra Web không thay cho kiểm thử thiết bị thật.
+
+Các file `config/development.example.json` dành cho cấu hình công khai trong tương lai:
+
+```powershell
+flutter run -d chrome --web-port 8080 --dart-define-from-file=config/development.example.json
+```
+
+Hiện đổi cấu hình không tự bật kết nối dịch vụ. Khi nối API trên Android Emulator,
+dùng `http://10.0.2.2:8000/v1` thay cho `localhost`; thiết bị thật cần địa chỉ máy chủ
+truy cập được. Chỉ URL và publishable key được đưa vào client.
+
+## Chạy backend
+
+Python 3.12 trở lên; môi trường kiểm tra dùng Python 3.13. Từ gốc repository:
+
+```powershell
+python -m venv backend/.venv
+backend/.venv/Scripts/python.exe -m pip install -e "./backend[dev]"
+Copy-Item backend/.env.example backend/.env
+cd backend
+.venv/Scripts/python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Chỉ sao chép `.env.example` nếu chưa có `.env`. Các giá trị để trống vẫn cho phép
+chạy khung. Mở `http://localhost:8000/docs` hoặc `http://localhost:8000/health`.
+`/health` chỉ xác nhận tiến trình API, không xác nhận kết nối cloud hay AI.
+
+Dependency Python khai báo trong `backend/pyproject.toml`; hiện chưa có lockfile Python.
+Hai ứng dụng Flutter có `pubspec.lock` riêng.
+
+## Kiểm tra
+
+Từ mỗi thư mục Flutter (`mobile/`, `admin_web/`):
+
+```powershell
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+```
+
+Từ `backend/`:
+
+```powershell
+.venv/Scripts/python.exe -m ruff check .
+.venv/Scripts/python.exe -m ruff format --check .
+.venv/Scripts/python.exe -m pytest
+```
+
+## Docker local
+
+```powershell
+docker compose -f deploy/compose.yaml up --build
+docker compose -f deploy/compose.yaml down
+```
+
+Compose chỉ chạy backend trên `127.0.0.1:8000`, dùng Supabase Cloud ở bước tích hợp;
+không tạo database local. Mẫu Caddy chưa được bật. Chưa triển khai môi trường thật.
+
+## Tài liệu làm việc
+
+- [Kiến trúc và quy tắc nền tảng](docs/architecture.md)
+- [Trạng thái và trình tự triển khai](docs/implementation-status.md)
+- [Quy ước giao diện Warm Editorial](docs/design-system.md)
+
+Tài liệu đầu vào do người dùng cung cấp được dùng làm đặc tả tham khảo. Các ngưỡng,
+trọng số, tham số IRT và kết quả prototype chưa được coi là dữ liệu đã kiểm định.

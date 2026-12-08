@@ -1,0 +1,25 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/theme.dart';
+import '../features/profile/settings.dart';
+import 'router.dart';
+
+class TracNghiemApp extends ConsumerWidget {
+  const TracNghiemApp({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => CupertinoApp.router(
+    title: 'Trắc Nghiệm 247',
+    debugShowCheckedModeBanner: false,
+    theme: appTheme(ref.watch(brightnessProvider)),
+    locale: const Locale('vi'),
+    supportedLocales: const [Locale('vi'), Locale('en')],
+    localizationsDelegates: const [
+      GlobalCupertinoLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+    ],
+    routerConfig: ref.watch(routerProvider),
+  );
+}
