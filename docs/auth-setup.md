@@ -1,5 +1,20 @@
 # Đăng nhập Google và GitHub
 
+## Admin Web
+
+Admin dùng Google/GitHub PKCE với cùng project Supabase; không dùng native Google SDK.
+Redirect local chính xác là `http://localhost:8081/auth/callback` và cần có trong
+Auth → URL Configuration → Redirect URLs. Khi deploy thêm origin HTTPS Admin tương ứng;
+server cần SPA fallback cho path callback. Callback tại Google/GitHub vẫn giữ
+`https://yfckoueypahwxajjhqmb.supabase.co/auth/v1/callback`.
+
+Admin đọc profile/role từ backend `/v1/me`, chỉ mở UI cho admin/expert. Tài khoản
+Google/GitHub mới vẫn chỉ có learner. Grant admin không tự đồng nghĩa expert:
+người duyệt công bố khung cần expert. Client không cấp quyền hoặc tin user metadata.
+Web session dùng browser storage prefix riêng; logout không đăng xuất mobile.
+Đã test SDK PKCE/refresh/logout và gate bằng fixture; chưa xác minh callback/login
+thật trên browser. Xem [hướng dẫn Admin](../admin_web/README.md).
+
 App chỉ có Google và GitHub. Google trên iOS dùng SDK native `google_sign_in`
 để nhận ID token/access token rồi đổi lấy phiên Supabase bằng `signInWithIdToken`.
 GitHub và Google trên các nền tảng còn lại tiếp tục dùng OAuth PKCE. Chỉ phiên

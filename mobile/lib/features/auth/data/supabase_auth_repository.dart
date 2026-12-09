@@ -19,6 +19,18 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   String? get unavailableReason => null;
   @override
+  String? get sessionUserId => _client.auth.currentSession?.user.id;
+  @override
+  Future<String?> accessToken() async {
+    var session = _client.auth.currentSession;
+    if (session == null) return null;
+    if (session.isExpired) {
+      session = (await _client.auth.refreshSession()).session;
+    }
+    return session?.accessToken;
+  }
+
+  @override
   AuthSnapshot get current {
     final session = _client.auth.currentSession;
     if (session == null || session.isExpired) return const AuthSnapshot();

@@ -20,7 +20,9 @@ class AuthCancelled implements Exception {
 abstract interface class AuthRepository {
   String? get unavailableReason;
   AuthSnapshot get current;
+  String? get sessionUserId;
   Stream<AuthSnapshot> watch();
+  Future<String?> accessToken();
   Future<void> signIn(SignInProvider provider);
   Future<void> signOut();
 }

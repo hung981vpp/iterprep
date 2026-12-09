@@ -1,6 +1,7 @@
 from functools import lru_cache
+from urllib.parse import parse_qs, urlsplit
 
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +13,48 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_service_role_key: SecretStr = SecretStr("")
     database_url: SecretStr = SecretStr("")
+    learning_database_url: SecretStr = SecretStr("")
+    content_database_url: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
+
+    @field_validator("database_url", "learning_database_url", "content_database_url")
+    @classmethod
+    def validate_database_url(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
+        raw = value.get_secret_value()
+        if not raw:
+            return value
+        url = urlsplit(raw)
+        if url.scheme not in ("postgresql", "postgres") or not url.hostname:
+            raise ValueError("DATABASE_URL must be a PostgreSQL connection URL")
+        expected = {
+            "database_url": "tn_identity_api",
+            "learning_database_url": "tn_learning_api",
+            "content_database_url": "tn_content_api",
+        }[info.field_name]
+        if not url.username or url.username.split(".")[0] != expected:
+            raise ValueError("Database URL requires its dedicated module login")
+        if parse_qs(url.query).get("sslmode") != ["verify-full"]:
+            raise ValueError("DATABASE_URL requires TLS certificate and hostname verification")
+        return value
+
+    @field_validator("supabase_url")
+    @classmethod
+    def validate_supabase_url(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        if not value:
+            return value
+        url = urlsplit(value)
+        if (
+            url.scheme != "https"
+            or not url.hostname
+            or url.username
+            or url.password
+            or url.path
+            or url.query
+            or url.fragment
+        ):
+            raise ValueError("SUPABASE_URL must be an HTTPS project origin")
+        return value
 
 
 @lru_cache

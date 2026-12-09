@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/auth.dart';
 import 'appearance_controller.dart';
+import '../profile_providers.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -13,6 +14,7 @@ class ProfileScreen extends ConsumerWidget {
     final session = ref.watch(authSessionProvider);
     final account = session.asData?.value.account;
     final action = ref.watch(authActionProvider);
+    final profile = ref.watch(accountProfileProvider).asData?.value;
     return AppPage(
       title: 'Không gian\ncủa riêng bạn.',
       eyebrow: 'Cá nhân',
@@ -20,8 +22,9 @@ class ProfileScreen extends ConsumerWidget {
         LinkRow(
           icon: CupertinoIcons.person_crop_circle,
           title: 'Tài khoản',
-          subtitle: account?.label ?? 'Chưa đăng nhập',
-          onTap: () => context.push('/login'),
+          subtitle: profile?.displayName ?? account?.label ?? 'Chưa đăng nhập',
+          onTap: () =>
+              context.push(account == null ? '/login' : '/profile/account'),
         ),
         if (account != null) ...[
           const SizedBox(height: 12),
@@ -38,6 +41,13 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           Notice(action.message!),
         ],
+        const SizedBox(height: 12),
+        LinkRow(
+          icon: CupertinoIcons.flag,
+          title: 'Mục tiêu đã lưu',
+          subtitle: 'Mục tiêu hiện tại và trước đây',
+          onTap: () => context.push('/goal/history'),
+        ),
         const SizedBox(height: 12),
         LinkRow(
           icon: CupertinoIcons.clock,

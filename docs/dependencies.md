@@ -1,8 +1,9 @@
 # Thư viện nền tảng
 
 Đã thêm dependency và khóa phiên bản cho nhóm API, Auth và model dữ liệu.
-Mobile đã khởi tạo Supabase Auth cho Google/GitHub và adapter lưu phiên; Admin chưa nối Auth.
-Chưa có API nghiệp vụ. Xem [cấu hình Auth](auth-setup.md).
+Mobile và Admin đã khởi tạo Supabase Auth cho Google/GitHub với adapter lưu phiên.
+Backend có API Identity, career và Content authoring; các API đánh giá/AI chưa triển khai.
+Xem [cấu hình Auth](auth-setup.md) và [hợp đồng backend](backend-api.md).
 
 | Nhóm | Thư viện | Phiên bản đang khóa | Phạm vi |
 | --- | --- | --- | --- |
@@ -11,12 +12,25 @@ Chưa có API nghiệp vụ. Xem [cấu hình Auth](auth-setup.md).
 | Google native | `google_sign_in` / `google_sign_in_ios` | 7.2.0 / 6.4.0 | Mobile iOS; giữ đăng ký plugin sau hot restart xcross |
 | Lưu phiên mobile | `flutter_secure_storage` | 11.2.0 | Mobile |
 | Logo vector | `flutter_svg` | 2.5.1 | Mobile, logo GitHub trên màn chào mừng |
+| Liquid Glass | `liquid_glass_widgets` | 1.26.1 | Mobile: thanh tab nổi, mức standard |
 | Model bất biến | `freezed_annotation` / `freezed` | 3.1.0 / 4.0.3 | Hai app; generator là dev dependency |
 | JSON DTO | `json_annotation` / `json_serializable` | 4.12.0 / 6.15.2 | Hai app; generator là dev dependency |
 | Sinh mã | `build_runner` | 2.17.1 | Dev dependency của hai app |
+| Xác minh JWT | `PyJWT[crypto]` | 2.15.1 | Backend: Supabase JWKS, ES256/RS256, cache khóa có TTL |
+| PostgreSQL | `psycopg[binary]` / `psycopg-pool` | 3.3.9 / 3.3.3 | Backend Identity/Learning/Content: login riêng, context, TLS verify-full |
+| SDK HTTP test | `http` | 1.6.0 | Admin dev dependency, mock Supabase PKCE/refresh/logout |
 
 Các dependency Riverpod, GoRouter, Cupertino UI và tùy chọn giao diện tiếp tục được giữ.
 Chưa thêm thư viện biểu đồ, Markdown, chọn file hoặc cache ảnh.
+
+`liquid_glass_widgets` đã resolve và qua analyzer với Flutter 3.50.2. Package có
+widget/shader Flutter và plugin iOS đọc hình học hệ thống với `Package.swift`;
+đã áp dụng `GlassTabBar.bottom` và `GlassScaffold` trong shell. Prewarm shader
+chạy trong lúc intro; app builder có theme sáng/tối và compatibility bridge
+cho `package:cupertino_ui` theo [hướng dẫn package](https://pub.dev/packages/liquid_glass_widgets).
+Chỉ thanh tab dùng kính, mức `standard`, blur 8, không glow/chromatic aberration;
+không bật adaptive quality thử nghiệm. Khi text scale vượt khoảng 1.45, dùng
+CupertinoTabBar để nhãn vẫn phóng to/xuống dòng. Chưa có số đo profile trên thiết bị.
 
 ## Quy ước dùng khi tích hợp
 
@@ -55,6 +69,7 @@ lệnh Dart/Flutter. CI chạy bộ sinh mã trước analyzer và widget tests.
 | `app_links` | Native, có `Package.swift` |
 | `flutter_secure_storage_darwin` | Native, có `Package.swift` |
 | `google_sign_in_ios` | Native, có `Package.swift`, phụ thuộc GoogleSignIn SDK |
+| `liquid_glass_widgets` | Native, có `Package.swift`; đã build và chạy thanh tab trên iPhone qua xcross |
 | `shared_preferences_foundation` | Native, có `Package.swift` |
 | `url_launcher_ios` | Native, có `Package.swift` |
 | `path_provider_foundation` | Dart plugin / FFI, không có bước build native plugin |

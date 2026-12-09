@@ -10,6 +10,12 @@ class CareerRepositoryImpl implements CareerRepository {
   const CareerRepositoryImpl({required this.source, required this.catalog});
   final CareerLocalSource source;
   final CareerCatalog catalog;
+  @override
+  Future<CareerGoal?> refreshGoal() async => loadGoal();
+  @override
+  Future<CareerCatalog> fetchCatalog() async => catalog;
+  @override
+  Future<List<CareerGoal>> history() async => [?loadGoal()];
 
   @override
   CareerGoal? loadGoal() {

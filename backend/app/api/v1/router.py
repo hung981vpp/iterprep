@@ -1,5 +1,11 @@
 from fastapi import APIRouter
 
-# Include authenticated feature routers here as each use case is implemented.
+from app.content.authoring_router import router as content_router
+from app.content.router import router as career_router
+from app.identity.router import router as identity_router
+
 # No placeholder business endpoint returns a successful measurement or AI result.
 router = APIRouter(prefix="/v1")
+router.include_router(identity_router)
+router.include_router(career_router)
+router.include_router(content_router)

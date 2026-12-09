@@ -9,7 +9,11 @@ class UnavailableAuthRepository implements AuthRepository {
   @override
   AuthSnapshot get current => const AuthSnapshot();
   @override
+  String? get sessionUserId => null;
+  @override
   Stream<AuthSnapshot> watch() => Stream.value(current);
+  @override
+  Future<String?> accessToken() async => null;
   @override
   Future<void> signIn(SignInProvider provider) async =>
       throw AuthFailure(unavailableReason);

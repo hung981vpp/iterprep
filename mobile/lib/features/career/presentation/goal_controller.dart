@@ -9,10 +9,20 @@ final goalProvider = NotifierProvider<GoalController, CareerGoal?>(
 
 class GoalController extends Notifier<CareerGoal?> {
   @override
-  CareerGoal? build() => ref.watch(careerRepositoryProvider).loadGoal();
+  CareerGoal? build() {
+    final repository = ref.watch(careerRepositoryProvider);
+    ref.watch(goalRefreshProvider);
+    return repository.loadGoal();
+  }
 
   Future<void> save(CareerGoal goal) async {
-    await ref.read(careerRepositoryProvider).saveGoal(goal);
-    if (ref.mounted) state = goal;
+    final repository = ref.read(careerRepositoryProvider);
+    await repository.saveGoal(goal);
+    if (ref.mounted &&
+        identical(repository, ref.read(careerRepositoryProvider))) {
+      state = repository.loadGoal();
+      ref.invalidate(goalRefreshProvider);
+      ref.invalidate(goalHistoryProvider);
+    }
   }
 }

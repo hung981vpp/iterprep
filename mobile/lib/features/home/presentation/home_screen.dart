@@ -5,17 +5,34 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../career/career.dart';
+import '../../career/career_providers.dart' show goalRefreshProvider;
+import '../../../core/network/api_client.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goal = ref.watch(goalProvider);
+    final sync = ref.watch(goalRefreshProvider);
     return AppPage(
       title: 'Hiểu mình hơn.\nTiến xa hơn.',
       eyebrow: 'Mỗi ngày, một bước tiến',
       subtitle: 'Chuẩn bị cho hành trình nghề nghiệp IT của bạn.',
       children: [
+        if (sync.hasError) ...[
+          Notice(
+            sync.error is ApiFailure
+                ? (sync.error as ApiFailure).message
+                : 'Chưa tải được mục tiêu đã lưu.',
+          ),
+          const SizedBox(height: 12),
+          ActionButton(
+            'Tải lại mục tiêu',
+            secondary: true,
+            onPressed: () => ref.invalidate(goalRefreshProvider),
+          ),
+          const SizedBox(height: 16),
+        ],
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
@@ -122,7 +139,7 @@ class HomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 24),
         const MutedText(
-          'Đây là khung giao diện dùng danh mục mẫu. Chưa có kết quả đo năng lực hoặc dịch vụ AI. Mục tiêu được lưu trên thiết bị.',
+          'Khung năng lực được chuyên gia công bố trước khi chọn mục tiêu. Đánh giá năng lực và dịch vụ AI đang được chuẩn bị.',
         ),
       ],
     );

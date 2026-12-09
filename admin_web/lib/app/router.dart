@@ -7,9 +7,14 @@ import 'shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
-    initialLocation: '/overview',
+    initialLocation: '/frameworks',
     routes: [
-      GoRoute(path: '/', redirect: (context, state) => '/overview'),
+      GoRoute(
+        path: '/auth/callback',
+        redirect: (context, state) => '/frameworks',
+      ),
+      GoRoute(path: '/login', redirect: (context, state) => '/frameworks'),
+      GoRoute(path: '/', redirect: (context, state) => '/frameworks'),
       ShellRoute(
         builder: (context, state, child) =>
             AdminShell(location: state.uri.path, child: child),
@@ -20,8 +25,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       child: SafeArea(
         child: Center(
           child: CupertinoButton(
-            onPressed: () => context.go('/overview'),
-            child: const Text('Không tìm thấy trang. Về tổng quan'),
+            onPressed: () => context.go('/frameworks'),
+            child: const Text('Không tìm thấy trang. Về khung năng lực'),
           ),
         ),
       ),

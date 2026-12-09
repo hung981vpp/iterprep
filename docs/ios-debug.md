@@ -1,5 +1,52 @@
 # Debug iPhone với xcross portable
 
+## Kiểm tra release AOT
+
+Ngày 2026-12-08 đã build thành công bản release với thanh tab Liquid Glass:
+`mobile/build/xcross-ios/tracnghiem247.app` (ignored). Binary
+`Frameworks/App.framework/App` là Mach-O ARM64, 7.348.144 byte, không có
+`kernel_blob.bin`. Đã ký, cài và mở trên iPhone iOS 27 qua USB sau khi người dùng
+khôi phục kết nối Apple Mobile Device. Screenshot
+`tmp/iphone-glass-tabs-release.png` cho thấy màn Cá nhân, phiên đăng nhập còn
+và thanh tab kính hiển thị đầy đủ. Sau khi phiên xcross kết thúc, DVT vẫn thấy
+tiến trình app đang chạy độc lập. Người dùng thử cuộn, chuyển tab và mở lại từ
+icon, xác nhận “Mượt, ổn rồi”. Đây là đánh giá sử dụng thực tế; chưa đo
+FPS/raster/GPU.
+
+xcross 2.1.3 gọi `const_finder.dart.snapshot`, nhưng artifact của Flutter 3.50.2
+đã bỏ file này. Lần build thử dùng source chính thức tag v2.1.3 trong `tmp/`,
+truyền `treeShakeIcons: false` ở `FlutterRunCommand`; không thay SDK đã cài.
+Đây vẫn là release AOT, chỉ giữ nguyên font icon. CLI `flutter build` có cờ
+`--no-tree-shake-icons`, còn `flutter run` phiên bản này chưa có cờ tương ứng.
+Khi source CLI xuất cảnh báo Swift trên stderr, đặt `$ErrorActionPreference =
+'Continue'` sau khi nạp portable-env để PowerShell không dừng nhầm tiến trình.
+
+Log local: `tmp/xcross-release-glass-tabs.log`,
+`tmp/xcross-release-install-glass-tabs.log` (ignored). Cài bằng chính app bundle
+đã build để không biên dịch lại. Bản xcross tạm trong `tmp/` có nhánh dùng lại
+bundle khi `TN247_INSTALL_BUILT_RELEASE=1`; chỉ dùng cho artifact release đã
+kiểm tra ở trên, không áp dụng biến này khi cần build nguồn mới. SDK và CLI
+portable gốc vẫn giữ nguyên. Release không có hot reload; chỉnh UI tiếp theo
+quay lại `scripts/debug-ios.ps1`.
+
+## Thanh tab Liquid Glass
+
+Đã build/ký/cài/chạy bản dùng `liquid_glass_widgets` 1.26.1 trên iPhone. Sáu
+shader đã có trong app bundle, plugin SwiftPM compile thành công. Màn home vẫn
+giữ phiên Supabase. Đã chụp và xem `tmp/iphone-glass-tabs.png` (ignored): thanh
+tab nổi dạng pill, nhãn/icon rõ và mục đang chọn màu đất nung. Người dùng đã
+bấm Ôn tập rồi Cá nhân, xác nhận chuyển bình thường.
+
+Chất lượng `standard`, blur 8, không glow/chromatic aberration. Theme sáng/tối
+và compatibility bridge trong app builder; prewarm trong khi intro hiện.
+Text scale lớn dùng thanh Cupertino cho nhãn xuống dòng. 32 test qua, gồm chuyển
+5 tab sáng/tối, giữ vị trí cuộn và các layout chữ lớn. Đây là xác minh chức năng
+và bố cục trong bản debug; chưa có đo FPS/raster/GPU bằng profile.
+
+Log local: `tmp/xcross-debug-glass-tabs.log` (ignored). Giữ debug session cho `r`/`R`;
+lần cài lại này cần thiết vì thêm shader/plugin native, các chỉnh UI tiếp theo
+tiếp tục dùng hot reload.
+
 ## Google đăng nhập native
 
 Đã build Google SDK và `google_sign_in_ios` 6.4.0 bằng SwiftPM qua xcross 2.1.3,

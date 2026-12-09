@@ -27,6 +27,7 @@ dependencies:
   flutter_svg: 2.5.1
   google_sign_in: 7.2.0
   google_sign_in_ios: 6.4.0
+  liquid_glass_widgets: 1.26.1
 dev_dependencies:
   http: 1.6.0
   flutter_test:

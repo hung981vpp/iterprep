@@ -59,12 +59,12 @@ class SectionPlaceholder extends StatelessWidget {
                   ),
                   SizedBox(height: 20),
                   Text(
-                    'Chưa kết nối dữ liệu',
+                    'Chưa triển khai chức năng',
                     style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
                   ),
                   SizedBox(height: 12),
                   Text(
-                    'Đây là khung điều hướng để phát triển tiếp. Xác thực, phân quyền và nghiệp vụ quản trị chưa được triển khai.',
+                    'Trang này đang được chuẩn bị. Bạn có thể quản lý công nghệ, kỹ năng và khung năng lực từ menu nội dung.',
                     style: TextStyle(color: AdminColors.muted),
                   ),
                 ],

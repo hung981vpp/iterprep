@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/network/api_client.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../career_providers.dart';
 import 'goal_form_controller.dart';
@@ -43,7 +44,39 @@ class GoalScreen extends ConsumerWidget {
     final form = ref.watch(goalFormProvider);
     final draft = form.goal;
     final catalog = ref.watch(careerCatalogProvider);
+    final remote = ref.watch(publishedCatalogProvider);
     final controller = ref.read(goalFormProvider.notifier);
+    if (draft == null || remote.isLoading || remote.hasError) {
+      return AppPage(
+        title: 'Mục tiêu nghề nghiệp',
+        back: true,
+        children: [
+          if (remote.isLoading)
+            const Text('Đang tải khung năng lực…')
+          else if (remote.hasError) ...[
+            Notice(
+              remote.error is ApiFailure
+                  ? (remote.error as ApiFailure).message
+                  : 'Chưa tải được danh mục.',
+            ),
+            const SizedBox(height: 16),
+            ActionButton(
+              'Thử lại',
+              onPressed: () => ref.invalidate(publishedCatalogProvider),
+            ),
+          ] else
+            const Notice(
+              'Chưa có khung năng lực được công bố. Bạn có thể chọn mục tiêu khi danh mục sẵn sàng.',
+            ),
+          const SizedBox(height: 20),
+          ActionButton(
+            'Mục tiêu đã lưu',
+            secondary: true,
+            onPressed: () => context.push('/goal/history'),
+          ),
+        ],
+      );
+    }
     return AppPage(
       title: 'Bắt đầu từ\nđiểm đến.',
       eyebrow: 'Mục tiêu nghề nghiệp',
@@ -75,7 +108,7 @@ class GoalScreen extends ConsumerWidget {
                     : () => _choose(
                         context,
                         'Cấp độ',
-                        catalog.levels,
+                        catalog.levelsFor(draft.role),
                         controller.selectLevel,
                       ),
               ),
@@ -88,7 +121,7 @@ class GoalScreen extends ConsumerWidget {
                     : () => _choose(
                         context,
                         'Công nghệ',
-                        catalog.technologiesFor(draft.role),
+                        catalog.technologiesAt(draft.role, draft.level),
                         controller.selectTechnology,
                       ),
               ),
@@ -100,10 +133,10 @@ class GoalScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Kicker('Khung tham khảo · dữ liệu mẫu'),
+              Kicker('Khung đã công bố · phiên bản ${draft.version ?? 1}'),
               const SizedBox(height: 12),
               ...catalog
-                  .skillsFor(draft.role)
+                  .goalSkills(draft)
                   .map(
                     (skill) => Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -121,7 +154,7 @@ class GoalScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 20),
         const Notice(
-          'Danh mục này giúp bạn thử luồng chọn mục tiêu. Khung năng lực và điều kiện đánh giá cần được chuyên gia công bố trước khi sử dụng thật.',
+          'Mục tiêu được lưu theo tài khoản. Mỗi thời điểm có một mục tiêu hiện tại; các mục tiêu trước vẫn nằm trong lịch sử.',
         ),
         if (form.error != null)
           Padding(
@@ -147,6 +180,12 @@ class GoalScreen extends ConsumerWidget {
               }
             }
           },
+        ),
+        const SizedBox(height: 16),
+        ActionButton(
+          'Mục tiêu đã lưu',
+          secondary: true,
+          onPressed: () => context.push('/goal/history'),
         ),
       ],
     );

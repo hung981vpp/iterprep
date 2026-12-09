@@ -1,7 +1,11 @@
 import 'career_goal.dart';
+import 'career_catalog.dart';
 
 abstract interface class CareerRepository {
-  /// Read the already-initialized local cache without starting network work.
+  /// Read the confirmed in-memory goal without starting network work.
   CareerGoal? loadGoal();
+  Future<CareerGoal?> refreshGoal();
+  Future<CareerCatalog> fetchCatalog();
+  Future<List<CareerGoal>> history();
   Future<void> saveGoal(CareerGoal goal);
 }

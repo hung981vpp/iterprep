@@ -1,0 +1,78 @@
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+
+from app.content.authoring_schemas import (
+    FrameworkCreate,
+    FrameworkUpdate,
+    PublicationRequest,
+    SkillCreate,
+    SkillUpdate,
+    TechnologyCreate,
+    TechnologyUpdate,
+)
+
+
+@pytest.mark.parametrize(
+    "model,payload",
+    [
+        (TechnologyCreate, {"code": "Bad-Code", "name": "Name"}),
+        (TechnologyCreate, {"code": "valid", "name": "bad\nname"}),
+        (TechnologyUpdate, {}),
+        (TechnologyUpdate, {"name": None}),
+        (TechnologyUpdate, {"code": "changed"}),
+        (TechnologyUpdate, {"is_active": "true"}),
+        (SkillCreate, {"code": "valid", "name": "x" * 161}),
+        (SkillCreate, {"code": "valid", "name": "Name", "misconceptions": [{"untyped": "value"}]}),
+        (SkillUpdate, {}),
+        (SkillUpdate, {"description": "null\x00text"}),
+        (SkillUpdate, {"misconceptions": None}),
+        (FrameworkUpdate, {"expected_revision": 0, "skills": []}),
+        (
+            FrameworkUpdate,
+            {
+                "expected_revision": 1,
+                "skills": [{"skill_id": str(uuid4()), "weight": 0, "target_theta": 0}],
+            },
+        ),
+        (
+            FrameworkUpdate,
+            {"expected_revision": 1, "skills": [{"skill_id": str(uuid4()), "weight": 1}]},
+        ),
+        (
+            FrameworkUpdate,
+            {
+                "expected_revision": 1,
+                "skills": [{"skill_id": str(uuid4()), "weight": 1, "target_theta": float("inf")}],
+            },
+        ),
+        (PublicationRequest, {"expected_revision": 1, "approval_note": " "}),
+        (
+            PublicationRequest,
+            {"expected_revision": 1, "approval_note": "ok", "approved_by": str(uuid4())},
+        ),
+    ],
+)
+def test_invalid_authoring_inputs_cannot_override_backend_fields(model, payload):
+    with pytest.raises(ValidationError):
+        model.model_validate(payload)
+
+
+def test_duplicate_skills_and_client_supplied_version_or_author_are_rejected():
+    skill = {"skill_id": str(uuid4()), "weight": 1, "target_theta": 0}
+    data = {
+        "career_role_id": str(uuid4()),
+        "technology": "python",
+        "level": "FRESHER",
+        "skills": [skill],
+    }
+    for values in (
+        {"skills": [skill, skill]},
+        {"version": 7},
+        {"created_by": str(uuid4())},
+        {"status": "PUBLISHED"},
+    ):
+        with pytest.raises(ValidationError):
+            FrameworkCreate.model_validate(data | values)
+    assert FrameworkCreate.model_validate(data).skills[0].target_theta == 0

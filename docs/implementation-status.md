@@ -5,19 +5,20 @@
 | Phần | Trạng thái |
 | --- | --- |
 | Flutter mobile | Khởi chạy, 5 tab giữ trạng thái, trang con, xử lý route không tồn tại |
+| Thanh tab Liquid Glass | Pill kính standard, theme ấm sáng/tối, fallback nhãn xuống dòng cho chữ lớn. 44 test mobile qua; bản tab trước đã debug/release trên iPhone và người dùng xác nhận mượt; chưa đo FPS/profile |
 | Màn mở đầu | Logo hiện dần/scale nhẹ, chữ xuất hiện nối tiếp; preload màn đích rồi fade intro 800 ms; giữ deep link, retry và Reduce Motion; 6 test startup đã qua, đã ghi được frame đang fade trên iPhone |
 | Android debug | Đã chạy trên BlueStacks 5 Android 9/x64, xem màn chào mừng và thử hot reload; SDK/JDK/cache đặt trong E:\DATN |
-| Mục tiêu nghề nghiệp | Danh mục mẫu, chọn/lưu cục bộ; chưa đọc khung từ máy chủ |
+| Mục tiêu nghề nghiệp | API khung PUBLISHED, chọn/lưu theo user, một mục tiêu hiện tại, lịch sử và idempotency; Flutter đã nối adapter và kiểm thử UI. Cloud chưa có khung công bố; chưa thử API trên iPhone |
 | Sáng/tối | Mobile, lưu tùy chọn trên thiết bị |
 | M05 chuẩn bị đánh giá | Trạng thái chưa kết nối; không mở phiên |
-| M07/M13 hồ sơ và lịch sử | Trạng thái trống |
+| M07/M13 hồ sơ và lịch sử | Tài khoản đọc/sửa tên DB và lịch sử mục tiêu đã có; hồ sơ năng lực/lịch sử đánh giá vẫn trống |
 | M01–02 Auth mobile | Google/GitHub OAuth, callback, theo dõi phiên và đăng xuất đã có code; đã thấy callback đăng nhập thật và khôi phục phiên sau hot restart trên iPhone; chưa kiểm thử riêng từng provider và đăng xuất thật |
 | Google native iOS | Đã build/ký/cài/chạy qua xcross; người dùng hoàn tất native Google và app hiện tài khoản. Hot restart 4.0 giây vẫn vào home, khôi phục phiên Supabase. Hủy/retry/logout có test; chưa thử các trường hợp này trên máy thật |
 | Màn chào mừng | Giao diện theo ảnh tham chiếu: minh họa offline, nền kem, hai nút pill; có sáng/tối, cuộn cho màn thấp/chữ lớn; đã xem trên iPhone thật |
 | M06/M08–12 | Chưa có nghiệp vụ đánh giá, luyện tập hoặc AI |
-| Web quản trị | Shell/menu responsive và trang trống; chưa phân quyền/xác thực |
-| FastAPI | `/health`, cấu hình và router `/v1` rỗng |
-| Supabase/research | Chỉ cấu trúc thư mục, chưa schema/RLS/thuật toán |
+| Web quản trị | Supabase PKCE Google/GitHub, gate quyền từ DB và 3 màn Content có biểu mẫu; 18 test và Web release qua. Chưa xác minh đăng nhập/token/mutation thật trong browser |
+| FastAPI | Auth/JWKS, me/catalog/goals và 16 thao tác Content authoring; ba login/pool riêng, TLS verify-full. Hai client có adapter; chưa deploy VPS |
+| Supabase/research | 33 bảng, pgvector 0.8.2, RLS/index/7 capability role, ba login API riêng. 44 test SQL qua; 8 migration khớp Cloud. Approval/revision và taxonomy đã công bố được bảo vệ; chưa thuật toán |
 | Lưu trữ file | Đã chọn Cloudflare R2; Supabase Cloud giữ Auth/DB. Chưa tạo bucket hoặc tích hợp R2 |
 | Deploy | Compose local và Caddy mẫu; chưa triển khai hoặc xác minh Docker runtime |
 | CI | File workflow; chưa chạy trên GitHub |
@@ -26,22 +27,76 @@
 
 ## Kiểm tra local ngày 08/12/2026
 
-- Mobile: `flutter analyze` sạch; 30 test qua: 11 widget test và 19 test repository/controller/adapter.
+- Mobile: `flutter analyze` sạch; 44 test qua: 16 widget test và 28 test repository/controller/adapter.
   Bao gồm đọc cache cũ, dữ liệu lỗi, lưu/đọc lại, lỗi lưu và phục hồi, chặn lưu lặp,
   các route, màn hình hẹp/ngang/tablet, theme tối và chữ lớn.
   Auth kiểm tra cả hai provider với SDK, PKCE URL, callback đúng/sai, phiên hết hạn,
   lỗi callback trong lúc mở trình duyệt, retry/chặn lặp, hiển thị tài khoản/đăng xuất
   và adapter secure storage qua platform channel giả.
-- Admin: `flutter analyze` sạch; 3 widget test qua cho menu và các route ở desktop/hẹp/ngang.
+  API mới có test bearer mới nhất, refresh session hết hạn, loại response sau logout,
+  xóa mục tiêu trong bộ nhớ khi đổi tài khoản, pagination, retry cùng key và receipt cũ.
+  Widget test dùng Dio adapter: khung trống không cho lưu, chọn/lưu/history theo API,
+  sửa tên/chặn gửi lặp và giữ nguyên `goal.v1`. Không dùng fixture cho dữ liệu Cloud.
+- Admin (09/12/2026): `flutter analyze` sạch; 18 test qua (11 widget, 7 SDK/adapter),
+  Web release build thành công. Google/GitHub PKCE, refresh/logout SDK qua mock HTTP;
+  bearer/pagination/idempotency và late response qua Dio fixture. Widget test có
+  role/403/đăng xuất, nhập danh mục, tạo khung/explicit targets, publish/retire, revision
+  conflict giữ draft, loading/error/empty/retry, chặn gửi lặp, validation. Danh sách
+  và form qua desktop/hẹp/ngang với chữ lớn. Backend/CORS 8081 qua HTTP local;
+  OAuth Cloud authorize trả 302 tới GitHub, chưa xác nhận callback allowlist hoặc
+  account thật. Kênh điều khiển browser không khả dụng; chưa xem UI bằng browser thật.
+  Config ignored đã có public key/URL. Theo email người dùng xác nhận đã cấp
+  admin+expert, giữ learner và audit hai grant; runtime Cloud đọc profile/Content
+  trả 200 qua Principal override. Chưa xác nhận thao tác Content từ browser thật.
+  Người dùng đã gửi ảnh access gate; browser gọi `/me` trả 503 vì backend sandbox
+  không tải được JWKS (WinError 10013). Đã mở lại process có mạng, live probe tải
+  JWKS và từ chối chữ ký giả 401. Ảnh tiếp theo đã hiện thiếu grant và được xử lý
+  bằng việc cấp role đúng email ở trên.
+  Tải trang: đã chuyển preview local sang release content-hash/gzip/engine local
+  tại 8081; index/bootstrap/CanvasKit revalidate, JS hash immutable. HTTP JS 857 KB
+  khoảng 197 ms, CanvasKit 2,08 MB khoảng 536 ms, cached JS 304; chưa đo browser
+  first-frame. API local dùng IPv4, Web giữ origin/callback localhost:8081.
 - Hai app đã build Web release trước lần sửa UI chào mừng; mobile mới tiếp tục qua
-  analyzer, 30 test và build iOS debug cho giao diện mới; fade mới đã cập nhật qua hot reload/restart.
+  analyzer, 32 test và build iOS debug cho giao diện mới; fade mới đã cập nhật qua hot reload/restart.
 - iOS: xcross 2.1.3 build Dart, SwiftPM plugins và runner thành công, ký/cài/chạy trên
   iPhone iOS 27. Debugger attach và hot reload (`r`) đã qua. Bundle ID
   `site.tracnghiem247.tracnghiem247`; artifact tại `mobile/build/xcross-ios/tracnghiem247.app`.
   Đã chụp UI thực tế tại `tmp/iphone-welcome.png` (ignored). Bản cài giữ URL scheme
   `vn.tracnghiem247.app` và `FlutterDeepLinkingEnabled=false`.
-- Backend: Ruff check/format sạch; 2 test qua. Có một cảnh báo deprecation từ
+- Backend: Ruff check/format sạch; 116 test qua, gồm JWT ES256/RS256, claims/rotation,
+  account LOCKED/thiếu hồ sơ, thu hồi role và DB outage; từ chối login DB có quyền cao
+  hoặc TLS không xác minh. Dedicated pool đã đọc Cloud thật, context/role reset sau
+  commit/rollback; HTTP `/v1/me` + Cloud repository trả 200 qua override danh tính đã
+  xác minh. Chưa có request bằng access token thật từ mobile. Có một cảnh báo deprecation từ
   Starlette/httpx trong dependency kiểm thử, không làm thất bại test.
+  Bao gồm 14 test SQL repository thật qua PGlite/PostgreSQL: chỉ khung công bố,
+  phân trang, replay/conflict, chuyển mục tiêu, owner, rollback và khóa tài khoản.
+  Pool Learning Cloud đã qua smoke reset sau rollback; me/catalog/goals trả 200
+  qua override Principal, từ chối framework không tồn tại 404. Đây chưa phải test
+  concurrency nhiều connection hoặc request bằng access token từ thiết bị.
+  Content có kiểm thử admin không được công bố, grant expert bị thu hồi, bản nháp,
+  revision cũ, clone/idempotency, approval, taxonomy bất biến và rollback audit.
+  Preflight/smoke rollback Content trên Cloud qua; login Content/TLS/pool đã thử với
+  learner thật nhận 403, HTTP qua Principal override. Không cấp role cho tài khoản thật.
+- Database: 18 test PGlite/PostgreSQL qua với Auth stub. Người dùng báo migration chạy
+  thành công trong SQL Editor Cloud; probe Data API xác nhận `profiles` chặn đọc ẩn
+  danh (HTTP 401, PostgreSQL 42501). Kết quả verification SQL người dùng gửi xác nhận
+  đủ 4 bảng bật RLS, 5 vị trí active, hai bộ đếm thiếu profile/grant bằng 0 và 5 cờ
+  quyền cần chặn đều false. Agent đã chạy lại verification Cloud qua CLI với kết quả
+  khớp, so sánh nguồn/security mode/search_path của function và hai trigger.
+  History `20261208091409` local/remote khớp, dry-run báo database up to date.
+  Security advisors còn một WARN leaked-password protection; không có lỗi bảng/RLS.
+  Smoke rollback Cloud đã xác minh tạo Auth/profile/grant, cập nhật tên qua backend,
+  RLS theo owner và hồ sơ LOCKED; không lưu dữ liệu thử hoặc quyền SET ROLE tạm.
+  Dedicated login Identity đã provision vào `.env` ignored và API đã nối DB.
+- Schema đầy đủ: migration đã áp dụng Cloud (33 bảng, 32 private). 44 test
+  PGlite/pgvector qua, bao gồm assessment/learning/AI chạy bằng role RLS. Preflight
+  transaction rollback Cloud đã qua; verification sau apply xác nhận mọi bảng RLS,
+  không thiếu FK index, không có client callable private function hoặc sai quyền ghi result.
+  Policy SELECT chồng lặp đã gộp; advisors chỉ còn WARN leaked-password protection
+  ngoài luồng OAuth hiện dùng. History tám migration local/remote khớp; Identity,
+  Learning và Content đã provision login, DSN chỉ lưu trong `.env` ignored. Cloud
+  vẫn 0 công nghệ/kỹ năng/khung; không lưu fixture. Xem `database.md` và `content-api.md`.
 - Cấu trúc: kiểm tra import và ranh giới source không phát hiện domain phụ thuộc
   UI/IO hoặc presentation gọi Dio/Supabase/SharedPreferences trực tiếp.
 - Cấu hình: JSON và metadata Android/iOS hợp lệ; `docker compose config --quiet` qua.
@@ -59,8 +114,13 @@ OAuth Android, thiết bị Android vật lý, trình đọc màn hình, Docker 
 ## Các bước tiếp theo
 
 1. Hoàn tất ma trận Auth: từng provider, đăng xuất, cold launch và Android theo `docs/auth-setup.md`.
-   Tiếp theo chốt schema Identity/Content, migrations, seed/RLS và xác thực bearer token ở backend.
-2. Nối danh mục, mục tiêu, readiness, quyền/sở hữu và API DTO.
+   Backend đã có xác thực bearer; migration nền Identity/Content đã chuẩn bị và kiểm thử
+   cục bộ, đã xác minh Cloud/history. Login/adapter Identity DB đã hoạt động, kiểm tra
+   trạng thái/quyền hiện hành. Flutter đã có adapter API; cần địa chỉ API HTTPS dùng
+   được từ thiết bị rồi thử token mobile thật.
+2. Thử callback/đăng nhập và luồng Content thật từ Admin Web; Auth/API và form đã có.
+   Tài khoản quản trị cần grant DB rõ ràng. Chuẩn bị/công bố khung có chuyên gia duyệt
+   rồi hoàn thiện assessment readiness; Cloud đang trống khung.
 3. Hiện thực Rasch/EAP, phiên đánh giá, ghi lượt chống lặp, khôi phục/hủy và công bố kết quả.
 4. Hiện thực chẩn đoán/GACAT, điều kiện đủ bằng chứng và cấu hình có phiên bản.
 5. Nối Learning/RAG/Agent, kiểm duyệt, lộ trình xác nhận và đánh giá lại độc lập.

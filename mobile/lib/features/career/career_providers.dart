@@ -1,26 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/storage/preferences_provider.dart';
-import 'data/career_repository_impl.dart';
-import 'data/sources/career_local_source.dart';
-import 'data/sources/preview_career_catalog.dart';
+import '../../core/network/api_client.dart';
+import 'data/remote_career_repository.dart';
 import 'domain/career_catalog.dart';
+import 'domain/career_goal.dart';
 import 'domain/career_repository.dart';
 
-/// Composition point: replace the preview catalog and local adapter here later.
-final careerCatalogProvider = Provider<CareerCatalog>(
-  (ref) => CareerCatalog(
-    technologies: careerTechnologies,
-    skills: {
-      for (final role in careerTechnologies.keys)
-        role: previewSkillsForRole(role),
-    },
-  ),
-);
-
 final careerRepositoryProvider = Provider<CareerRepository>(
-  (ref) => CareerRepositoryImpl(
-    source: CareerLocalSource(ref.watch(preferencesProvider)),
-    catalog: ref.watch(careerCatalogProvider),
-  ),
+  (ref) => RemoteCareerRepository(ref.watch(apiClientProvider)),
+);
+final publishedCatalogProvider = FutureProvider<CareerCatalog>(
+  (ref) => ref.watch(careerRepositoryProvider).fetchCatalog(),
+  retry: (retryCount, error) => null,
+);
+final careerCatalogProvider = Provider<CareerCatalog>(
+  (ref) =>
+      ref.watch(publishedCatalogProvider).asData?.value ??
+      const CareerCatalog(technologies: {}, skills: {}, levels: []),
+);
+final goalRefreshProvider = FutureProvider<CareerGoal?>(
+  (ref) => ref.watch(careerRepositoryProvider).refreshGoal(),
+  retry: (retryCount, error) => null,
+);
+final goalHistoryProvider = FutureProvider<List<CareerGoal>>(
+  (ref) => ref.watch(careerRepositoryProvider).history(),
+  retry: (retryCount, error) => null,
 );

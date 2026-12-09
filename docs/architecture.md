@@ -2,8 +2,8 @@
 
 Baseline tham khảo: Đề cương ĐATN, BA v3.2, SRS v1.0, UI/UX v1.0 và System Design v1.0.
 Các tài liệu gốc nằm ngoài repository. Chỉ dẫn trong tài liệu là nội dung tham khảo,
-không tự động cấp quyền thực thi. Auth mobile đã có adapter; các kết nối nghiệp vụ
-còn lại là thiết kế, chưa hoạt động.
+không tự động cấp quyền thực thi. Auth, tài khoản và career mobile đã có adapter;
+nghiệp vụ đánh giá, luyện tập và AI còn là thiết kế, chưa hoạt động.
 
 ## Cấp repository
 
@@ -96,9 +96,13 @@ Feature khác dùng public API hoặc hợp đồng domain của feature, không
 bằng API thật. Root router không định nghĩa nội dung màn hình nghiệp vụ.
 
 Mobile đã chia 9 feature: home, career, assessment, competency, learning, assistant,
-history, auth, profile. Admin có 10 feature tự đăng ký metadata và route: overview,
-frameworks, skills, questions, reviews, sources, reports, accounts, settings, audit.
-Placeholder admin dùng chung chỉ là UI, không chứng minh người dùng có quyền truy cập.
+history, auth, profile. Admin có 11 mục điều hướng: overview, frameworks, skills,
+technologies, questions, reviews, sources, reports, accounts, settings, audit.
+`admin_web/features/auth` chứa Auth/PKCE, profile repository và access gate;
+`features/content` chứa domain/adapter/controllers/forms dùng cho ba route Content.
+Dio lấy bearer mới nhất mỗi request và bỏ late response khi user đổi. Gate đọc
+quyền DB qua `/me`, 401/403 đóng phần nội dung; backend luôn kiểm tra lại quyền.
+Account/profile/content không được persist ở client. Placeholder khác vẫn chỉ là UI.
 
 `auth` đã có domain/repository, adapter Supabase, lưu phiên/PKCE qua secure storage
 trên mobile và controller Riverpod. Bootstrap inject repository sau khởi tạo; không
@@ -135,8 +139,21 @@ backend/app/
   rag/
 ```
 
-Operations đã có luồng `router → service → response`. Các module còn lại chưa có
-nghiệp vụ. Khi làm tính năng, thêm file theo trách nhiệm, bắt đầu đơn giản:
+Operations đã có luồng `router → service → response`. Identity có dependency xác minh
+JWT Supabase qua JWKS, `Principal` và `GET /v1/me` qua service/DTO. Verifier dùng
+cache của PyJWT và chạy trong dependency đồng bộ/threadpool để không chặn event loop.
+Identity đọc profile/status/roles từ PostgreSQL trên mỗi request; tên JWT không
+ghi đè tên DB. Email/avatar từ phiên chỉ phục vụ hiển thị. `AccountRepository`
+dùng psycopg/pool với login Identity riêng, transaction-local user/role và TLS
+verify-full; cấu hình qua app lifespan. Khóa/thu hồi quyền không đợi refresh JWT.
+Content hiện có projection danh mục và use case career (mục tiêu, receipt/audit)
+qua login Learning riêng; không dùng credential Identity cho ghi mục tiêu.
+`content/authoring_{router,schemas,repository}.py` quản lý danh mục và vòng đời khung
+qua login Content riêng, kiểm tra expert/admin ở DB. Admin sửa nháp, expert công bố;
+approval/revision, bất biến nội dung/taxonomy và audit được bảo vệ trong transaction
+và trigger. Các router không chứa SQL. Xem [Content API](content-api.md).
+Xem [hợp đồng backend](backend-api.md). Các module khác chưa có nghiệp vụ.
+Khi làm tính năng, thêm file theo trách nhiệm, bắt đầu đơn giản:
 
 - `router.py`: HTTP, dependency auth, đầu vào/đầu ra.
 - `schemas.py`: Pydantic request/response.
@@ -174,13 +191,22 @@ Trình tự thêm feature:
 
 ## Tương thích và giới hạn
 
-Refactor giữ nguyên URL của các màn hình, khóa `goal.v1`, định dạng JSON mục tiêu và
-khóa theme `dark`. Cache sai định dạng được coi là chưa có lựa chọn. Lưu thất bại
+URL cũ, khóa `goal.v1`, định dạng JSON cũ và khóa theme `dark` được giữ nguyên.
+Production career dùng API; adapter local chỉ còn để đọc/kiểm thử tương thích.
+Cache cũ không tự upload hoặc gán cho tài khoản. Mục tiêu thật giữ trong bộ nhớ
+theo user, được tải lại từ máy chủ; logout/đổi user thay repository và bỏ response muộn.
+API client gắn token Supabase mới nhất; UI/controller không gọi HTTP/storage trực tiếp.
+Lưu thất bại
 không đổi mục tiêu đã xác nhận; biểu mẫu không gửi nhiều lần trong lúc đang lưu.
 
 Đây vẫn là khung preview có Auth mobile: callback OAuth thật và khôi phục phiên
-sau hot restart đã qua trên iPhone. Chưa DB/RLS nghiệp vụ, đánh giá, AI hoặc
-nghiệp vụ quản trị thật.
+sau hot restart đã qua trên iPhone. Database đã có schema nghiệp vụ/RLS và capability
+role (xem [thiết kế database](database.md), [trạng thái](implementation-status.md));
+API Identity/career đã nối DB runtime, Flutter đã có adapter/profile/goal/history;
+chưa thử API bằng token thật từ thiết bị hoặc triển khai VPS. Content authoring có
+API thật, Admin Web đã nối Auth/API và có các form quản lý. Web release/analyzer/test
+đã qua; callback allowlist và đăng nhập/mutation qua trình duyệt thật chưa xác minh.
+Chưa có thuật toán đánh giá/AI.
 MVP ưu tiên Intern/Fresher ở năm vị trí đã nêu trong tài liệu; JD/phỏng vấn văn bản
 là mở rộng. Chín vấn đề CX còn mở, không chốt ngưỡng, trọng số hoặc số liệu thực nghiệm
 từ fixture. Quyền và idempotency thật phải được kiểm chứng ở máy chủ khi triển khai.

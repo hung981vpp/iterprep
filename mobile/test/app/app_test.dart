@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:tracnghiem247/app/app.dart';
 import 'package:tracnghiem247/app/router.dart';
 import 'package:tracnghiem247/core/storage/preferences_provider.dart';
@@ -29,35 +30,81 @@ Future<ProviderContainer> mountApp(
 }
 
 void main() {
-  testWidgets('Goal selection persists and assessment remains unavailable', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final container = await mountApp(tester);
-    expect(find.text('TRẮC NGHIỆM 247'), findsOneWidget);
-    await tester.tap(find.text('Chọn mục tiêu nghề nghiệp'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Lưu mục tiêu'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Lưu mục tiêu'));
-    await tester.pumpAndSettle();
-    expect(container.read(goalProvider)?.role, 'Backend Developer');
-    expect(container.read(preferencesProvider).getString('goal.v1'), isNotNull);
-    container.read(routerProvider).go('/assessment');
-    await tester.pumpAndSettle();
-    expect(find.text('Đánh giá chưa mở'), findsOneWidget);
-    final button = tester.widget<CupertinoButton>(
-      find.ancestor(
-        of: find.text('Đánh giá chưa mở'),
-        matching: find.byType(CupertinoButton),
-      ),
+  for (final dark in [false, true]) {
+    testWidgets(
+      'Glass tabs switch routes and retain scroll state (dark=$dark)',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final container = await mountApp(tester, dark: dark);
+        final tabs = find.byType(GlassTabBar);
+        expect(tabs, findsOneWidget);
+        final scroll = tester.state<ScrollableState>(
+          find.byType(Scrollable).first,
+        );
+        scroll.position.jumpTo(120);
+        await tester.pumpAndSettle();
+        final offset = scroll.position.pixels;
+        final labels = [
+          'Đánh giá',
+          'Ôn tập',
+          'AI Agent',
+          'Cá nhân',
+          'Trang chủ',
+        ];
+        final paths = ['/assessment', '/learning', '/ai', '/profile', '/home'];
+        for (var i = 0; i < labels.length; i++) {
+          final label = find
+              .descendant(of: tabs, matching: find.text(labels[i]))
+              .first;
+          await tester.tap(label);
+          await tester.pumpAndSettle();
+          expect(
+            container
+                .read(routerProvider)
+                .routeInformationProvider
+                .value
+                .uri
+                .path,
+            paths[i],
+          );
+          expect(tester.takeException(), isNull);
+        }
+        expect(scroll.position.pixels, offset);
+        expect(tester.widget<GlassTabBar>(tabs).selectedIndex, 0);
+      },
     );
-    expect(button.onPressed, isNull);
-    expect(tester.takeException(), isNull);
-  });
+  }
+
+  testWidgets(
+    'Unsigned users cannot save preview goals and assessment remains unavailable',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = await mountApp(tester);
+      expect(find.text('TRẮC NGHIỆM 247'), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Chọn mục tiêu nghề nghiệp')),
+        alignment: 0.4,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chọn mục tiêu nghề nghiệp'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lưu mục tiêu'), findsNothing);
+      expect(find.text('Thử lại'), findsOneWidget);
+      expect(container.read(goalProvider), isNull);
+      expect(container.read(preferencesProvider).getString('goal.v1'), isNull);
+      container.read(routerProvider).go('/assessment');
+      await tester.pumpAndSettle();
+      expect(find.text('Chọn mục tiêu'), findsOneWidget);
+      expect(find.text('Đánh giá chưa mở'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final size in [
     const Size(375, 812),
@@ -86,6 +133,8 @@ void main() {
         '/ai',
         '/profile',
         '/goal',
+        '/goal/history',
+        '/profile/account',
         '/competency',
         '/history',
         '/login',

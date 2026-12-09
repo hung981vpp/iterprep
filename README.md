@@ -23,17 +23,18 @@ có thời hạn. R2 hiện mới là lựa chọn kiến trúc, chưa có bucke
 
 ## Đã có gì
 
-- Mobile: khởi chạy, 5 tab, chọn mục tiêu mẫu lưu trên thiết bị, chuyển sáng/tối.
+- Mobile: 5 tab, Auth, tài khoản và mục tiêu qua API; cache cũ được giữ, chuyển sáng/tối.
 - Mobile Auth: Google/GitHub qua Supabase, theo dõi phiên, hiển thị tài khoản và đăng xuất.
-- Web quản trị: menu theo nhóm Content Expert và Admin; màn hình trạng thái trống.
-- Backend: cấu hình môi trường, router `/v1`, endpoint `/health`, kiểm thử khởi động.
+- Web quản trị: Supabase Auth + quyền DB, quản lý công nghệ/kỹ năng/khung qua Content API.
+- Backend: JWT/JWKS, Identity, career và Content authoring, ba login DB riêng/TLS/RLS.
 - Khung thư mục cho dữ liệu, thuật toán, AI, nghiên cứu và triển khai.
 
 Auth mobile đã có mã tích hợp; hai provider đã bật, callback và khôi phục phiên sau
 hot restart đã qua trên iPhone. Chưa kiểm thử riêng từng provider/logout/cold launch.
-Xem [cấu hình Google/GitHub](docs/auth-setup.md). Chưa có database/RLS nghiệp vụ,
-ngân hàng câu hỏi, đánh giá IRT/GACAT, AI/RAG hoặc nghiệp vụ quản trị. Hai client chưa gọi backend. Menu quản trị hiện
-chỉ là bản khung, chưa có phiên đăng nhập hoặc cơ chế cấp quyền.
+Xem [cấu hình Google/GitHub](docs/auth-setup.md). Cloud đã có schema/RLS nghiệp vụ;
+chưa có ngân hàng câu hỏi, đánh giá IRT/GACAT hoặc AI/RAG. Hai client có adapter API;
+chưa xác minh request bằng token người dùng thật từ thiết bị/Admin Web. Tài khoản
+quản trị cần grant DB hợp lệ, không được tự cấp khi đăng nhập.
 
 ## Chạy Flutter
 
@@ -59,7 +60,7 @@ Web quản trị, trong terminal khác:
 ```powershell
 cd admin_web
 flutter pub get
-flutter run -d chrome --web-port 8081
+flutter run -d chrome --web-port 8081 --dart-define-from-file=config/development.json
 ```
 
 Android: chạy `flutter devices`, sau đó `flutter run -d <device-id>` từ `mobile/`.
@@ -100,12 +101,17 @@ Với mobile, sao chép thành `config/development.json` và điền URL/publish
 flutter run -d chrome --web-port 8080 --dart-define-from-file=config/development.json
 ```
 
-Mobile khởi tạo Supabase Auth khi có cấu hình hợp lệ. Admin vẫn là preview.
+Mobile và Admin khởi tạo Supabase Auth khi có cấu hình hợp lệ. Xem
+[Admin Web](admin_web/README.md) cho callback 8081, CORS, quyền và các màn đã nối.
 Khi nối API trên Android Emulator,
 dùng `http://10.0.2.2:8000/v1` thay cho `localhost`; thiết bị thật cần địa chỉ máy chủ
 truy cập được. Chỉ URL và publishable key được đưa vào client.
 
 ## Chạy backend
+
+Máy Windows này có thể dùng `powershell -ExecutionPolicy Bypass -File scripts/debug-backend.ps1`
+từ gốc repo. Launcher kiểm tra kết nối JWKS rồi mở API local với auto reload;
+process cần truy cập Supabase Auth và PostgreSQL trên Internet.
 
 Python 3.12 trở lên; môi trường kiểm tra dùng Python 3.13. Từ gốc repository:
 
@@ -120,6 +126,10 @@ cd backend
 Chỉ sao chép `.env.example` nếu chưa có `.env`. Các giá trị để trống vẫn cho phép
 chạy khung. Mở `http://localhost:8000/docs` hoặc `http://localhost:8000/health`.
 `/health` chỉ xác nhận tiến trình API, không xác nhận kết nối cloud hay AI.
+Backend có `GET /v1/me` xác minh bearer Supabase rồi đọc profile/status/roles từ DB.
+JWT/JWKS không cần secret; Identity DB dùng login riêng và TLS verify-full. Cấu hình
+`DATABASE_URL` đã lưu local trong `.env` ignored. Không dùng credential quản trị trong
+runtime. Xem [hợp đồng API](docs/backend-api.md) và [database](docs/database.md).
 
 Dependency Python khai báo trong `backend/pyproject.toml`; hiện chưa có lockfile Python.
 Hai ứng dụng Flutter có `pubspec.lock` riêng.

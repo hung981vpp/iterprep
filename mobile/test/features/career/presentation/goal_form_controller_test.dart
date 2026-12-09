@@ -6,6 +6,13 @@ import 'package:tracnghiem247/features/career/career.dart';
 import 'package:tracnghiem247/features/career/presentation/goal_form_controller.dart';
 
 class FakeCareerRepository implements CareerRepository {
+  static const catalog = CareerCatalog(
+    technologies: {
+      'Backend Developer': ['Python', 'Node.js'],
+      'Frontend Developer': ['React'],
+    },
+    skills: {},
+  );
   CareerGoal? saved = const CareerGoal(
     role: 'Backend Developer',
     level: 'Fresher',
@@ -17,6 +24,12 @@ class FakeCareerRepository implements CareerRepository {
   @override
   CareerGoal? loadGoal() => saved;
   @override
+  Future<CareerGoal?> refreshGoal() async => saved;
+  @override
+  Future<CareerCatalog> fetchCatalog() async => catalog;
+  @override
+  Future<List<CareerGoal>> history() async => [?saved];
+  @override
   Future<void> saveGoal(CareerGoal goal) async {
     saveCalls++;
     if (pending != null) await pending!.future;
@@ -27,7 +40,10 @@ class FakeCareerRepository implements CareerRepository {
 
 ProviderContainer formContainer(FakeCareerRepository repository) {
   final container = ProviderContainer(
-    overrides: [careerRepositoryProvider.overrideWithValue(repository)],
+    overrides: [
+      careerRepositoryProvider.overrideWithValue(repository),
+      careerCatalogProvider.overrideWithValue(FakeCareerRepository.catalog),
+    ],
   );
   final subscription = container.listen(goalFormProvider, (_, _) {});
   addTearDown(() {
@@ -43,7 +59,7 @@ void main() {
     final controller = container.read(goalFormProvider.notifier);
     controller.selectTechnology('Node.js');
     controller.selectRole('Frontend Developer');
-    expect(container.read(goalFormProvider).goal.technology, 'React');
+    expect(container.read(goalFormProvider).goal!.technology, 'React');
     expect(container.read(goalProvider)?.technology, 'Python');
   });
 
@@ -76,7 +92,7 @@ void main() {
       expect(container.read(goalFormProvider).saving, isTrue);
       expect(await controller.save(), isFalse);
       controller.selectRole('Backend Developer');
-      expect(container.read(goalFormProvider).goal.role, 'Frontend Developer');
+      expect(container.read(goalFormProvider).goal!.role, 'Frontend Developer');
       expect(repository.saveCalls, 1);
       repository.pending!.complete();
       expect(await first, isTrue);

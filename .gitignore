@@ -1,4 +1,5 @@
 /tmp/
+**/node_modules/
 **/.dart_tool/
 **/build/
 **/.flutter-plugins*
@@ -7,6 +8,7 @@
 **/*.jks
 .env
 /mobile/config/development.json
+/admin_web/config/development.json
 .env.*
 !.env.example
 **/.venv/

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/api_client.dart';
 import '../career_providers.dart';
-import '../domain/career_goal.dart';
 import 'goal_controller.dart';
 import 'goal_form_state.dart';
 
@@ -13,75 +13,53 @@ final goalFormProvider =
 class GoalFormController extends Notifier<GoalFormState> {
   @override
   GoalFormState build() {
-    final catalog = ref.read(careerCatalogProvider);
-    final role = catalog.roles.first;
+    final catalog = ref.watch(careerCatalogProvider);
+    final current = ref.read(goalProvider);
     return GoalFormState(
-      goal:
-          ref.read(goalProvider) ??
-          CareerGoal(
-            role: role,
-            level: 'Fresher',
-            technology: catalog.technologiesFor(role).first,
+      goal: current != null && catalog.accepts(current)
+          ? current
+          : catalog.choose(level: 'Fresher'),
+    );
+  }
+
+  void selectRole(String role) => _select(role: role);
+  void selectLevel(String level) => _select(level: level);
+  void selectTechnology(String technology) => _select(technology: technology);
+  void _select({String? role, String? level, String? technology}) {
+    if (state.saving) return;
+    final goal = state.goal;
+    state = GoalFormState(
+      goal: ref
+          .read(careerCatalogProvider)
+          .choose(
+            role: role ?? goal?.role,
+            level: level ?? goal?.level,
+            technology: technology ?? goal?.technology,
           ),
     );
   }
 
-  void selectRole(String role) {
-    final catalog = ref.read(careerCatalogProvider);
-    if (state.saving || !catalog.roles.contains(role)) return;
-    state = GoalFormState(
-      goal: CareerGoal(
-        role: role,
-        level: state.goal.level,
-        technology: catalog.technologiesFor(role).first,
-      ),
-    );
-  }
-
-  void selectLevel(String level) {
-    if (state.saving ||
-        !ref.read(careerCatalogProvider).levels.contains(level)) {
-      return;
-    }
-    state = GoalFormState(
-      goal: CareerGoal(
-        role: state.goal.role,
-        level: level,
-        technology: state.goal.technology,
-      ),
-    );
-  }
-
-  void selectTechnology(String technology) {
-    if (state.saving ||
-        !ref
-            .read(careerCatalogProvider)
-            .technologiesFor(state.goal.role)
-            .contains(technology)) {
-      return;
-    }
-    state = GoalFormState(
-      goal: CareerGoal(
-        role: state.goal.role,
-        level: state.goal.level,
-        technology: technology,
-      ),
-    );
-  }
-
   Future<bool> save() async {
-    if (state.saving) return false;
     final goal = state.goal;
+    if (state.saving || goal == null) return false;
     state = GoalFormState(goal: goal, saving: true);
+    final repository = ref.read(careerRepositoryProvider);
     try {
       await ref.read(goalProvider.notifier).save(goal);
+      if (!ref.mounted ||
+          !identical(repository, ref.read(careerRepositoryProvider))) {
+        return false;
+      }
       if (ref.mounted) state = GoalFormState(goal: goal);
       return true;
-    } catch (_) {
-      if (ref.mounted) {
+    } catch (error) {
+      if (ref.mounted &&
+          identical(repository, ref.read(careerRepositoryProvider))) {
         state = GoalFormState(
           goal: goal,
-          error: 'Chưa lưu được mục tiêu. Vui lòng thử lại.',
+          error: error is ApiFailure
+              ? error.message
+              : 'Chưa lưu được mục tiêu. Vui lòng thử lại.',
         );
       }
       return false;

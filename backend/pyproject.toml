@@ -5,11 +5,14 @@ build-backend = "hatchling.build"
 [project]
 name = "tracnghiem247-backend"
 version = "0.1.0"
-description = "FastAPI application scaffold for Trac Nghiem 247"
+description = "Modular FastAPI service for Trac Nghiem 247"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115,<1",
   "pydantic-settings>=2.7,<3",
+  "PyJWT[crypto]==2.15.1",
+  "psycopg[binary]==3.3.9",
+  "psycopg-pool==3.3.3",
   "uvicorn[standard]>=0.34,<1",
 ]
 

@@ -14,6 +14,11 @@ class FakeAuthRepository implements AuthRepository {
   @override
   AuthSnapshot current = const AuthSnapshot();
   @override
+  String? get sessionUserId => current.account?.id;
+  String? token = 'test-access-token';
+  @override
+  Future<String?> accessToken() async => token;
+  @override
   Stream<AuthSnapshot> watch() => Stream.multi((controller) {
     final subscription = events.stream.listen(controller.add);
     controller.add(current);

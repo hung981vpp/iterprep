@@ -92,6 +92,36 @@ void main() {
   });
   tearDown(() => client.dispose());
 
+  test('API token source refreshes an expired Supabase session without changing account identity', () async {
+    var refreshes = 0;
+    final refreshClient = SupabaseClient(
+      'https://fixture.supabase.co',
+      'sb_publishable_fixture',
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient((request) async {
+        expect(request.url.queryParameters['grant_type'], 'refresh_token');
+        refreshes++;
+        return http.Response(
+          fixtureSession(),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(refreshClient.dispose);
+    final source = SupabaseAuthRepository(
+      refreshClient,
+      redirectUrl: AuthCallback.nativeUrl,
+    );
+    expect(await source.accessToken(), isNull);
+    await refreshClient.auth.setInitialSession(fixtureSession(expired: true));
+    expect(source.current.account, isNull);
+    expect(source.sessionUserId, 'learner-1');
+    expect(await source.accessToken(), isNotEmpty);
+    expect(source.current.account?.id, 'learner-1');
+    expect(refreshes, 1);
+  });
+
   test(
     'Both providers launch a PKCE URL with only the registered redirect',
     () async {

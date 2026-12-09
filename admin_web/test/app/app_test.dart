@@ -1,9 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247_admin/app/app.dart';
 import 'package:tracnghiem247_admin/app/router.dart';
 import 'package:tracnghiem247_admin/app/sections.dart';
+
+import '../support/fixtures.dart';
 
 void main() {
   for (final size in [
@@ -20,20 +20,35 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const AdminApp(),
-        ),
+      final api = FixtureApi();
+      final container = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: Adapter(api.respond),
       );
-      await tester.pumpAndSettle();
       for (final section in adminSections) {
         container.read(routerProvider).go(section.path);
         await tester.pumpAndSettle();
-        expect(find.text('Chưa kết nối dữ liệu'), findsOneWidget);
+        if (![
+          '/frameworks',
+          '/skills',
+          '/technologies',
+        ].contains(section.path)) {
+          expect(find.text('Chưa triển khai chức năng'), findsOneWidget);
+        }
         expect(tester.takeException(), isNull, reason: section.path);
+      }
+      for (final route in [
+        '/frameworks/new',
+        '/frameworks/frame-1',
+        '/skills/new',
+        '/skills/skill-1',
+        '/technologies/new',
+        '/technologies/python',
+      ]) {
+        container.read(routerProvider).go(route);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: route);
       }
       if (size.width < 900) {
         await tester.tap(find.text('Menu'));

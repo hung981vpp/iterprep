@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/admin_theme.dart';
 import 'router.dart';
+import '../features/auth/presentation/access_gate.dart';
 
 class AdminApp extends ConsumerWidget {
   const AdminApp({super.key});
@@ -20,5 +21,9 @@ class AdminApp extends ConsumerWidget {
       GlobalWidgetsLocalizations.delegate,
     ],
     routerConfig: ref.watch(routerProvider),
+    builder: (context, child) =>
+        // Bridge legacy Cupertino internals used by the current dependencies.
+        // ignore: deprecated_member_use
+        CupertinoUiCompatibilityBridge(child: AccessGate(child: child!)),
   );
 }

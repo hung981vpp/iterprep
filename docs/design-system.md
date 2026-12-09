@@ -1,5 +1,19 @@
 # Warm Editorial
 
+## Thanh điều hướng dưới
+
+5 tab giữ thứ tự Trang chủ / Đánh giá / Ôn tập / AI Agent / Cá nhân. Ở cỡ chữ
+thông thường, dùng `GlassTabBar.bottom` dạng pill nổi (cao 64, lề ngang 16),
+icon mục đang chọn tô đầy và màu đất nung; theme tối dùng màu primary sáng.
+Nhìn xuyên nền qua blur nhẹ, chất lượng `standard`; không thêm hiệu ứng kính
+vào thẻ nội dung. `GlassScaffold` quản lý lớp kính, GoRouter vẫn giữ state từng nhánh.
+
+Có khoảng trống dưới nội dung và safe area để không che thao tác cuối trang.
+Nhãn của package chỉ có một dòng; khi text scale trên khoảng 1.45, chuyển sang
+CupertinoTabBar cho phép nhãn xuống dòng thay vì thu nhỏ chữ trợ năng. Respect
+Reduce Motion/High Contrast của package, theme bridge giữ tiếng Việt/sáng tối.
+Chưa có benchmark profile để kết luận FPS hoặc mức dùng GPU.
+
 ## Màn mở đầu khi launch
 
 Nền kem `#F5F0E7` nối từ launch screen native sang Flutter. Logo app đã duyệt
