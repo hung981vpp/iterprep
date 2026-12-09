@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247/core/network/api_client.dart';
+import 'package:iterprep/core/network/api_client.dart';
 
 import '../../support/api_adapter.dart';
 import '../../support/fake_auth_repository.dart';

@@ -5,10 +5,10 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247_admin/app/app.dart';
-import 'package:tracnghiem247_admin/core/network/admin_api.dart';
-import 'package:tracnghiem247_admin/features/auth/auth_providers.dart';
-import 'package:tracnghiem247_admin/features/auth/domain/admin_auth.dart';
+import 'package:iterprep_admin/app/app.dart';
+import 'package:iterprep_admin/core/network/admin_api.dart';
+import 'package:iterprep_admin/features/auth/auth_providers.dart';
+import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 
 class FakeAuth implements AdminAuth {
   AdminSession session = const AdminSession();

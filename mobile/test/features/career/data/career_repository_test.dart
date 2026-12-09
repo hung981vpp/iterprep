@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracnghiem247/features/career/data/career_repository_impl.dart';
-import 'package:tracnghiem247/features/career/data/sources/career_local_source.dart';
-import 'package:tracnghiem247/features/career/domain/career_catalog.dart';
-import 'package:tracnghiem247/features/career/domain/career_goal.dart';
+import 'package:iterprep/features/career/data/career_repository_impl.dart';
+import 'package:iterprep/features/career/data/sources/career_local_source.dart';
+import 'package:iterprep/features/career/domain/career_catalog.dart';
+import 'package:iterprep/features/career/domain/career_goal.dart';
 
 const catalog = CareerCatalog(
   technologies: {

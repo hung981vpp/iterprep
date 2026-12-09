@@ -10,7 +10,7 @@ def test_process_health_without_external_services():
         assert response.status_code == 200
         assert response.json() == {
             "status": "ok",
-            "service": "tracnghiem247-backend",
+            "service": "iterprep-api",
             "version": "0.1.0",
         }
 

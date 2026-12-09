@@ -18,7 +18,7 @@ Chưa có benchmark profile để kết luận FPS hoặc mức dùng GPU.
 
 Nền kem `#F5F0E7` nối từ launch screen native sang Flutter. Logo app đã duyệt
 hiện dần, scale từ 82% về 100% với một nhịp nảy nhẹ; vòng viền đất nung tan dần.
-Tên **Trắc Nghiệm 247** và mô tả **Luyện phỏng vấn IT** xuất hiện nối tiếp, dùng
+Tên **IterPrep** và mô tả **Luyện phỏng vấn IT** xuất hiện nối tiếp, dùng
 Be Vietnam Pro như màn đăng nhập. Intro dài 1.1 giây, sau đó lớp mở đầu (logo,
 chữ và nền) mờ dần trong 800 ms để lộ màn kế tiếp đã tải sẵn phía sau. Giữ app
 đích được mount trong lúc intro chạy để giảm khựng ở frame đầu của chuyển cảnh.

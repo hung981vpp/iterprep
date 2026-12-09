@@ -1,7 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247_admin/app/router.dart';
-import 'package:tracnghiem247_admin/app/sections.dart';
+import 'package:iterprep_admin/app/router.dart';
+import 'package:iterprep_admin/app/sections.dart';
 
 import '../support/fixtures.dart';
 

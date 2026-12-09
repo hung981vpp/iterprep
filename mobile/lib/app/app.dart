@@ -9,14 +9,14 @@ import '../features/auth/auth.dart';
 import '../features/profile/presentation/appearance_controller.dart';
 import 'router.dart';
 
-class TracNghiemApp extends ConsumerWidget {
-  const TracNghiemApp({super.key});
+class IterPrepApp extends ConsumerWidget {
+  const IterPrepApp({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Observe callbacks even when the login screen is not open.
     ref.watch(authSessionProvider);
     return CupertinoApp.router(
-      title: 'Trắc Nghiệm 247',
+      title: 'IterPrep',
       debugShowCheckedModeBanner: false,
       theme: appTheme(ref.watch(brightnessProvider)),
       locale: const Locale('vi'),

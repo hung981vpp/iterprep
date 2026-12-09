@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247/features/career/career.dart';
-import 'package:tracnghiem247/features/career/presentation/goal_form_controller.dart';
+import 'package:iterprep/features/career/career.dart';
+import 'package:iterprep/features/career/presentation/goal_form_controller.dart';
 
 class FakeCareerRepository implements CareerRepository {
   static const catalog = CareerCatalog(

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247/features/auth/auth_providers.dart';
-import 'package:tracnghiem247/features/auth/domain/auth_repository.dart';
-import 'package:tracnghiem247/features/auth/presentation/auth_controller.dart';
+import 'package:iterprep/features/auth/auth_providers.dart';
+import 'package:iterprep/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/features/auth/presentation/auth_controller.dart';
 
 import '../../../support/fake_auth_repository.dart';
 

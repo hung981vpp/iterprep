@@ -1,5 +1,5 @@
-name: tracnghiem247_admin
-description: Flutter Web administration scaffold for Trac Nghiem 247.
+name: iterprep_admin
+description: Flutter Web administration scaffold for IterPrep.
 publish_to: none
 version: 0.1.0+1
 environment:

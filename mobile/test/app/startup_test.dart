@@ -4,15 +4,27 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracnghiem247/app/startup.dart';
-import 'package:tracnghiem247/app/router.dart';
-import 'package:tracnghiem247/app/startup_screen.dart';
-import 'package:tracnghiem247/app/startup_services.dart';
-import 'package:tracnghiem247/features/auth/presentation/auth_screen.dart';
+import 'package:iterprep/app/startup.dart';
+import 'package:iterprep/app/router.dart';
+import 'package:iterprep/app/startup_screen.dart';
+import 'package:iterprep/app/startup_services.dart';
+import 'package:iterprep/features/auth/presentation/auth_screen.dart';
 
 import '../support/fake_auth_repository.dart';
 
 void main() {
+  Future<void> decodeLogo(WidgetTester tester) async {
+    // Image decoding uses real async work, outside the test's animation clock.
+    await tester.runAsync(
+      () => precacheImage(
+        StartupScreen.logoImage,
+        tester.element(find.byType(StartupScreen)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
   Future<StartupServices> services({bool signedIn = false}) async {
     SharedPreferences.setMockInitialValues({});
     final repository = FakeAuthRepository();
@@ -29,9 +41,12 @@ void main() {
   ) async {
     final pending = Completer<StartupServices>();
     await tester.pumpWidget(AppStartup(load: () => pending.future));
+    await decodeLogo(tester);
     await tester.pump(const Duration(milliseconds: 1200));
     expect(find.byType(StartupScreen), findsOneWidget);
-    expect(find.text('Đang chuẩn bị…'), findsOneWidget);
+    expect(find.text('Đang chuẩn bị…'), findsNothing);
+    expect(find.byType(CupertinoActivityIndicator), findsNothing);
+    expect(find.byType(Image), findsOneWidget);
     expect(find.text('Đăng nhập với Google'), findsNothing);
 
     pending.complete(await services());
@@ -41,6 +56,48 @@ void main() {
     expect(find.text('Đăng nhập với GitHub'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Only a centered logo grows then shrinks on the brand background',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = FakeViewPadding(top: 47, bottom: 34);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      var finished = false;
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: StartupScreen(
+            loading: true,
+            onIntroFinished: () => finished = true,
+          ),
+        ),
+      );
+      await decodeLogo(tester);
+      final logo = find.byKey(const ValueKey('startup-logo-scale'));
+      double scale() => tester.widget<ScaleTransition>(logo).scale.value;
+      expect(tester.getCenter(logo), const Offset(187.5, 406));
+      expect(
+        tester
+            .widget<CupertinoPageScaffold>(find.byType(CupertinoPageScaffold))
+            .backgroundColor,
+        const Color(0xFF8C492D),
+      );
+      expect(find.byType(Text), findsNothing);
+      expect(find.byType(CupertinoActivityIndicator), findsNothing);
+      expect(scale(), 1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(scale(), closeTo(1.18, .001));
+      expect(finished, isFalse);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(scale(), closeTo(.9, .001));
+      expect(finished, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Cached session opens home after the intro, not on resume', (
     tester,
@@ -55,11 +112,12 @@ void main() {
         },
       ),
     );
+    await decodeLogo(tester);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(StartupScreen), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(StartupScreen), findsNothing);
-    expect(find.text('TRẮC NGHIỆM 247'), findsOneWidget);
+    expect(find.text('IterPrep'), findsOneWidget);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -74,6 +132,7 @@ void main() {
   ) async {
     final ready = await services();
     await tester.pumpWidget(AppStartup(load: () async => ready));
+    await decodeLogo(tester);
     await tester.pump();
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(StartupScreen), findsOneWidget);
@@ -107,6 +166,7 @@ void main() {
         },
       ),
     );
+    await decodeLogo(tester);
     await tester.pumpAndSettle();
     expect(find.text('Thử lại'), findsOneWidget);
     expect(find.textContaining('private error'), findsNothing);
@@ -124,6 +184,7 @@ void main() {
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
     final ready = await services();
     await tester.pumpWidget(AppStartup(load: () async => ready));
+    await decodeLogo(tester);
     await tester.pumpAndSettle();
     final container = ProviderScope.containerOf(
       tester.element(find.byType(LoginScreen)),

@@ -1,4 +1,4 @@
-# Trac Nghiem 247 app logo
+# IterPrep app logo
 
 ## Version 1
 
@@ -17,7 +17,7 @@
 
 ```text
 Use case: logo-brand
-Asset type: original primary mobile app icon for the Vietnamese IT quiz and adaptive learning application Trac Nghiem 247.
+Asset type: original primary mobile app icon for the Vietnamese IT quiz and adaptive learning application IterPrep.
 Primary request: Design ONE polished, distinctive icon, not a presentation board. Create a beautifully balanced geometric emblem combining a pair of coding angle brackets with a single confident quiz checkmark. The checkmark is the focal point; the surrounding bracket geometry subtly evokes an open book and forward learning. Reduce this idea to a coherent bold silhouette, with a few generous smooth geometric strokes and carefully tuned negative space, not three separate clipart symbols. The right bracket can visually participate in the upward check stroke.
 Style: refined contemporary flat vector-like brand mark; approachable, intelligent, quiet confidence, Warm Editorial identity.
 Palette: flat rich warm terracotta background #8C492D; emblem warm ivory #FFF4DF. Only these two colors; high contrast.

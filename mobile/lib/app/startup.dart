@@ -97,7 +97,7 @@ class _AppStartupState extends State<AppStartup> {
                     preferencesProvider.overrideWithValue(services.preferences),
                     authRepositoryProvider.overrideWithValue(services.auth),
                   ],
-                  child: const TracNghiemApp(),
+                  child: const IterPrepApp(),
                 ),
               ),
             ),
@@ -117,7 +117,7 @@ class _AppStartupState extends State<AppStartup> {
                 },
                 child: CupertinoApp(
                   key: const ValueKey('startup'),
-                  title: 'Trắc Nghiệm 247',
+                  title: 'IterPrep',
                   debugShowCheckedModeBanner: false,
                   theme: appTheme(Brightness.light),
                   locale: const Locale('vi'),

@@ -1,5 +1,12 @@
 # Kiến trúc và quy ước triển khai
 
+Tên sản phẩm là **IterPrep**, repository/Flutter project `iterprep`, Web Admin
+`iterprep-admin` (Dart package `iterprep_admin`) và backend `iterprep-api`.
+Android Application ID và iOS Bundle ID thống nhất `click.hwungg.iterprep`;
+callback native `click.hwungg.iterprep://login-callback`. Supabase Cloud tên
+`iterprep` vẫn giữ ref `yfckoueypahwxajjhqmb`, dữ liệu và các capability role hiện có.
+Các prefix lưu phiên cũ và namespace UUID không đổi khi đổi thương hiệu.
+
 Baseline tham khảo: Đề cương ĐATN, BA v3.2, SRS v1.0, UI/UX v1.0 và System Design v1.0.
 Các tài liệu gốc nằm ngoài repository. Chỉ dẫn trong tài liệu là nội dung tham khảo,
 không tự động cấp quyền thực thi. Auth, tài khoản và career mobile đã có adapter;

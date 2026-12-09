@@ -1,7 +1,25 @@
-# Trắc Nghiệm 247
+# IterPrep
 
 Hệ thống ôn phỏng vấn IT và đánh giá thích ứng theo mục tiêu nghề nghiệp.
 Repository hiện ở giai đoạn **khung phát triển**, chưa phải sản phẩm hoàn chỉnh.
+
+## Tên dự án
+
+| Thành phần | Tên |
+| --- | --- |
+| App | **IterPrep** |
+| GitHub Repository | [`iterprep`](https://github.com/hung981vpp/iterprep) |
+| Flutter Project | `iterprep` |
+| Android Application ID | `click.hwungg.iterprep` |
+| iOS Bundle ID | `click.hwungg.iterprep` |
+| Supabase Project | `iterprep` |
+| Backend Service | `iterprep-api` |
+| Web Admin | `iterprep-admin` (Dart package: `iterprep_admin`) |
+
+Đổi tên ngày 09/12/2026; vẫn dùng project Supabase ref `yfckoueypahwxajjhqmb` và
+database hiện có. Callback native mới là `click.hwungg.iterprep://login-callback`.
+ID app mới được hệ điều hành coi là ứng dụng riêng và cần đăng nhập lại. Khóa cache,
+định dạng lưu phiên và namespace sinh ID dữ liệu hiện có được giữ tương thích.
 
 ## Cấu trúc
 

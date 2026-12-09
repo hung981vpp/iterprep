@@ -19,6 +19,7 @@ Future<AuthRepository> initializeAuth() async {
     return const UnavailableAuthRepository();
   }
   final webBase = Uri.base;
+  // Keep the existing storage namespace when renaming the product to IterPrep.
   final storagePrefix = 'tracnghiem247.auth.${url.host}';
   const storage = FlutterSecureStorage();
   try {

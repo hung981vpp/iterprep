@@ -3,9 +3,9 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [project]
-name = "tracnghiem247-backend"
+name = "iterprep-api"
 version = "0.1.0"
-description = "Modular FastAPI service for Trac Nghiem 247"
+description = "Modular FastAPI service for IterPrep"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115,<1",

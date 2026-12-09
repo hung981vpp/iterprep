@@ -15,7 +15,7 @@ class PreviewLabel extends StatelessWidget {
       const SizedBox(width: 8),
       Expanded(
         child: Text(
-          'TRẮC NGHIỆM 247',
+          'IterPrep',
           style: TextStyle(
             fontSize: 11,
             letterSpacing: 1.5,

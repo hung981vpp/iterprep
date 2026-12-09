@@ -5,12 +5,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracnghiem247/app/app.dart';
-import 'package:tracnghiem247/app/router.dart';
-import 'package:tracnghiem247/core/network/api_client.dart';
-import 'package:tracnghiem247/core/storage/preferences_provider.dart';
-import 'package:tracnghiem247/features/auth/auth_providers.dart';
-import 'package:tracnghiem247/features/career/presentation/goal_controller.dart';
+import 'package:iterprep/app/app.dart';
+import 'package:iterprep/app/router.dart';
+import 'package:iterprep/core/network/api_client.dart';
+import 'package:iterprep/core/storage/preferences_provider.dart';
+import 'package:iterprep/features/auth/auth_providers.dart';
+import 'package:iterprep/features/career/presentation/goal_controller.dart';
 
 import '../support/api_adapter.dart';
 import '../support/fake_auth_repository.dart';
@@ -54,10 +54,7 @@ Future<ProviderContainer> mount(WidgetTester tester, ApiAdapter adapter) async {
     await auth.dispose();
   });
   await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: const TracNghiemApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const IterPrepApp()),
   );
   await tester.pumpAndSettle();
   return container;

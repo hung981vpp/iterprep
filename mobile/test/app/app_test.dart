@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:tracnghiem247/app/app.dart';
-import 'package:tracnghiem247/app/router.dart';
-import 'package:tracnghiem247/core/storage/preferences_provider.dart';
-import 'package:tracnghiem247/features/career/career.dart';
+import 'package:iterprep/app/app.dart';
+import 'package:iterprep/app/router.dart';
+import 'package:iterprep/core/storage/preferences_provider.dart';
+import 'package:iterprep/features/career/career.dart';
 
 Future<ProviderContainer> mountApp(
   WidgetTester tester, {
@@ -19,10 +19,7 @@ Future<ProviderContainer> mountApp(
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: const TracNghiemApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const IterPrepApp()),
   );
   container.read(routerProvider).go('/home');
   await tester.pumpAndSettle();
@@ -86,7 +83,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final container = await mountApp(tester);
-      expect(find.text('TRẮC NGHIỆM 247'), findsOneWidget);
+      expect(find.text('IterPrep'), findsOneWidget);
       await Scrollable.ensureVisible(
         tester.element(find.text('Chọn mục tiêu nghề nghiệp')),
         alignment: 0.4,

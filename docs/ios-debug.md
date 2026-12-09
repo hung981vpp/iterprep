@@ -1,5 +1,25 @@
 # Debug iPhone với xcross portable
 
+## Đổi tên IterPrep ngày 09/12/2026
+
+Flutter package mới `iterprep`, app hiển thị **IterPrep**, Bundle ID mới
+`click.hwungg.iterprep`. Callback `click.hwungg.iterprep://login-callback` đã được
+thêm vào Supabase Cloud; ref/URL/database hiện có giữ nguyên. Người dùng gửi lại
+cùng Google iOS Client ID cho Bundle ID mới. Các kết quả và artifact bên dưới
+được ghi theo tên/ID tại thời điểm kiểm tra; không tự chứng minh app ID mới đã chạy.
+Đổi tên package/Bundle ID cần một lượt cài debug mới; sau đó giữ phiên cho `r`/`R`.
+
+Đã build/ký/cài `mobile/build/xcross-ios/iterprep.app` và đọc metadata thực tế từ
+iPhone: `CFBundleIdentifier=click.hwungg.iterprep`, tên hiển thị **IterPrep**.
+Ảnh `tmp/iphone-iterprep-status.png` (ignored) có trang chủ với thương hiệu mới.
+Người dùng đã hoàn tất Google trên app ID mới và xác nhận vào trang chủ. Kết nối
+hot reload ban đầu ngắt trong lúc thao tác xóa app cũ; đã mở lại phiên debug để
+khôi phục kết nối. Không thay dữ liệu Supabase hoặc khóa lưu phiên.
+
+Phiên debug mới đã kết nối VM Service và báo **Hot reload ready**. Khi cài lại
+bị chờ vì tiến trình IterPrep cũ còn chạy, đã lấy PID theo đúng bundle ID mới và
+gửi SIGTERM cho riêng tiến trình đó; bước cài hoàn tất, debugger attach lại.
+
 ## Kiểm tra release AOT
 
 Ngày 2026-12-08 đã build thành công bản release với thanh tab Liquid Glass:
@@ -49,6 +69,13 @@ tiếp tục dùng hot reload.
 
 ## Google đăng nhập native
 
+Luồng sau đăng nhập (09/12/2026): giữ nguyên màn đăng nhập với hai nút
+Google/GitHub, khóa nút và hiện spinner ngay bên dưới khoảng 650 ms rồi tự
+chuyển `/home`. Đã bỏ nội dung “Chào mừng trở lại” và nút “Về trang cá nhân”.
+Delay không khởi động lại khi cùng tài khoản refresh; hủy khi mất phiên hoặc rời
+màn. Widget test kiểm tra vị trí spinner và tự chuyển trang. Đã cập nhật qua
+phiên debug; chưa thực hiện lại đăng nhập OAuth thật cho thay đổi chuyển màn này.
+
 Đã build Google SDK và `google_sign_in_ios` 6.4.0 bằng SwiftPM qua xcross 2.1.3,
 cùng bốn plugin native hiện có. Lượt đầu SwiftPM mất 4 phút 47 giây, gồm warmup
 module và tải/build các dependency Google. App bundle đã kiểm tra giữ
@@ -66,6 +93,22 @@ khôi phục phiên qua hot restart; chưa thử logout, hủy sheet, đổi tà
 cold launch thực tế sau kill process cho bản native này. Android chưa đổi native.
 
 ## Fade từ logo sang màn chào mừng
+
+Ngày 09/12/2026 đổi intro thành nền đất nung `#8C492D` phủ toàn màn hình,
+chỉ có logo kem ở chính giữa. Logo dùng lại hình đã duyệt, render bằng color mask
+để bỏ viền vuông của nền ảnh; không có tên app, mô tả hoặc spinner. Chuyển động
+1100 ms: giữ ngắn → scale 1,18 → scale 0,9 → fade sang màn đích. Chỉ hiện thông
+báo/nút thử lại khi khởi tạo lỗi; Reduce Motion bỏ scale/fade. Nền launch native
+iOS/Android cũng đổi sang đất nung. Analyzer sạch, 45 test mobile qua, trong đó
+7 test startup; ảnh render local tại `tmp/startup-middle.png` (ignored).
+
+Ảnh logo được precache và chờ một frame vẽ trước khi bắt đầu scale, tránh trường
+hợp debug giải mã ảnh chậm làm mất đoạn phóng to. Đã build/ký/cài/chạy bản debug
+mới và hot restart qua xcross; bộ frame thật nằm tại
+`tmp/ios-startup-brand-frames-3/` (ignored): `frame-003.png` có logo lớn trên nền
+đất nung, `frame-005.png` có logo đã nhỏ lại và trang chủ hiện xuyên qua lúc fade.
+Phiên đăng nhập vẫn được khôi phục. Giữ phiên debug cho `r`/`R`; chưa thử cold
+launch của bản mới hoặc kiểm tra splash native/animation trên Android.
 
 App đích được dựng trong lúc intro chạy. Sau khi intro và dịch vụ sẵn sàng,
 `AnimatedOpacity` làm toàn bộ lớp intro phía trên mờ dần trong 800 ms. Màn app

@@ -4,10 +4,10 @@ import 'package:dio/dio.dart' show ResponseBody;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247_admin/app/router.dart';
-import 'package:tracnghiem247_admin/features/auth/account_provider.dart';
-import 'package:tracnghiem247_admin/features/auth/domain/admin_auth.dart';
-import 'package:tracnghiem247_admin/shared/widgets/admin_widgets.dart';
+import 'package:iterprep_admin/app/router.dart';
+import 'package:iterprep_admin/features/auth/account_provider.dart';
+import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
+import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
 
 import '../support/fixtures.dart';
 

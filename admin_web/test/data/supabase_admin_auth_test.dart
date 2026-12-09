@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tracnghiem247_admin/features/auth/data/supabase_admin_auth.dart';
-import 'package:tracnghiem247_admin/features/auth/domain/admin_auth.dart';
+import 'package:iterprep_admin/features/auth/data/supabase_admin_auth.dart';
+import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 
 class MemoryPkce extends GotrueAsyncStorage {
   final values = <String, String>{};

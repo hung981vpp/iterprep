@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247/features/auth/data/secure_auth_storage.dart';
+import 'package:iterprep/features/auth/data/secure_auth_storage.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

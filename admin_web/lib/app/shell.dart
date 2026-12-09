@@ -30,7 +30,7 @@ class AdminShell extends ConsumerWidget {
                     children: [
                       const Expanded(
                         child: Text(
-                          'TRẮC NGHIỆM 247',
+                          'IterPrep',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -68,7 +68,7 @@ class AdminShell extends ConsumerWidget {
                   padding: const EdgeInsets.all(24),
                   children: [
                     const Text(
-                      'TRẮC NGHIỆM\n247',
+                      'IterPrep',
                       style: TextStyle(
                         fontFamily: 'Lora',
                         fontSize: 26,

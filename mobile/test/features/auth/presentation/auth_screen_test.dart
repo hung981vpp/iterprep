@@ -2,11 +2,11 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracnghiem247/app/app.dart';
-import 'package:tracnghiem247/app/router.dart';
-import 'package:tracnghiem247/core/storage/preferences_provider.dart';
-import 'package:tracnghiem247/features/auth/auth_providers.dart';
-import 'package:tracnghiem247/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/app/app.dart';
+import 'package:iterprep/app/router.dart';
+import 'package:iterprep/core/storage/preferences_provider.dart';
+import 'package:iterprep/features/auth/auth_providers.dart';
+import 'package:iterprep/features/auth/domain/auth_repository.dart';
 
 import '../../../support/fake_auth_repository.dart';
 
@@ -30,7 +30,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const TracNghiemApp(),
+          child: const IterPrepApp(),
         ),
       );
       container.read(routerProvider).go('/login');
@@ -52,11 +52,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.providers.last, SignInProvider.github);
       repository.signedIn();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+      expect(find.text('Đăng nhập với Google'), findsOneWidget);
+      expect(find.text('Đăng nhập với GitHub'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(CupertinoActivityIndicator)).dy,
+        greaterThan(tester.getBottomLeft(find.text('Đăng nhập với GitHub')).dy),
+      );
+      expect(find.text('Chào mừng trở lại'), findsNothing);
+      expect(find.text('Bạn đã đăng nhập thành công.'), findsNothing);
+      expect(find.text('Về trang cá nhân'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/login',
+      );
+      // Refreshing the same account must not restart the short loading delay.
+      repository.signedIn();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
-      expect(find.text('Bạn đã đăng nhập thành công.'), findsOneWidget);
-      await tester.ensureVisible(find.text('Về trang cá nhân'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Về trang cá nhân'));
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/home',
+      );
+      container.read(routerProvider).go('/profile');
       await tester.pumpAndSettle();
       expect(find.text('Người học'), findsOneWidget);
       expect(find.text('learner@example.com'), findsOneWidget);

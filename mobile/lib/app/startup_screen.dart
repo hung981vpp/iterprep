@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 
 /// The animated Flutter introduction, after the static native launch screen.
 class StartupScreen extends StatefulWidget {
@@ -13,10 +14,12 @@ class StartupScreen extends StatefulWidget {
   final bool loading;
   final VoidCallback? onRetry;
 
-  static const background = Color(0xFFF5F0E7);
-  static const terracotta = Color(0xFF8C492D);
-  static const ink = Color(0xFF302D28);
-  static const muted = Color(0xFF70685D);
+  static const background = Color(0xFF8C492D);
+  static const foreground = Color(0xFFFFF5E2);
+  static const logoImage = ResizeImage(
+    AssetImage('assets/branding/app-logo-v1.png'),
+    width: 864,
+  );
 
   @override
   State<StartupScreen> createState() => _StartupScreenState();
@@ -31,6 +34,24 @@ class _StartupScreenState extends State<StartupScreen>
       )..addStatusListener((status) {
         if (status == AnimationStatus.completed) widget.onIntroFinished();
       });
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: ConstantTween(1), weight: 8),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 1.18,
+      ).chain(CurveTween(curve: Curves.easeInOutCubic)),
+      weight: 42,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.18,
+        end: .9,
+      ).chain(CurveTween(curve: Curves.easeInOutCubic)),
+      weight: 42,
+    ),
+    TweenSequenceItem(tween: ConstantTween(.9), weight: 8),
+  ]).animate(_controller);
   bool _started = false;
   bool _reducedMotion = false;
 
@@ -47,12 +68,22 @@ class _StartupScreenState extends State<StartupScreen>
       return;
     }
     _started = true;
-    // Wait for the first frame so completion never updates the parent in build.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Completion must not update the parent during its build.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (_reducedMotion) {
         _controller.value = 1;
       } else {
+        await precacheImage(StartupScreen.logoImage, context);
+        if (!mounted) return;
+        // Decode and paint before starting: debug devices can take longer to
+        // decode the asset than the entire grow/shrink animation.
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        if (_reducedMotion) {
+          _controller.value = 1;
+          return;
+        }
         _controller.forward();
       }
     });
@@ -65,175 +96,120 @@ class _StartupScreenState extends State<StartupScreen>
   }
 
   @override
-  Widget build(BuildContext context) => CupertinoPageScaffold(
-    backgroundColor: StartupScreen.background,
-    child: SafeArea(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: SystemUiOverlayStyle.light.copyWith(
+      statusBarColor: StartupScreen.background,
+      systemNavigationBarColor: StartupScreen.background,
+      systemNavigationBarDividerColor: StartupScreen.background,
+    ),
+    child: CupertinoPageScaffold(
+      backgroundColor: StartupScreen.background,
       child: LayoutBuilder(
-        builder: (context, viewport) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: viewport.maxHeight),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 32,
+        builder: (context, viewport) {
+          final side = (viewport.biggest.shortestSide * .56).clamp(
+            120.0,
+            240.0,
+          );
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // Center in the entire viewport, independent of safe-area insets.
+              Center(
+                child: Semantics(
+                  label: widget.loading
+                      ? 'IterPrep, đang mở ứng dụng'
+                      : 'IterPrep',
+                  image: true,
+                  child: ScaleTransition(
+                    key: const ValueKey('startup-logo-scale'),
+                    scale: _reducedMotion
+                        ? const AlwaysStoppedAnimation(1)
+                        : _scale,
+                    child: RepaintBoundary(
+                      // Render the approved mark as a cream mask. The brown
+                      // texture in the launcher asset stays transparent here,
+                      // so no square edge appears against the full-screen fill.
+                      child: ColorFiltered(
+                        colorFilter: const ColorFilter.matrix([
+                          0,
+                          0,
+                          0,
+                          0,
+                          255,
+                          0,
+                          0,
+                          0,
+                          0,
+                          245,
+                          0,
+                          0,
+                          0,
+                          0,
+                          226,
+                          3.4,
+                          0,
+                          0,
+                          0,
+                          -544,
+                        ]),
+                        child: Image(
+                          image: StartupScreen.logoImage,
+                          width: side,
+                          height: side,
+                          filterQuality: FilterQuality.medium,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                    ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedBuilder(
-                        animation: _controller,
-                        builder: (context, child) {
-                          final progress = _controller.value;
-                          final entrance = const Interval(
-                            0,
-                            .65,
-                            curve: Curves.easeOutBack,
-                          ).transform(progress);
-                          final opacity = const Interval(
-                            0,
-                            .28,
-                            curve: Curves.easeOut,
-                          ).transform(progress);
-                          return SizedBox(
-                            width: 196,
-                            height: 196,
-                            child: Stack(
-                              alignment: Alignment.center,
+                ),
+              ),
+              if (widget.onRetry != null)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SafeArea(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: 420,
+                        maxHeight: viewport.maxHeight * .45,
+                      ),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(24),
+                        child: ColoredBox(
+                          color: StartupScreen.background,
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (!_reducedMotion)
-                                  Transform.scale(
-                                    scale: .7 + progress * .35,
-                                    child: Opacity(
-                                      opacity: (1 - progress) * .14,
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: StartupScreen.terracotta,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                const Text(
+                                  'Chưa mở được ứng dụng. Bạn thử lại nhé.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: StartupScreen.foreground,
                                   ),
-                                Opacity(
-                                  opacity: opacity,
-                                  child: Transform.scale(
-                                    scale: .82 + entrance * .18,
-                                    child: child,
+                                ),
+                                CupertinoButton(
+                                  onPressed: widget.onRetry,
+                                  child: const Text(
+                                    'Thử lại',
+                                    style: TextStyle(
+                                      color: StartupScreen.foreground,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          );
-                        },
-                        child: ExcludeSemantics(
-                          child: ClipRSuperellipse(
-                            borderRadius: BorderRadius.circular(28),
-                            child: Image.asset(
-                              'assets/branding/app-logo-v1.png',
-                              width: 116,
-                              height: 116,
-                              cacheWidth: 348,
-                              filterQuality: FilterQuality.medium,
-                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      AnimatedBuilder(
-                        animation: _controller,
-                        builder: (context, child) {
-                          final progress = const Interval(
-                            .28,
-                            .85,
-                            curve: Curves.easeOutCubic,
-                          ).transform(_controller.value);
-                          return Opacity(
-                            opacity: progress,
-                            child: Transform.translate(
-                              offset: Offset(0, (1 - progress) * 12),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Trắc Nghiệm 247',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontFamily: 'BeVietnamPro',
-                                fontSize: 30,
-                                height: 1.3,
-                                fontWeight: FontWeight.w700,
-                                color: StartupScreen.ink,
-                              ),
-                            ),
-                            SizedBox(height: 12),
-                            Text(
-                              'Luyện phỏng vấn IT',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 15,
-                                color: StartupScreen.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 40),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 64),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: widget.onRetry != null
-                              ? Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Text(
-                                      'Chưa mở được ứng dụng. Bạn thử lại nhé.',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: StartupScreen.muted,
-                                      ),
-                                    ),
-                                    CupertinoButton(
-                                      onPressed: widget.onRetry,
-                                      child: const Text('Thử lại'),
-                                    ),
-                                  ],
-                                )
-                              : widget.loading
-                              ? const Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    CupertinoActivityIndicator(
-                                      color: StartupScreen.terracotta,
-                                    ),
-                                    SizedBox(height: 12),
-                                    Text(
-                                      'Đang chuẩn bị…',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: StartupScreen.muted,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
-        ),
+            ],
+          );
+        },
       ),
     ),
   );

@@ -1,4 +1,4 @@
-# Web quản trị
+# IterPrep Admin (`iterprep-admin`)
 
 Ứng dụng Flutter Web riêng, dùng Riverpod và GoRouter. Chạy bằng cổng 8081
 theo [README gốc](../README.md).

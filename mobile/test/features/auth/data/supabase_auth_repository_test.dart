@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:tracnghiem247/features/auth/data/auth_callback.dart';
-import 'package:tracnghiem247/features/auth/data/native_google_sign_in.dart';
-import 'package:tracnghiem247/features/auth/data/supabase_auth_repository.dart';
-import 'package:tracnghiem247/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/features/auth/data/auth_callback.dart';
+import 'package:iterprep/features/auth/data/native_google_sign_in.dart';
+import 'package:iterprep/features/auth/data/supabase_auth_repository.dart';
+import 'package:iterprep/features/auth/domain/auth_repository.dart';
 
 class MemoryPkceStorage extends GotrueAsyncStorage {
   final values = <String, String>{};

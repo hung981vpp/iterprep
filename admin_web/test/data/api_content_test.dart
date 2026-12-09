@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247_admin/core/network/admin_api.dart';
-import 'package:tracnghiem247_admin/features/content/data/api_content_repository.dart';
-import 'package:tracnghiem247_admin/features/content/domain/content_models.dart';
-import 'package:tracnghiem247_admin/features/auth/data/supabase_admin_auth.dart';
+import 'package:iterprep_admin/core/network/admin_api.dart';
+import 'package:iterprep_admin/features/content/data/api_content_repository.dart';
+import 'package:iterprep_admin/features/content/domain/content_models.dart';
+import 'package:iterprep_admin/features/auth/data/supabase_admin_auth.dart';
 
 import '../support/fixtures.dart';
 
@@ -26,7 +26,7 @@ void main() {
       'http://localhost:8081/auth/callback#access_token=x',
       'http://localhost:8081/auth/callback',
       '/auth/callback?code=x',
-      'vn.tracnghiem247.app://login-callback?code=x',
+      'click.hwungg.iterprep://login-callback?code=x',
     ]) {
       expect(AdminCallback.accepts(Uri.parse(url), base), isFalse);
     }

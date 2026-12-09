@@ -11,7 +11,7 @@ class AdminApp extends ConsumerWidget {
   const AdminApp({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) => CupertinoApp.router(
-    title: 'Trắc Nghiệm 247 · Quản trị',
+    title: 'IterPrep · Quản trị',
     theme: adminTheme,
     debugShowCheckedModeBanner: false,
     locale: const Locale('vi'),

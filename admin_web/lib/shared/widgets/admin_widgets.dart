@@ -25,7 +25,7 @@ class AdminPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'TRẮC NGHIỆM 247 · NỘI DUNG',
+              'IterPrep · NỘI DUNG',
               style: TextStyle(
                 color: AdminColors.primary,
                 fontSize: 12,

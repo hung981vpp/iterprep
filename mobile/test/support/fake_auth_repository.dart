@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:tracnghiem247/features/auth/domain/auth_account.dart';
-import 'package:tracnghiem247/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/features/auth/domain/auth_account.dart';
+import 'package:iterprep/features/auth/domain/auth_repository.dart';
 
 class FakeAuthRepository implements AuthRepository {
   final events = StreamController<AuthSnapshot>.broadcast();

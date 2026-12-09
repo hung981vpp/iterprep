@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:tracnghiem247/core/network/api_client.dart';
-import 'package:tracnghiem247/features/auth/auth_providers.dart';
-import 'package:tracnghiem247/features/career/career_providers.dart';
-import 'package:tracnghiem247/features/career/data/remote_career_repository.dart';
-import 'package:tracnghiem247/features/career/domain/career_goal.dart';
-import 'package:tracnghiem247/features/career/presentation/goal_controller.dart';
+import 'package:iterprep/core/network/api_client.dart';
+import 'package:iterprep/features/auth/auth_providers.dart';
+import 'package:iterprep/features/career/career_providers.dart';
+import 'package:iterprep/features/career/data/remote_career_repository.dart';
+import 'package:iterprep/features/career/domain/career_goal.dart';
+import 'package:iterprep/features/career/presentation/goal_controller.dart';
 
 import '../../../support/api_adapter.dart';
 import '../../../support/fake_auth_repository.dart';

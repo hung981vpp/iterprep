@@ -1,11 +1,11 @@
 {
-    "name": "Trắc Nghiệm 247 · Quản trị",
-    "short_name": "TN247 Admin",
+    "name": "IterPrep · Quản trị",
+    "short_name": "IterPrep Admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F7F4EE",
     "theme_color": "#8C492D",
-    "description": "Khung Web quản trị Trắc Nghiệm 247.",
+    "description": "Khung Web quản trị IterPrep.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

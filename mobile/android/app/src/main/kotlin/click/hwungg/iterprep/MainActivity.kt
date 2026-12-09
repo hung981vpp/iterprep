@@ -1,4 +1,4 @@
-package site.tracnghiem247.tracnghiem247
+package click.hwungg.iterprep
 
 import io.flutter.embedding.android.FlutterActivity
 

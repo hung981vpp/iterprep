@@ -1,12 +1,26 @@
 # Trạng thái khung phát triển
 
+## Đổi tên IterPrep — 09/12/2026
+
+- Repository GitHub/remote đã là `hung981vpp/iterprep`; Flutter package `iterprep`,
+  Admin `iterprep_admin`, backend service/distribution `iterprep-api`.
+- Android/iOS dùng `click.hwungg.iterprep`, tên app **IterPrep**. Callback native mới
+  đã được cho phép trên Cloud; Web vẫn dùng callback theo origin hiện có.
+- Supabase Cloud đã đổi tên thành `iterprep`, giữ project ref/URL/database; tám
+  migration local/remote vẫn khớp. Không đổi namespace ID dữ liệu hoặc khóa cache.
+- Codegen/analyzer hai Flutter app qua; 45 test mobile, 18 test Admin, 116 test
+  backend và 44 test SQL qua. Compose config hợp lệ; backend live `/health` trả
+  service `iterprep-api`. Đã ký/cài/chạy iOS debug với ID mới; metadata đọc từ
+  iPhone xác nhận **IterPrep** / `click.hwungg.iterprep`. Người dùng đã đăng nhập
+  Google và xác nhận vào trang chủ trên app ID mới. Android mới chưa kiểm tra.
+
 ## Hiện có
 
 | Phần | Trạng thái |
 | --- | --- |
 | Flutter mobile | Khởi chạy, 5 tab giữ trạng thái, trang con, xử lý route không tồn tại |
 | Thanh tab Liquid Glass | Pill kính standard, theme ấm sáng/tối, fallback nhãn xuống dòng cho chữ lớn. 44 test mobile qua; bản tab trước đã debug/release trên iPhone và người dùng xác nhận mượt; chưa đo FPS/profile |
-| Màn mở đầu | Logo hiện dần/scale nhẹ, chữ xuất hiện nối tiếp; preload màn đích rồi fade intro 800 ms; giữ deep link, retry và Reduce Motion; 6 test startup đã qua, đã ghi được frame đang fade trên iPhone |
+| Màn mở đầu | Nền đất nung tràn màn hình, chỉ logo kem ở giữa; đợi ảnh vẽ xong rồi phóng to/thu nhỏ trong 1100 ms, preload màn đích rồi fade intro 800 ms. Giữ deep link, retry và Reduce Motion; 7 test startup qua, đã ghi được logo lớn và fade trên iPhone qua hot restart |
 | Android debug | Đã chạy trên BlueStacks 5 Android 9/x64, xem màn chào mừng và thử hot reload; SDK/JDK/cache đặt trong E:\DATN |
 | Mục tiêu nghề nghiệp | API khung PUBLISHED, chọn/lưu theo user, một mục tiêu hiện tại, lịch sử và idempotency; Flutter đã nối adapter và kiểm thử UI. Cloud chưa có khung công bố; chưa thử API trên iPhone |
 | Sáng/tối | Mobile, lưu tùy chọn trên thiết bị |

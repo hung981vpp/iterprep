@@ -23,8 +23,11 @@ trình duyệt là đăng nhập thành công.
 
 ## Google native trên iOS
 
-- Bundle ID: `site.tracnghiem247.tracnghiem247`.
+- Bundle ID: `click.hwungg.iterprep`.
 - iOS Client ID: `868863050190-b0uimnmfd686g0t3arkkekpa2obs939r.apps.googleusercontent.com`.
+- Khi đổi sang IterPrep ngày 09/12/2026, người dùng cung cấp lại cùng iOS Client ID
+  cho Bundle ID mới. Cấu hình Google Cloud của client phải khớp Bundle ID ở trên;
+  lần Google native trên app ID mới cần được xác minh trên thiết bị.
 - Web Client ID (`serverClientId`): `868863050190-l15ur46ggqguv0caob9k4915bag2rror.apps.googleusercontent.com`.
 - Hai ID là cấu hình công khai; được truyền qua `GOOGLE_IOS_CLIENT_ID` và
   `GOOGLE_WEB_CLIENT_ID` trong file local `mobile/config/development.json`.
@@ -99,7 +102,7 @@ Không cần quyền đọc repository GitHub. Hướng dẫn chính thức:
 Trong Supabase Authentication → URL Configuration, thêm chính xác hai Redirect URLs:
 
 ```text
-vn.tracnghiem247.app://login-callback
+click.hwungg.iterprep://login-callback
 http://localhost:8080/auth/callback
 ```
 
@@ -132,7 +135,7 @@ hoặc đúng origin/path trên Web. Xem [hướng dẫn deep link của Supabas
 ### Nếu đăng nhập xong về localhost
 
 Kiểm tra Supabase Authentication → URL Configuration → Redirect URLs đã có chính xác
-`vn.tracnghiem247.app://login-callback` rồi Save. Callback ở provider Google/GitHub vẫn
+`click.hwungg.iterprep://login-callback` rồi Save. Callback ở provider Google/GitHub vẫn
 là `https://<project-ref>.supabase.co/auth/v1/callback`; đó là chặng khác trong luồng.
 Nếu redirect mobile chưa được cho phép, Site URL mặc định `localhost` là dấu hiệu cần
 kiểm tra đầu tiên. Không dùng lại code của lần đăng nhập trước: quay về app, thử lại

@@ -1,5 +1,9 @@
 # Debug Android trên BlueStacks 5
 
+IterPrep dùng Application ID mới `click.hwungg.iterprep` và callback
+`click.hwungg.iterprep://login-callback` từ 09/12/2026. Các bằng chứng cài/chạy
+bên dưới thuộc ID cũ tại thời điểm kiểm tra; chưa xác minh Android với ID mới.
+
 BlueStacks hiện dùng instance Pie64, Android 9/API 28, `android-x64`, ADB local
 `127.0.0.1:5555`. ADB có thể hiện thêm `emulator-5554` cho cùng instance; chọn rõ
 `127.0.0.1:5555` khi debug để không chọn nhầm thiết bị.

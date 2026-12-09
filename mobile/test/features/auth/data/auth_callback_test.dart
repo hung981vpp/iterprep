@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracnghiem247/features/auth/data/auth_callback.dart';
+import 'package:iterprep/features/auth/data/auth_callback.dart';
 
 void main() {
   final webBase = Uri.parse('http://localhost:8080/');
@@ -11,7 +11,7 @@ void main() {
     expect(accepts(AuthCallback.nativeUrl), isFalse);
     expect(accepts('${AuthCallback.nativeUrl}?access_token=fixture'), isFalse);
     expect(accepts('other.app://login-callback?code=x'), isFalse);
-    expect(accepts('vn.tracnghiem247.app://other?code=x'), isFalse);
+    expect(accepts('click.hwungg.iterprep://other?code=x'), isFalse);
     expect(accepts('${AuthCallback.nativeUrl}/other?code=x'), isFalse);
   });
   test('Web callbacks require the same origin and callback path', () {
@@ -22,7 +22,7 @@ void main() {
     expect(accepts('https://other.example/auth/callback?code=x'), isFalse);
     expect(accepts('http://localhost:8081/auth/callback?code=x'), isFalse);
     expect(accepts('http://localhost:8080/home?code=x'), isFalse);
-    expect(accepts('vn.tracnghiem247.app://login-callback'), isFalse);
+    expect(accepts('click.hwungg.iterprep://login-callback'), isFalse);
     expect(
       AuthCallback.redirectUrl(isWeb: true, webBase: webBase),
       'http://localhost:8080/auth/callback',

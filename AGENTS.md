@@ -1,4 +1,4 @@
-# Trac Nghiem 247 project decisions
+# IterPrep project decisions
 
 Read `docs/architecture.md` when adding features or changing module boundaries.
 `docs/implementation-status.md` describes what is implemented versus still preview.

@@ -1,5 +1,7 @@
+name: iterprep
+
 services:
-  backend:
+  iterprep-api:
     build:
       context: ../backend
     ports:

@@ -1,5 +1,5 @@
 abstract final class AuthCallback {
-  static const nativeUrl = 'vn.tracnghiem247.app://login-callback';
+  static const nativeUrl = 'click.hwungg.iterprep://login-callback';
   static const webPath = '/auth/callback';
   static bool accepts(Uri uri, {required bool isWeb, required Uri webBase}) {
     // A reload of the already completed callback must not exchange a code again.
@@ -25,7 +25,7 @@ abstract final class AuthCallback {
           uri.origin == webBase.origin &&
           uri.path == webPath;
     }
-    return uri.scheme == 'vn.tracnghiem247.app' &&
+    return uri.scheme == 'click.hwungg.iterprep' &&
         uri.host == 'login-callback' &&
         (uri.path.isEmpty || uri.path == '/');
   }

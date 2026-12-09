@@ -86,7 +86,7 @@ class ProfileScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 24),
         const MutedText(
-          'Trắc Nghiệm 247 · Khung phát triển 0.1.0\nWarm Editorial · Flutter Cupertino',
+          'IterPrep · Khung phát triển 0.1.0\nWarm Editorial · Flutter Cupertino',
         ),
       ],
     );
