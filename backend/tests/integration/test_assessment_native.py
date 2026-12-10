@@ -926,6 +926,13 @@ def ai_native(fresh_native):
     try:
         yield result
     finally:
+        # Preserve history but isolate ACTIVE source scope between shared-DB native cases.
+        for source_id in getattr(result, "ai_source_ids", []):
+            result.db.execute(
+                "update app_private.source_versions set status='RETIRED' "
+                "where id=%s and status='ACTIVE'",
+                (source_id,),
+            )
         result.agents_db.close()
         result.rag_db.close()
 
