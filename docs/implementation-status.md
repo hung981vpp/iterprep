@@ -1,5 +1,14 @@
 # Trạng thái khung phát triển
 
+## Hiện trạng mới nhất — Phase 7, 10/12/2026
+
+Question Bank/Importer, Rasch/EAP, Assessment Service và Bayesian Diagnosis đã có mã
+nguồn/kiểm thử; PR #1–4 đã merge theo quyền người dùng. GACAT cùng Random/Rule-based/
+IRT-CAT được hiện thực ở **feat/gacat**, PR [#5](https://github.com/hung981vpp/iterprep/pull/5)
+dừng để review, **chưa merge**. Không có config/ngân hàng production được thẩm định,
+không Cloud/VPS deploy. Các snapshot ngày trước bên dưới là lịch sử, không thay thế
+trạng thái Phase 7 này hoặc [bàn giao](phase7-handoff.md).
+
 ## Đổi tên IterPrep — 09/12/2026
 
 - Repository GitHub/remote đã là `hung981vpp/iterprep`; Flutter package `iterprep`,
@@ -14,7 +23,7 @@
   iPhone xác nhận **IterPrep** / `click.hwungg.iterprep`. Người dùng đã đăng nhập
   Google và xác nhận vào trang chủ trên app ID mới. Android mới chưa kiểm tra.
 
-## Hiện có
+## Snapshot ngày 09/12/2026 (lịch sử)
 
 Ngày 09/12/2026: đã thêm onboarding 3 bước (vị trí → Intern/Fresher → công nghệ),
 chỉ dùng Be Vietnam Pro, bỏ font Lora khỏi hai app. Header/footer của onboarding
@@ -485,3 +494,44 @@ golden Fraction rerun max error 2.22e-16. Giữ nguyên ZIP accepted và 34 file
 Không sửa Muse, Cloud/VPS, dữ liệu learner thật hoặc tự đặt/thẩm định likelihood/policy.
 Không GACAT/RAG/Agent/Learning Plan hoặc tái cấu trúc hệ thống. Nhánh feat/knowledge-diagnosis,
 PR #4 chỉ cập nhật để review, chưa merge; dừng sau bàn giao.
+
+
+## Phase 7 — GACAT & Adaptive Assessment, 10/12/2026
+
+Merged PR #4 exact accepted HEAD 036a490 bằng merge commit 7e908f9, đồng bộ main rồi
+branch feat/gacat. Implement pure RANDOM_V1, RULE_BASED_V1, IRT_CAT_V1 và GACAT_V1;
+legacy RoundRobin/eligibility AST và hai engine Rasch/Bayes giữ nguyên. GACAT dùng
+4×expected Fisher, maximum binary entropy gain, published role weight/max và normalized
+coverage deficit theo System Design. Không production defaults, min-max theo pool hoặc
+redistribution khi missing diagnosis. Content/model/scope/state hỏng fail closed.
+
+Policy server có phiên bản, explicit framework coverage scopes/exclusions/seed/rule/weights;
+snapshot immutable, restore xác minh, không hot-swap. Shared hard eligibility/withdrawal
+fence, primary-family coverage feasibility và remaining budget áp dụng mọi strategy mới.
+COVERAGE_LIMIT không công bố nếu thiếu evidence; selection không update posterior.
+Atomic answer/Rasch/Bayes/issuance/exposure/receipt/audit rollback khi scoring lỗi;
+read-only consistent GET, publication guards, RLS và learner DTO an toàn không đổi.
+Không migration/grant/dependency mới. Chi tiết ở [GACAT](gacat-algorithm.md).
+
+Baseline 474 backend / 32 native. Full local 492 PASS / 45 native SKIP / 0 FAIL;
+51 test mới local PASS sau ca đa framework bổ sung. DB/RLS 47 PASS; Ruff sạch 95 files.
+[CI source 0830b13](https://github.com/hung981vpp/iterprep/actions/runs/48531892874)
+**538 backend PASS / 0 FAIL / 0 SKIP**, gồm **45 native PostgreSQL PASS**, 316.86s;
+47 DB/RLS PASS; Mobile/Admin và cả ba simulation smoke PASS. Native có controlled
+interleavings issuance/publication/withdrawal, rollback/replay và consistent reads;
+không báo PGlite là concurrency verification. Không làm yếu assertions Phase 4–6.
+
+Hai full synthetic studies: 11 scenarios × ba seeds × bốn strategies × 24 virtual
+learners/seed, 3.168 sessions / 6.336 skill estimates / 34.560 response steps mỗi run.
+JSON và hai CSV byte-identical, hashes từ bytes file thực, timing riêng. GACAT RMSE .6429
+hơi kém IRT-CAT .6286, Brier .0543 tốt hơn .0788 trên fixture. SD .55 khiến mọi method
+đều hết 12 câu ở fixed/common adaptive stop; không có bằng chứng giảm số câu. Coverage
+100% ở A/B, shortage bị chặn trước issuance và ability null. DGP/likelihood có mismatch
+đã khai báo; không phải empirical validation hoặc exact matched-model simulation.
+
+Không Muse/private data/credentials/participant data lên Git; audit 528 private content
+signatures, giữ nguyên Muse và accepted Phase 4/6 evidence. Raw synthetic artifacts
+ở output/research/phase7-gacat-study-v1 ignored. [Bàn giao, metrics, file list, SHA và giới hạn](phase7-handoff.md).
+Chưa production weights/config/bank/model/stop policy thẩm định, large-bank performance
+hoặc study thật; chưa Agent/RAG/Learning Plan/full mobile/reassess/Pilot/calibration.
+Không deploy Cloud/VPS, không publish framework/config thật hoặc tự chuyển Phase 8.

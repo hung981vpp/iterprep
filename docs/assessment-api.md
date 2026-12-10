@@ -116,3 +116,19 @@ snapshot/model/goal binding không tương thích khi restore trả diagnosis_st
 Không tự sửa hash, chọn config cũ hoặc coi model hỏng là không áp dụng. Framework không
 có applicable model vẫn dùng Rasch/EAP, không thêm diagnosis claim. Legacy Phase 5 config
 không diagnosis key tiếp tục hành vi đã nghiệm thu.
+
+
+## Phase 7 — adaptive selection compatibility
+
+Không thêm endpoint hoặc input learner. Strategy/seed/weights/exclusions/coverage targets
+chỉ từ versioned server measurement config; scope pin policy và model applications.
+Session/current_item/result DTO không đổi, không trả trace/components/likelihood/posterior,
+parameter b hoặc candidate pool. Cùng key/body replay ack bất biến, không scoring/issue lại.
+
+Lỗi readiness/start bổ sung: measurement_coverage_invalid cho coverage scope/version/targets
+không tương thích; measurement_configuration_invalid cho policy thiếu/sai strategy hoặc
+unversioned exclusions. Activated scoring lỗi trả selection_failed (409), rollback toàn bộ;
+không chuyển baseline. Stop reason COVERAGE_LIMIT khi còn eligible item nhưng không thể
+đạt minimum coverage trong budget; COMPLETED vẫn có thể result_available=false và null
+theta. NO_ELIGIBLE_ITEMS giữ nguyên nếu pool rỗng. Legacy RoundRobin snapshots tiếp tục
+hoạt động. Xem [policy và bảo mật](gacat-algorithm.md), [kiểm thử](phase7-handoff.md).

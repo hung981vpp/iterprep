@@ -63,3 +63,23 @@ entropy/IG không đổi. Hai run mới ở output/research/phase6-final-review/
 metadata/fingerprint, toàn bộ 7.200 bước số học và metrics bằng artifact cũ. Không ghi đè
 Phase 6 evidence. schema-change-and-reproducibility.json ghi old/new SHA và lý do;
 [chi tiết](../docs/phase6-final-review.md). Không tạo attestation cho dữ liệu thật.
+
+
+## GACAT comparison — Phase 7
+
+`simulation/gacat_simulation.py` gọi trực tiếp production selectors, Rasch/EAP, Bayesian
+engine, boundary diagnostics, shared eligibility và stop predicate. `gacat_synthetic.py`
+chỉ tạo fixture SYNTHETIC, không chứa Muse/private bank hoặc tham số production.
+
+```powershell
+backend/.venv/Scripts/python.exe research/simulation/gacat_simulation.py --seeds 247,248,249 --learners 24 --per-skill 12 --budget 12 --output output/research/phase7-gacat-study-v1/run-a
+```
+
+Chọn directory mới cho mỗi run; không overwrite. `--suite smoke` chạy fixed/adaptive
+nhỏ, full gồm 11 scenarios A–E. Có JSON/CSV deterministic bytes/hash và timing riêng;
+manifest chứa all config/source/model hashes và versions. Same learner/item outcome
+cho mọi strategy; một option dùng cho cả Rasch và Bayes. DGP/likelihood có mismatch
+được khai báo, không gọi exact matched model. Metric decided đi cùng abstention và
+full-population detection; shortage không báo prior mean thành measured ability.
+Không tuning weights hoặc tuyên bố GACAT luôn thắng.
+[Công thức/phương pháp](../docs/gacat-algorithm.md), [kết quả và manifest](../docs/phase7-handoff.md).

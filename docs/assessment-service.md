@@ -1,6 +1,6 @@
 # Assessment Service — Phase 5
 
-Trạng thái: hiện thực INITIAL local, review tại PR #3; không triển khai Cloud/VPS.
+Trạng thái: INITIAL Phase 5/6 đã nghiệm thu và merge; Phase 7 adaptive selection review tại PR #5. Không triển khai Cloud/VPS.
 Tái sử dụng nguyên engine `assessment/psychometrics.py`, không viết lại Rasch/EAP.
 
 ## Tài liệu và quyết định kiến trúc
@@ -352,3 +352,25 @@ Rasch/EAP hợp lệ. Restore kiểm active subset/fingerprint/membership và im
 Config selection vẫn latest PUBLISHED toàn hệ thống; legacy Phase 5 snapshot giữ nguyên.
 Không schema migration, grant mới, auto-upgrade model v1 hoặc thay thuật toán.
 [Mô hình/binding/versioning](bayesian-knowledge-diagnosis.md), [test/handoff](phase6-final-review.md).
+
+
+## Phase 7 — frozen adaptive selection
+
+PR #3/#4 đã được nghiệm thu và merge theo quyền người dùng; Phase 7 chỉ mở rộng selector.
+MeasurementPolicy hỗ trợ RANDOM_V1/RULE_BASED_V1/IRT_CAT_V1/GACAT_V1 với adaptive_selection
+có phiên bản, exact framework coverage scopes và exclusions tường minh. ROUND_ROBIN_UUID_V1
+cũ giữ hành vi và raw snapshot tương thích. Constructor selector injection chỉ còn dùng
+cho legacy; new strategy dispatch đúng frozen policy, không gắn trace GACAT cho baseline.
+
+Shared live eligibility/exposure/content/parameter pin và withdrawal fence giữ nguyên.
+Sau stop check, pure selector kiểm hard family coverage feasibility trong budget còn lại;
+COVERAGE_LIMIT hoàn tất nhưng không công bố nếu thiếu evidence. C dùng answered_count,
+VOID slot không tăng answered_count; slot vẫn tham gia RNG issuance index và exposure.
+New targets không thấp hơn min_per_skill và tổng không vượt max_total.
+
+Context lấy posterior, pinned active models/states, framework weights, server-only answer
+history và config/scope fingerprints; scoring không update state. Scoring lỗi rollback
+toàn transaction, không fallback; new published config không đổi phiên hiện hành.
+GET REPEATABLE READ READ ONLY, receipts, RLS, safe DTO và publication guards không đổi.
+Không migration/grant/dependency mới. Chi tiết/công thức/flow/golden/research:
+[GACAT](gacat-algorithm.md), [bàn giao](phase7-handoff.md).
