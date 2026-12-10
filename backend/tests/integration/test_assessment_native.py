@@ -53,6 +53,7 @@ class NativeCapability(ModuleDatabase):
             self.dsn,
             min_size=0,
             max_size=8,
+            open=True,
             kwargs={"user": f"{role}_api", "autocommit": True, "row_factory": dict_row},
             configure=lambda c: _check_module_connection(c, f"{role}_api", role),
         )
