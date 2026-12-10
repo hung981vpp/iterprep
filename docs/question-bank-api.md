@@ -120,3 +120,9 @@ compatible with existing receipts, locks and batch identity. No raw Muse item is
 Superseded v0.2 is rejected by both raw artifact hash and canonical base-content hash,
 independent of package name/version, JSON whitespace, item order or added metadata.
 This is a source fingerprint denylist, not a claim to detect arbitrary semantic edits.
+
+The optional projection.technologies list explicitly selects existing operational codes;
+its default preserves the prior Python-track behavior. Source technology labels remain
+verbatim in receipts and are never auto-created as taxonomy. Unknown/inactive operational
+codes fail the repository transaction. This source format still describes Vietnamese
+four-choice AI candidates; other item formats require a supported source decoder.

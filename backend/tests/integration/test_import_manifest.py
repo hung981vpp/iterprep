@@ -2,9 +2,10 @@ import hashlib
 import json
 
 import pytest
+from test_question_import import bundle, fixture_items
+
 from app.questions import import_manifest as policy
 from app.questions.importer import load_bundle
-from test_question_import import bundle, fixture_items
 
 
 def modern(tmp_path, **changes):
@@ -109,3 +110,16 @@ def test_raw_rejected_hash_is_independent_of_package_identity(tmp_path, monkeypa
     path.write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="Superseded"):
         load_bundle(path)
+
+
+def test_explicit_operational_projection_does_not_rewrite_source_metadata(tmp_path):
+    from app.questions.importer import body_for
+
+    manifest, items, issues = load_bundle(
+        modern(tmp_path, projection={"technologies": ["typescript"]})
+    )
+    assert not issues
+    q = items[0]
+    before = q.source_payload()
+    body = body_for(q, {q.skill_id: "00000000-0000-4000-8000-000000000001"}, manifest["projection"])
+    assert body.technologies == ["typescript"] and q.source_payload() == before

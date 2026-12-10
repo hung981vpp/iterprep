@@ -45,6 +45,21 @@ class Coverage(BaseModel):
         return self
 
 
+class Projection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    technologies: list[str] = Field(default_factory=lambda: ["python"], min_length=1, max_length=10)
+
+    @model_validator(mode="after")
+    def valid(self):
+        import re
+
+        if len(set(self.technologies)) != len(self.technologies) or any(
+            not re.fullmatch(r"[a-z][a-z0-9_]*", code) for code in self.technologies
+        ):
+            raise ValueError("Projection requires distinct operational technology codes")
+        return self
+
+
 class Manifest(BaseModel):
     model_config = ConfigDict(extra="allow", strict=True)
     schema_version: int
@@ -57,6 +72,7 @@ class Manifest(BaseModel):
     family_count: int | None = Field(default=None, gt=0)
     data_class: Literal["AI_AUTHORED_CANDIDATE"]
     coverage: Coverage | None = None
+    projection: Projection = Field(default_factory=Projection)
 
 
 def adapt_manifest(raw):
@@ -78,7 +94,11 @@ def adapt_manifest(raw):
         raise ValueError("Modern manifests require family_count")
     if "version" in raw and raw["version"] != parsed.package_version:
         raise ValueError("Conflicting package release labels")
-    result = {**values, "version": parsed.package_version}
+    result = {
+        **values,
+        "version": parsed.package_version,
+        "projection": parsed.projection.model_dump(),
+    }
     if legacy:
         result["manifest_adapter"] = {"kind": "legacy-v1", "original_manifest": raw}
     return result, parsed

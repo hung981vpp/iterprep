@@ -116,7 +116,7 @@ def load_bundle(manifest_path):
         if q.question_family_id in families and families[q.question_family_id] != q.skill_id:
             raise ValueError("A family cannot change skill")
         families[q.question_family_id] = q.skill_id
-        body_for(q, {q.skill_id: "00000000-0000-4000-8000-000000000001"})
+        body_for(q, {q.skill_id: "00000000-0000-4000-8000-000000000001"}, manifest["projection"])
         if q.skill_id not in codes:
             raise ValueError("Missing skill mapping")
         if q.repo_skill_id is not None and q.repo_skill_id != codes[q.skill_id]:
@@ -130,7 +130,7 @@ def load_bundle(manifest_path):
     return manifest, questions, []
 
 
-def body_for(q, skills):
+def body_for(q, skills, projection=None):
     match = re.search(r"```(?:[A-Za-z0-9_]+)?\n(.*?)```", q.stem_vi, re.S)
     snippet = (
         q.code_snippet
@@ -144,7 +144,7 @@ def body_for(q, skills):
         code_snippet=snippet,
         skill_id=skills[q.skill_id],
         level="FRESHER",
-        technologies=["python"],
+        technologies=projection["technologies"] if projection else ["python"],
         stem=q.stem_vi,
         options=[{"id": k, "text": v} for k, v in q.options.items()],
         correct_option=q.correct_answer,
@@ -238,7 +238,7 @@ class QuestionImportRepository(QuestionRepository):
                     family = uuid5(
                         NAMESPACE_URL, "iterprep.family:" + name + ":" + q.question_family_id
                     )
-                    body = body_for(q, skill_ids)
+                    body = body_for(q, skill_ids, manifest.get("projection"))
                     old = c.execute(
                         """select id,content_hash,family_key,origin,data_scope
                         from app_private.question_versions where question_key=%s
