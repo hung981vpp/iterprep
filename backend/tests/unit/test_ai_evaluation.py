@@ -24,6 +24,7 @@ def test_ai_evaluation_reproducibility_and_manifest_bytes(tmp_path):
     assert first["metrics"]["no_source_correct"]
     assert {x["case"]: x["status"] for x in first["generation_cases"]} == {
         "valid": "SUCCEEDED",
+        "invalid_schema": "FALLBACK",
         "invalid_key": "FALLBACK",
         "unknown_source": "FALLBACK",
         "timeout": "FALLBACK",

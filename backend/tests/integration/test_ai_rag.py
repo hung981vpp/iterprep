@@ -476,21 +476,21 @@ def test_context_reads_only_valid_existing_progress_without_measuring_ability(en
         before = build_context(c, e.user, e.goal, e.assessment)
     assert before["learning_progress"] == {}
     plan = e.db.execute(
-"insert into "
+        "insert into "
         "app_private.learning_plans(goal_id,based_on_assessment_id,ve"
         "rsion,summary) values(%s,%s,1,'SYNTHETIC existing plan') "
         "returning id",
         (e.goal, e.assessment),
     ).fetchone()["id"]
     e.db.execute(
-"insert into "
+        "insert into "
         "app_private.learning_tasks(plan_id,skill_id,position,task_ty"
         "pe,title,reason,criteria) values(%s,%s,1,'STUDY','SYNTHETIC "
         "study','SYNTHETIC goal','{}')",
         (plan, e.skills[0]),
     )
     e.db.execute(
-"update app_private.learning_plans set "
+        "update app_private.learning_plans set "
         "status='ACTIVE',confirmed_at=clock_timestamp() where id=%s",
         (plan,),
     )

@@ -72,7 +72,7 @@ def build_context(c, user, goal, assessment):
     ]
     progress = {}
     for task in c.execute(
-"select t.skill_id,t.task_type,t.status,t.completed_at from "
+        "select t.skill_id,t.task_type,t.status,t.completed_at from "
         "app_private.learning_tasks t join "
         "app_private.learning_plans p on p.id=t.plan_id where "
         "p.goal_id=%s and p.based_on_assessment_id=%s and "

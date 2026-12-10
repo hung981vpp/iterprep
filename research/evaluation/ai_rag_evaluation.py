@@ -99,12 +99,22 @@ def evaluate(output):
         timing = []
         refs = [r for r in chunks(e) if r["source_version_id"] == expected["encapsulation"]]
         for index, name in enumerate(
-            ("valid", "invalid_key", "unknown_source", "timeout", "quota", "no_source")
+            (
+                "valid",
+                "invalid_schema",
+                "invalid_key",
+                "unknown_source",
+                "timeout",
+                "quota",
+                "no_source",
+            )
         ):
             valid = question(e, refs, stem=f"SYNTHETIC evaluation candidate {index}")
             emitted = []
             provider.errors = []
             provider.outputs = []
+            if name == "invalid_schema":
+                valid.pop("options")
             if name == "invalid_key":
                 valid["correct_option"] = "UNKNOWN"
             if name == "unknown_source":

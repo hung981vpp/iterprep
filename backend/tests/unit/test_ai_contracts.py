@@ -412,3 +412,18 @@ def test_qualified_context_uses_pinned_metadata_and_never_raw_likelihood():
         qualified_context(summary, None)
     summary["models"][0]["hypotheses"][0]["status"] = "INSUFFICIENT"
     assert qualified_context(summary, None) == []
+
+
+@pytest.mark.parametrize("case", ["missing_options", "empty", "extra_tool"])
+def test_invalid_structured_output_retries_then_falls_back(case):
+    invalid = question()
+    if case == "missing_options":
+        invalid.pop("options")
+    if case == "empty":
+        invalid = {}
+    if case == "extra_tool":
+        invalid["tool_call"] = "unauthorized SQL execution"
+    provider = FakeProvider([invalid, invalid])
+    result = AgentGraph(provider, Retrieval(), policy()).run("owner", context(), request(), 20)
+    assert result["status"] == "FALLBACK" and result["error"] == "generation_invalid"
+    assert len(provider.calls) == 2 and result["attempts"] == 2
