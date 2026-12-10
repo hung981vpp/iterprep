@@ -7,6 +7,7 @@ import 'package:iterprep/app/router.dart';
 import 'package:iterprep/core/storage/preferences_provider.dart';
 import 'package:iterprep/features/auth/auth_providers.dart';
 import 'package:iterprep/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/features/career/career.dart';
 
 import '../../../support/fake_auth_repository.dart';
 
@@ -21,6 +22,13 @@ void main() {
         overrides: [
           preferencesProvider.overrideWithValue(preferences),
           authRepositoryProvider.overrideWithValue(repository),
+          goalRefreshProvider.overrideWith(
+            (ref) async => const CareerGoal(
+              role: 'Backend Developer',
+              level: 'Fresher',
+              technology: 'Python',
+            ),
+          ),
         ],
       );
       addTearDown(() async {

@@ -19,7 +19,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: ref.read(authRepositoryProvider).current.account == null
         ? '/login'
-        : '/home',
+        : '/start',
     routes: [
       GoRoute(path: '/', redirect: (context, state) => '/home'),
       StatefulShellRoute.indexedStack(

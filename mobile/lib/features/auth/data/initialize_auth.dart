@@ -42,7 +42,10 @@ Future<AuthRepository> initializeAuth() async {
     return SupabaseAuthRepository(
       supabase.client,
       redirectUrl: AuthCallback.redirectUrl(isWeb: kIsWeb, webBase: webBase),
-      nativeGoogle: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
+      nativeGoogle:
+          !kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.iOS ||
+                  defaultTargetPlatform == TargetPlatform.android)
           ? NativeGoogleSignIn(
               iosClientId: AppConfig.googleIosClientId,
               webClientId: AppConfig.googleWebClientId,

@@ -29,6 +29,7 @@ dependencies:
   google_sign_in_ios: 6.4.0
   liquid_glass_widgets: 1.26.1
 dev_dependencies:
+  google_sign_in_platform_interface: 3.1.0
   http: 1.6.0
   flutter_test:
     sdk: flutter
@@ -43,9 +44,6 @@ flutter:
     - assets/auth/
     - assets/branding/app-logo-v1.png
   fonts:
-    - family: Lora
-      fonts:
-        - asset: assets/fonts/Lora.ttf
     - family: BeVietnamPro
       fonts:
         - asset: assets/fonts/BeVietnamPro-Regular.ttf

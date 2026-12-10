@@ -56,6 +56,8 @@ Future<ProviderContainer> mount(WidgetTester tester, ApiAdapter adapter) async {
   await tester.pumpWidget(
     UncontrolledProviderScope(container: container, child: const IterPrepApp()),
   );
+  // These tests exercise individual API screens; entry routing has its own tests.
+  container.read(routerProvider).go('/home');
   await tester.pumpAndSettle();
   return container;
 }

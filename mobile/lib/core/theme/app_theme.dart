@@ -1,6 +1,14 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 abstract final class AppColors {
+  static const paper = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFFF5F0E7),
+    darkColor: Color(0xFF1D201C),
+  );
+  static const navy = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFF19243A),
+    darkColor: Color(0xFFF6F0E5),
+  );
   static const background = CupertinoDynamicColor.withBrightness(
     color: Color(0xFFF7F4EE),
     darkColor: Color(0xFF1D201C),
@@ -48,7 +56,7 @@ abstract final class AppColors {
 }
 
 TextStyle heading(double size) => TextStyle(
-  fontFamily: 'Lora',
+  fontFamily: 'BeVietnamPro',
   fontSize: size,
   height: 1.25,
   fontWeight: FontWeight.w600,
@@ -60,6 +68,16 @@ CupertinoThemeData appTheme(Brightness brightness) => CupertinoThemeData(
   scaffoldBackgroundColor: AppColors.background,
   barBackgroundColor: AppColors.background,
   textTheme: CupertinoTextThemeData(
+    actionTextStyle: const TextStyle(fontFamily: 'BeVietnamPro', fontSize: 16),
+    navActionTextStyle: const TextStyle(
+      fontFamily: 'BeVietnamPro',
+      fontSize: 16,
+    ),
+    navLargeTitleTextStyle: const TextStyle(
+      fontFamily: 'BeVietnamPro',
+      fontSize: 32,
+      fontWeight: FontWeight.w700,
+    ),
     primaryColor: AppColors.primary,
     textStyle: const TextStyle(
       fontFamily: 'BeVietnamPro',

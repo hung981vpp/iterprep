@@ -70,7 +70,7 @@ class AdminShell extends ConsumerWidget {
                     const Text(
                       'IterPrep',
                       style: TextStyle(
-                        fontFamily: 'Lora',
+                        fontFamily: 'BeVietnamPro',
                         fontSize: 26,
                         height: 1.3,
                       ),

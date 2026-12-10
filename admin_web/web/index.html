@@ -43,13 +43,17 @@
 
   <title>IterPrep · Quản trị</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+    @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+  </style>
 </head>
 <body>
   <div id="app-loading" role="status" aria-live="polite"
-       style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;background:#f7f4ee;color:#302d28;font-family:Georgia,serif;text-align:center">
+       style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;background:#f7f4ee;color:#302d28;font-family:BeVietnamPro,sans-serif;text-align:center">
     <div style="font-size:12px;letter-spacing:2px;color:#8c492d">IterPrep</div>
-    <div style="font-size:30px;margin-top:16px">Không gian quản trị.</div>
-    <div style="font:15px system-ui,sans-serif;margin-top:16px;color:#70685d">Đang mở ứng dụng…</div>
+    <div style="font-size:30px;font-weight:700;margin-top:16px">Không gian quản trị.</div>
+    <div style="font-size:15px;margin-top:16px;color:#70685d">Đang mở ứng dụng…</div>
   </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {

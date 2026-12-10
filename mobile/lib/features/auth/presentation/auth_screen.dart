@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/widgets.dart';
+import '../../career/career.dart';
 import '../auth_providers.dart';
 import '../domain/auth_repository.dart';
 import 'auth_controller.dart';
@@ -21,6 +22,9 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   Timer? _completionTimer;
   String? _completingAccountId;
+  String? _destinationError;
+  bool _checkingGoal = false;
+  int _routingVersion = 0;
 
   @override
   void initState() {
@@ -30,15 +34,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (accountId == _completingAccountId) return;
       _completionTimer?.cancel();
       _completingAccountId = accountId;
+      _routingVersion++;
+      _checkingGoal = false;
+      _destinationError = null;
       if (accountId == null) return;
       _completionTimer = Timer(const Duration(milliseconds: 650), () {
         if (mounted &&
             ref.read(authSessionProvider).asData?.value.account?.id ==
                 accountId) {
-          context.go('/home');
+          _completeSignIn(accountId);
         }
       });
     }, fireImmediately: true);
+  }
+
+  Future<void> _completeSignIn(String accountId) async {
+    if (_checkingGoal) return;
+    final version = _routingVersion;
+    setState(() {
+      _checkingGoal = true;
+      _destinationError = null;
+    });
+    try {
+      final route = await ref.read(careerEntryRouteProvider.future);
+      if (mounted &&
+          version == _routingVersion &&
+          ref.read(authSessionProvider).asData?.value.account?.id ==
+              accountId) {
+        context.go(route);
+      }
+    } catch (_) {
+      if (mounted && version == _routingVersion) {
+        setState(() {
+          _checkingGoal = false;
+          _destinationError =
+              'Chưa tải được mục tiêu của bạn. Bạn thử lại nhé.';
+        });
+      }
+    }
   }
 
   @override
@@ -78,9 +111,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ? () => controller.signIn(SignInProvider.github)
               : null,
         ),
-        if (session.isLoading || action.busy || account != null) ...[
+        if (session.isLoading ||
+            action.busy ||
+            account != null && _destinationError == null) ...[
           const SizedBox(height: 20),
           const Center(child: CupertinoActivityIndicator()),
+        ],
+        if (account != null && _destinationError != null) ...[
+          const SizedBox(height: 20),
+          Notice(_destinationError!),
+          CupertinoButton(
+            onPressed: () {
+              ref.invalidate(goalRefreshProvider);
+              _completeSignIn(account.id);
+            },
+            child: const Text('Thử lại'),
+          ),
+          CupertinoButton(
+            onPressed: () => context.go('/onboarding'),
+            child: const Text('Thiết lập mục tiêu'),
+          ),
+          CupertinoButton(
+            onPressed: () => context.go('/home'),
+            child: const Text('Về trang chủ'),
+          ),
         ],
         if (action.waiting && account == null) ...[
           const SizedBox(height: 24),

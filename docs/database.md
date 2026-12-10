@@ -139,3 +139,10 @@ kiểm tra đủ ngân hàng trước publish, lease CAS ở worker, sanitizatio
 retention/backup restore và kiểm thử concurrency/tải qua nhiều connection vẫn cần
 triển khai cùng các service tương ứng. Không có seed câu hỏi, kết quả hay ngưỡng giả.
 Không công bố config/khung đo production trước khi chuyên gia xác nhận.
+
+## Danh mục onboarding ban đầu — 10/12/2026
+
+Đã bổ sung dữ liệu thật theo yêu cầu: 10 công nghệ, 42 kỹ năng và 20 khung DRAFT
+bao phủ năm vị trí, mỗi hướng có Intern/Fresher. Nháp chưa có framework_skills;
+đề xuất kỹ năng lưu trong manifest và audit, chưa tự đặt ngưỡng/trọng số hoặc công bố.
+Xem [danh mục và cách duyệt](onboarding-catalog.md). Schema/migration không thay đổi.

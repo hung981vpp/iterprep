@@ -41,6 +41,37 @@ RemoteCareerRepository repository(
 );
 
 void main() {
+  test(
+    'Reads all active role IDs, codes and current names from the role API',
+    () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      final adapter = ApiAdapter((request) {
+        expect(request.uri.path, '/v1/catalog/roles');
+        return jsonResponse([
+          {
+            'id': 'role-new',
+            'code': 'platform_engineer',
+            'name': 'Platform Engineer',
+          },
+          {
+            'id': 'role-existing',
+            'code': 'backend_developer',
+            'name': 'Tên mới từ DB',
+          },
+        ]);
+      });
+      final roles = await repository(adapter, auth).fetchRoles();
+      expect(roles.map((r) => r.id), ['role-new', 'role-existing']);
+      expect(roles.map((r) => r.code), [
+        'platform_engineer',
+        'backend_developer',
+      ]);
+      expect(roles.map((r) => r.name), ['Platform Engineer', 'Tên mới từ DB']);
+      expect(adapter.requests.length, 1);
+    },
+  );
+
   test('Paginates catalog and only offers role/level/technology combinations from published API', () async {
     final auth = FakeAuthRepository()..signedIn();
     addTearDown(auth.dispose);
@@ -111,6 +142,40 @@ void main() {
     expect(writesList.last.data, {'framework_id': 'f1'});
     expect(repo.loadGoal()?.frameworkId, 'f2');
   });
+
+  test(
+    'A write is not complete until the server confirms a current goal',
+    () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      var confirmed = false;
+      final adapter = ApiAdapter((request) {
+        if (request.method == 'POST') return jsonResponse(goal('f1'));
+        return jsonResponse({
+          'items': [if (confirmed) goal('f1')],
+          'next_cursor': null,
+        });
+      });
+      final repo = repository(adapter, auth);
+      const selected = CareerGoal(
+        role: 'Backend Developer',
+        level: 'Fresher',
+        technology: 'Python',
+        frameworkId: 'f1',
+      );
+      await expectLater(repo.saveGoal(selected), throwsA(isA<ApiFailure>()));
+      expect(repo.loadGoal(), isNull);
+      confirmed = true;
+      await repo.saveGoal(selected);
+      final writes = adapter.requests.where((r) => r.method == 'POST').toList();
+      expect(writes.length, 2);
+      expect(
+        writes[0].headers['Idempotency-Key'],
+        writes[1].headers['Idempotency-Key'],
+      );
+      expect(repo.loadGoal()?.frameworkId, 'f1');
+    },
+  );
 
   test(
     'An earlier refresh response cannot overwrite a newer confirmed goal',

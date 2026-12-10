@@ -56,8 +56,10 @@ quản trị cần grant DB hợp lệ, không được tự cấp khi đăng nh
 
 ## Chạy Flutter
 
-Đã chạy debug trên iPhone bằng xcross và Android trên BlueStacks 5.
-Với BlueStacks, dùng [launcher Android](scripts/debug-android.ps1) từ gốc repo;
+Đã chạy debug trên iPhone bằng xcross và Android Emulator Pixel 5/API 33
+(BlueStacks 5 đã thử ở bản trước). Mở máy ảo bằng
+[launcher emulator](scripts/start-android-emulator.ps1), sau đó dùng
+[launcher Android](scripts/debug-android.ps1) với `-DeviceId emulator-5554` từ gốc repo;
 xem [SDK/JDK và debug loop](docs/android-debug.md). Giữ phiên debug mở, dùng hot
 reload/hot restart cho các lần sửa UI tiếp theo.
 

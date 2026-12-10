@@ -38,7 +38,7 @@ class AdminPage extends StatelessWidget {
               child: Text(
                 title,
                 style: const TextStyle(
-                  fontFamily: 'Lora',
+                  fontFamily: 'BeVietnamPro',
                   fontSize: 32,
                   height: 1.3,
                 ),

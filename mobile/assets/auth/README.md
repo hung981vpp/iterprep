@@ -1,4 +1,15 @@
-# Welcome screen assets
+# Welcome and onboarding assets
+
+`interview-pair-v1.png` is the transparent two-person IT interview illustration
+for the onboarding title. Generated with the built-in imagegen tool, using
+`welcome-it.png` as the style reference. Original alpha is preserved. The app
+applies low opacity and fades the left/bottom edges behind the title. Its right
+edge stays inside the heading so the right-hand person is not clipped sideways;
+the source image remains unchanged.
+
+Generation prompt:
+
+> Use case: illustration-story. Create a NEW transparent-background mobile onboarding illustration. Reference image is STYLE ONLY: match its warm editorial hand-painted gouache, soft paper texture, gently shaded friendly semi-realistic cartoon people, warm cream, muted terracotta, sage olive, dusty blue and midnight navy. Subject: exactly TWO young adult IT professionals sitting opposite each other in a friendly technical job interview: candidate on left with navy sweater, interviewer on right in muted sage shirt, both in natural side/three-quarter view facing one another, a small light wood desk between them with open laptop and a tiny potted plant. Visible heads, expressive calm faces, hands gesturing naturally, chairs and seated figures. Compact square vignette silhouette, full subjects comfortably framed, simple big readable shapes at 150 px wide. This asset will be used as a quiet low-opacity watermark in the upper-right behind the title of a cream mobile app screen, so keep the composition airy, low visual density, soft edges, no large dark block. NO room background, no wall, no window, no floor rectangle, no badge, no frame, no UI mockup, no text, no logo, no watermark. Real alpha transparency outside the two people, desk, chairs and small plant; do not paint any opaque background. Keep vivid-enough painted subjects; opacity will be applied by the app.
 
 `welcome-it.png` is the bundled IT welcome/login illustration, edited with the
 built-in imagegen tool for this project. The scene includes a developer coding

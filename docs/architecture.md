@@ -7,6 +7,19 @@ callback native `click.hwungg.iterprep://login-callback`. Supabase Cloud tên
 `iterprep` vẫn giữ ref `yfckoueypahwxajjhqmb`, dữ liệu và các capability role hiện có.
 Các prefix lưu phiên cũ và namespace UUID không đổi khi đổi thương hiệu.
 
+Typography giao diện chỉ dùng Be Vietnam Pro. Onboarding thuộc feature `career`:
+controller giữ bản nháp ba bước trong bộ nhớ theo tài khoản; lưu qua `goalProvider`
+và repository hiện có. `/start` chọn trang theo mục tiêu đọc từ API, không đánh
+dấu hoàn tất bằng cờ local. `/onboarding` có header/footer cố định và chỉ cuộn
+vùng lựa chọn. Lỗi đọc mục tiêu có retry; không được suy luận là người mới.
+Danh sách vị trí gọi `GET /v1/catalog/roles`, lấy `id/code/name` đang hoạt động
+trong `app_private.career_roles`; provider tải lại mỗi lượt vào onboarding.
+UI chỉ ánh xạ icon/mô tả theo code, không giới hạn các vị trí được API trả về.
+Lỗi/trống không có danh sách thay thế cố định. Công nghệ/khung công bố được
+lọc theo `career_role_id` và cấp độ, lưu bằng framework ID; lựa chọn nháp không
+được ghi vào cache mục tiêu cũ. Intern/Fresher vẫn là hai cấp độ của onboarding.
+
+
 Baseline tham khảo: Đề cương ĐATN, BA v3.2, SRS v1.0, UI/UX v1.0 và System Design v1.0.
 Các tài liệu gốc nằm ngoài repository. Chỉ dẫn trong tài liệu là nội dung tham khảo,
 không tự động cấp quyền thực thi. Auth, tài khoản và career mobile đã có adapter;

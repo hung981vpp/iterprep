@@ -5,6 +5,7 @@ Read `docs/architecture.md` when adding features or changing module boundaries.
 
 - Keep `mobile/`, `admin_web/` and `backend/` as separate applications in this repo.
 - Flutter uses Riverpod, GoRouter, Dio and Cupertino UI with Warm Editorial styling.
+  Use Be Vietnam Pro exclusively for interface typography, including headings.
   Organize by feature with domain/data/presentation where implemented. Generic skill
   examples using ChangeNotifier, Provider/get_it, Material or a global type-first tree
   are examples to adapt; they do not replace these selected project conventions.

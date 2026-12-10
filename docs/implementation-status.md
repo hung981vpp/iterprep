@@ -16,18 +16,28 @@
 
 ## Hiện có
 
+Ngày 09/12/2026: đã thêm onboarding 3 bước (vị trí → Intern/Fresher → công nghệ),
+chỉ dùng Be Vietnam Pro, bỏ font Lora khỏi hai app. Header/footer của onboarding
+cố định, chỉ vùng lựa chọn cuộn; không có logo/Để sau. Sau đăng nhập hoặc khôi
+phục phiên, kiểm tra mục tiêu server để chọn onboarding/trang chủ; lỗi tải có
+retry. Lưu qua repository đã có và chỉ nhận framework đã công bố. 54 test mobile
+và 18 test Admin qua; có kiểm tra scroll cố định, dark/landscape/chữ lớn, back,
+lỗi lưu, chặn ghi lặp, khung trống và giữ cache cũ. Dữ liệu lưu trong widget test
+là fixture; chưa xác minh lưu mục tiêu qua API từ iPhone với khung Cloud thật.
+
 | Phần | Trạng thái |
 | --- | --- |
 | Flutter mobile | Khởi chạy, 5 tab giữ trạng thái, trang con, xử lý route không tồn tại |
 | Thanh tab Liquid Glass | Pill kính standard, theme ấm sáng/tối, fallback nhãn xuống dòng cho chữ lớn. 44 test mobile qua; bản tab trước đã debug/release trên iPhone và người dùng xác nhận mượt; chưa đo FPS/profile |
 | Màn mở đầu | Nền đất nung tràn màn hình, chỉ logo kem ở giữa; đợi ảnh vẽ xong rồi phóng to/thu nhỏ trong 1100 ms, preload màn đích rồi fade intro 800 ms. Giữ deep link, retry và Reduce Motion; 7 test startup qua, đã ghi được logo lớn và fade trên iPhone qua hot restart |
-| Android debug | Đã chạy trên BlueStacks 5 Android 9/x64, xem màn chào mừng và thử hot reload; SDK/JDK/cache đặt trong E:\DATN |
+| Android debug | Đã cài/chạy `click.hwungg.iterprep` trên Android Emulator Pixel 5/API 33 Google Play/x64 qua WHPX; xem onboarding, chụp được slide Tiếp/Trước giữa chuyển cảnh, hot reload 402 ms. SDK/JDK/AVD/cache ở E:\DATN. Chưa thử OAuth/lưu mục tiêu hoặc đo profile trên máy này; BlueStacks Android 9 đã thử ở bản trước |
 | Mục tiêu nghề nghiệp | API khung PUBLISHED, chọn/lưu theo user, một mục tiêu hiện tại, lịch sử và idempotency; Flutter đã nối adapter và kiểm thử UI. Cloud chưa có khung công bố; chưa thử API trên iPhone |
 | Sáng/tối | Mobile, lưu tùy chọn trên thiết bị |
 | M05 chuẩn bị đánh giá | Trạng thái chưa kết nối; không mở phiên |
 | M07/M13 hồ sơ và lịch sử | Tài khoản đọc/sửa tên DB và lịch sử mục tiêu đã có; hồ sơ năng lực/lịch sử đánh giá vẫn trống |
 | M01–02 Auth mobile | Google/GitHub OAuth, callback, theo dõi phiên và đăng xuất đã có code; đã thấy callback đăng nhập thật và khôi phục phiên sau hot restart trên iPhone; chưa kiểm thử riêng từng provider và đăng xuất thật |
 | Google native iOS | Đã build/ký/cài/chạy qua xcross; người dùng hoàn tất native Google và app hiện tài khoản. Hot restart 4.0 giây vẫn vào home, khôi phục phiên Supabase. Hủy/retry/logout có test; chưa thử các trường hợp này trên máy thật |
+| Google native Android | Đã bật adapter Android, dùng Web audience và Android OAuth client khớp package/SHA-1 APK debug. 18 test auth và analyzer qua; Pixel 5/API 33 hiện hộp thoại native và người dùng xác nhận vào màn chọn vị trí/trang chủ. Backend debug nối qua adb reverse. Chưa thử cold launch/logout, release signing hoặc Android vật lý |
 | Màn chào mừng | Giao diện theo ảnh tham chiếu: minh họa offline, nền kem, hai nút pill; có sáng/tối, cuộn cho màn thấp/chữ lớn; đã xem trên iPhone thật |
 | M06/M08–12 | Chưa có nghiệp vụ đánh giá, luyện tập hoặc AI |
 | Web quản trị | Supabase PKCE Google/GitHub, gate quyền từ DB và 3 màn Content có biểu mẫu; 18 test và Web release qua. Chưa xác minh đăng nhập/token/mutation thật trong browser |
@@ -142,3 +152,43 @@ OAuth Android, thiết bị Android vật lý, trình đọc màn hình, Docker 
 7. Thực nghiệm, triển khai, kiểm tra tải và báo cáo với bằng chứng thu được.
 
 Các bước này là lộ trình, chưa phải công việc đã hoàn thành hoặc số liệu đã kiểm định.
+
+## Vị trí onboarding từ database — 10/12/2026
+
+Đã nối bước chọn vị trí với API roles có sẵn, không thay schema/grants hay tạo
+dữ liệu mẫu Cloud. Dùng role ID để lọc khung, bỏ enum vị trí cố định, có
+loading/error/empty/retry và tải lại danh mục mỗi lần mở onboarding. Full suite
+62 test qua trước chỉnh lifecycle; thêm test mở lại màn và 25 test career qua.
+Đã thấy Android gọi `/v1/catalog/roles` trả 200 và hiển thị 5 vị trí DB; ảnh
+ignored `tmp/iterprep-database-roles.png`. Backend/Intern chưa có khung công bố,
+app báo trống và không cho lưu; không tạo mục tiêu thật trong lượt xác minh.
+Backend debug đang chạy; launcher Android tự reverse cổng API khi URL là localhost.
+
+## Danh mục onboarding — 10/12/2026
+
+Theo yêu cầu bổ sung đủ vị trí, đã nạp thật 10 công nghệ, 42 kỹ năng và 20 khung
+DRAFT lên Supabase qua login Content/RLS hiện có. Mỗi vị trí có hai hướng, mỗi
+hướng có INTERN và FRESHER. Không thêm vị trí hoặc thay đổi quyền, Auth, mục tiêu
+người học. Manifest và hướng dẫn ở [onboarding-catalog.md](onboarding-catalog.md).
+
+Chạy thử rollback xác nhận cả bốn bộ đếm công nghệ/kỹ năng/khung/audit vẫn 0.
+Apply tạo 72 audit; chạy lại tạo 0 dòng mới, giữ nguyên 20 họ khung. Readback qua
+Content repository thật có 4 nháp/vị trí; Learning thấy 10 công nghệ và 0 khung
+công bố. Publication-check trả empty_framework đúng dự kiến: kỹ năng mới là đề
+xuất trong manifest/audit, chưa gán weight/target_theta hoặc ghi nhận duyệt.
+Mobile vẫn chưa hiện lựa chọn công nghệ cho đến khi chuyên gia hoàn thiện và công bố.
+Script import qua Ruff; không thay mã runtime hoặc schema ở bước bổ sung này.
+
+## Hoàn thiện lưu và khôi phục mục tiêu — 10/12/2026
+
+Mobile chỉ báo lưu thành công sau khi đọc lại được mục tiêu hiện tại từ API.
+Nếu POST đã trả lời nhưng GET chưa xác nhận có mục tiêu thì giữ màn chọn và mã
+idempotency để thử lại. Danh mục khung autoDispose, tải lại khi quay vào màn chọn.
+Thêm kiểm thử API adapter mô phỏng transaction đã commit nhưng mất phản hồi, retry
+cùng key không tạo trùng và khởi động app với container/repository mới đọc mục tiêu
+từ server. Đây là fixture kiểm thử, không phải xác minh lưu thật trên thiết bị.
+
+Người quản trị yêu cầu dữ liệu thật, không dùng trọng số/ngưỡng giả định. Đã dừng
+công bố và xác minh Cloud vẫn 20 DRAFT, 0 khung công bố, 0 target kỹ năng và 0 mục
+tiêu người học. Gỡ bộ số tạm và script công bố. Luồng thật còn chờ bộ tiêu chí đã
+thẩm định; không thay giả định kỹ thuật bằng ghi chú để vượt điều kiện công bố.

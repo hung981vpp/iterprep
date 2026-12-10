@@ -24,6 +24,8 @@ class FakeCareerRepository implements CareerRepository {
   @override
   CareerGoal? loadGoal() => saved;
   @override
+  Future<List<CareerRole>> fetchRoles() async => const [];
+  @override
   Future<CareerGoal?> refreshGoal() async => saved;
   @override
   Future<CareerCatalog> fetchCatalog() async => catalog;

@@ -3,6 +3,7 @@ import 'career_goal.dart';
 class CareerFramework {
   const CareerFramework({
     required this.id,
+    this.careerRoleId,
     required this.role,
     required this.level,
     required this.technology,
@@ -10,6 +11,7 @@ class CareerFramework {
     required this.skills,
   });
   final String id, role, level, technology;
+  final String? careerRoleId;
   final int version;
   final List<String> skills;
 

@@ -1,5 +1,26 @@
 # Debug iPhone với xcross portable
 
+## Onboarding và font Be Vietnam Pro — 09/12/2026
+
+Màn `/onboarding` có ba bước chọn vị trí/cấp độ/công nghệ, Liquid Glass mỏng,
+không logo hoặc Để sau. Header, minh họa và CTA cố định, chỉ danh sách lựa chọn
+cuộn. 54 test mobile qua; có test cuộn giữ nguyên tọa độ header/CTA và màn
+ngang/chữ lớn/sáng/tối. Toàn bộ mobile/Admin chỉ dùng Be Vietnam Pro, đã bỏ
+đăng ký và asset Lora. FontManifest trong app bundle mới chỉ còn BeVietnamPro
+và bộ icon Cupertino.
+
+Đã mở lại debug qua `scripts/debug-ios.ps1 -Route /onboarding`, cài/ký/attach
+thành công, VM Service và hot reload sẵn sàng. Route debug không sửa quyết định
+điều hướng production `/login` → đọc mục tiêu → `/home` hoặc `/onboarding`.
+Ảnh render local tại `tmp/onboarding-role-light.png` và `tmp/onboarding-role-dark.png`
+(ignored). Chưa xác minh thao tác lưu mục tiêu từ iPhone vào Cloud với khung thật.
+
+Khi VM Service đã ngắt, xcross 2.1.3 có thể báo `Reloaded 0.0s` dù iPhone vẫn
+chạy mã cũ; cần kiểm tra source qua VM Service thay vì chỉ dựa vào dòng trạng thái.
+Lần phục hồi nút Trước/Tiếp đã phải chạy lại debug vì `R` báo `VM Service: not
+connected`. Khi chạy launcher qua công cụ terminal, bật PTY (`tty: true`) để giữ
+stdin tương tác; dùng pipe có thể báo lỗi raw mode và tự kết thúc phiên sau attach.
+
 ## Đổi tên IterPrep ngày 09/12/2026
 
 Flutter package mới `iterprep`, app hiển thị **IterPrep**, Bundle ID mới

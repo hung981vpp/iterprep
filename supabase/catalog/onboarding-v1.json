@@ -1,0 +1,540 @@
+{
+  "catalog_version": "onboarding-2026-12-10-v1",
+  "publication_status": "DRAFT",
+  "targets_status": "AWAITING_EXPERT_INPUT",
+  "roles": [
+    "backend_developer",
+    "frontend_developer",
+    "fullstack_developer",
+    "mobile_developer",
+    "qa_tester"
+  ],
+  "technologies": [
+    {
+      "code": "react",
+      "name": "React"
+    },
+    {
+      "code": "vue",
+      "name": "Vue.js"
+    },
+    {
+      "code": "python",
+      "name": "Python"
+    },
+    {
+      "code": "nodejs",
+      "name": "Node.js"
+    },
+    {
+      "code": "react_nodejs",
+      "name": "React + Node.js"
+    },
+    {
+      "code": "react_python",
+      "name": "React + Python"
+    },
+    {
+      "code": "flutter",
+      "name": "Flutter"
+    },
+    {
+      "code": "react_native",
+      "name": "React Native"
+    },
+    {
+      "code": "manual_testing",
+      "name": "Manual Testing"
+    },
+    {
+      "code": "playwright",
+      "name": "Playwright"
+    }
+  ],
+  "skills": [
+    {
+      "code": "git_workflow",
+      "name": "Git và làm việc nhóm",
+      "description": "Quản lý commit, branch, merge conflict và quy trình review mã."
+    },
+    {
+      "code": "html_css",
+      "name": "HTML và CSS",
+      "description": "HTML ngữ nghĩa, mô hình hộp, bố cục responsive và accessibility cơ bản."
+    },
+    {
+      "code": "javascript_core",
+      "name": "JavaScript nền tảng",
+      "description": "Kiểu dữ liệu, hàm, scope, array/object và xử lý lỗi."
+    },
+    {
+      "code": "async_javascript",
+      "name": "JavaScript bất đồng bộ",
+      "description": "Promise, async/await, event loop và xử lý lỗi bất đồng bộ."
+    },
+    {
+      "code": "typescript_core",
+      "name": "TypeScript nền tảng",
+      "description": "Kiểu dữ liệu, interface, union và kiểm tra kiểu tại biên API."
+    },
+    {
+      "code": "http_rest",
+      "name": "HTTP và REST API",
+      "description": "Request/response, method, status code, header và hợp đồng REST."
+    },
+    {
+      "code": "web_accessibility",
+      "name": "Khả năng tiếp cận Web",
+      "description": "HTML ngữ nghĩa, bàn phím, nhãn biểu mẫu và focus."
+    },
+    {
+      "code": "react_components",
+      "name": "Component và state trong React",
+      "description": "Component, props, state, event, form và danh sách."
+    },
+    {
+      "code": "react_effects",
+      "name": "Effect và luồng dữ liệu React",
+      "description": "Effect, dependency, cleanup và đồng bộ dữ liệu từ API."
+    },
+    {
+      "code": "vue_components",
+      "name": "Component và reactivity Vue",
+      "description": "Template, component, props, emit, ref và computed."
+    },
+    {
+      "code": "vue_state_routing",
+      "name": "State và điều hướng Vue",
+      "description": "Composition API, watch, quản lý state và điều hướng."
+    },
+    {
+      "code": "frontend_testing",
+      "name": "Kiểm thử frontend",
+      "description": "Kiểm thử component và tương tác theo hành vi của người dùng."
+    },
+    {
+      "code": "python_core",
+      "name": "Python nền tảng",
+      "description": "Kiểu dữ liệu, collection, hàm, module và exception."
+    },
+    {
+      "code": "python_oop",
+      "name": "Tổ chức mã Python",
+      "description": "Class, composition, typing và phân chia module."
+    },
+    {
+      "code": "python_async",
+      "name": "Python bất đồng bộ",
+      "description": "Coroutine, async/await, I/O và quản lý tài nguyên."
+    },
+    {
+      "code": "nodejs_runtime",
+      "name": "Runtime và module Node.js",
+      "description": "Module, npm, event loop và các API runtime cơ bản."
+    },
+    {
+      "code": "backend_api",
+      "name": "Xây dựng API backend",
+      "description": "Routing, validation, phân lớp xử lý, phân trang và thông báo lỗi."
+    },
+    {
+      "code": "sql_relational",
+      "name": "SQL và dữ liệu quan hệ",
+      "description": "Khóa, quan hệ, JOIN, GROUP BY và truy vấn có tham số."
+    },
+    {
+      "code": "database_transactions",
+      "name": "Transaction và nhất quán dữ liệu",
+      "description": "Transaction, ràng buộc, index, race condition và rollback."
+    },
+    {
+      "code": "auth_security",
+      "name": "Xác thực và phân quyền ứng dụng",
+      "description": "Session/token, kiểm tra quyền phía server và bảo vệ dữ liệu đầu vào."
+    },
+    {
+      "code": "backend_testing",
+      "name": "Kiểm thử backend",
+      "description": "Unit/integration test, dữ liệu test và kiểm tra hợp đồng API."
+    },
+    {
+      "code": "fullstack_integration",
+      "name": "Tích hợp frontend và backend",
+      "description": "Hợp đồng API, validation hai phía, loading/error và đồng bộ trạng thái."
+    },
+    {
+      "code": "deployment_basics",
+      "name": "Triển khai ứng dụng cơ bản",
+      "description": "Biến môi trường, build, log, health check và xử lý lỗi triển khai."
+    },
+    {
+      "code": "dart_core",
+      "name": "Dart nền tảng",
+      "description": "Kiểu dữ liệu, null safety, collection, class và Future."
+    },
+    {
+      "code": "flutter_widgets",
+      "name": "Widget và bố cục Flutter",
+      "description": "Cây widget, constraints, layout, input và vòng đời State."
+    },
+    {
+      "code": "flutter_state",
+      "name": "State và điều hướng Flutter",
+      "description": "Quản lý state, điều hướng, vòng đời và tách UI khỏi dữ liệu."
+    },
+    {
+      "code": "flutter_testing",
+      "name": "Kiểm thử Flutter",
+      "description": "Unit test, widget test và kiểm tra luồng tương tác."
+    },
+    {
+      "code": "react_native_core",
+      "name": "Component và layout React Native",
+      "description": "Core components, StyleSheet, Flexbox, input và danh sách."
+    },
+    {
+      "code": "react_native_navigation",
+      "name": "State và điều hướng React Native",
+      "description": "State, điều hướng và vòng đời màn hình trên mobile."
+    },
+    {
+      "code": "mobile_networking",
+      "name": "Kết nối API trên mobile",
+      "description": "HTTP, parse dữ liệu, timeout, retry và trạng thái tải/lỗi."
+    },
+    {
+      "code": "mobile_storage",
+      "name": "Lưu dữ liệu trên mobile",
+      "description": "Lưu cục bộ, bảo vệ thông tin phiên và cache có vòng đời."
+    },
+    {
+      "code": "mobile_platform",
+      "name": "Đặc thù Android và iOS",
+      "description": "Quyền hệ thống, lifecycle và khác biệt hành vi giữa hai nền tảng."
+    },
+    {
+      "code": "testing_fundamentals",
+      "name": "Nền tảng kiểm thử phần mềm",
+      "description": "Mục đích, cấp độ, loại kiểm thử và hoạt động trong vòng đời phát triển."
+    },
+    {
+      "code": "test_design",
+      "name": "Thiết kế ca kiểm thử",
+      "description": "Phân vùng tương đương, giá trị biên, bảng quyết định và ca kiểm thử."
+    },
+    {
+      "code": "defect_reporting",
+      "name": "Báo cáo và quản lý lỗi",
+      "description": "Bước tái hiện, kết quả mong đợi/thực tế, severity và priority."
+    },
+    {
+      "code": "requirements_analysis",
+      "name": "Phân tích yêu cầu để kiểm thử",
+      "description": "Làm rõ acceptance criteria, khả năng kiểm thử và truy vết yêu cầu."
+    },
+    {
+      "code": "api_testing",
+      "name": "Kiểm thử API",
+      "description": "Kiểm tra status, payload, validation, auth và các tình huống lỗi."
+    },
+    {
+      "code": "risk_regression",
+      "name": "Rủi ro và hồi quy",
+      "description": "Ưu tiên kiểm thử theo rủi ro, chọn phạm vi hồi quy và báo cáo kết quả."
+    },
+    {
+      "code": "playwright_core",
+      "name": "Playwright nền tảng",
+      "description": "Test, locator, action, web-first assertion và auto-wait."
+    },
+    {
+      "code": "playwright_isolation",
+      "name": "Tính độc lập của test Playwright",
+      "description": "Browser context, fixture, dữ liệu test và trạng thái xác thực."
+    },
+    {
+      "code": "automation_debugging",
+      "name": "Phân tích lỗi automation",
+      "description": "Trace, screenshot, report và điều tra flaky test."
+    },
+    {
+      "code": "automation_ci",
+      "name": "Chạy automation trong CI",
+      "description": "Cấu hình project, chạy song song, artifact và quản lý secret CI."
+    }
+  ],
+  "tracks": [
+    {
+      "role": "frontend_developer",
+      "technology": "react",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "http_rest",
+          "react_components"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "http_rest",
+          "react_components",
+          "async_javascript",
+          "typescript_core",
+          "react_effects",
+          "frontend_testing",
+          "web_accessibility"
+        ]
+      }
+    },
+    {
+      "role": "frontend_developer",
+      "technology": "vue",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "http_rest",
+          "vue_components"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "http_rest",
+          "vue_components",
+          "async_javascript",
+          "typescript_core",
+          "vue_state_routing",
+          "frontend_testing",
+          "web_accessibility"
+        ]
+      }
+    },
+    {
+      "role": "backend_developer",
+      "technology": "python",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "python_core",
+          "http_rest",
+          "sql_relational",
+          "backend_api"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "python_core",
+          "http_rest",
+          "sql_relational",
+          "backend_api",
+          "python_oop",
+          "python_async",
+          "database_transactions",
+          "auth_security",
+          "backend_testing"
+        ]
+      }
+    },
+    {
+      "role": "backend_developer",
+      "technology": "nodejs",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "javascript_core",
+          "nodejs_runtime",
+          "http_rest",
+          "sql_relational",
+          "backend_api"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "javascript_core",
+          "nodejs_runtime",
+          "http_rest",
+          "sql_relational",
+          "backend_api",
+          "async_javascript",
+          "typescript_core",
+          "database_transactions",
+          "auth_security",
+          "backend_testing"
+        ]
+      }
+    },
+    {
+      "role": "fullstack_developer",
+      "technology": "react_nodejs",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "react_components",
+          "nodejs_runtime",
+          "http_rest",
+          "sql_relational",
+          "fullstack_integration"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "react_components",
+          "nodejs_runtime",
+          "http_rest",
+          "sql_relational",
+          "fullstack_integration",
+          "async_javascript",
+          "typescript_core",
+          "react_effects",
+          "backend_api",
+          "auth_security",
+          "frontend_testing",
+          "backend_testing",
+          "deployment_basics"
+        ]
+      }
+    },
+    {
+      "role": "fullstack_developer",
+      "technology": "react_python",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "react_components",
+          "python_core",
+          "http_rest",
+          "sql_relational",
+          "fullstack_integration"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "html_css",
+          "javascript_core",
+          "react_components",
+          "python_core",
+          "http_rest",
+          "sql_relational",
+          "fullstack_integration",
+          "python_oop",
+          "python_async",
+          "react_effects",
+          "backend_api",
+          "auth_security",
+          "frontend_testing",
+          "backend_testing",
+          "deployment_basics"
+        ]
+      }
+    },
+    {
+      "role": "mobile_developer",
+      "technology": "flutter",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "dart_core",
+          "flutter_widgets",
+          "mobile_networking"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "dart_core",
+          "flutter_widgets",
+          "mobile_networking",
+          "flutter_state",
+          "mobile_storage",
+          "mobile_platform",
+          "flutter_testing"
+        ]
+      }
+    },
+    {
+      "role": "mobile_developer",
+      "technology": "react_native",
+      "levels": {
+        "INTERN": [
+          "git_workflow",
+          "javascript_core",
+          "react_components",
+          "react_native_core",
+          "mobile_networking"
+        ],
+        "FRESHER": [
+          "git_workflow",
+          "javascript_core",
+          "react_components",
+          "react_native_core",
+          "mobile_networking",
+          "typescript_core",
+          "react_native_navigation",
+          "mobile_storage",
+          "mobile_platform",
+          "frontend_testing"
+        ]
+      }
+    },
+    {
+      "role": "qa_tester",
+      "technology": "manual_testing",
+      "levels": {
+        "INTERN": [
+          "testing_fundamentals",
+          "test_design",
+          "defect_reporting",
+          "requirements_analysis"
+        ],
+        "FRESHER": [
+          "testing_fundamentals",
+          "test_design",
+          "defect_reporting",
+          "requirements_analysis",
+          "http_rest",
+          "sql_relational",
+          "api_testing",
+          "risk_regression"
+        ]
+      }
+    },
+    {
+      "role": "qa_tester",
+      "technology": "playwright",
+      "levels": {
+        "INTERN": [
+          "testing_fundamentals",
+          "test_design",
+          "javascript_core",
+          "playwright_core"
+        ],
+        "FRESHER": [
+          "testing_fundamentals",
+          "test_design",
+          "javascript_core",
+          "playwright_core",
+          "typescript_core",
+          "playwright_isolation",
+          "api_testing",
+          "automation_debugging",
+          "automation_ci"
+        ]
+      }
+    }
+  ],
+  "sources": [
+    "https://react.dev/learn",
+    "https://vuejs.org/guide/introduction.html",
+    "https://docs.python.org/3/tutorial/",
+    "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs",
+    "https://docs.flutter.dev/learn/pathway",
+    "https://reactnative.dev/docs/getting-started",
+    "https://playwright.dev/docs/intro",
+    "https://istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/"
+  ]
+}

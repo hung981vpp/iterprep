@@ -5,6 +5,7 @@ import '../domain/career_catalog.dart';
 import '../domain/career_framework.dart';
 import '../domain/career_goal.dart';
 import '../domain/career_repository.dart';
+import '../domain/career_role.dart';
 
 /// Memory is scoped to one API client/user. Legacy goal.v1 is never overwritten.
 class RemoteCareerRepository implements CareerRepository {
@@ -18,6 +19,7 @@ class RemoteCareerRepository implements CareerRepository {
 
   CareerFramework _framework(Map<String, dynamic> json) => CareerFramework(
     id: json['id'] as String,
+    careerRoleId: json['career_role_id'] as String?,
     role: json['role'] as String,
     level: switch (json['level']) {
       'INTERN' => 'Intern',
@@ -48,6 +50,21 @@ class RemoteCareerRepository implements CareerRepository {
       }
     } while (cursor != null);
     return result;
+  }
+
+  @override
+  Future<List<CareerRole>> fetchRoles() async {
+    final rows = await api.request('catalog/roles') as List;
+    return rows
+        .map((row) {
+          final json = row as Map<String, dynamic>;
+          return CareerRole(
+            id: json['id'] as String,
+            code: json['code'] as String,
+            name: json['name'] as String,
+          );
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -95,7 +112,13 @@ class RemoteCareerRepository implements CareerRepository {
       idempotencyKey: _pendingKey,
     );
     // A receipt can describe an earlier selection. Read current server state after acknowledgement.
-    await refreshGoal();
+    final confirmed = await refreshGoal();
+    if (confirmed == null) {
+      throw const ApiFailure(
+        'Chưa xác nhận được mục tiêu đã lưu. Bạn thử lại nhé.',
+        code: 'goal_confirmation_pending',
+      );
+    }
     _pendingFramework = _pendingKey = null;
   }
 

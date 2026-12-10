@@ -92,7 +92,10 @@ void main() {
       await tester.tap(find.text('Chọn mục tiêu nghề nghiệp'));
       await tester.pumpAndSettle();
       expect(find.text('Lưu mục tiêu'), findsNothing);
-      expect(find.text('Thử lại'), findsOneWidget);
+      expect(
+        find.text('Chưa tải được danh sách vị trí. Bạn thử lại nhé.'),
+        findsOneWidget,
+      );
       expect(container.read(goalProvider), isNull);
       expect(container.read(preferencesProvider).getString('goal.v1'), isNull);
       container.read(routerProvider).go('/assessment');

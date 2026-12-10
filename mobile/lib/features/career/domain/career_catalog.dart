@@ -35,6 +35,12 @@ class CareerCatalog {
             .map((f) => f.level)
             .toSet()
             .toList();
+  List<String> technologiesForRoleId(String roleId, String level) => frameworks
+      .where((f) => f.careerRoleId == roleId && f.level == level)
+      .map((f) => f.technology)
+      .toSet()
+      .toList();
+
   List<String> technologiesAt(String role, String level) => frameworks.isEmpty
       ? technologiesFor(role)
       : frameworks

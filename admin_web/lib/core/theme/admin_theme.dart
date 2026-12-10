@@ -15,6 +15,18 @@ const adminTheme = CupertinoThemeData(
   scaffoldBackgroundColor: AdminColors.background,
   barBackgroundColor: AdminColors.paper,
   textTheme: CupertinoTextThemeData(
+    actionTextStyle: TextStyle(fontFamily: 'BeVietnamPro', fontSize: 16),
+    navActionTextStyle: TextStyle(fontFamily: 'BeVietnamPro', fontSize: 16),
+    navTitleTextStyle: TextStyle(
+      fontFamily: 'BeVietnamPro',
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+    ),
+    navLargeTitleTextStyle: TextStyle(
+      fontFamily: 'BeVietnamPro',
+      fontSize: 32,
+      fontWeight: FontWeight.w700,
+    ),
     textStyle: TextStyle(
       fontFamily: 'BeVietnamPro',
       fontSize: 15,

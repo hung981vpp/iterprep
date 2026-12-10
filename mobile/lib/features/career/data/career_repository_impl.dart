@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../domain/career_catalog.dart';
 import '../domain/career_goal.dart';
 import '../domain/career_repository.dart';
+import '../domain/career_role.dart';
 import 'dto/career_goal_dto.dart';
 import 'sources/career_local_source.dart';
 
@@ -14,6 +15,9 @@ class CareerRepositoryImpl implements CareerRepository {
   Future<CareerGoal?> refreshGoal() async => loadGoal();
   @override
   Future<CareerCatalog> fetchCatalog() async => catalog;
+  // Legacy local goals do not contain server-issued role IDs.
+  @override
+  Future<List<CareerRole>> fetchRoles() async => const [];
   @override
   Future<List<CareerGoal>> history() async => [?loadGoal()];
 

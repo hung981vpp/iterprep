@@ -153,3 +153,14 @@ thiết lập này; ứng dụng hiện chọn Google/GitHub, không triển kha
 
 Khi triển khai tiếp: tách dữ liệu nhạy cảm, kiểm tra RLS/quyền kỹ thuật và bảo vệ đáp án,
 phiên bản cùng kết quả trước khi nối client. Dữ liệu seed phải phân biệt fixture và dữ liệu thật.
+
+## Danh mục onboarding — 10/12/2026
+
+Đã nạp 10 công nghệ, 42 kỹ năng và 20 khung DRAFT theo yêu cầu người quản trị.
+Dữ liệu ở [catalog/onboarding-v1.json](catalog/onboarding-v1.json); dùng script
+[seed_onboarding_catalog.py](../scripts/seed_onboarding_catalog.py) với Content login
+giới hạn, mặc định rollback preview, --apply mới commit. Đây không phải SQL seed
+tự chạy khi db reset, không thay cấu hình CLI hoặc lịch sử migration.
+
+Nháp chưa có trọng số/ngưỡng hoặc phê duyệt nên chưa hiện trong bước công nghệ
+của mobile. [Hướng dẫn hoàn thiện và công bố](../docs/onboarding-catalog.md).

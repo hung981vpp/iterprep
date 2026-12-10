@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../career/career.dart';
-import '../../career/career_providers.dart' show goalRefreshProvider;
 import '../../../core/network/api_client.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -63,7 +62,7 @@ class HomeScreen extends ConsumerWidget {
                   vertical: 16,
                 ),
                 onPressed: () =>
-                    context.push(goal == null ? '/goal' : '/assessment'),
+                    context.push(goal == null ? '/onboarding' : '/assessment'),
                 child: Text(
                   goal == null
                       ? 'Chọn mục tiêu nghề nghiệp'

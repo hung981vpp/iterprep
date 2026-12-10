@@ -9,6 +9,9 @@ import 'package:iterprep/app/router.dart';
 import 'package:iterprep/app/startup_screen.dart';
 import 'package:iterprep/app/startup_services.dart';
 import 'package:iterprep/features/auth/presentation/auth_screen.dart';
+import 'package:iterprep/features/career/career.dart';
+import 'package:iterprep/features/auth/auth_providers.dart';
+import 'package:iterprep/core/storage/preferences_provider.dart';
 
 import '../support/fake_auth_repository.dart';
 
@@ -105,11 +108,24 @@ void main() {
     final ready = await services(signedIn: true);
     var calls = 0;
     await tester.pumpWidget(
-      AppStartup(
-        load: () async {
-          calls++;
-          return ready;
-        },
+      ProviderScope(
+        overrides: [
+          preferencesProvider.overrideWithValue(ready.preferences),
+          authRepositoryProvider.overrideWithValue(ready.auth),
+          goalRefreshProvider.overrideWith(
+            (ref) async => const CareerGoal(
+              role: 'Backend Developer',
+              level: 'Fresher',
+              technology: 'Python',
+            ),
+          ),
+        ],
+        child: AppStartup(
+          load: () async {
+            calls++;
+            return ready;
+          },
+        ),
       ),
     );
     await decodeLogo(tester);

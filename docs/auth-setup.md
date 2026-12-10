@@ -15,7 +15,7 @@ Web session dùng browser storage prefix riêng; logout không đăng xuất mob
 Đã test SDK PKCE/refresh/logout và gate bằng fixture; chưa xác minh callback/login
 thật trên browser. Xem [hướng dẫn Admin](../admin_web/README.md).
 
-App chỉ có Google và GitHub. Google trên iOS dùng SDK native `google_sign_in`
+App chỉ có Google và GitHub. Google trên iOS/Android dùng SDK native `google_sign_in`
 để nhận ID token/access token rồi đổi lấy phiên Supabase bằng `signInWithIdToken`.
 GitHub và Google trên các nền tảng còn lại tiếp tục dùng OAuth PKCE. Chỉ phiên
 Supabase được dùng làm phiên app; không coi việc chọn tài khoản Google hoặc mở
@@ -41,8 +41,33 @@ trình duyệt là đăng nhập thành công.
 - Không dùng Firebase Auth. Không yêu cầu quyền ngoài email/profile.
 - Hủy sheet Google không tạo phiên hoặc báo lỗi; controller mở lại nút. Sau đăng
   xuất Supabase local, xóa trạng thái đăng nhập Google SDK nếu đã khởi tạo.
-- Android vẫn dùng OAuth hiện có trong lượt này; native Android cần cấu hình
-  Android OAuth client theo package/signing SHA-1 riêng trước khi chuyển.
+
+## Google native trên Android
+
+- Package: `click.hwungg.iterprep`.
+- Android OAuth Client ID do người dùng cung cấp:
+  `868863050190-0nvfi7jf51s8pbps75kvt0vliavkiln2.apps.googleusercontent.com`.
+- SHA-1 đọc trực tiếp từ APK debug ngày 09/12/2026:
+  `2D:58:31:1F:99:31:0F:3E:77:48:49:92:CB:F1:53:DA:DF:7B:06:6B`.
+  Google Cloud Android client cần khớp package và certificate ký. Khi đổi key
+  ký hoặc dùng Play App Signing, đăng ký fingerprint tương ứng cho bản đó.
+- SDK Android dùng `GOOGLE_WEB_CLIENT_ID` làm `serverClientId`, không truyền
+  iOS/Android client vào tham số `clientId`. Android client chỉ đăng ký trong
+  cùng Google Cloud project; ID token có audience là Web client đã cấu hình
+  với Supabase. Không thêm client secret hoặc google-services.json vào app.
+- Native adapter được bật cho cả Android/iOS, chỉ yêu cầu iOS client trên iOS.
+  18 test auth qua, gồm kiểm tra Android không phụ thuộc iOS client, audience
+  Web, hủy đăng nhập, đổi token và logout Supabase. Các kiểm tra tự động dùng fixture.
+- Đã cài APK debug mới và bấm Google trên Pixel 5/API 33: hộp thoại native
+  “Choose an account” hiển thị logo/tên IterPrep. Screenshot ignored:
+  `tmp/iterprep-google-native-sheet.png`. Người dùng đã chọn tài khoản và xác
+  nhận vào màn chọn vị trí/trang chủ. Đây là xác minh Google native + phiên
+  Supabase trên emulator; chưa thử cold launch, logout hoặc Android vật lý.
+- Khi chạy API localhost trên Android Emulator, dùng `adb reverse tcp:8000
+  tcp:8000`; backend debug hiện có chạy tại `127.0.0.1:8000`. Không thay URL
+  API production hoặc đưa database credentials vào client.
+
+Tham khảo [plugin Android](https://pub.dev/packages/google_sign_in_android).
 
 Mã SDK nằm ở `auth/data/native_google_sign_in.dart`; repository thực hiện đổi token
 với Supabase, UI chỉ gọi controller. Không ghi Google token vào log/preferences.

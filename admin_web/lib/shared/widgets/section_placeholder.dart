@@ -30,7 +30,7 @@ class SectionPlaceholder extends StatelessWidget {
               child: Text(
                 section.title,
                 style: const TextStyle(
-                  fontFamily: 'Lora',
+                  fontFamily: 'BeVietnamPro',
                   fontSize: 36,
                   height: 1.3,
                 ),
