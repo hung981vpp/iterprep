@@ -2,8 +2,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from app.core.database import DatabaseUnavailable, _check_identity_connection
 from cryptography import x509
+
+from app.core.database import DatabaseUnavailable, _check_identity_connection
 
 
 def identity_connection(**changes):

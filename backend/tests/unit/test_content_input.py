@@ -1,6 +1,8 @@
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
+
 from app.content.authoring_schemas import (
     FrameworkCreate,
     FrameworkUpdate,
@@ -10,7 +12,6 @@ from app.content.authoring_schemas import (
     TechnologyCreate,
     TechnologyUpdate,
 )
-from pydantic import ValidationError
 
 
 @pytest.mark.parametrize(

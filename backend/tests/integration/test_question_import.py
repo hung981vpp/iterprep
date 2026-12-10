@@ -3,10 +3,11 @@ import json
 from pathlib import Path
 
 import pytest
-from app.content.authoring_repository import ContentError
-from app.questions.importer import QuestionImportRepository, load_bundle
 from pg_support import Database
 from test_content_postgres import ADMIN, database  # noqa: F401
+
+from app.content.authoring_repository import ContentError
+from app.questions.importer import QuestionImportRepository, load_bundle
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -195,8 +196,9 @@ def test_muse_source_snapshot_preserves_whitespace_null_empty_and_missing():
 
 
 def test_muse_import_stores_exact_append_only_receipts_and_replays(import_setup, tmp_path):
-    from app.core.database import DatabaseUnavailable
     from psycopg.types.json import Jsonb
+
+    from app.core.database import DatabaseUnavailable
 
     db, repo = import_setup
     path = bundle(tmp_path, "0.3.2", muse_fixture_items())

@@ -1,7 +1,8 @@
 import pytest
+from fastapi.testclient import TestClient
+
 from app.core.settings import Settings
 from app.main import create_app
-from fastapi.testclient import TestClient
 
 
 @pytest.mark.parametrize(

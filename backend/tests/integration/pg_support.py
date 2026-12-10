@@ -8,8 +8,9 @@ from pathlib import Path
 from uuid import UUID
 
 import psycopg
-from app.core.database import DatabaseUnavailable
 from psycopg.types.json import Jsonb
+
+from app.core.database import DatabaseUnavailable
 
 ROOT = Path(__file__).resolve().parents[3]
 
