@@ -35,8 +35,13 @@ Learning without learner-selected policy or measurement inputs.
 ## Verification ledger
 
 Accepted baseline: 629 backend PASS including 57 native PostgreSQL; 51 database/RLS PASS.
-Final actual counts, source HEAD and CI are appended after execution. Native PASS means
-PostgreSQL 17 CI, not local PGlite. Ruff covers backend, simulation/evaluation/tools and CLIs.
+Exact final counts, source HEAD and CI are supplied in [Draft PR #7](https://github.com/hung981vpp/iterprep/pull/7)
+and the separately delivered SHA-256 evidence ZIP (evidence/verification-summary.json).
+Native PASS means PostgreSQL 17 CI, not local PGlite. Ruff covers backend, simulations,
+evaluation/tools and CLIs. The source-stage local full run passed 623 cases with 69 native
+skips; subsequent hardening adds two local cases and one native case. Database/RLS now
+passes 56 cases, focused preflight/Learning regression 28, Ruff check/format 127 files.
+The final full native and local rerun logs, not these incremental counts, establish handoff.
 
 Two cardinality assertions reflect real additions: protected assessment-ID routes 11 to 12
 (all still checked for 401), private tables 34 to 35 (all still checked for RLS). No accepted
@@ -76,3 +81,35 @@ Histories use bounded UUID-desc cursors with explicit version/time, not chronolo
 Flutter 9B must handle readiness/pending/stale/feedback states through safe contracts.
 
 Stop at the new DRAFT PR for review. Do not merge, deploy or begin Phase 9B.
+
+
+## Test and source inventory
+
+| Area | Source/test responsibility |
+| --- | --- |
+| Queue/cleanup | agents/worker.py; integration/test_worker_ingestion.py; unit/test_learning_worker.py |
+| Ingestion quota | rag/quota.py, rag/service.py; ingestion ledger migration; database invariants |
+| Plan/progress | learning/service.py, context.py, contracts.py; integration/test_learning_service.py |
+| Practice/release | learning/practice.py, questions repository/router/schemas; exact release migration |
+| Reassessment/comparison | assessment service/repository/router/schemas/comparison.py; strict contract/unit/integration tests |
+| Safe API | learning/router.py; security/test_learning_contract.py; full HTTP scenario |
+| Native races | integration/test_assessment_native.py, real production transaction adapter and multiple connections |
+| Reproducibility | evaluation/learning_backend_scenario.py; unit/test_learning_scenario.py |
+
+All three migration filenames and every added/modified path are listed in the evidence
+source-inventory.json and source snapshots. Dependencies and accepted mathematical engine
+files are unchanged. .env.example includes the blank dedicated maintenance URL; no local .env
+is staged. User .vscode/ is preserved outside this PR.
+
+## CI failure history and resolution
+
+The first source run (e7658b2) passed 691/692 cases; the new scheduler race timed out because
+ingestion cleanup waited on the live claim's shared source fence before reaching enumeration.
+The fix uses a nonblocking maintenance source try-lock and retries cleanup on a later bounded
+tick. The original SKIP LOCKED/zero-second-provider-call assertions remain unchanged; no
+sleep/timeout increase or skipped test hides the failure. Initial failure logs are retained.
+A controlled expired-ingestion retry test separately proves cleanup returns promptly on a busy
+fence and preserves charged old attempts. Source writes acquire their statement fence before
+row locks; reservation takes quota before expiring ledger rows. Pre-embedding validation
+rechecks account/exact policy/lease/registry and commits before external execution. Changed
+source/manifest hashes are expected; deterministic scenario and Phase-8 evaluation stay identical.

@@ -622,3 +622,11 @@ bounded scheduling/maintenance, independent ingestion quota, learner-confirmed p
 expert-gated AI practice, safe progress/history, independent REASSESS, compatible comparison
 and DRAFT adjustment. Engines/Muse are unchanged. [Phase 9A handoff](phase9a-handoff.md) records
 synthetic backend/HTTP/native verification. No Cloud migration, VPS, live OpenAI/R2 or Phase 9B UI.
+
+
+Phase 9A verification boundary: database/RLS 56 PASS and focused preflight/Learning 28 PASS;
+Ruff check/format 127 files. Final full backend/native counts and exact-HEAD Actions are
+recorded in Draft [PR #7](https://github.com/hung981vpp/iterprep/pull/7) and its delivered
+SHA-256 evidence manifest. Native tests use PostgreSQL 17 CI, not PGlite concurrency claims.
+An initial scheduler maintenance-wait failure was fixed without relaxing claim assertions;
+see the handoff's failure history. Live OpenAI/R2 remain NOT_RUN.
