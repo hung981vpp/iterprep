@@ -246,6 +246,15 @@ class AssessmentRepository:
         ).fetchone()
 
     @staticmethod
+    def create_reassessment(c, goal_id, config_id, snapshot, now, expires, baseline_id):
+        return c.execute(
+            """insert into app_private.assessments
+            (goal_id,config_id,mode,baseline_id,scope_snapshot,created_at,expires_at)
+            values(%s,%s,'REASSESS',%s,%s,%s,%s) returning *""",
+            (goal_id, config_id, baseline_id, Jsonb(snapshot), now, expires),
+        ).fetchone()
+
+    @staticmethod
     def add_candidate(c, identifier, q):
         c.execute(
             """insert into app_private.assessment_candidates

@@ -29,7 +29,7 @@ def test_every_assessment_operation_requires_verified_identity():
             if path.startswith("/v1/assessments") or path.endswith("/assessment-readiness")
             for method in methods
         ]
-        assert len(paths) == 11
+        assert len(paths) == 12  # Original 11 + Phase-9A authenticated comparison route.
         for path, method in paths:
             path = path.replace("{identifier}", str(uuid4())).replace("{goal_id}", str(uuid4()))
             response = client.request(method, path)
