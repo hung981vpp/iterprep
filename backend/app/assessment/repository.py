@@ -301,6 +301,14 @@ class AssessmentRepository:
         ).fetchall()
 
     @staticmethod
+    def selection_history(c, identifier):
+        return c.execute(
+            """select slot_no,question_version_id,is_correct,state
+            from app_private.assessment_items where assessment_id=%s order by slot_no""",
+            (identifier,),
+        ).fetchall()
+
+    @staticmethod
     def issue(c, identifier, q, now, trace):
         order = [option["id"] for option in q["options"]]
         return c.execute(

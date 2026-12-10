@@ -4,6 +4,7 @@ import json
 from datetime import timedelta
 from uuid import UUID
 
+from app.assessment import adaptive
 from app.assessment.boundary import diagnostics
 from app.assessment.configuration import MeasurementPolicy, scale_binding, validate_settings
 from app.assessment.psychometrics import (
@@ -40,7 +41,9 @@ class AssessmentService:
             "scale_key": q["scale_key"],
             "kind": q["parameter_kind"],
         }
-        return eligible(
+        return (
+            not policy.adaptive_selection or not policy.adaptive_selection.excludes(q)
+        ) and eligible(
             q,
             parameter,
             skill_ids=set(scope["skills"]),
@@ -110,7 +113,9 @@ class AssessmentService:
             "engine_config": json_values(engine.__dict__),
             "config_fingerprint": engine.fingerprint,
             "measurement_settings": cfg["settings"],
-            "policy": policy.model_dump(),
+            "policy": policy.model_dump(
+                exclude={"adaptive_selection"} if policy.adaptive_selection is None else set()
+            ),
             "skills": {
                 str(x["skill_id"]): {
                     "target_theta": float(x["target_theta"]),
@@ -120,6 +125,10 @@ class AssessmentService:
                 for x in skills
             },
         }
+        try:
+            targets = self._coverage_targets(policy, scope)
+        except (ValueError, TypeError, KeyError):
+            raise AssessmentError("measurement_coverage_invalid") from None
         try:
             bundle = self._diagnosis_bundle(c, scope)
             if bundle is not None:
@@ -147,7 +156,7 @@ class AssessmentService:
         for skill in scope["skills"]:
             if (
                 len({str(q["family_key"]) for q in pool if str(q["skill_id"]) == skill})
-                < policy.stop.min_per_skill
+                < targets[skill]
             ):
                 raise AssessmentError("candidate_coverage_insufficient")
         scope["parameters"] = {
@@ -197,6 +206,9 @@ class AssessmentService:
             ):
                 raise ValueError("Pinned configuration mismatch")
             policy = MeasurementPolicy.model_validate(scope["policy"])
+            self._coverage_targets(policy, scope)
+            if policy.adaptive_selection and scope["measurement_settings"].get("exclusions"):
+                raise ValueError("Unversioned adaptive exclusions")
             if policy != MeasurementPolicy.model_validate(
                 scope["measurement_settings"]["assessment_service"]
             ):
@@ -353,9 +365,21 @@ class AssessmentService:
         return pool
 
     @staticmethod
-    def _sufficient(policy, states, infos):
+    def _coverage_targets(policy, scope):
+        if policy.adaptive_selection is None:
+            return {k: policy.stop.min_per_skill for k in scope["skills"]}
+        return policy.adaptive_selection.targets(
+            scope["framework_id"],
+            scope["framework_version"],
+            scope["skills"],
+            policy.stop.min_per_skill,
+            policy.stop.max_total,
+        )
+
+    @staticmethod
+    def _sufficient(policy, states, infos, targets=None):
         return sum(s.answered_count for s in states.values()) >= policy.stop.min_total and all(
-            s.answered_count >= policy.stop.min_per_skill
+            s.answered_count >= (targets[k] if targets is not None else policy.stop.min_per_skill)
             and estimate(s).sd is not None
             and estimate(s).sd <= policy.stop.max_sd
             and not infos[k]["boundary"]["warning"]
@@ -380,7 +404,7 @@ class AssessmentService:
         total = sum(s.answered_count for s in states.values())
         reason = (
             "SUFFICIENT"
-            if self._sufficient(policy, states, infos)
+            if self._sufficient(policy, states, infos, self._coverage_targets(policy, scope))
             else "MAX_ITEMS"
             if total >= policy.stop.max_total
             else None
@@ -388,6 +412,44 @@ class AssessmentService:
         pool = self._pool(c, user, row, scope, policy, now) if reason is None else []
         if reason is None and not pool:
             reason = "NO_ELIGIBLE_ITEMS"
+        decision = None
+        if reason is None and policy.adaptive_selection:
+            try:
+                bundle = knowledge.pinned_bundle(scope, allow_test=self.allow_test_configs)
+                model_states = []
+                for skill in states:
+                    restored = knowledge.restore_skill(bundle, infos[skill], skill, str(row["id"]))
+                    if restored is not None:
+                        model_states.extend(restored.states)
+                history = self.repo.selection_history(c, row["id"])
+                context = adaptive.Context(
+                    context_id=str(row["id"]),
+                    issuance_index=max((x["slot_no"] for x in history), default=0) + 1,
+                    remaining=policy.stop.max_total - total,
+                    posteriors=states,
+                    counts={k: s.answered_count for k, s in states.items()},
+                    targets=self._coverage_targets(policy, scope),
+                    role_weights={k: v["weight"] for k, v in scope["skills"].items()},
+                    config_fingerprint=scope["config_fingerprint"],
+                    scope_fingerprint=scope["measurement_hash"],
+                    models=bundle.models if bundle else (),
+                    diagnosis_states=tuple(model_states),
+                    model_scope_fingerprint=adaptive.fingerprint(scope["knowledge_diagnosis"])
+                    if bundle
+                    else None,
+                    history=tuple(
+                        (
+                            scope["parameters"][str(x["question_version_id"])]["skill_id"],
+                            x["is_correct"],
+                        )
+                        for x in history
+                        if x["state"] == "ANSWERED"
+                    ),
+                )
+                decision = adaptive.select(pool, context, policy.adaptive_selection)
+                reason = decision.stop_reason
+            except (ValueError, TypeError, KeyError, OverflowError, ArithmeticError):
+                raise AssessmentError("selection_failed") from None
         if reason:
             self.repo.status(c, row["id"], "COMPLETED", reason=reason, now=now)
             # Completion always commits all skill results, but may publish no ability conclusion.
@@ -404,7 +466,9 @@ class AssessmentService:
                     and scope["measurement_mode"] == "CALIBRATED"
                     and policy.parameter_kind == "CALIBRATED"
                     and evidence_valid
-                    and self._sufficient(policy, states, infos)
+                    and self._sufficient(
+                        policy, states, infos, self._coverage_targets(policy, scope)
+                    )
                 )
                 target = scope["skills"][key]["target_theta"]
                 status = ("MET" if result.eap >= target else "BELOW") if allowed else "INSUFFICIENT"
@@ -428,19 +492,27 @@ class AssessmentService:
                     ),
                 )
             return
-        chosen = self.selector.select(pool, {k: s.answered_count for k, s in states.items()})
+        chosen = (
+            decision.candidate
+            if decision
+            else self.selector.select(pool, {k: s.answered_count for k, s in states.items()})
+        )
         deadline = min(now + timedelta(seconds=policy.item_seconds), timestamp(row["expires_at"]))
         self.repo.issue(
             c,
             row["id"],
             chosen,
             now,
-            {
-                "method": policy.selection,
-                "expires_at": deadline.isoformat(),
-                "config_fingerprint": scope["config_fingerprint"],
-                "selection_reason": "fewest_primary_skill_answers_then_uuid",
-            },
+            (
+                decision.trace
+                if decision
+                else {
+                    "method": policy.selection,
+                    "config_fingerprint": scope["config_fingerprint"],
+                    "selection_reason": "fewest_primary_skill_answers_then_uuid",
+                }
+            )
+            | {"expires_at": deadline.isoformat()},
         )
 
     def answer(self, user, identifier, item_id, option, key):

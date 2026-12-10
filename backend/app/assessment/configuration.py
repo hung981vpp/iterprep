@@ -6,6 +6,7 @@ from uuid import UUID
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
+from app.assessment.adaptive import AdaptivePolicy, Strategy
 from app.assessment.psychometrics import ENGINE_VERSION, EAPConfig, build_grid, initialize
 
 
@@ -87,11 +88,26 @@ class MeasurementPolicy(Policy):
     eap: ExplicitEAPConfig
     boundary: BoundaryPolicy
     stop: StopPolicy
-    selection: Literal["ROUND_ROBIN_UUID_V1"]
+    selection: Literal["ROUND_ROBIN_UUID_V1"] | Strategy
+    adaptive_selection: AdaptivePolicy | None = None
     family_policy: Literal["UNSEEN_EVER"]
     parameter_kind: Literal["CALIBRATED", "PROVISIONAL"]
     session_seconds: int = Field(gt=0, le=86400)
     item_seconds: int = Field(gt=0, le=86400)
+
+    @model_validator(mode="after")
+    def selection_policy(self):
+        adaptive = self.adaptive_selection
+        if self.selection == "ROUND_ROBIN_UUID_V1":
+            if adaptive is not None:
+                raise ValueError("Legacy selector cannot carry an adaptive policy")
+        elif (
+            adaptive is None
+            or adaptive.strategy != self.selection
+            or adaptive.purpose != self.purpose
+        ):
+            raise ValueError("Explicit matching versioned selection policy required")
+        return self
 
     def engine_config(self, scale_key: str) -> EAPConfig:
         if self.engine_version != ENGINE_VERSION:
@@ -110,6 +126,8 @@ def validate_settings(row, *, allow_test=False):
     policy = MeasurementPolicy.model_validate(row["settings"]["assessment_service"])
     if policy.purpose == "TEST" and not allow_test:
         raise ValueError("Test configuration is not available to the runtime service")
+    if policy.adaptive_selection and row["settings"].get("exclusions"):
+        raise ValueError("New selectors require exclusions in the versioned adaptive policy only")
     config = policy.engine_config(row["scale_key"])
     if row["algorithm_version"] != ENGINE_VERSION:
         raise ValueError("Config engine mismatch")
