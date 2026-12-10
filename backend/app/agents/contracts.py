@@ -61,6 +61,19 @@ class JobRequest(Strict):
         return value
 
 
+class ScopedJobRequest(JobRequest):
+    """Internal only. HTTP callers cannot supply plan/task scope or ADJUST directly."""
+
+    kind: Literal["PLAN", "GENERATE", "ADJUST"]
+    parent_plan_id: str | None = None
+    task_id: str | None = None
+
+    @field_validator("parent_plan_id", "task_id")
+    @classmethod
+    def scoped_identities(cls, value):
+        return cls.identities(value)
+
+
 class SourceRef(Strict):
     chunk_id: str
     source_version_id: str

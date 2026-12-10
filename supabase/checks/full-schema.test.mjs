@@ -70,7 +70,8 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,34);
+  assert.equal(tables.length,35); // 34 existing tables + separate per-attempt ingestion ledger
+  assert.ok(tables.some(t=>t.tablename==='source_ingestion_reservations'));
   assert.ok(tables.every(t=>t.rowsecurity));
   for(const r of ['tn_identity','tn_content','tn_assessment','tn_learning','tn_agents','tn_rag','tn_operations']) {
     const row=(await db.query('select rolcanlogin,rolbypassrls,rolsuper from pg_roles where rolname=$1',[r])).rows[0];
@@ -256,7 +257,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,34);
+  assert.equal(result.tables.length,35);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);
@@ -405,4 +406,46 @@ test('AI retirement and duplicate fences are private without wider agent UPDATE 
   const triggers=(await db.query("select tgname,tgtype from pg_trigger where tgname in ('a0_ai_policy_fence','a0_ai_candidate_stem_fence')")).rows;
   assert.equal(triggers.length,2);
   assert.equal(triggers.find(x=>x.tgname==='a0_ai_policy_fence').tgtype & 1,0);
+});
+
+
+test('Phase 9A maintenance can only invoke fixed bounded functions, never read private contexts',async()=>{
+  for(const name of ['tn_ai_maintenance','tn_ai_maintenance_api']){
+    const row=(await db.query("select rolcanlogin,rolsuper,rolbypassrls,rolinherit from pg_roles where rolname=$1",[name])).rows[0];
+    assert.deepEqual([row.rolcanlogin,row.rolsuper,row.rolbypassrls,row.rolinherit],[false,false,false,false]);
+  }
+  for(const table of ['ai_runs','question_versions','learning_plans','skill_results','source_ingestion_reservations']){
+    for(const privilege of ['SELECT','INSERT','UPDATE','DELETE']){
+      assert.equal((await db.query('select has_table_privilege($1,$2,$3) as allowed',['tn_ai_maintenance','app_private.'+table,privilege])).rows[0].allowed,false);
+    }
+  }
+  for(const role of ['anon','authenticated','service_role','tn_learning','tn_agents','tn_rag']){
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.maintain_ai_jobs(integer)','EXECUTE') as allowed",[role])).rows[0].allowed,false);
+  }
+});
+
+test('Phase 9A ingestion ledger is private, RLS protected and independent of AI generation reservations',async()=>{
+  assert.equal((await db.query("select relrowsecurity from pg_class where oid='app_private.source_ingestion_reservations'::regclass")).rows[0].relrowsecurity,true);
+  for(const role of ['anon','authenticated','service_role','tn_agents','tn_learning']){
+    assert.equal((await db.query("select has_table_privilege($1,'app_private.source_ingestion_reservations','SELECT') as allowed",[role])).rows[0].allowed,false);
+  }
+});
+
+test('Phase 9A release does not grant learning writes to approval, calibration or measurement',async()=>{
+  for(const [table,privilege] of [['question_reviews','INSERT'],['question_parameters','INSERT'],['assessment_skill_states','UPDATE'],['skill_results','UPDATE']]){
+    assert.equal((await db.query('select has_table_privilege($1,$2,$3) as allowed',['tn_learning','app_private.'+table,privilege])).rows[0].allowed,false);
+  }
+  const rows=(await db.query("select id from app_private.question_versions where data_scope='RESEARCH'")).rows;
+  for(const row of rows)assert.equal((await db.query('select app_private.practice_question_ready($1) as ready',[row.id])).rows[0].ready,false);
+});
+
+
+test('Phase 9A maintenance rejects NULL and out-of-range batch requests',async()=>{
+  await role('tn_ai_maintenance',null,async()=>{
+    for(const fn of ['maintain_ai_jobs','ai_worker_owners','maintain_ingestion']){
+      for(const batch of [null,0,101]){
+        await assert.rejects(db.query(`select app_private.${fn}($1)`,[batch]),e=>e.code==='22023');
+      }
+    }
+  });
 });

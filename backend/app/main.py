@@ -15,6 +15,8 @@ from app.core.database import IdentityDatabase, ModuleDatabase
 from app.core.settings import Settings, get_settings
 from app.identity.repository import PostgresAccountRepository
 from app.identity.token_verifier import SupabaseTokenVerifier
+from app.learning.practice import PracticeService
+from app.learning.service import LearningService
 from app.operations.router import router as health_router
 from app.questions.repository import QuestionRepository
 from app.rag.service import RAGService
@@ -106,6 +108,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(title=config.app_name, version=__version__, lifespan=lifespan)
     application.state.ai_service = AIService(agents_database, provider) if agents_database else None
+    application.state.learning_service = (
+        LearningService(learning_database, application.state.ai_service)
+        if learning_database
+        else None
+    )
+    if application.state.learning_service:
+        application.state.learning_service.practice = PracticeService(
+            application.state.learning_service
+        )
     application.state.rag_service = (
         RAGService(rag_database, provider, storage)
         if rag_database and provider and storage

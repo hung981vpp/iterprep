@@ -146,6 +146,10 @@ class QuestionSummary(BaseModel):
     retired_at: datetime | None
 
 
+class AuthoringMetaView(AuthoringMeta):
+    validation_scope: Literal["STRUCTURAL_ONLY_SEMANTIC_UNKNOWN"] | None = None
+
+
 class QuestionRecord(QuestionSummary):
     kind: str
     code_snippet: str | None
@@ -154,7 +158,7 @@ class QuestionRecord(QuestionSummary):
     explanation: str
     distractor_tags: dict[str, str]
     content_hash: str
-    authoring_meta: AuthoringMeta
+    authoring_meta: AuthoringMetaView
     external_batch_id: UUID | None
     created_by: UUID
     created_at: datetime
@@ -167,3 +171,33 @@ class QuestionRecord(QuestionSummary):
 class QuestionPage(BaseModel):
     items: list[QuestionSummary]
     next_cursor: UUID | None
+
+
+class PracticeReleaseRubric(ReviewRubric):
+    relevance: Annotated[int, Field(strict=True, ge=1, le=4)]
+    clarity: Annotated[int, Field(strict=True, ge=1, le=4)]
+    distractor_quality: Annotated[int, Field(strict=True, ge=1, le=4)]
+    semantic_correctness_confirmed: StrictBool
+    grounding_checked: StrictBool
+    distractors_checked: StrictBool
+
+    @model_validator(mode="after")
+    def checks(self):
+        if not all(
+            (
+                self.key_confirmed,
+                self.source_checked,
+                self.family_checked,
+                self.semantic_correctness_confirmed,
+                self.grounding_checked,
+                self.distractors_checked,
+            )
+        ):
+            raise ValueError("All practice quality checks require explicit expert confirmation")
+        return self
+
+
+class PracticeReleaseRequest(RevisionRequest):
+    expected_content_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    reason: str = Field(min_length=1, max_length=4000)
+    rubric: PracticeReleaseRubric

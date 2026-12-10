@@ -5,6 +5,7 @@ from app.assessment.router import router as assessment_router
 from app.content.authoring_router import router as content_router
 from app.content.router import router as career_router
 from app.identity.router import router as identity_router
+from app.learning.router import router as learning_router
 from app.questions.router import router as question_router
 from app.rag.router import router as rag_router
 
@@ -20,3 +21,5 @@ router.include_router(assessment_router)
 
 router.include_router(ai_router)
 router.include_router(rag_router)
+
+router.include_router(learning_router)

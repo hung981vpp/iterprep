@@ -131,7 +131,7 @@ def ordered_skills(skills, prerequisites):
 
 def provider_context(context):
     # No owner/goal/assessment IDs, raw posterior, answer keys or personal profile.
-    return {
+    result = {
         k: context[k]
         for k in (
             "framework_id",
@@ -144,6 +144,19 @@ def provider_context(context):
             "learning_progress",
         )
     }
+
+    if "adjustment" in context:
+        adjustment = context["adjustment"]
+        result["adjustment"] = {
+            "current_plan_summary": adjustment["summary"],
+            "current_tasks": [
+                {k: t[k] for k in ("skill_id", "task_type", "title", "status")}
+                for t in adjustment["tasks"]
+            ],
+            "comparison_skills": adjustment["comparison"]["skills"],
+            "limitations": adjustment["comparison"]["limitations"],
+        }
+    return result
 
 
 def qualified_context(summary, pin):
@@ -178,3 +191,74 @@ def qualified_context(summary, pin):
                 }
             )
     return result
+
+
+def build_job_context(c, user, request):
+    """Legacy PLAN/GENERATE context is unchanged; new scopes are explicitly pinned."""
+    from app.assessment.comparison import compare
+    from app.assessment.repository import AssessmentError
+    from app.learning.contracts import validate_source_pins
+
+    context = build_context(c, user, request["goal_id"], request["assessment_id"])
+    if request["kind"] == "ADJUST":
+        parent = c.execute(
+            "select * from app_private.learning_plans where id=%s and goal_id=%s and "
+            "status='ACTIVE'",
+            (request.get("parent_plan_id"), request["goal_id"]),
+        ).fetchone()
+        if not parent:
+            raise ContextError("adjustment_parent_unavailable")
+        try:
+            comparison = compare(c, request["assessment_id"])
+        except AssessmentError as error:
+            raise ContextError(error.code) from None
+        if comparison["baseline_id"] != str(parent["based_on_assessment_id"]):
+            raise ContextError("adjustment_baseline_mismatch")
+        tasks = c.execute(
+            "select skill_id,task_type,title,criteria,source_refs,status from "
+            "app_private.learning_tasks "
+            "where plan_id=%s order by position",
+            (parent["id"],),
+        ).fetchall()
+        for task in tasks:
+            validate_source_pins(c, task["source_refs"])
+        context["adjustment"] = {
+            "parent_plan_id": str(parent["id"]),
+            "parent_version": parent["version"],
+            "summary": parent["summary"],
+            "tasks": [dict(t) | {"skill_id": str(t["skill_id"])} for t in tasks],
+            "comparison": comparison,
+        }
+    elif request.get("parent_plan_id") is not None:
+        raise ContextError("unexpected_parent_plan")
+    if request.get("task_id"):
+        task = c.execute(
+            "select t.*,p.goal_id,p.based_on_assessment_id,p.policy_snapshot from "
+            "app_private.learning_tasks t "
+            "join app_private.learning_plans p on p.id=t.plan_id where t.id=%s and "
+            "p.status='ACTIVE'",
+            (request["task_id"],),
+        ).fetchone()
+        if (
+            request["kind"] != "GENERATE"
+            or not task
+            or str(task["goal_id"]) != request["goal_id"]
+            or str(task["based_on_assessment_id"]) != request["assessment_id"]
+            or str(task["skill_id"]) != request["skill_id"]
+            or task["task_type"] != "PRACTICE"
+            or task["status"] not in ("PENDING", "IN_PROGRESS")
+        ):
+            raise ContextError("practice_task_unavailable")
+        if c.execute(
+            "select 1 from app_private.learning_tasks where plan_id=%s and position<%s and "
+            "status<>'COMPLETED'",
+            (task["plan_id"], task["position"]),
+        ).fetchone():
+            raise ContextError("task_prerequisite_incomplete")
+        validate_source_pins(c, task["source_refs"])
+        context["practice_task"] = {
+            "task_id": str(task["id"]),
+            "plan_id": str(task["plan_id"]),
+            "criteria_hash": digest(task["criteria"]),
+        }
+    return context
