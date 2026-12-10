@@ -52,6 +52,20 @@ class AssessmentService:
             exposed_families=exposed,
         )
 
+    def _diagnosis_bundle(self, c, scope):
+        bundle = knowledge.bundle_from_settings(
+            scope["measurement_settings"], allow_test=self.allow_test_configs
+        )
+        if bundle is not None:
+            ids = tuple({q.question_version_id for m in bundle.models for q in m.questions})
+            frameworks = tuple({a.framework_id for a in bundle.applications})
+            knowledge.validate_catalog(
+                bundle,
+                self.repo.diagnosis_catalog(c, ids),
+                self.repo.diagnosis_frameworks(c, frameworks),
+            )
+        return bundle
+
     def _prepare(self, c, user, goal_id):
         goal, skills = self.repo.goal(c, goal_id)
         if (
@@ -107,17 +121,9 @@ class AssessmentService:
             },
         }
         try:
-            bundle = knowledge.bundle_from_settings(
-                cfg["settings"], allow_test=self.allow_test_configs
-            )
+            bundle = self._diagnosis_bundle(c, scope)
             if bundle is not None:
-                ids = tuple(
-                    {q.question_version_id for model in bundle.models for q in model.questions}
-                )
-                knowledge.validate_catalog(
-                    bundle, set(scope["skills"]), self.repo.diagnosis_catalog(c, ids)
-                )
-                scope["knowledge_diagnosis"] = bundle.pin()
+                scope["knowledge_diagnosis"] = bundle.pin(scope)
         except (ValueError, TypeError, KeyError, OverflowError):
             raise AssessmentError("diagnosis_configuration_invalid") from None
         exposed = self.repo.exposed(c, user)
@@ -214,6 +220,14 @@ class AssessmentService:
             if scope["engine_config"] != json_values(config.__dict__):
                 raise ValueError("Config mismatch")
             try:
+                configured = self._diagnosis_bundle(c, scope)
+                if configured is not None:
+                    framework = self.repo.diagnosis_goal_framework(c, row["goal_id"])
+                    if framework is None or (str(framework["id"]), framework["version"]) != (
+                        scope["framework_id"],
+                        scope["framework_version"],
+                    ):
+                        raise ValueError("Diagnosis framework differs from immutable learner goal")
                 bundle = knowledge.pinned_bundle(scope, allow_test=self.allow_test_configs)
             except (ValueError, TypeError, KeyError):
                 raise AssessmentError("diagnosis_state_invalid") from None

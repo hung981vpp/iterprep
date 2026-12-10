@@ -33,7 +33,7 @@ def test_answer_is_atomic_primary_skill_only_replay_safe_and_internal(env):
     bundle = install_diagnosis(e)
     s = e.service.start(e.user, e.goal, uuid4())
     row = e.repository.session(e.db, s.id)
-    assert row["scope_snapshot"]["knowledge_diagnosis"] == bundle.pin()
+    assert row["scope_snapshot"]["knowledge_diagnosis"] == bundle.pin(row["scope_snapshot"])
     before = knowledge_rows(e, s.id)
     primary = str(s.current_item.skill_id)
     key = uuid4()
@@ -177,15 +177,17 @@ def test_model_versions_pinned_per_session_and_no_cross_learner_state(env):
     assert math.exp(
         info["knowledge_diagnosis"]["states"][0]["hypotheses"][0]["log_probabilities"][0]
     ) == pytest.approx(0.6)
-    assert e.repository.session(e.db, s.id)["scope_snapshot"]["knowledge_diagnosis"] == first.pin()
+    assert e.repository.session(e.db, s.id)["scope_snapshot"]["knowledge_diagnosis"] == first.pin(
+        e.repository.session(e.db, s.id)["scope_snapshot"]
+    )
     goal = e.db.execute(
         "insert into app_private.learner_goals(user_id,framework_id) values(%s,%s) returning id",
         (e.other, e.framework),
     ).fetchone()["id"]
     other = e.service.start(e.other, goal, uuid4())
-    assert (
-        e.repository.session(e.db, other.id)["scope_snapshot"]["knowledge_diagnosis"] == newer.pin()
-    )
+    assert e.repository.session(e.db, other.id)["scope_snapshot"][
+        "knowledge_diagnosis"
+    ] == newer.pin(e.repository.session(e.db, other.id)["scope_snapshot"])
     assert all(
         state["observation_count"] == 0
         for i in knowledge_rows(e, other.id).values()

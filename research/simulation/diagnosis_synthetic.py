@@ -1,5 +1,7 @@
 """Explicit SYNTHETIC model factory for tests/simulation ONLY. Never a production default."""
 
+import hashlib
+
 from app.diagnosis.engine import ENGINE_VERSION, DiagnosisModel
 
 
@@ -15,6 +17,7 @@ def synthetic_model(
     question_ids=None,
     family_ids=None,
     option_ids=("A", "B"),
+    content_hashes=None,
 ):
     ids = (
         question_ids
@@ -26,7 +29,7 @@ def synthetic_model(
     )
     return DiagnosisModel.from_dict(
         {
-            "schema_version": 1,
+            "schema_version": 2,
             "engine_version": ENGINE_VERSION,
             "model_id": model_id,
             "version": "SYNTHETIC-v1",
@@ -53,6 +56,11 @@ def synthetic_model(
             "questions": [
                 {
                     "question_version_id": q,
+                    "content_hash": (
+                        content_hashes[i]
+                        if content_hashes is not None
+                        else hashlib.sha256(("SYNTHETIC virtual content:" + q).encode()).hexdigest()
+                    ),
                     "family_id": f,
                     "option_ids": list(option_ids),
                     "hypothesis_ids": ["synthetic-h1"],
@@ -68,7 +76,7 @@ def synthetic_model(
                         }
                     ],
                 }
-                for q, f in zip(ids, families, strict=True)
+                for i, (q, f) in enumerate(zip(ids, families, strict=True))
             ],
             "policy": {
                 "version": "SYNTHETIC-policy-v1",

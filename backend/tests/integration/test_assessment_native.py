@@ -758,3 +758,78 @@ def test_native_diagnosis_preserves_withdrawal_publication_fence(
         for h in m["hypotheses"]
     )
     assert e.service.get(e.user, s.id).result_available is (not withdrawal_first)
+
+
+@pytest.mark.parametrize("edit", ["stem", "options"])
+def test_native_attested_mapping_blocks_reedited_same_version_content(fresh_native, edit):
+    from test_diagnosis_content_scope import approve, mutable_question
+
+    from app.questions.schemas import QuestionUpdate
+
+    e = fresh_native
+    content = NativeCapability(e.db, role="tn_content")
+    try:
+        repo, body, q = mutable_question(e, content)
+        old_hash = q.content_hash
+        changes = (
+            {"stem": "SYNTHETIC native edited stem"}
+            if edit == "stem"
+            else {
+                "options": [
+                    {"id": "A", "text": "SYNTHETIC native changed alpha"},
+                    {"id": "B", "text": "SYNTHETIC native changed beta"},
+                ]
+            }
+        )
+        edited = repo.update(
+            e.expert,
+            q.id,
+            QuestionUpdate(
+                **(
+                    body.model_dump(exclude={"family_key"})
+                    | changes
+                    | {"expected_revision": q.revision}
+                )
+            ),
+            uuid4(),
+        )
+        approved = approve(e, repo, edited)
+        assert approved.id == q.id and approved.family_key == q.family_key
+        assert {o.id for o in approved.options} == {o.id for o in q.options}
+        assert approved.content_hash != old_hash
+
+        def stale(raw):
+            for mapping in raw["questions"]:
+                if mapping["question_version_id"] == str(q.id):
+                    mapping["content_hash"] = old_hash
+
+        install_diagnosis(e, transform=stale)
+        with pytest.raises(AssessmentError, match="diagnosis_configuration_invalid"):
+            e.service.start(e.user, e.goal, uuid4())
+        assert (
+            e.db.execute(
+                "select count(*) as id from app_private.assessments where goal_id=%s", (e.goal,)
+            ).fetchone()["id"]
+            == 0
+        )
+    finally:
+        content.close()
+
+
+def test_native_distinct_shared_and_unmodelled_frameworks_use_one_config(fresh_native):
+    from test_diagnosis_content_scope import multiple_frameworks
+
+    e = fresh_native
+    f = multiple_frameworks(e)
+    for user, goal, expected in [
+        (e.user, e.goal, {"SYNTHETIC-private-a", "SYNTHETIC-shared"}),
+        (f.ub, f.gb, {"SYNTHETIC-private-b", "SYNTHETIC-shared"}),
+        (f.uc, f.gc, set()),
+    ]:
+        s = e.service.start(user, goal, uuid4())
+        scope = e.repository.session(e.db, s.id)["scope_snapshot"]
+        assert scope["config_id"] == str(e.config)
+        assert set(scope["knowledge_diagnosis"]["active_model_ids"]) == expected
+        after = e.service.answer(user, s.id, s.current_item.item_id, "B", uuid4())
+        assert after.answered_count == 1 and e.service.get(user, s.id).answered_count == 1
+        e.service.transition(user, s.id, "cancel", uuid4())

@@ -81,6 +81,7 @@ class Likelihood(Frozen):
 
 class QuestionMapping(Frozen):
     question_version_id: Text
+    content_hash: Annotated[str, Field(pattern="^[a-f0-9]{64}$")] | None
     family_id: Text
     option_ids: tuple[Text, ...]
     hypothesis_ids: tuple[Text, ...]
@@ -90,6 +91,8 @@ class QuestionMapping(Frozen):
 
     @model_validator(mode="after")
     def mapping(self):
+        if self.validation_status == "VALIDATED" and self.content_hash is None:
+            raise ValueError("Validated mapping requires attested content identity")
         if len(self.option_ids) < 2 or len(set(self.option_ids)) != len(self.option_ids):
             raise ValueError("Distinct observable option IDs required")
         if len(set(self.hypothesis_ids)) != len(self.hypothesis_ids):
@@ -114,7 +117,7 @@ class Provenance(Frozen):
 
 
 class DiagnosisModel(Frozen):
-    schema_version: Literal[1]
+    schema_version: Literal[2]
     engine_version: Literal[ENGINE_VERSION]
     model_id: Text
     version: Text

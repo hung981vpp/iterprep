@@ -12,7 +12,7 @@ from app.diagnosis.engine import (  # noqa: E402
     ENGINE_VERSION,
     DiagnosisModel,
 )
-from app.diagnosis.runtime import ModelBundle  # noqa: E402
+from app.diagnosis.runtime import ModelApplication, ModelBundle  # noqa: E402
 from research.simulation.diagnosis_synthetic import synthetic_model  # noqa: E402
 
 
@@ -33,7 +33,8 @@ def install_diagnosis(
         "select coalesce(max(version),0)+1 as version from app_private.assessment_configs"
     ).fetchone()["version"]
     rows = e.db.execute(
-        "select id,skill_id,family_key,options from app_private.question_versions order by id"
+        "select id,skill_id,family_key,options,content_hash "
+        "from app_private.question_versions order by id"
     ).fetchall()
     models = []
     for skill in e.skills:
@@ -56,6 +57,7 @@ def install_diagnosis(
             question_ids=[str(q["id"]) for q in qs],
             family_ids=[str(q["family_key"]) for q in qs],
             option_ids=ids,
+            content_hashes=[q["content_hash"] for q in qs],
         )
         raw = model.to_dict()
         raw["version"] = f"SYNTHETIC-v{version}"
@@ -69,7 +71,21 @@ def install_diagnosis(
         if transform:
             transform(raw)
         models.append(DiagnosisModel.from_dict(raw))
-    bundle = ModelBundle(schema_version=1, engine_version=ENGINE_VERSION, models=tuple(models))
+    bundle = ModelBundle(
+        schema_version=2,
+        engine_version=ENGINE_VERSION,
+        models=tuple(models),
+        applications=tuple(
+            ModelApplication(
+                model_id=m.model_id,
+                framework_id=str(e.framework),
+                framework_version=1,
+                scale_link_version=1,
+                evidence_ref="SYNTHETIC framework fit only",
+            )
+            for m in models
+        ),
+    )
     settings = deepcopy(e.settings)
     settings["assessment_service"]["stop"] = {
         "min_total": total,

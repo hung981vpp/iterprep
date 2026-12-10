@@ -1,6 +1,9 @@
 """Server-owned model bundle and Assessment adapters. No HTTP or SQL in diagnosis."""
 
+import hashlib
+import json
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, model_validator
 
@@ -17,21 +20,81 @@ from app.diagnosis.engine import (
 )
 
 
+class ModelApplication(Frozen):
+    model_id: Text
+    framework_id: Text
+    framework_version: int = Field(gt=0)
+    scale_link_version: int = Field(gt=0)
+    evidence_ref: Text
+
+    @model_validator(mode="after")
+    def identity(self):
+        if str(UUID(self.framework_id)) != self.framework_id:
+            raise ValueError("Canonical framework identity required")
+        return self
+
+
 class ModelBundle(Frozen):
-    schema_version: Literal[1]
+    schema_version: Literal[2]
     engine_version: Literal[ENGINE_VERSION]
     models: tuple[DiagnosisModel, ...] = Field(max_length=256)
+    applications: tuple[ModelApplication, ...] = Field(max_length=4096)
 
     @model_validator(mode="after")
     def unique(self):
-        if len({(m.skill_id, m.scope_id) for m in self.models}) != len(self.models):
-            raise ValueError("Only one pinned model per skill/scope")
-        if len({m.model_id for m in self.models}) != len(self.models):
+        lookup = {m.model_id: m for m in self.models}
+        if len(lookup) != len(self.models):
             raise ValueError("Duplicate model identity")
+        if {a.model_id for a in self.applications} != set(lookup):
+            raise ValueError(
+                "Every model requires explicit framework application; no unknown model"
+            )
+        if len(
+            {(a.model_id, a.framework_id, a.framework_version) for a in self.applications}
+        ) != len(self.applications):
+            raise ValueError("Duplicate framework application")
+        scopes = set()
+        for a in self.applications:
+            m = lookup[a.model_id]
+            key = (a.framework_id, a.framework_version, m.skill_id, m.scope_id)
+            if key in scopes:
+                raise ValueError("Ambiguous models for the same framework/skill/scope")
+            scopes.add(key)
         return self
 
-    def pin(self):
-        return {"bundle": self.to_dict(), "fingerprints": [m.fingerprint for m in self.models]}
+    @property
+    def fingerprint(self):
+        return hashlib.sha256(
+            json.dumps(
+                self.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False
+            ).encode()
+        ).hexdigest()
+
+    def pin(self, scope):
+        applications = tuple(
+            a
+            for a in self.applications
+            if (a.framework_id, a.framework_version)
+            == (str(scope["framework_id"]), scope["framework_version"])
+        )
+        identifiers = {a.model_id for a in applications}
+        active = ModelBundle(
+            schema_version=2,
+            engine_version=ENGINE_VERSION,
+            models=tuple(m for m in self.models if m.model_id in identifiers),
+            applications=applications,
+        )
+        return {
+            "schema_version": 2,
+            "config_id": str(scope["config_id"]),
+            "config_version": scope["config_version"],
+            "framework_id": str(scope["framework_id"]),
+            "framework_version": scope["framework_version"],
+            "source_bundle_fingerprint": self.fingerprint,
+            "active_model_ids": [m.model_id for m in active.models],
+            "fingerprints": [m.fingerprint for m in active.models],
+            "bundle": active.to_dict(),
+        }
 
 
 class Outcome(Frozen):
@@ -66,15 +129,31 @@ def bundle_from_settings(settings, *, allow_test=False):
             raise ValueError("Synthetic provenance cannot be activated by the runtime service")
         if model.policy and model.policy.data_scope != model.data_scope:
             raise ValueError("Diagnosis policy scope mismatch")
+    links = {
+        (link["framework_id"], link["framework_version"]): link
+        for link in settings["framework_scale_links"]
+    }
+    for application in bundle.applications:
+        link = links.get((application.framework_id, application.framework_version))
+        if link is None or link["link_version"] != application.scale_link_version:
+            raise ValueError("Model application requires exact framework-scale linkage")
     return bundle
 
 
-def validate_catalog(bundle, skill_ids, questions):
-    """Question identity/family/all observable IDs, never infer likelihoods from distractor tags."""
+def validate_catalog(bundle, questions, frameworks):
+    """Validate ALL declared models before projection; candidate tags never become likelihoods."""
     lookup = {str(q["id"]): q for q in questions}
+    membership = {(str(f["id"]), f["version"], str(f["skill_id"])) for f in frameworks}
+    models = {m.model_id: m for m in bundle.models}
+    for application in bundle.applications:
+        model = models[application.model_id]
+        if (
+            application.framework_id,
+            application.framework_version,
+            model.skill_id,
+        ) not in membership:
+            raise ValueError("Diagnosis model skill outside declared framework version")
     for model in bundle.models:
-        if model.skill_id not in skill_ids:
-            raise ValueError("Diagnosis model skill outside measurement scope")
         for mapping in model.questions:
             q = lookup.get(mapping.question_version_id)
             if (
@@ -84,6 +163,13 @@ def validate_catalog(bundle, skill_ids, questions):
                 or set(mapping.option_ids) != {o["id"] for o in q["options"]}
             ):
                 raise ValueError("Diagnosis mapping differs from exact question version")
+            if (
+                mapping.validation_status == "VALIDATED"
+                and mapping.content_hash != q["content_hash"]
+            ):
+                raise ValueError(
+                    "Validated likelihood content identity mismatch; revalidation required"
+                )
 
 
 def pinned_bundle(scope, *, allow_test=False):
@@ -91,9 +177,11 @@ def pinned_bundle(scope, *, allow_test=False):
     if bundle is None:
         if "knowledge_diagnosis" in scope:
             raise ValueError("Unexpected diagnosis snapshot")
-    elif bundle.pin() != scope.get("knowledge_diagnosis"):
-        raise ValueError("Diagnosis model snapshot mismatch")
-    return bundle
+        return None
+    expected = bundle.pin(scope)
+    if expected != scope.get("knowledge_diagnosis"):
+        raise ValueError("Diagnosis model scope/snapshot mismatch")
+    return ModelBundle.from_dict(expected["bundle"])
 
 
 def initialize_skill(bundle, skill_id, context_id):

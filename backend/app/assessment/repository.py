@@ -167,8 +167,27 @@ class AssessmentRepository:
         if not identifiers:
             return []
         return c.execute(
-            """select id,skill_id,family_key,options from app_private.question_versions
+            """select id,skill_id,family_key,options,content_hash from app_private.question_versions
             where id=any(%s::uuid[])""",
+            ([UUID(value) for value in identifiers],),
+        ).fetchall()
+
+    @staticmethod
+    def diagnosis_goal_framework(c, goal_id):
+        return c.execute(
+            """select f.id,f.version from app_private.learner_goals g
+            join app_private.frameworks f on f.id=g.framework_id where g.id=%s""",
+            (goal_id,),
+        ).fetchone()
+
+    @staticmethod
+    def diagnosis_frameworks(c, identifiers):
+        if not identifiers:
+            return []
+        return c.execute(
+            """select f.id,f.version,fs.skill_id from app_private.frameworks f
+            join app_private.framework_skills fs on fs.framework_id=f.id
+            where f.id=any(%s::uuid[])""",
             ([UUID(value) for value in identifiers],),
         ).fetchall()
 
