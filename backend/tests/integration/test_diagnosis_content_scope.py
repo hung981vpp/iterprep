@@ -424,6 +424,13 @@ def test_restore_cannot_reassign_activation_to_a_different_framework_goal(env):
     row = deepcopy(e.repository.session(e.db, s.id))
     scope = row["scope_snapshot"]
     scope["framework_id"] = str(f.fb)
+    # Keep the independent Phase 5 scale attestation internally consistent so this
+    # test reaches the new immutable-goal guard, rather than failing an earlier gate.
+    scope["target_scale_link"] = next(
+        link
+        for link in scope["measurement_settings"]["framework_scale_links"]
+        if link["framework_id"] == str(f.fb)
+    )
     scope["knowledge_diagnosis"] = f.bundle.pin(scope)
     scope["measurement_hash"] = digest({k: v for k, v in scope.items() if k != "measurement_hash"})
     with pytest.raises(AssessmentError, match="diagnosis_state_invalid"):
