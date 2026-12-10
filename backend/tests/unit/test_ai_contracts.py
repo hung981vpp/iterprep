@@ -29,6 +29,7 @@ def context():
         "skills": {"skill": {"name": "SYNTHETIC OOP", "gap": 0.2, "weight": 1.0}},
         "prerequisites": [],
         "skill_order": ["skill"],
+        "learning_progress": {},
     }
 
 

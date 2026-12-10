@@ -70,6 +70,27 @@ def build_context(c, user, goal, assessment):
         ).fetchall()
         if str(x["skill_id"]) in skills
     ]
+    progress = {}
+    for task in c.execute(
+"select t.skill_id,t.task_type,t.status,t.completed_at from "
+        "app_private.learning_tasks t join "
+        "app_private.learning_plans p on p.id=t.plan_id where "
+        "p.goal_id=%s and p.based_on_assessment_id=%s and "
+        "p.status='ACTIVE'",
+        (goal, assessment),
+    ).fetchall():
+        key = str(task["skill_id"])
+        if key not in skills or (task["status"] == "COMPLETED") != (
+            task["completed_at"] is not None
+        ):
+            raise ContextError("learning_progress_invalid")
+        counts = progress.setdefault(
+            key, {"completed_study": 0, "completed_practice": 0, "pending_tasks": 0}
+        )
+        if task["status"] == "COMPLETED" and task["task_type"] in ("STUDY", "PRACTICE"):
+            counts["completed_" + task["task_type"].lower()] += 1
+        elif task["status"] in ("PENDING", "IN_PROGRESS"):
+            counts["pending_tasks"] += 1
     order = ordered_skills(skills, prerequisites)
     result = {
         "schema_version": 1,
@@ -83,6 +104,7 @@ def build_context(c, user, goal, assessment):
         "skills": skills,
         "prerequisites": prerequisites,
         "skill_order": order,
+        "learning_progress": progress,
     }
     return result
 
@@ -119,6 +141,7 @@ def provider_context(context):
             "skills",
             "prerequisites",
             "skill_order",
+            "learning_progress",
         )
     }
 

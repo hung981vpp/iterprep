@@ -466,3 +466,35 @@ def test_provider_absence_does_not_hide_owned_job_history(env):
     assert e.ai.get(e.user, job.id) == job
     with pytest.raises(AIError, match="ai_provider_unavailable"):
         e.ai.create(e.user, request(e), uuid4())
+
+
+def test_context_reads_only_valid_existing_progress_without_measuring_ability(env):
+    e = env
+    from app.learning.context import build_context
+
+    with e.agents_db.transaction(e.user) as c:
+        before = build_context(c, e.user, e.goal, e.assessment)
+    assert before["learning_progress"] == {}
+    plan = e.db.execute(
+"insert into "
+        "app_private.learning_plans(goal_id,based_on_assessment_id,ve"
+        "rsion,summary) values(%s,%s,1,'SYNTHETIC existing plan') "
+        "returning id",
+        (e.goal, e.assessment),
+    ).fetchone()["id"]
+    e.db.execute(
+"insert into "
+        "app_private.learning_tasks(plan_id,skill_id,position,task_ty"
+        "pe,title,reason,criteria) values(%s,%s,1,'STUDY','SYNTHETIC "
+        "study','SYNTHETIC goal','{}')",
+        (plan, e.skills[0]),
+    )
+    e.db.execute(
+"update app_private.learning_plans set "
+        "status='ACTIVE',confirmed_at=clock_timestamp() where id=%s",
+        (plan,),
+    )
+    with e.agents_db.transaction(e.user) as c:
+        after = build_context(c, e.user, e.goal, e.assessment)
+    assert after["learning_progress"][str(e.skills[0])]["pending_tasks"] == 1
+    assert after["skills"] == before["skills"]
