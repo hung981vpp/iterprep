@@ -392,3 +392,17 @@ test('Phase 8 private candidate sink and queue guards are not public capabilitie
     and tgname in ('ai_window_quota','ai_lease_guard','a0_ai_source_fence')`)).rows;
   assert.equal(triggers.length,3);
 });
+
+
+test('AI retirement and duplicate fences are private without wider agent UPDATE privileges',async()=>{
+  for(const fn of ['ai_policy_fence()','ai_candidate_stem_fence()']){
+    for(const role of ['anon','authenticated','service_role','tn_agents']){
+      assert.equal((await db.query('select has_function_privilege($1,$2,\'EXECUTE\') as allowed',
+        [role,'app_private.'+fn])).rows[0].allowed,false);
+    }
+  }
+  assert.equal((await db.query("select has_table_privilege('tn_agents','app_private.operation_configs','UPDATE') as allowed")).rows[0].allowed,false);
+  const triggers=(await db.query("select tgname,tgtype from pg_trigger where tgname in ('a0_ai_policy_fence','a0_ai_candidate_stem_fence')")).rows;
+  assert.equal(triggers.length,2);
+  assert.equal(triggers.find(x=>x.tgname==='a0_ai_policy_fence').tgtype & 1,0);
+});

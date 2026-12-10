@@ -1204,3 +1204,238 @@ def test_native_ai_crashed_worker_recovers_after_real_lease_expiry(fresh_native)
     finally:
         e.agents_db.close()
         e.rag_db.close()
+
+
+def prepared_ai_result(e):
+    from ai_fixture import chunks, question, request, source
+
+    from app.agents.graph import AgentGraph
+
+    source(e)
+    e.provider.outputs = [question(e, chunks(e))]
+    e.ai.create(e.user, request(e), uuid4())
+    claimed = e.ai.claim(e.user)
+    result = AgentGraph(e.provider, e.ai.retrieval, e.policy).run(
+        e.user, claimed["request_data"]["context"], claimed["request_data"]["request"], 30
+    )
+    assert result["status"] == "SUCCEEDED"
+    return claimed, result
+
+
+@pytest.mark.parametrize("retirement_first", [True, False])
+def test_native_ai_policy_retirement_finalization_both_orders(
+    ai_native, monkeypatch, retirement_first
+):
+    e = ai_native
+    claimed, result = prepared_ai_result(e)
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original = e.ai.authorize
+
+    def observe(c):
+        point["final"] = c.info.backend_pid
+        if not retirement_first:
+            c.execute("select pg_advisory_xact_lock_shared(247,9)")
+            reached.set()
+            assert release.wait(8)
+        original(c)
+
+    def retire():
+        with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c, c.transaction():
+            # Isolated fixture operator; capability checks below verify agents cannot do this.
+            point["retire"] = c.info.backend_pid
+            c.execute(
+                "update app_private.operation_configs set status='RETIRED' where id=%s",
+                (e.operation_config,),
+            )
+            if retirement_first:
+                reached.set()
+                assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "authorize", observe)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            first = pool.submit(
+                retire if retirement_first else e.ai.finalize,
+                *(() if retirement_first else (e.user, claimed, result)),
+            )
+            assert reached.wait(8)
+            second = pool.submit(
+                e.ai.finalize if retirement_first else retire,
+                *((e.user, claimed, result) if retirement_first else ()),
+            )
+            waiter, holder = ("final", "retire") if retirement_first else ("retire", "final")
+            deadline = time.monotonic() + 5
+            while waiter not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point[waiter], point[holder])
+        finally:
+            release.set()
+        values = [first.result(timeout=10), second.result(timeout=10)]
+    done = values[1 if retirement_first else 0]
+    assert done.status == ("FAILED" if retirement_first else "SUCCEEDED")
+    assert e.db.scalar(
+        "select count(*) as id from app_private.question_versions where ai_run_id=%s",
+        (claimed["id"],),
+    ) == (0 if retirement_first else 1)
+    historical = e.db.execute(
+        "select * from app_private.ai_runs where id=%s", (claimed["id"],)
+    ).fetchone()
+    monkeypatch.setattr(e.ai, "authorize", original)
+    assert e.ai.get(e.user, claimed["id"]).result is None
+    assert (
+        e.db.execute("select * from app_private.ai_runs where id=%s", (claimed["id"],)).fetchone()
+        == historical
+    )
+    assert not e.db.execute(
+        "select has_table_privilege('tn_agents','app_private.operation_configs','UPDATE') as ok"
+    ).fetchone()["ok"]
+
+
+def test_native_ai_duplicate_jobs_both_terminal_with_usage_and_audit(ai_native, monkeypatch):
+    from ai_fixture import request
+
+    e = ai_native
+    first_claim, result = prepared_ai_result(e)
+    e.ai.create(e.user, request(e), uuid4())
+    second_claim = e.ai.claim(e.user)
+    from app.agents.graph import AgentGraph
+
+    e.provider.outputs = [result["output"]]
+    second_result = AgentGraph(e.provider, e.ai.retrieval, e.policy).run(
+        e.user, second_claim["request_data"]["context"], second_claim["request_data"]["request"], 30
+    )
+    assert second_result["status"] == "SUCCEEDED"
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original_audit, original_lease = e.ai.audit, e.ai.check_lease
+
+    def record(c, row, claimed):
+        point[str(claimed["id"])] = c.info.backend_pid
+        original_lease(c, row, claimed)
+
+    def hold(c, user, identifier, action, metadata):
+        original_audit(c, user, identifier, action, metadata)
+        if action == "ai.finalize" and str(identifier) == str(first_claim["id"]):
+            reached.set()
+            assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "audit", hold)
+    monkeypatch.setattr(e.ai, "check_lease", record)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(e.ai.finalize, e.user, first_claim, result)
+        try:
+            assert reached.wait(8)
+            second = pool.submit(e.ai.finalize, e.user, second_claim, second_result)
+            deadline = time.monotonic() + 5
+            while str(second_claim["id"]) not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point[str(second_claim["id"])], point[str(first_claim["id"])])
+        finally:
+            release.set()
+        assert first.result(timeout=10).status == "SUCCEEDED"
+        failed = second.result(timeout=10)
+        assert failed.status == "FAILED" and failed.error_code == "duplicate_question"
+    ids = [first_claim["id"], second_claim["id"]]
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.question_versions where "
+            "ai_run_id=any(%s::uuid[])",
+            (ids,),
+        )
+        == 1
+    )
+    for identifier in ids:
+        row = e.db.execute(
+            "select status,usage_data from app_private.ai_runs where id=%s", (identifier,)
+        ).fetchone()
+        assert row["status"] in ("SUCCEEDED", "FAILED") and row["usage_data"]["output_tokens"] == 20
+        assert (
+            e.db.scalar(
+                "select count(*) as id from app_private.audit_events where entity_id=%s "
+                "and action='ai.finalize'",
+                (identifier,),
+            )
+            == 1
+        )
+    assert len([x for x in e.provider.calls if x["operation"] == "generate"]) == 2
+    assert e.ai.work_once(e.user) is None
+
+
+@pytest.mark.parametrize("author_first", [True, False])
+def test_native_ai_duplicate_with_content_authoring_both_orders(
+    ai_native, monkeypatch, author_first
+):
+    e = ai_native
+    claimed, result = prepared_ai_result(e)
+    stem = result["output"]["stem"]
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original_audit, original_lease = e.ai.audit, e.ai.check_lease
+
+    def record(c, row, token):
+        point["final"] = c.info.backend_pid
+        original_lease(c, row, token)
+
+    def hold(c, user, identifier, action, metadata):
+        original_audit(c, user, identifier, action, metadata)
+        if action == "ai.finalize" and not author_first:
+            reached.set()
+            assert release.wait(8)
+
+    def author():
+        with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c, c.transaction():
+            point["author"] = c.info.backend_pid
+            c.execute("set local role tn_content")
+            c.execute("select set_config('request.jwt.claim.sub',%s,true)", (str(e.expert),))
+            c.execute(
+                "insert into "
+                "app_private.question_versions(question_key,version,family_key,skill_id,level,"
+                "technologies,kind,origin,stem,options,correct_option,explanation,"
+                "content_hash,created_by) "
+                "select "
+                "gen_random_uuid(),1,gen_random_uuid(),skill_id,level,technologies,kind,'EXPERT',"
+                "%s,options,correct_option,explanation,content_hash,%s "
+                "from app_private.question_versions where id=%s",
+                (stem, e.expert, e.questions[0][0]),
+            )
+            if author_first:
+                reached.set()
+                assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "audit", hold)
+    monkeypatch.setattr(e.ai, "check_lease", record)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            first = pool.submit(
+                author if author_first else e.ai.finalize,
+                *(() if author_first else (e.user, claimed, result)),
+            )
+            assert reached.wait(8)
+            second = pool.submit(
+                e.ai.finalize if author_first else author,
+                *((e.user, claimed, result) if author_first else ()),
+            )
+            waiter, holder = ("final", "author") if author_first else ("author", "final")
+            deadline = time.monotonic() + 5
+            while waiter not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point[waiter], point[holder])
+        finally:
+            release.set()
+        if author_first:
+            first.result(timeout=10)
+            done = second.result(timeout=10)
+            assert done.status == "FAILED" and done.error_code == "duplicate_question"
+        else:
+            assert first.result(timeout=10).status == "SUCCEEDED"
+            with pytest.raises(
+                psycopg.errors.CheckViolation, match="Exact duplicate of AI candidate"
+            ):
+                second.result(timeout=10)
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.question_versions where stem=%s", (stem,)
+        )
+        == 1
+    )

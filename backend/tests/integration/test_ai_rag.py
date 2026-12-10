@@ -520,3 +520,244 @@ def test_failed_ingestion_same_receipt_retries_without_duplicate_chunks(env, mon
     assert retried["status"] == "READY"
     assert e.rag.ingest(e.expert, body, key) == retried
     assert e.db.scalar("select count(*) as id from app_private.source_chunks") == 2 * before
+
+
+@pytest.mark.parametrize("when", ["claim", "execution"])
+@pytest.mark.parametrize(
+    "change,reason",
+    [
+        ("policy", "ai_configuration_missing"),
+        ("evidence", "assessment_evidence_unavailable"),
+        ("goal", "context_goal_unavailable"),
+        ("context", "context_changed"),
+    ],
+)
+def test_invalid_job_never_calls_provider(env, monkeypatch, when, change, reason):
+    e = env
+    job = e.ai.create(e.user, request(e), uuid4())
+
+    def revoke():
+        if change == "policy":
+            e.db.execute(
+                "update app_private.operation_configs set status='RETIRED' where id=%s",
+                (e.operation_config,),
+            )
+        elif change == "evidence":
+            e.db.execute(
+                "update app_private.question_parameters set retired_at=clock_timestamp() "
+                "where id=(select ac.parameter_id from app_private.assessment_candidates ac "
+                "join app_private.assessment_items i on i.assessment_id=ac.assessment_id "
+                "and i.question_version_id=ac.question_version_id "
+                "where i.assessment_id=%s and i.state='ANSWERED' limit 1)",
+                (e.assessment,),
+            )
+        elif change == "goal":
+            e.db.execute(
+                "update app_private.learner_goals set is_current=false where id=%s", (e.goal,)
+            )
+        else:
+            plan = e.db.execute(
+                "insert into "
+                "app_private.learning_plans(goal_id,based_on_assessment_id,version,summary) "
+                "values(%s,%s,1,'SYNTHETIC context change') returning id",
+                (e.goal, e.assessment),
+            ).fetchone()["id"]
+            e.db.execute(
+                "insert into app_private.learning_tasks(plan_id,skill_id,position,task_type,"
+                "title,reason,criteria) values(%s,%s,1,'STUDY','SYNTHETIC','SYNTHETIC','{}')",
+                (plan, e.skills[0]),
+            )
+            e.db.execute(
+                "update app_private.learning_plans set status='ACTIVE',"
+                "confirmed_at=clock_timestamp() where id=%s",
+                (plan,),
+            )
+
+    if when == "claim":
+        revoke()
+    else:
+        original = e.ai.claim
+
+        def claim(user):
+            value = original(user)
+            if value is not None:
+                revoke()
+            return value
+
+        monkeypatch.setattr(e.ai, "claim", claim)
+    e.ai.work_once(e.user)
+    row = e.db.execute(
+        "select status,error_code from app_private.ai_runs where id=%s", (job.id,)
+    ).fetchone()
+    assert row == {"status": "FAILED", "error_code": reason}
+    assert e.provider.calls == []
+    assert e.ai.work_once(e.user) is None
+
+
+def test_retired_policy_hides_current_draft_without_mutating_history(env):
+    e = env
+    source(e)
+    e.provider.outputs = [question(e, chunks(e))]
+    job = e.ai.create(e.user, request(e), uuid4())
+    assert e.ai.work_once(e.user).status == "SUCCEEDED"
+    before = e.db.execute("select * from app_private.ai_runs where id=%s", (job.id,)).fetchone()
+    e.db.execute(
+        "update app_private.operation_configs set status='RETIRED' where id=%s",
+        (e.operation_config,),
+    )
+    current = e.ai.get(e.user, job.id)
+    assert current.status == "SUCCEEDED" and current.result is None
+    assert current.error_code == "ai_configuration_missing"
+    assert (
+        e.db.execute("select * from app_private.ai_runs where id=%s", (job.id,)).fetchone()
+        == before
+    )
+
+
+def test_sink_known_duplicate_terminalizes_but_other_errors_rollback(env, monkeypatch):
+    e = env
+    source(e)
+    e.provider.outputs = [question(e, chunks(e))]
+    job = e.ai.create(e.user, request(e), uuid4())
+    # Simulate another committed author arriving after the service's precheck.
+    original = e.db.execute
+
+    def duplicate(sql, params=()):
+        if "select app_private.persist_ai_candidate" in sql:
+            return original("select null::uuid as id")
+        return original(sql, params)
+
+    monkeypatch.setattr(e.db, "execute", duplicate)
+    done = e.ai.work_once(e.user)
+    assert done.status == "FAILED" and done.error_code == "duplicate_question"
+    row = e.db.execute(
+        "select usage_data,result_ref from app_private.ai_runs where id=%s", (job.id,)
+    ).fetchone()
+    assert row["result_ref"] is None and row["usage_data"]["output_tokens"] == 20
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.question_versions where ai_run_id=%s", (job.id,)
+        )
+        == 0
+    )
+    assert len([x for x in e.provider.calls if x["operation"] == "generate"]) == 1
+    assert e.ai.work_once(e.user) is None
+
+
+def test_content_author_cannot_duplicate_committed_ai_candidate(env):
+    e = env
+    source(e)
+    e.provider.outputs = [question(e, chunks(e))]
+    job = e.ai.create(e.user, request(e), uuid4())
+    assert e.ai.work_once(e.user).status == "SUCCEEDED"
+    with pytest.raises(psycopg.errors.CheckViolation, match="Exact duplicate of AI candidate"):
+        e.db.execute(
+            "insert into "
+            "app_private.question_versions(question_key,version,family_key,skill_id,level,"
+            "technologies,kind,origin,stem,options,correct_option,explanation,"
+            "content_hash,created_by) "
+            "select "
+            "gen_random_uuid(),1,gen_random_uuid(),skill_id,level,technologies,kind,'EXPERT',"
+            "stem,options,correct_option,explanation,content_hash,%s "
+            "from app_private.question_versions where id=%s",
+            (e.expert, job.id),
+        )
+
+
+def test_config_replacement_does_not_hot_swap_pinned_job(env):
+    e = env
+    job = e.ai.create(e.user, request(e), uuid4())
+    e.db.execute(
+        "update app_private.operation_configs set status='RETIRED' where id=%s",
+        (e.operation_config,),
+    )
+    replacement = e.db.execute(
+        "insert into app_private.operation_configs(version,settings,created_by) "
+        "select version+1,settings,created_by from app_private.operation_configs where "
+        "id=%s returning id",
+        (e.operation_config,),
+    ).fetchone()["id"]
+    e.db.execute(
+        "update app_private.operation_configs set status='ACTIVE' where id=%s", (replacement,)
+    )
+    assert e.ai.work_once(e.user) is None and e.provider.calls == []
+    assert e.ai.get(e.user, job.id).error_code == "configuration_changed"
+    stored = e.db.execute(
+        "select model_config from app_private.ai_runs where id=%s", (job.id,)
+    ).fetchone()
+    assert stored["model_config"]["config_id"] == str(e.operation_config)
+
+
+def test_locked_owner_does_not_reach_external_execution(env):
+    e = env
+    e.ai.create(e.user, request(e), uuid4())
+    e.db.execute("update public.profiles set account_status='LOCKED' where id=%s", (e.user,))
+    with pytest.raises(AIError, match="forbidden"):
+        e.ai.work_once(e.user)
+    assert e.provider.calls == []
+
+
+@pytest.mark.parametrize("failure", ["sink_invariant", "duplicate_audit"])
+def test_only_known_duplicate_is_recoverable_not_database_or_audit_failure(
+    env, monkeypatch, failure
+):
+    e = env
+    source(e)
+    e.provider.outputs = [question(e, chunks(e))]
+    job = e.ai.create(e.user, request(e), uuid4())
+    original_execute, original_audit = e.db.execute, e.ai.audit
+
+    def execute(sql, params=()):
+        if "select app_private.persist_ai_candidate" in sql:
+            if failure == "sink_invariant":
+                raise psycopg.errors.CheckViolation("SYNTHETIC unrelated sink invariant")
+            return original_execute("select null::uuid as id")
+        return original_execute(sql, params)
+
+    def audit(c, user, identifier, action, metadata):
+        if action == "ai.finalize":
+            raise RuntimeError("SYNTHETIC duplicate audit failure")
+        original_audit(c, user, identifier, action, metadata)
+
+    monkeypatch.setattr(e.db, "execute", execute)
+    monkeypatch.setattr(e.ai, "audit", audit)
+    with pytest.raises(DatabaseUnavailable if failure == "sink_invariant" else RuntimeError):
+        e.ai.work_once(e.user)
+    stored = e.db.execute(
+        "select status,result_ref,usage_data from app_private.ai_runs where id=%s", (job.id,)
+    ).fetchone()
+    assert stored["status"] == "RUNNING" and stored["result_ref"] is None
+    assert stored["usage_data"] is None
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.audit_events "
+            "where entity_id=%s and action='ai.finalize'",
+            (job.id,),
+        )
+        == 0
+    )
+
+
+def test_execution_preflight_rechecks_embedding_registry(env, monkeypatch):
+    e = env
+    job = e.ai.create(e.user, request(e), uuid4())
+    original_claim, original_execute = e.ai.claim, e.db.execute
+
+    def claim(user):
+        row = original_claim(user)
+
+        def registry(sql, params=()):
+            if "select * from app_private.embedding_models" in sql:
+                return original_execute(
+                    "select 'mismatched-registry-name' as model_name,"
+                    "3 as dimensions,'fake' as provider"
+                )
+            return original_execute(sql, params)
+
+        monkeypatch.setattr(e.db, "execute", registry)
+        return row
+
+    monkeypatch.setattr(e.ai, "claim", claim)
+    done = e.ai.work_once(e.user)
+    assert done.id == job.id and done.status == "FAILED"
+    assert done.error_code == "embedding_registry_mismatch" and e.provider.calls == []

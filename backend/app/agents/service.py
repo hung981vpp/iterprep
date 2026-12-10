@@ -56,6 +56,74 @@ class AIService:
         return row, p
 
     @staticmethod
+    def fences(c):
+        # Global order: policy -> source -> evidence -> prerequisites -> run -> stem.
+        # All are transaction-scoped; external execution holds none of these locks.
+        for key in (9, 8, 5, 1):
+            c.execute("select pg_advisory_xact_lock_shared(247,%s)", (key,))
+
+    def validate_pinned(self, c, user, row):
+        data, config = row["request_data"], row["model_config"]
+        cfg, policy = self.policy(c)
+        if (
+            str(cfg["id"]) != str(config["config_id"])
+            or cfg["version"] != config["config_version"]
+            or cfg["settings"].get("ai_agent") != config["policy"]
+        ):
+            raise ContextError("configuration_changed")
+        current = build_context(c, user, row["goal_id"], data["request"]["assessment_id"])
+        if (
+            digest(current) != data["context_hash"]
+            or digest(data["context"]) != data["context_hash"]
+        ):
+            raise ContextError("context_changed")
+        return policy, current
+
+    @staticmethod
+    def validation_reason(error):
+        return error.code if isinstance(error, AIError) else str(error)
+
+    def reject(self, c, user, row, reason):
+        failed = c.execute(
+            "update app_private.ai_runs set status='FAILED',finished_at=clock_timestamp(),"
+            "error_code=%s where id=%s returning *",
+            (reason, row["id"]),
+        ).fetchone()
+        self.audit(c, user, row["id"], "ai.preflight_rejected", {"reason": reason})
+        return self.dto(failed)
+
+    def preflight(self, user, claimed):
+        """Last short validation transaction before any embedding/generation call.
+
+        Retirement after this commit cannot retract an external request; finalize
+        independently rechecks under the same fences before accepting any result.
+        """
+        with self.db.transaction(user) as c:
+            self.authorize(c)
+            self.fences(c)
+            row = c.execute(
+                "select * from app_private.ai_runs where id=%s for update", (claimed["id"],)
+            ).fetchone()
+            self.check_lease(c, row, claimed)
+            try:
+                self.validate_pinned(c, user, row)
+            except (ContextError, AIError) as error:
+                return self.reject(c, user, row, self.validation_reason(error))
+        return None
+
+    @staticmethod
+    def check_lease(c, row, claimed):
+        now = timestamp(c.execute("select clock_timestamp() as now").fetchone()["now"])
+        if (
+            not row
+            or row["status"] != "RUNNING"
+            or str(row["lease_token"]) != str(claimed["lease_token"])
+            or timestamp(row["lease_until"]) <= now
+            or timestamp(row["deadline_at"]) <= now
+        ):
+            raise AIError("stale_ai_lease")
+
+    @staticmethod
     def audit(c, user, identifier, action, metadata):
         c.execute(
             "insert into "
@@ -111,7 +179,7 @@ class AIService:
                 if self.provider is None:
                     raise AIError("ai_provider_unavailable", 503)
                 # Shared evidence fence protects context creation against evidence withdrawal.
-                c.execute("select pg_advisory_xact_lock_shared(247,5)")
+                self.fences(c)
                 context = build_context(c, user, raw["goal_id"], raw["assessment_id"])
                 if raw["kind"] == "GENERATE" and raw["skill_id"] not in context["skills"]:
                     raise AIError("unknown_skill", 422)
@@ -177,6 +245,12 @@ class AIService:
             if not row:
                 raise AIError("ai_run_not_found", 404)
             if row["result_ref"]:
+                try:
+                    self.validate_pinned(c, user, row)
+                except (ContextError, AIError) as error:
+                    return self.dto(
+                        row | {"result_ref": None, "error_code": self.validation_reason(error)}
+                    )
                 for pin in row["result_ref"].get("sources", []):
                     live = c.execute(
                         "select c.text_hash from app_private.source_chunks c join "
@@ -195,6 +269,7 @@ class AIService:
         """Trusted worker entrypoint scoped to an explicit owner, never a learner endpoint."""
         with self.db.transaction(user) as c:
             self.authorize(c)
+            self.fences(c)
             # SKIP LOCKED: recovery never waits on a live finalizer/other worker.
             rows = c.execute(
                 "select * from app_private.ai_runs where status in "
@@ -228,6 +303,11 @@ class AIService:
                         "status='QUEUED',lease_token=null,lease_until=null where id=%s",
                         (row["id"],),
                     )
+                try:
+                    self.validate_pinned(c, user, row)
+                except (ContextError, AIError) as error:
+                    self.reject(c, user, row, self.validation_reason(error))
+                    continue
                 token = uuid4()
                 claimed = c.execute(
                     "update app_private.ai_runs set "
@@ -248,42 +328,18 @@ class AIService:
     def finalize(self, user, claimed, result):
         with self.db.transaction(user) as c:
             self.authorize(c)
-            # Same order in all finalizers: source fence, assessment evidence fence, run row.
-            c.execute("select pg_advisory_xact_lock_shared(247,8)")
-            c.execute("select pg_advisory_xact_lock_shared(247,5)")
-            c.execute("select pg_advisory_xact_lock_shared(247,1)")
+            self.fences(c)
             row = c.execute(
                 "select * from app_private.ai_runs where id=%s for update", (claimed["id"],)
             ).fetchone()
-            now = timestamp(c.execute("select clock_timestamp() as now").fetchone()["now"])
-            if (
-                not row
-                or row["status"] != "RUNNING"
-                or str(row["lease_token"]) != str(claimed["lease_token"])
-                or timestamp(row["lease_until"]) <= now
-                or timestamp(row["deadline_at"]) <= now
-            ):
-                raise AIError("stale_ai_lease")
+            self.check_lease(c, row, claimed)
             data = row["request_data"]
             p = AIPolicy.model_validate(row["model_config"]["policy"])
             status, error = result["status"], result.get("error")
             output = None
             pins = []
             try:
-                current = build_context(c, user, row["goal_id"], data["request"]["assessment_id"])
-                if digest(current) != data["context_hash"]:
-                    raise ContextError("context_changed")
-                cfg = c.execute(
-                    "select * from app_private.operation_configs where id=%s",
-                    (row["model_config"]["config_id"],),
-                ).fetchone()
-                if (
-                    not cfg
-                    or cfg["version"] != row["model_config"]["config_version"]
-                    or cfg["status"] != "ACTIVE"
-                    or cfg["settings"].get("ai_agent") != row["model_config"]["policy"]
-                ):
-                    raise ContextError("configuration_changed")
+                p, current = self.validate_pinned(c, user, row)
                 for source in result.get("sources", []):
                     live = c.execute(
                         "select c.text_hash,c.locator,c.embedding_model,s.checksum,s."
@@ -342,10 +398,12 @@ class AIService:
                     }
                 else:
                     status = "FAILED"
-            except (ContextError, ValueError, KeyError) as e:
+            except (ContextError, AIError, ValueError, KeyError) as e:
                 status, error, output = (
                     "FAILED",
-                    str(e) if isinstance(e, ContextError) else "finalization_invalid",
+                    self.validation_reason(e)
+                    if isinstance(e, (ContextError, AIError))
+                    else "finalization_invalid",
                     None,
                 )
             # No raw prompt/context or retrieved text retained in trace/usage/logs.
@@ -354,6 +412,7 @@ class AIService:
                 + [{"node": node} for node in result.get("trace", [])]
                 + [{"generation_attempts": result.get("attempts", 0)}]
             )
+            c.execute("savepoint ai_candidate_result")
             c.execute(
                 "update app_private.ai_runs set "
                 "status=%s,result_ref=%s,usage_data=%s,validation_log=%s,erro"
@@ -375,7 +434,35 @@ class AIService:
                 ),
             )
             if status == "SUCCEEDED" and row["kind"] == "GENERATE":
-                c.execute("select app_private.persist_ai_candidate(%s)", (row["id"],))
+                persisted = c.execute(
+                    "select app_private.persist_ai_candidate(%s) as id", (row["id"],)
+                ).fetchone()["id"]
+                if persisted is None:
+                    # Only the sink's explicit exact-duplicate outcome is recoverable.
+                    # DB/invariant/audit/lease errors still roll back the entire transaction.
+                    c.execute("rollback to savepoint ai_candidate_result")
+                    self.check_lease(c, row, claimed)
+                    status, error = "FAILED", "duplicate_question"
+                    c.execute(
+                        "update app_private.ai_runs set status='FAILED',result_ref=null,"
+                        "usage_data=%s,validation_log=%s,error_code=%s,"
+                        "finished_at=clock_timestamp() "
+                        "where id=%s",
+                        (
+                            Jsonb(
+                                result.get("usage", {})
+                                | {
+                                    "prior_claim_usage_unknown": row["attempt_count"] > 1,
+                                    "claim_count": row["attempt_count"],
+                                    "actual_cost_known": False,
+                                }
+                            ),
+                            Jsonb(safe_log),
+                            error,
+                            row["id"],
+                        ),
+                    )
+            c.execute("release savepoint ai_candidate_result")
             self.audit(
                 c,
                 user,
@@ -391,6 +478,9 @@ class AIService:
         claimed = self.claim(user)
         if claimed is None:
             return None
+        rejected = self.preflight(user, claimed)
+        if rejected is not None:
+            return rejected
         p = AIPolicy.model_validate(claimed["model_config"]["policy"])
         # Claim transaction has committed before retrieval/provider/graph execution begins.
         from datetime import UTC, datetime
