@@ -231,3 +231,10 @@ migration restore the old sink body from `20261210114932` and drop only the two 
 and their trigger-only functions. Deploy matching application code in the same maintenance
 window; do not leave the old caller ignoring the new NULL contract. No data backfill/table/
 column/enum, permission expansion or Cloud operation is required by this fix.
+
+## Phase 9A operational extension
+
+Bounded scheduling/fixed maintenance now clean expired/revoked jobs and ingestion leases
+without reading private context. Independent ingestion quota precedes external embeddings;
+each retry remains charged. [Worker operations](worker-operations.md) documents privileges,
+locks, unknown usage, shutdown and enablement. No production worker/provider was started.

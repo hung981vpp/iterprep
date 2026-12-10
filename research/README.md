@@ -110,3 +110,13 @@ SHA `77c581ba180fe99b7f93c9d743305da8da21b10279cbc08be8b9d5ef7fee7a50`. Source/m
 manifest hashes change to reflect the focused revocation/duplicate fixes; historical evidence
 is not overwritten. See [final review](../docs/phase8-final-review.md) for verification and
 remaining production prerequisites. Live OpenAI/R2 remain NOT_RUN.
+
+## Learning backend scenario — Phase 9A
+
+evaluation/learning_backend_scenario.py runs actual services with isolated SYNTHETIC bank/
+policy/expert fixtures and fake provider, from INITIAL to confirmed ADJUST child. It checks
+no practice ability mutation, provenance, independent families, replay and actual carried
+progress. Deterministic semantic JSON excludes random IDs/timing; actual UTF-8/LF hashes and
+source/dependency/commit manifest are separate. New directories preserve prior experiments.
+This verifies behavior, not learner outcomes/AI quality/real expert validation. Live OpenAI/R2
+remain NOT_RUN. See [handoff](../docs/phase9a-handoff.md).

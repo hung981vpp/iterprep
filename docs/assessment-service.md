@@ -374,3 +374,9 @@ toàn transaction, không fallback; new published config không đổi phiên hi
 GET REPEATABLE READ READ ONLY, receipts, RLS, safe DTO và publication guards không đổi.
 Không migration/grant/dependency mới. Chi tiết/công thức/flow/golden/research:
 [GACAT](gacat-algorithm.md), [bàn giao](phase7-handoff.md).
+
+## Phase 9A extension
+
+REASSESS uses a pinned compatible published baseline and fresh configured prior, with all
+assessment/practice/solution family exclusions. INITIAL/engines/withdrawal/publication/receipts
+remain unchanged. [Reassessment](reassessment.md) details provenance, restore and comparison.

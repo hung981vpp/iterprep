@@ -614,3 +614,11 @@ test đã PASS local sau source CI; HEAD cuối được kiểm full CI riêng t
 Không suy native verification từ PGlite. Two seven-case evaluation outputs byte-identical,
 SHA 77c581ba180fe99b7f93c9d743305da8da21b10279cbc08be8b9d5ef7fee7a50; case/metric mẫu số
 và failure history ở [phase8-handoff.md](phase8-handoff.md). Live OpenAI/R2 NOT_RUN.
+
+## Phase 9A — Learning and reassessment backend
+
+PR #6 was merged after exact accepted-HEAD/CI/workflow checks. The feature branch implements
+bounded scheduling/maintenance, independent ingestion quota, learner-confirmed plan lifecycle,
+expert-gated AI practice, safe progress/history, independent REASSESS, compatible comparison
+and DRAFT adjustment. Engines/Muse are unchanged. [Phase 9A handoff](phase9a-handoff.md) records
+synthetic backend/HTTP/native verification. No Cloud migration, VPS, live OpenAI/R2 or Phase 9B UI.

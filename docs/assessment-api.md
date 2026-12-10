@@ -132,3 +132,9 @@ không chuyển baseline. Stop reason COVERAGE_LIMIT khi còn eligible item như
 đạt minimum coverage trong budget; COMPLETED vẫn có thể result_available=false và null
 theta. NO_ELIGIBLE_ITEMS giữ nguyên nếu pool rỗng. Legacy RoundRobin snapshots tiếp tục
 hoạt động. Xem [policy và bảo mật](gacat-algorithm.md), [kiểm thử](phase7-handoff.md).
+
+## Phase 9A additions
+
+POST assessments adds a strict REASSESS input requiring baseline_id; INITIAL is unchanged.
+Readiness supports mode/baseline; authenticated comparison and goal-scoped history are added.
+See [API contracts](learning-api.md).
