@@ -16,6 +16,8 @@ from app.assessment.psychometrics import (
 from app.assessment.repository import AssessmentError, AssessmentRepository, digest, timestamp
 from app.assessment.schemas import Readiness, Session
 from app.assessment.selection import RoundRobinUUID, eligible
+from app.diagnosis import runtime as knowledge
+from app.diagnosis.engine import Evidence
 
 
 def json_values(value):
@@ -104,6 +106,20 @@ class AssessmentService:
                 for x in skills
             },
         }
+        try:
+            bundle = knowledge.bundle_from_settings(
+                cfg["settings"], allow_test=self.allow_test_configs
+            )
+            if bundle is not None:
+                ids = tuple(
+                    {q.question_version_id for model in bundle.models for q in model.questions}
+                )
+                knowledge.validate_catalog(
+                    bundle, set(scope["skills"]), self.repo.diagnosis_catalog(c, ids)
+                )
+                scope["knowledge_diagnosis"] = bundle.pin()
+        except (ValueError, TypeError, KeyError, OverflowError):
+            raise AssessmentError("diagnosis_configuration_invalid") from None
         exposed = self.repo.exposed(c, user)
         now = self.repo.now(c)
         pool = [q for q in self.repo.questions(c) if self._eligible(q, scope, policy, now, exposed)]
@@ -197,6 +213,10 @@ class AssessmentService:
                 raise ValueError("Config mismatch")
             if scope["engine_config"] != json_values(config.__dict__):
                 raise ValueError("Config mismatch")
+            try:
+                bundle = knowledge.pinned_bundle(scope, allow_test=self.allow_test_configs)
+            except (ValueError, TypeError, KeyError):
+                raise AssessmentError("diagnosis_state_invalid") from None
             states = {}
             infos = {}
             for saved in self.repo.states(c, row["id"]):
@@ -216,6 +236,10 @@ class AssessmentService:
                     or type(boundary["warning"]) is not bool
                 ):
                     raise ValueError("Boundary diagnostics mismatch")
+                try:
+                    knowledge.restore_skill(bundle, info, key, str(row["id"]))
+                except (ValueError, TypeError, KeyError, ArithmeticError):
+                    raise AssessmentError("diagnosis_state_invalid") from None
                 states[key] = state
                 infos[key] = info
             if set(states) != set(scope["skills"]):
@@ -275,11 +299,15 @@ class AssessmentService:
             for q in pool:
                 self.repo.add_candidate(c, row["id"], q)
             state = initialize(engine)
+            bundle = knowledge.pinned_bundle(scope, allow_test=self.allow_test_configs)
             for skill in scope["skills"]:
                 info = {
                     "posterior": state.to_dict(),
                     "boundary": diagnostics(state, policy.boundary),
                 }
+                diagnostic = knowledge.initialize_skill(bundle, skill, str(row["id"]))
+                if diagnostic is not None:
+                    info["knowledge_diagnosis"] = diagnostic
                 self.repo.add_state(c, row["id"], UUID(skill), state, info)
             self._advance(c, user, row, now)
             return self.repo.present(c, row["id"])
@@ -377,6 +405,13 @@ class AssessmentService:
                     scope["scale_key"],
                     allowed,
                     "VALIDATED_POLICY" if allowed else "INSUFFICIENT_TEST_EXPLORATORY_OR_WITHDRAWN",
+                    knowledge_diagnosis=knowledge.internal_result(
+                        knowledge.pinned_bundle(scope, allow_test=self.allow_test_configs),
+                        infos[key],
+                        key,
+                        str(row["id"]),
+                        ability_eligible=allowed,
+                    ),
                 )
             return
         chosen = self.selector.select(pool, {k: s.answered_count for k, s in states.items()})
@@ -433,13 +468,31 @@ class AssessmentService:
                 boundary = diagnostics(state, policy.boundary, infos[skill]["boundary"])
             except (ValueError, TypeError, OverflowError, ArithmeticError):
                 raise AssessmentError("measurement_update_failed") from None
+            try:
+                diagnostic = knowledge.answer_skill(
+                    knowledge.pinned_bundle(scope, allow_test=self.allow_test_configs),
+                    infos[skill],
+                    skill,
+                    str(identifier),
+                    Evidence(
+                        item_id=str(item["id"]),
+                        question_version_id=str(q["question_version_id"]),
+                        family_id=str(q["family_key"]),
+                        option_id=option,
+                    ),
+                )
+            except (ValueError, TypeError, KeyError, ArithmeticError):
+                raise AssessmentError("diagnosis_update_failed") from None
+            updated_info = {**infos[skill], "posterior": state.to_dict(), "boundary": boundary}
+            if diagnostic is not None:
+                updated_info["knowledge_diagnosis"] = diagnostic
             self.repo.answer(c, item["id"], option, option == q["correct_option"], now)
             self.repo.update_state(
                 c,
                 identifier,
                 UUID(skill),
                 state,
-                {"posterior": state.to_dict(), "boundary": boundary},
+                updated_info,
             )
             self._advance(c, user, row, now)
             result = self.repo.present(c, identifier)
