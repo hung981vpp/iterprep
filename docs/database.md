@@ -179,3 +179,22 @@ Receipt tiếp tục append-only và RLS, lưu nguồn AI và metadata content_v
 nguyên trạng, không suy diễn missing thành null/version gói. Receipt cũ giữ NULL;
 không backfill dữ liệu không còn nguồn. Test migration/replay cũ và 45 invariant/RLS
 đã qua, chưa áp Cloud. Xem [chi tiết tiếp nhận](question-bank-muse-v032.md).
+
+## Assessment Service — Phase 5, chỉ migration local
+
+`20261210064940_assessment_service_access.sql` không thêm bảng/cột, tái sử dụng
+assessments/configs/candidates/items/skill_states/results/exposures/receipts/audit.
+Tạo tn_assessment_api NOLOGIN, chỉ SET tn_assessment, không BYPASSRLS/inherit hoặc
+quyền ghi result cho module khác. Runtime dùng pool riêng/TLS verify-full.
+
+Hai trigger a_exposure_owner_lock trên assessment_items/practice_items lấy advisory
+lock theo owner trước validation/record exposure để bảo vệ issuance liên module.
+Assessment Service lấy cùng lock sau owner goal lock, trước session/item. Candidate
+snapshot và result immutability, owner RLS, count/result deferred invariants giữ nguyên.
+State posterior serialized và boundary diagnostics dùng diagnosis_state hiện có; không
+tạo bảng diagnosis trùng. Snapshot config đầy đủ nằm trong scope_snapshot bất biến.
+
+[Service docs](assessment-service.md) giải thích nhu cầu, quyền, transaction và phương
+án rollback. Chưa áp dụng Cloud hoặc provision LOGIN/password. PostgreSQL native
+trong CI dùng DB disposable riêng; không dùng service_role cho API hoặc mở rộng
+quyền để test PASS. Native fixture bootstrap roles là stub Supabase trong DB cô lập.

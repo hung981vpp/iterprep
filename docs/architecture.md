@@ -253,6 +253,16 @@ Xem [question-bank-api.md](question-bank-api.md) và [pilot-study-design.md](pil
 `assessment/psychometrics.py` là module thuần chỉ dùng standard library, NumPy/SciPy.
 Frozen config/posterior/multi-skill state ngăn chia sẻ mutable state; serialization kiểm
 tra schema và fingerprint cấu hình. Reference quad độc lập chỉ dùng kiểm chứng tại
-research; simulation gọi engine backend. Chưa nối engine vào session API hoặc DB.
-Assessment Service tương lai sở hữu eligibility, nguồn/thang b, quyền, idempotency,
-transaction và kết quả chính thức; các hàm số học không thay thế các ràng buộc đó.
+research; simulation gọi engine backend. Phase 5 nối engine vào session API và DB.
+Assessment Service sở hữu eligibility, nguồn/thang b, quyền, idempotency, transaction
+và kết quả chính thức; các hàm số học không thay thế các ràng buộc đó.
+
+## Assessment Service — Phase 5
+
+Service hiện kết nối engine qua repository PostgreSQL restricted tn_assessment và
+11 learner endpoints; không có thuật toán thứ hai. Hard filters, selector baseline,
+issuance/exposure, stop/publication và boundary diagnostics được tách. Không nối
+Learning/AI vào official posterior. Frozen config và question/parameter snapshot
+không đổi trong phiên; API không nhận scoring/config/synthetic flag từ client.
+Runtime từ chối TEST config; constructor opt-in chỉ có trong test cô lập.
+[Transaction/diagrams](assessment-service.md), [API/errors](assessment-api.md).
