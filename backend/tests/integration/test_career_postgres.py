@@ -9,11 +9,10 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
-from pg_support import Bridge, Database
-
 from app.content.repository import CareerError, CareerRepository
 from app.core.database import DatabaseUnavailable
 from app.identity.repository import PostgresAccountRepository
+from pg_support import Bridge, Database
 
 ROOT = Path(__file__).resolve().parents[3]
 ALICE, BOB, EXPERT = (uuid4() for _ in range(3))

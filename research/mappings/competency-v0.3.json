@@ -1,0 +1,171 @@
+{
+  "version": "research-mapping-v0.3",
+  "status": "EDITORIAL_MAPPING_NOT_EXPERT_APPROVAL",
+  "source_document": "IterPrep_CompetencyFramework_v0.1.pdf",
+  "research_package_sha256": "3ba1f4fde3a7a9aa154c9b2c8243af10207e8a12f247bd3551d9a86349c549e4",
+  "mappings": [
+    {
+      "research_code": "PYTHON",
+      "operational_code": "python_core",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Python foundation; preserve research indicators separately."
+    },
+    {
+      "research_code": "OOP",
+      "operational_code": "python_oop",
+      "relationship": "PARTIAL",
+      "related_codes": [],
+      "note": "Research label is language-neutral; current question bank specifically uses Python."
+    },
+    {
+      "research_code": "SQL",
+      "operational_code": "sql_relational",
+      "relationship": "PARTIAL",
+      "related_codes": [
+        "database_transactions"
+      ],
+      "note": "Research SQL includes transactions modeled separately in operational catalog."
+    },
+    {
+      "research_code": "HTTP",
+      "operational_code": "http_rest",
+      "relationship": "PARTIAL",
+      "related_codes": [],
+      "note": "Operational skill includes REST beyond the research HTTP-only scope."
+    },
+    {
+      "research_code": "API",
+      "operational_code": "backend_api",
+      "relationship": "PARTIAL",
+      "related_codes": [
+        "fullstack_integration"
+      ],
+      "note": "Research skill spans design/integration; backend implementation is the primary mapping."
+    },
+    {
+      "research_code": "SECURITY",
+      "operational_code": "auth_security",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Authentication, authorization and access-control scope."
+    },
+    {
+      "research_code": "HTML",
+      "operational_code": "html_css",
+      "relationship": "PARTIAL",
+      "related_codes": [],
+      "note": "Operational skill combines HTML/CSS; must not treat two research skills as independent operational scales."
+    },
+    {
+      "research_code": "CSS",
+      "operational_code": "html_css",
+      "relationship": "PARTIAL",
+      "related_codes": [],
+      "note": "Same combined operational skill as HTML; no duplicate skill is created."
+    },
+    {
+      "research_code": "JS",
+      "operational_code": "javascript_core",
+      "relationship": "PARTIAL",
+      "related_codes": [
+        "async_javascript"
+      ],
+      "note": "Research scope includes async split into a separate operational skill."
+    },
+    {
+      "research_code": "REACT",
+      "operational_code": "react_components",
+      "relationship": "PARTIAL",
+      "related_codes": [
+        "react_effects"
+      ],
+      "note": "Research scope broader than component/state primary skill."
+    },
+    {
+      "research_code": "ACCESS",
+      "operational_code": "web_accessibility",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Semantic forms, focus and keyboard accessibility."
+    },
+    {
+      "research_code": "GIT",
+      "operational_code": "git_workflow",
+      "relationship": "PARTIAL",
+      "related_codes": [],
+      "note": "Operational workflow includes collaboration beyond commit/branch basics."
+    },
+    {
+      "research_code": "DART",
+      "operational_code": "dart_core",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Types, null-safety, collections and async."
+    },
+    {
+      "research_code": "FLUTTER_UI",
+      "operational_code": "flutter_widgets",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Widgets, layout, constraints and lifecycle."
+    },
+    {
+      "research_code": "MOBILE_STATE",
+      "operational_code": "flutter_state",
+      "relationship": "PARTIAL",
+      "related_codes": [],
+      "note": "Research label is platform-neutral; selected track is Flutter."
+    },
+    {
+      "research_code": "MOBILE_TEST",
+      "operational_code": "flutter_testing",
+      "relationship": "PARTIAL",
+      "related_codes": [],
+      "note": "Research includes integration tests; current catalog emphasizes unit/widget tests."
+    },
+    {
+      "research_code": "TEST_FOUND",
+      "operational_code": "testing_fundamentals",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Testing levels, types and lifecycle."
+    },
+    {
+      "research_code": "TEST_DESIGN",
+      "operational_code": "test_design",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Equivalence partitioning, boundaries and decision tables."
+    },
+    {
+      "research_code": "BUG_REPORT",
+      "operational_code": "defect_reporting",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Reproduction steps, actual/expected, severity and priority."
+    },
+    {
+      "research_code": "API_TEST",
+      "operational_code": "api_testing",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Response, validation and authorization testing."
+    },
+    {
+      "research_code": "INTEGRATION",
+      "operational_code": "fullstack_integration",
+      "relationship": "EQUIVALENT",
+      "related_codes": [],
+      "note": "Client/server contract and UI/data error handling."
+    }
+  ],
+  "technology_mappings": {
+    "REACT": "react",
+    "PYTHON_FASTAPI": "python",
+    "REACT_FASTAPI": "react_python",
+    "FLUTTER": "flutter",
+    "MANUAL_API": "manual_testing"
+  },
+  "technology_note": "These are existing operational tracks with broader names; retain the research technology code in provenance. No new catalog row or framework is created."
+}

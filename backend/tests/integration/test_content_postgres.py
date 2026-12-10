@@ -3,9 +3,6 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from pg_support import Bridge, Database
-
 from app.content.authoring_repository import ContentError, ContentRepository
 from app.content.authoring_schemas import (
     ExpectedRevision,
@@ -23,6 +20,8 @@ from app.core.settings import Settings
 from app.identity.dependencies import get_current_user
 from app.identity.principal import Principal
 from app.main import create_app
+from fastapi.testclient import TestClient
+from pg_support import Bridge, Database
 
 EXPERT, ADMIN, LEARNER, LOCKED = (uuid4() for _ in range(4))
 ROOT = Path(__file__).resolve().parents[3]

@@ -192,3 +192,84 @@ Người quản trị yêu cầu dữ liệu thật, không dùng trọng số/n
 công bố và xác minh Cloud vẫn 20 DRAFT, 0 khung công bố, 0 target kỹ năng và 0 mục
 tiêu người học. Gỡ bộ số tạm và script công bố. Luồng thật còn chờ bộ tiêu chí đã
 thẩm định; không thay giả định kỹ thuật bằng ghi chú để vượt điều kiện công bố.
+
+## Question Bank Research v0.3 — 10/12/2026
+
+Đã hiện thực cục bộ module `backend/app/questions`, importer riêng tư và Questions/Reviews
+trong Admin Web. Có tìm kiếm/lọc/phân trang, soạn nháp, phiên bản/family, nguồn URL/chunk,
+gửi duyệt, quyết định của expert, retirement, revision, receipt/idempotency và audit.
+Admin không có expert không được phê duyệt. Nội dung đã duyệt không được ghi đè;
+learner không có endpoint truy cập đáp án. Tham số hiện có chỉ đọc, không tạo IRT.
+
+Migration mới `20261210032224_question_bank_authoring.sql` **chỉ tồn tại cục bộ**,
+chưa áp dụng Supabase Cloud. Hai bảng batch/item giữ provenance AI được biên soạn
+bên ngoài mà không giả `ai_run`; các câu này bắt buộc RESEARCH và không được dùng
+trong đánh giá chính thức, kể cả có parameter. Xem [API/importer](question-bank-api.md)
+về thay đổi PK của nguồn và tương thích dữ liệu cũ. API mới cần migration trước khi dùng.
+
+Đối chiếu 21 kỹ năng nghiên cứu với danh mục 42 kỹ năng hiện có bằng mapping phiên bản/hash;
+không thêm taxonomy hay ghi đè danh mục. Các ánh xạ PARTIAL, gồm HTML/CSS cùng mã
+`html_css`, được giải thích trong [bảng ánh xạ](research-skill-mapping.md). Không nhập
+trọng số/ngưỡng nghiên cứu vào framework vận hành, không công bố 20 framework DRAFT.
+
+Gói đáp án v0.3 nằm trong `output/research/` ignored. 48 object đầu bằng sâu JSON
+v0.2.1 do người dùng cung cấp; thêm 24 câu thuộc 24 họ mới, tổng 72 câu / 48 họ.
+Mỗi kỹ năng có 12 câu / 8 mã họ. JSON/CSV khớp, toàn bộ UNREVIEWED, AI_AUTHORED_CANDIDATE,
+IRT null. Có QA theo item, 40 kiểm tra hành vi chạy thực tế và 32 item kiểm tra bằng
+tài liệu; chưa phải thẩm định chuyên gia hoặc bằng chứng đo lường. Có ba lưu ý
+wording/construct ở báo cáo riêng tư; giữ nguyên baseline theo yêu cầu.
+
+Kết quả kiểm tra thực tế cuối giai đoạn:
+
+- Backend: **149 passed** (unit, integration PostgreSQL/PGlite, security/API contract);
+  còn một cảnh báo deprecation Starlette/httpx trong công cụ test. Ruff sạch.
+- Database: **45 passed** trên PostgreSQL/PGlite + pgvector dùng một lần, không Cloud.
+- Admin: **24 passed**, analyzer sạch, build Web release thành công; có widget test
+  filter/phân trang, biên soạn, review/RBAC và bố cục hẹp với text scale 2x.
+- Importer: mặc định kiểm tra file không mở DB; transaction preview cho chính 72 câu
+  thực thi thành công rồi rollback. Test rollback khi audit lỗi, import lặp, tái sử
+  dụng 48 câu không đổi và cấm review giả/parameter tự sinh đã qua.
+
+[Pilot study](pilot-study-design.md) mới là thiết kế: tách TEST/SIMULATION/PILOT/OFFICIAL,
+consent, exposure và response riêng, chỉ dùng câu đã duyệt, không đòi IRT ban đầu,
+không kết luận đạt/không đạt. Chưa tạo pilot API, người tham gia hoặc lượt trả lời.
+
+Chưa làm trong giai đoạn này: triển khai migration/API mới lên Cloud/VPS, import
+thật, expert review, hiệu chuẩn Rasch, framework đủ điều kiện công bố, pilot thực tế,
+đo tải nhiều connection và xác minh luồng Questions/Reviews bằng trình duyệt đăng nhập
+thật. Mobile không đổi; không lấy build Web làm bằng chứng Android/iOS. Không commit/push
+hoặc công bố gói có đáp án. Bước tiếp theo cần người vận hành xem migration, chuyên gia
+thẩm định nội dung và chốt protocol pilot; không tự vượt các điều kiện này.
+
+## Hoàn tất importer Muse v0.3.2 — 10/12/2026
+
+Muse v0.3.2 là ngân hàng ứng viên chính do người vận hành chọn, thay vai trò của gói
+Codex v0.3. Không dùng 24 câu Codex làm ngân hàng chính hoặc tự gộp chúng vào Muse.
+`research/question-bank-selection.json` lưu lựa chọn và hash, không chứa đáp án.
+
+Importer nhận 72 câu / 48 họ, bảo toàn JSON nguồn/provenance/external ID. Có 59 item
+content_version 0.3.2 + revision_history; 13 item thiếu hai trường, không tự điền lịch sử.
+Migration mới `20261210044136_question_import_source_payload.sql` chỉ ở local, thêm
+source_payload JSONB vào receipt append-only/RLS. Receipt cũ giữ NULL, không backfill
+hoặc suy đoán lịch sử; test tương thích/replay đã qua. Trường code_snippet riêng được
+bảo toàn; repo_skill_id đối chiếu taxonomy cũ, không tạo danh mục mới.
+
+Bằng chứng kiểm thử thực tế trong giai đoạn này:
+
+- **167 test backend qua**, Ruff sạch. Bao gồm schema Muse, missing/null/empty history,
+  source snapshot bất biến, rollback, replay, namespace riêng, migration dữ liệu cũ,
+  dry-run không mở DB và chặn libpq routing override ra ngoài loopback.
+- **45 test database qua** trên PostgreSQL/PGlite + pgvector; schema/RLS không hồi quy.
+- **12/12 câu SQL, 29 assertion qua** bằng PostgreSQL 19.0 / PGlite 0.6.2 local.
+  Đối chiếu JSON được bàn giao; không dùng SQLite làm bằng chứng PostgreSQL.
+- Chính ngân hàng Muse đã qua file dry-run, preview rollback, lỗi audit rollback,
+  commit local tạm 72 câu và replay 72/72 không tạo trùng. Readback snapshot và projection
+  khớp dữ liệu gốc, metadata hiện diện/thiếu đúng 59/13; không tạo review/IRT/framework.
+- DB PGlite dùng một lần đã đóng sau test; Docker daemon không sẵn, chưa kiểm chứng
+  server PostgreSQL native qua TCP/psycopg hoặc persistence sau khởi động lại.
+  Mobile/Admin không sửa trong lần tiếp nhận này; không lấy các test cũ làm test mới.
+
+Còn một cảnh báo deprecation Starlette/httpx trong test, không gây thất bại. Chưa áp
+migration/import Cloud, không tự duyệt/hiệu chuẩn/công bố framework, không commit/push.
+Chưa chuyển sang Rasch/EAP Engine. Chi tiết tại [tiếp nhận Muse v0.3.2](question-bank-muse-v032.md).
+Ngân hàng/source ZIP/báo cáo có đáp án nằm ở output ignored, không nằm trong Git public.

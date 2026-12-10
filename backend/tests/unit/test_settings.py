@@ -1,7 +1,6 @@
 import pytest
-from pydantic import ValidationError
-
 from app.core.settings import Settings
+from pydantic import ValidationError
 
 
 def test_project_origin_is_normalized():

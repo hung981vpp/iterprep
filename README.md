@@ -54,6 +54,16 @@ chưa có ngân hàng câu hỏi, đánh giá IRT/GACAT hoặc AI/RAG. Hai clien
 chưa xác minh request bằng token người dùng thật từ thiết bị/Admin Web. Tài khoản
 quản trị cần grant DB hợp lệ, không được tự cấp khi đăng nhập.
 
+## Question Bank Research / Muse v0.3.2
+
+Ngân hàng ứng viên chính hiện là Muse v0.3.2, theo lựa chọn của người vận hành; xem
+[tiếp nhận và kiểm thử importer](docs/question-bank-muse-v032.md). Gói Codex v0.3 là lịch sử riêng tư.
+Đã có mã quản lý ngân hàng câu hỏi và kiểm duyệt trong backend/Admin, importer riêng tư
+và mapping nghiên cứu. Migration mới chỉ kiểm thử cục bộ; chưa thay đổi Cloud. Gói dữ liệu
+có đáp án nằm ngoài Git, chưa duyệt và không dùng cho assessment chính thức.
+Xem [API/importer](docs/question-bank-api.md), [mapping](docs/research-skill-mapping.md),
+[pilot](docs/pilot-study-design.md) và [kết quả kiểm thử](docs/implementation-status.md).
+
 ## Chạy Flutter
 
 Đã chạy debug trên iPhone bằng xcross và Android Emulator Pixel 5/API 33

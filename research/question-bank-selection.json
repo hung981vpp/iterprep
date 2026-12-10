@@ -1,0 +1,18 @@
+{
+  "selection_version": 1,
+  "package_name": "iterprep-muse-backend-fresher",
+  "package_version": "0.3.2",
+  "bank_role": "PRIMARY_CANDIDATE",
+  "supplier": "Muse",
+  "source_zip_sha256": "2799c068be32bc68e83a83daee4a84c310e4a012eb1b3741fe2076b12d8dc78a",
+  "question_json_sha256": "54e9cad586c7851e41856b125cf0760e12288aeac6adaf5d538bffac36226f81",
+  "item_count": 72,
+  "family_count": 48,
+  "content_version_present": 59,
+  "content_version_missing": 13,
+  "status": "UNREVIEWED",
+  "irt_parameters": null,
+  "data_scope": "RESEARCH",
+  "historical_codex_v03": "Not selected; preserved as historical local output only",
+  "policy": "Selection is not expert approval, calibration, framework publication or permission for hosted import"
+}

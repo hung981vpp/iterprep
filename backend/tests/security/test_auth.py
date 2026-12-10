@@ -7,14 +7,13 @@ from uuid import uuid4
 
 import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from fastapi.testclient import TestClient
-
 from app.core.database import DatabaseUnavailable
 from app.core.settings import Settings
 from app.identity.dependencies import get_account_repository
 from app.identity.repository import AccountRecord
 from app.main import create_app
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from fastapi.testclient import TestClient
 
 PROJECT = "https://project.supabase.co"
 ISSUER = f"{PROJECT}/auth/v1"

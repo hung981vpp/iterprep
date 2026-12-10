@@ -146,3 +146,36 @@ Không công bố config/khung đo production trước khi chuyên gia xác nh�
 bao phủ năm vị trí, mỗi hướng có Intern/Fresher. Nháp chưa có framework_skills;
 đề xuất kỹ năng lưu trong manifest và audit, chưa tự đặt ngưỡng/trọng số hoặc công bố.
 Xem [danh mục và cách duyệt](onboarding-catalog.md). Schema/migration không thay đổi.
+
+## Migration Question Bank v0.3 — chỉ cục bộ
+
+`20261210032224_question_bank_authoring.sql` chưa áp dụng Supabase Cloud. Sau migration,
+schema local có 34 bảng private và một bảng public profiles; mọi bảng nghiệp vụ bật RLS.
+Hai bảng mới `question_import_batches` / `question_import_items` append-only lưu hash,
+phiên bản, provenance và receipt, không có quyền cho anon/authenticated/service_role.
+Content capability chỉ nhận quyền cần thiết. Các runtime login hiện hành được giữ nguyên.
+
+Question có revision, metadata và data_scope; các dòng cũ mặc định OPERATIONAL. AI nội bộ
+vẫn cần FK ai_run, external AI cần FK batch và bắt buộc RESEARCH. Trigger assessment
+chặn research ngay cả khi có parameter; import không tạo IRT hay review. Trigger review
+kiểm tra expert hiện hành, revision/trạng thái, xác nhận bool JSON và đóng băng nguồn
+trong lúc duyệt. Approval/retirement và lịch sử được kiểm thử transaction/rollback.
+
+Nguồn hỗ trợ bibliography URL song song source chunk. `question_sources` đổi primary key
+thành UUID `id` và giữ UNIQUE(question_version_id, chunk_id), chunk trở thành nullable
+cho URL. Insert dùng tên cột và join chunk cũ tương thích; công cụ introspect primary key
+phải cập nhật. Không thêm URL vào tiêu chí active RAG chunk. Cần review migration/backup
+trước một lần triển khai riêng; không dùng trạng thái kiểm thử local để suy ra Cloud đã đổi.
+
+45 test SQL/invariant/RLS chạy thật trên PostgreSQL/PGlite + pgvector đã qua; backend có
+kiểm thử repository/import transaction bổ sung. Chưa đo concurrency nhiều connection hoặc
+chạy migration này trên hosted PostgreSQL. Chi tiết ở [question-bank-api.md](question-bank-api.md).
+
+### Receipt nguồn Muse v0.3.2 — chỉ cục bộ
+
+Migration `20261210044136_question_import_source_payload.sql` thêm JSONB source_payload
+nullable vào question_import_items hiện có; số bảng và các role/grant không đổi.
+Receipt tiếp tục append-only và RLS, lưu nguồn AI và metadata content_version/history
+nguyên trạng, không suy diễn missing thành null/version gói. Receipt cũ giữ NULL;
+không backfill dữ liệu không còn nguồn. Test migration/replay cũ và 45 invariant/RLS
+đã qua, chưa áp Cloud. Xem [chi tiết tiếp nhận](question-bank-muse-v032.md).

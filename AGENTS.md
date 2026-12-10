@@ -29,3 +29,26 @@ Read `docs/architecture.md` when adding features or changing module boundaries.
   and PostgreSQL/pgvector; Cloudflare R2 stores media/documents. Database rows retain
   metadata/object keys. FastAPI checks file access and issues temporary upload/download
   URLs. R2 credentials and other backend secrets stay server-side.
+
+## Git review workflow for IterPrep
+
+The user authorizes committing/pushing valid IterPrep source for project tasks using
+this workflow, unless a later request says otherwise. This does not authorize hosted
+database changes, production deployment, question-bank publication or PR merging.
+
+- Before editing: inspect status/diff, current branch, remote and latest commits; read
+  project decisions and preserve user edits. Review and test previous uncommitted work.
+- Keep completed prior stages in separate Conventional Commits/PRs before starting a
+  new stage. If the dependency PR is unmerged, branch from its completed commit and
+  explicitly state the stacked PR dependency; do not combine stages into one commit.
+- Stage only reviewed source, migrations, technical docs, safe synthetic fixtures and
+  research scripts. Never stage .env, credentials, real banks/keys, private ZIPs, raw JD
+  without redistribution rights, personal/participant data, build/cache/temp outputs.
+  Check .gitignore, staged names/content and every outgoing commit before pushing.
+- Run relevant regression tests, Ruff check/format check and client/DB checks when
+  affected. Report actual PASS/FAIL/SKIP and environment gaps, not presumed success.
+- Use the requested feature branch (Phase 4: feat/rasch-eap-engine), commit by feature,
+  inspect git diff and git diff --cached, push normally and create/update review PRs.
+  Never force push, rewrite history, delete user branches or merge into main.
+- Hand off PR URLs, branch/commit SHAs, actual CI/test results and final working-tree
+  status. Stop for review at the requested boundary; do not start another stage.
