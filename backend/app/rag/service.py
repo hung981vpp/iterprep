@@ -1,6 +1,5 @@
 """Expert source ingestion and scoped pgvector retrieval. External calls occur outside SQL."""
 
-from datetime import timedelta
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -8,6 +7,7 @@ from pydantic import Field, model_validator
 
 from app.agents.contracts import AIPolicy, Strict
 from app.assessment.repository import digest, timestamp
+from app.rag import quota
 from app.rag.pipeline import ChunkPolicy, checksum, chunk_text, pgvector, vector
 from app.rag.storage import ObjectSpec
 
@@ -163,123 +163,129 @@ class RAGService:
             spec = ObjectSpec(
                 str(user), str(mid), media["content_type"], media["byte_size"], media["checksum"]
             )
-        # No transaction/lock survives an object or embedding call.
-        try:
-            self.storage.put(spec, data)
-        except Exception:
-            # An existing conditional object may be an idempotent retry; verify bytes instead.
-            if self.storage.get(spec) != data:
-                raise RAGError("storage_conflict") from None
-        token = str(uuid4())
-        with self.db.transaction(user) as c:
-            self.authorize(c)
-            c.execute("select pg_advisory_xact_lock(hashtextextended(%s,81))", (sid,))
-            source = c.execute(
-                "select * from app_private.source_versions where id=%s for update", (sid,)
-            ).fetchone()
-            now = c.execute("select clock_timestamp() as now").fetchone()["now"]
-            if source and source["status"] in ("READY", "ACTIVE", "RETIRED"):
-                return {"id": sid, "status": source["status"]}
-            if (
-                source
-                and source["status"] == "PROCESSING"
-                and timestamp(source["processing_meta"]["lease_until"]) > timestamp(now)
-            ):
-                raise RAGError("source_processing")
-            meta = meta | {
-                "token": token,
-                "lease_until": (timestamp(now) + timedelta(seconds=120)).isoformat(),
-                "embedding_id": policy.embedding_id,
-            }
-            c.execute("update app_private.media_objects set status='READY' where id=%s", (mid,))
-            if not source:
-                c.execute(
-                    "insert into "
-                    "app_private.source_versions(id,version,title,origin_uri,medi"
-                    "a_object_id,license_note,checksum,technologies,created_by,st"
-                    "atus,processing_meta) "
-                    "values(%s,1,%s,%s,%s,%s,%s,%s,%s,'PROCESSING',%s)",
-                    (
-                        sid,
-                        body.title,
-                        body.origin_uri,
-                        mid,
-                        body.license_note,
-                        checksum(data),
-                        body.technologies,
-                        user,
-                        Jsonb(meta),
-                    ),
-                )
-                for skill in sorted(set(body.skill_ids)):
-                    c.execute("insert into app_private.source_skills values(%s,%s)", (sid, skill))
-            else:
-                c.execute(
-                    "update app_private.source_versions set "
-                    "status='PROCESSING',processing_meta=%s where id=%s",
-                    (Jsonb(meta), sid),
-                )
-        try:
-            raw = self.storage.get(spec)
-            chunks = chunk_text(raw, sid, body.chunking, body.content_type)
-            vectors, usage = self.provider.embed(
-                [x["text_body"] for x in chunks],
-                model=policy.embedding_model,
-                dimensions=policy.dimensions,
-                timeout=policy.timeout_seconds,
-            )
-            if len(vectors) != len(chunks):
-                raise ValueError("Embedding count mismatch")
-            vectors = [vector(x, policy.dimensions) for x in vectors]
+            reservation = quota.reserve(c, user, sid, mid, body, self.allow_test)
+        with quota.attempt(self.db, user, reservation):
+            # No transaction/lock survives an object or embedding call.
+            try:
+                self.storage.put(spec, data)
+            except Exception:
+                # An existing conditional object may be an idempotent retry; verify bytes instead.
+                if self.storage.get(spec) != data:
+                    raise RAGError("storage_conflict") from None
+            token = str(reservation["id"])
             with self.db.transaction(user) as c:
                 self.authorize(c)
+                c.execute("select pg_advisory_xact_lock(hashtextextended(%s,81))", (sid,))
                 source = c.execute(
                     "select * from app_private.source_versions where id=%s for update", (sid,)
                 ).fetchone()
+                now = c.execute("select clock_timestamp() as now").fetchone()["now"]
+                if source and source["status"] in ("READY", "ACTIVE", "RETIRED"):
+                    return {"id": sid, "status": source["status"]}
                 if (
-                    source["status"] != "PROCESSING"
-                    or source["processing_meta"].get("token") != token
+                    source
+                    and source["status"] == "PROCESSING"
+                    and timestamp(source["processing_meta"]["lease_until"]) > timestamp(now)
                 ):
-                    raise RAGError("stale_source_lease")
-                for item, embedding in zip(chunks, vectors, strict=True):
+                    raise RAGError("source_processing")
+                meta = meta | {
+                    "token": token,
+                    "lease_until": timestamp(reservation["lease_until"]).isoformat(),
+                    "embedding_id": policy.embedding_id,
+                }
+                c.execute("update app_private.media_objects set status='READY' where id=%s", (mid,))
+                if not source:
                     c.execute(
                         "insert into "
-                        "app_private.source_chunks(id,source_version_id,ordinal,text_"
-                        "body,locator,text_hash,embedding_model,embedding) "
-                        "values(%s,%s,%s,%s,%s,%s,%s,%s::extensions.vector) on "
-                        "conflict(source_version_id,ordinal,embedding_model) do "
-                        "nothing",
+                        "app_private.source_versions(id,version,title,origin_uri,medi"
+                        "a_object_id,license_note,checksum,technologies,created_by,st"
+                        "atus,processing_meta) "
+                        "values(%s,1,%s,%s,%s,%s,%s,%s,%s,'PROCESSING',%s)",
                         (
-                            item["id"],
                             sid,
-                            item["ordinal"],
-                            item["text_body"],
-                            item["locator"],
-                            item["text_hash"],
-                            policy.embedding_id,
-                            pgvector(embedding),
+                            body.title,
+                            body.origin_uri,
+                            mid,
+                            body.license_note,
+                            checksum(data),
+                            body.technologies,
+                            user,
+                            Jsonb(meta),
                         ),
                     )
-                meta = meta | {
-                    "chunk_count": len(chunks),
-                    "manifest_hash": digest(chunks),
-                    "usage": usage,
-                    "validated": True,
-                }
-                c.execute(
-                    "update app_private.source_versions set "
-                    "status='READY',processing_meta=%s where id=%s",
-                    (Jsonb(meta), sid),
+                    for skill in sorted(set(body.skill_ids)):
+                        c.execute(
+                            "insert into app_private.source_skills values(%s,%s)", (sid, skill)
+                        )
+                else:
+                    c.execute(
+                        "update app_private.source_versions set "
+                        "status='PROCESSING',processing_meta=%s where id=%s",
+                        (Jsonb(meta), sid),
+                    )
+            try:
+                raw = self.storage.get(spec)
+                chunks = chunk_text(raw, sid, body.chunking, body.content_type)
+                vectors, usage = self.provider.embed(
+                    [x["text_body"] for x in chunks],
+                    model=policy.embedding_model,
+                    dimensions=policy.dimensions,
+                    timeout=policy.timeout_seconds,
                 )
-        except Exception:
-            with self.db.transaction(user) as c:
-                c.execute(
-                    "update app_private.source_versions set status='FAILED' where "
-                    "id=%s and status='PROCESSING' and processing_meta->>'token'=%s",
-                    (sid, token),
-                )
-            raise
-        return {"id": sid, "status": "READY"}
+                if len(vectors) != len(chunks):
+                    raise ValueError("Embedding count mismatch")
+                vectors = [vector(x, policy.dimensions) for x in vectors]
+                with self.db.transaction(user) as c:
+                    self.authorize(c)
+                    quota.check(c, reservation)
+                    source = c.execute(
+                        "select * from app_private.source_versions where id=%s for update", (sid,)
+                    ).fetchone()
+                    if (
+                        source["status"] != "PROCESSING"
+                        or source["processing_meta"].get("token") != token
+                    ):
+                        raise RAGError("stale_source_lease")
+                    for item, embedding in zip(chunks, vectors, strict=True):
+                        c.execute(
+                            "insert into "
+                            "app_private.source_chunks(id,source_version_id,ordinal,text_"
+                            "body,locator,text_hash,embedding_model,embedding) "
+                            "values(%s,%s,%s,%s,%s,%s,%s,%s::extensions.vector) on "
+                            "conflict(source_version_id,ordinal,embedding_model) do "
+                            "nothing",
+                            (
+                                item["id"],
+                                sid,
+                                item["ordinal"],
+                                item["text_body"],
+                                item["locator"],
+                                item["text_hash"],
+                                policy.embedding_id,
+                                pgvector(embedding),
+                            ),
+                        )
+                    meta = meta | {
+                        "chunk_count": len(chunks),
+                        "manifest_hash": digest(chunks),
+                        "usage": usage,
+                        "validated": True,
+                    }
+                    c.execute(
+                        "update app_private.source_versions set "
+                        "status='READY',processing_meta=%s where id=%s",
+                        (Jsonb(meta), sid),
+                    )
+                    quota.finish(c, reservation, usage)
+            except Exception:
+                with self.db.transaction(user) as c:
+                    c.execute(
+                        "update app_private.source_versions set status='FAILED' where "
+                        "id=%s and status='PROCESSING' and processing_meta->>'token'=%s",
+                        (sid, token),
+                    )
+                raise
+            return {"id": sid, "status": "READY"}
 
     def activate(self, user, sid):
         with self.db.transaction(user) as c:
