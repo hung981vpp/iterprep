@@ -86,7 +86,8 @@ declare r record; n integer:=0;
 begin
     if batch_size is null or batch_size<1 or batch_size>100 then raise exception 'Invalid maintenance batch' using errcode='22023'; end if;
     perform pg_advisory_xact_lock_shared(247,9);
-    perform pg_advisory_xact_lock(247,8);
+    -- Maintenance must not wait behind a live worker holding the shared source fence.
+    if not pg_try_advisory_xact_lock(247,8) then return 0; end if;
     perform pg_advisory_xact_lock(247,10);
     for r in select x.id,x.source_id from app_private.source_ingestion_reservations x
         where x.status='RUNNING' and (x.lease_until<=clock_timestamp() or not exists(

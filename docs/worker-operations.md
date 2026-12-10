@@ -8,7 +8,8 @@ SIGTERM stops scheduling; queued work checks the event and in-flight bounded req
 fail before pools close. Sent external requests cannot be recalled or guaranteed exactly once.
 
 Scheduler bounds batch 1..100, concurrency 1..16, polling 0.5..60 seconds. Every tick waits,
-including idle. SKIP LOCKED/lease/token and Phase-8 preflight/finalize guard execution. Safe
+including idle. Ingestion maintenance uses a source try-lock: a busy live worker yields a
+zero-cleanup batch, retried at the next scheduled tick, rather than blocking queue enumeration. SKIP LOCKED/lease/token and Phase-8 preflight/finalize guard execution. Safe
 owner enumeration returns UUIDs only; multiple schedulers may enumerate one owner but only
 one claim wins a job. No DB transaction/lock spans provider/storage network calls.
 

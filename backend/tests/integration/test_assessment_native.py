@@ -1980,10 +1980,9 @@ def test_native_ingestion_retry_serializes_cleanup_before_ledger_rows(learning_n
         try:
             assert reached.wait(10)
             second = pool.submit(cleanup)
-            deadline = time.monotonic() + 5
-            while "cleanup" not in point and time.monotonic() < deadline:
-                threading.Event().wait(0.01)
-            wait_for_block(e.db, point["cleanup"], point["retry"])
+            # Cleanup uses a try-lock, not a wait behind the held retry transaction.
+            assert second.result(timeout=5) == 0
+            assert point["cleanup"] != point["retry"]
         finally:
             release.set()
         assert first.result(timeout=10)["status"] == "READY"
