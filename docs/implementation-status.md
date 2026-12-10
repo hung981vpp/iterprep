@@ -306,3 +306,19 @@ cho file/commit/PR, kết quả và giới hạn.
 Chưa làm: Assessment Service/Session API chính thức, Pilot API, mobile assessment,
 IRT calibration thật, Bayes/GACAT, Agent/RAG/Learning/reassessment, framework publication,
 Cloud migration/import hoặc VPS deployment. Dừng ở bàn giao để review.
+
+## Phase 4 final review fixes — 10/12/2026
+
+Sửa hash deterministic simulation: ghi UTF-8/LF bytes, hash chính file readback. Giữ
+30 file bằng chứng cũ không đổi; hai run mới seed 247 / 500 learner tổng hợp / 2 skill /
+24 item/skill khớp hash file/manifest và parsed dữ liệu cũ (max delta EAP/SD=0).
+
+Replay importer kiểm tra contract vận hành đã lưu, đổi projection/provenance/lineage
+hoặc mapping trả 409 import_operational_conflict; metadata mô tả và legacy/modern
+tương đương vẫn replay. Không thay Muse, không schema/migration mới.
+
+Full backend 265 PASS / 0 FAIL / 0 SKIP, database/RLS 45 PASS, Ruff check/format sạch;
+còn một cảnh báo test dependency. [Final-review evidence](phase4-final-review.md).
+[Boundary policy](posterior-boundary-policy.md) chỉ là đặc tả cho Service tương lai,
+không ngưỡng chính thức hoặc thay grid âm thầm. Không triển khai Assessment Service,
+apply Cloud, publish hoặc merge PR trong nhiệm vụ sửa lỗi này.

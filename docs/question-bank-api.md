@@ -126,3 +126,16 @@ its default preserves the prior Python-track behavior. Source technology labels 
 verbatim in receipts and are never auto-created as taxonomy. Unknown/inactive operational
 codes fail the repository transaction. This source format still describes Vietnamese
 four-choice AI candidates; other item formats require a supported source decoder.
+
+## Operational replay contract (final review)
+
+Batch provenance now records a server-computed import_contract: decoder/schema/source,
+projection, class/scope/level, relevant skill mapping and protected provenance/lineage.
+Same package release/hash with a changed contract fails with 409 import_operational_conflict
+before any replay/mutation, in both preview/apply. Caller-supplied contract is ignored.
+Descriptions/notes/title are not operational and do not overwrite the original batch.
+Legacy/modern wrappers with identical semantics replay normally. Validation counts/coverage
+are rerun but do not change projected rows. Pre-contract batches use their saved manifest
+and persisted receipt/question skill mapping; ambiguous/missing evidence fails closed.
+No contract backfill or migration. See [final review](phase4-final-review.md) for tests
+and the exact protected/descriptive metadata distinction.

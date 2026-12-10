@@ -196,3 +196,14 @@ reassessment trong giai đoạn này; không migration engine, Cloud apply hoặ
 Nguồn công cụ số học: [expit](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.expit.html),
 [logsumexp](https://docs.scipy.org/doc/scipy/reference/generated/scipy.special.logsumexp.html),
 [quad](https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.quad.html).
+
+## Đính chính final review: file bytes và boundary policy
+
+[Final review](phase4-final-review.md) đính chính hash của run Windows đầu: manifest
+cũ tính hash buffer LF trong khi file có CRLF. Không sửa lại lịch sử output. Writer
+hiện dùng UTF-8/LF bytes, hash từ file đã ghi; hai run mới seed 247 khớp hash và parsed
+JSON cũ, max delta EAP/SD=0. Kernel số học không đổi.
+
+[Đặc tả posterior sát biên](posterior-boundary-policy.md) chuẩn bị diagnostics và
+gating tại Service tương lai; chưa có ngưỡng chính thức, resampling giữa phiên hay
+Assessment Service implementation.

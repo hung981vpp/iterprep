@@ -106,3 +106,9 @@ Không có quyết định nghiệp vụ mới cần xác nhận; default grid/p
 configuration. Cần review engine/validation và giới hạn truncation trước khi thiết kế
 Assessment Service (nguồn/thang tham số, quyền, idempotency, transaction, eligibility).
 Dừng ở bàn giao để ChatGPT review; chưa chuyển giai đoạn tiếp theo.
+
+## Final review follow-up
+
+Xem [bản sửa cuối](phase4-final-review.md) cho đính chính hash Windows, contract replay,
+hai run mới và 265 backend tests. Bằng chứng Phase 4 cũ giữ nguyên, không ghi đè.
+PR #2 tiếp tục chờ review/cho phép merge; chưa bắt đầu Assessment Service.
