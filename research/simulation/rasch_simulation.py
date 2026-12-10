@@ -130,7 +130,10 @@ def write_experiment(config: SimulationConfig, output: Path) -> dict:
     result = simulate(config)
     elapsed = time.perf_counter() - start
     data = json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n"
-    (output / "deterministic-results.json").write_text(data, encoding="utf-8")
+    # Binary UTF-8/LF is identical on Windows and Unix: no text-mode newline translation.
+    result_path = output / "deterministic-results.json"
+    result_path.write_bytes(data.encode("utf-8"))
+    result_sha256 = hashlib.sha256(result_path.read_bytes()).hexdigest()
     try:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         dirty = bool(
@@ -161,7 +164,9 @@ def write_experiment(config: SimulationConfig, output: Path) -> dict:
             p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in paths
         },
-        "deterministic_results_sha256": hashlib.sha256(data.encode()).hexdigest(),
+        "deterministic_results_sha256": result_sha256,
+        "deterministic_results_encoding": "UTF-8",
+        "deterministic_results_newline": "LF",
         "timing_file": "runtime.json",
         "limits": "No calibration, real learners or CAT/GACAT comparison",
     }

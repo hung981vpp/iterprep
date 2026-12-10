@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -55,6 +56,19 @@ def test_simulation_seed_reproduces_data_and_reports_without_claiming_timing(tmp
     assert (tmp_path / "a/deterministic-results.json").read_bytes() == (
         tmp_path / "b/deterministic-results.json"
     ).read_bytes()
+    for folder in ("a", "b"):
+        raw = (tmp_path / folder / "deterministic-results.json").read_bytes()
+        manifest = json.loads((tmp_path / folder / "manifest.json").read_text(encoding="utf-8"))
+        actual_hash = hashlib.sha256(raw).hexdigest()
+        assert manifest["deterministic_results_sha256"] == actual_hash
+        assert first["deterministic_results_sha256"] == actual_hash
+        assert raw.endswith(b"\n") and b"\r\n" not in raw
+        assert raw == (
+            json.dumps(json.loads(raw), sort_keys=True, separators=(",", ":"), allow_nan=False)
+            + "\n"
+        ).encode("utf-8")
+        assert manifest["deterministic_results_encoding"] == "UTF-8"
+        assert manifest["deterministic_results_newline"] == "LF"
     result = json.loads((tmp_path / "a/deterministic-results.json").read_text())
     assert result["data_class"] == result["parameter_kind"] == "SYNTHETIC"
     assert result["purpose"] == "SIMULATION" and len(result["estimates"]) == 8
@@ -119,3 +133,24 @@ def test_boundary_stress_exposes_truncation_and_grid_discretization():
     assert abs(matched - wide) > 0.9
     # Boundary stress exceeds the eight-case golden bound; there is no universal accuracy claim.
     assert abs(values[1] - matched) > 5e-6
+
+
+def test_result_hash_is_portable_when_text_mode_would_translate_newlines(tmp_path, monkeypatch):
+    original = Path.write_text
+
+    def windows_text_mode(path, data, *args, **kwargs):
+        if path.name == "deterministic-results.json":
+            # Emulate Windows even on Linux CI; the corrected writer bypasses this path.
+            return path.write_bytes(data.replace("\n", "\r\n").encode("utf-8"))
+        return original(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", windows_text_mode)
+    folder = tmp_path / "windows-newline-regression"
+    result = write_experiment(
+        SimulationConfig(seed=247, learners=1, skills=1, items_per_skill=1), folder
+    )
+    raw = (folder / "deterministic-results.json").read_bytes()
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    assert raw.endswith(b"\n") and b"\r\n" not in raw
+    assert hashlib.sha256(raw).hexdigest() == manifest["deterministic_results_sha256"]
+    assert result["deterministic_results_sha256"] == manifest["deterministic_results_sha256"]
