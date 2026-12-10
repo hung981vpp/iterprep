@@ -1,5 +1,8 @@
 # Phase 5 — Assessment Service handoff
 
+Bản bàn giao baseline 6651bd0. Các sửa sau final review và bằng chứng mới xem
+[Phase 5 final review](phase5-final-review.md).
+
 ## Git và thứ tự hợp nhất
 
 | Giai đoạn | Approved HEAD | Merge commit vào main |

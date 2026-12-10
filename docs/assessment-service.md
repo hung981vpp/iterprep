@@ -38,7 +38,9 @@ exclusions/policy_version/min_items/max_items/approved_by`, đồng thời cần
 Object mới phải khai báo tường minh:
 
 - purpose OPERATIONAL hoặc TEST, evidence_ref và engine_version tương thích.
-- eap: mọi giá trị của EAPConfig, gồm scale_key; grid/prior cũ phải khớp chính engine.
+- eap: bắt buộc khai báo đủ grid_min/grid_max/grid_step/prior_mean/prior_sd/quadrature/scale_key;
+  extra fields bị từ chối. Không nhận mặc định của EAPConfig khi start hoặc restore.
+  Grid/prior cũ phải khớp chính engine; engine Phase 4 giữ nguyên.
 - boundary: version/accepted/evidence_ref, edge_band, mass_threshold, distance_threshold,
   credible_level và sticky. Không có threshold production mặc định trong code.
 - stop: min_total, max_total, min_per_skill, max_sd; cần đủ coverage cho mọi skill
@@ -88,7 +90,8 @@ lặp trả cùng item, không cấp thêm hoặc ghi exposure lần hai. Câu b
 
 ## Transaction, locks và idempotency
 
-Thứ tự khóa nhất quán: learner goal advisory -> exposure owner advisory -> receipt
+Thứ tự khóa nhất quán: evidence shared advisory (247,5) -> learner goal advisory ->
+exposure owner advisory -> receipt
 lookup -> session FOR UPDATE -> issued item FOR UPDATE -> posterior state writes.
 Khóa goal cùng namespace với Career để không thay goal đồng thời lúc start. Khóa
 exposure được trigger dùng chung với Learning issuers; mọi cạnh tranh trên cùng learner
@@ -169,7 +172,8 @@ rollback answer. Restore mismatch chặn tiếp tục.
 
 Stop khi đủ min/coverage/SD và không warning, hoặc max_total, hoặc hết pool hợp lệ.
 COMPLETED luôn commit đủ skill_results theo deferred constraint hiện có. Chỉ policy
-OPERATIONAL + mode CALIBRATED + parameter kind CALIBRATED, bằng chứng vẫn hợp lệ,
+OPERATIONAL + mode CALIBRATED + parameter kind CALIBRATED, target-scale attestation
+đúng framework/config version và bằng chứng vẫn hợp lệ,
 đủ mọi skill và không boundary warning mới cho MET/BELOW bằng
 target snapshot; nếu không, tất cả skill kết quả INSUFFICIENT, theta/SD None và
 result_available=false. Không biến prior mean thành năng lực đã đo. TEST hoặc EXPLORATORY/PROVISIONAL không bao giờ
@@ -193,8 +197,9 @@ NOLOGIN cần provision ngoài migration trước khi chạy thật; chưa thự
 
 ## Kiểm thử và giới hạn
 
-Local full cuối: 312 PASS, 4 SKIP native; database 45 PASS, Ruff sạch.
-CI source cuối: 316 PASS, 0 FAIL, 0 SKIP, gồm bốn native tests. Test native riêng trong
+Baseline trước final review: local 312 PASS/4 SKIP native; database 45 PASS;
+CI 316 PASS/0 FAIL/0 SKIP, gồm bốn native tests. Kết quả final review mới nằm tại
+[phase5-final-review.md](phase5-final-review.md). Test native riêng trong
 CI sử dụng PostgreSQL 17 + pgvector disposable, nhiều connection có barrier lúc cùng
 đang mở và kiểm tra backend PID khác nhau; không báo PGlite là concurrency test.
 Chi tiết run và phạm vi được ghi trong implementation-status và phase5-handoff.
@@ -204,3 +209,107 @@ kiện trên Cloud. Vì vậy code hoàn tất không đồng nghĩa có thể m
 72 câu Muse. Chưa native local, chưa profile tải/độ trễ production, chưa deployment
 Supabase managed Auth/TLS/pool thực tế hoặc mobile UI. Chưa REASSESS, Bayes/GACAT,
 Agent/RAG/Learning/Pilot. Không thêm dependency production mới.
+
+
+## Final review: liên kết target và scale có phiên bản
+
+Không có cơ sở để hiểu target_theta mặc nhiên nằm trên mọi scale. Tận dụng
+assessment_configs.settings (đã immutable sau publication), thêm framework_scale_links
+là danh sách attestation do chuyên gia chịu trách nhiệm khi duyệt cấu hình:
+
+| Trường mỗi link | Ý nghĩa |
+| --- | --- |
+| framework_id / framework_version | Chính xác phiên bản framework có các target đã freeze |
+| link_version | Phiên bản hồ sơ attestation, số nguyên dương |
+| scale_key | Đúng scale của config, engine và parameters; không chuyển đổi scale |
+| evidence_ref | Tham chiếu bằng chứng chuyên gia chấp nhận; không phải suy luận từ JD |
+
+Config ID/version + link_version định danh bất biến của attestation. Framework
+publication vẫn chỉ freeze taxonomy/weights/targets và đòi expert approval; nó không
+chứng minh measurement readiness. Config publication mới có assessment_service phải
+có link tới framework PUBLISHED đúng version và đúng scale, không trùng framework.
+Không link framework DRAFT hoặc tự backfill dữ liệu lịch sử. Config legacy không có
+assessment_service giữ nguyên, nhưng runtime không coi nó là policy đo hợp lệ.
+Một config có thể liên kết nhiều framework, mỗi framework chỉ một scale trong version đó.
+
+Readiness/start từ chối thiếu/sai link. scope_snapshot.target_scale_link giữ nguyên
+attestation; measurement_hash bao phủ nó cùng config ID/version/settings và targets.
+Restore đối chiếu đúng frozen config row, cả hai bản policy, link và engine fingerprint.
+Config version mới chỉ áp dụng cho phiên mới, không thay thế snapshot phiên cũ. Config
+đã retire vẫn có thể xác minh phiên cũ qua row immutable; không tự đổi sang version mới.
+Snapshot cũ thiếu link/EAP fields bị từ chối restore, không tự vá hoặc suy diễn scale.
+
+DB BEFORE INSERT guard chặn mọi MET/BELOW mới khi link trong snapshot không khớp config,
+framework và scale. INSUFFICIENT không tạo claim tương thích. Các result lịch sử không
+bị sửa; không tự chuẩn hóa hoặc chuyển đổi theta giữa scale. Attestation là bằng chứng
+được phê duyệt ngoài thuật toán, không phải code đã tự xác minh giá trị khoa học của nó.
+
+## Final review: withdrawal và điểm publication
+
+Mọi assessment mutation giữ shared transaction advisory lock (247,5), trước owner/
+exposure/session/item locks và trước eligibility/scoring. Statement-level BEFORE
+UPDATE/DELETE trigger trên question_versions và question_parameters lấy exclusive
+cùng khóa trước khi statement thay hàng. Nó cũng bao phủ review/validation revocation
+và parameter activation, không chỉ câu SQL cập nhật retired_at qua API hiện tại.
+Không thêm UPDATE privilege hoặc security-definer helper cho tn_assessment.
+
+Đây là fence toàn bank, cố ý bảo thủ: nhiều assessment giữ shared lock đồng thời;
+content mutations chờ exclusive. QuestionRepository._command và importer lấy exclusive fence ngay khi vào transaction,
+trước receipt/question/family/row locks; không đợi tới trigger sau SELECT FOR UPDATE.
+Điều này tránh lock inversion với FK KEY SHARE khi assessment phát hành câu. Các
+maintenance writer cũng phải lấy exclusive fence trước mọi pre-lock; trigger bảo vệ
+UPDATE/DELETE thông thường nhưng không thay thế quy ước thứ tự khóa cho SQL tùy ý.
+Không lấy assessment owner/session locks sau content row locks; không thêm row lock
+trên q/parameter cho assessment. Native test đi qua chính QuestionRepository.retire
+kiểm tra cả hai thứ tự commit, ngoài các test trigger q/parameter.
+
+**Điểm hiệu lực là commit thành công**, không lúc gửi HTTP, bắt đầu transaction hoặc
+giá trị retired_at (có thể dùng transaction timestamp). Withdrawal commit trước fence
+assessment: eligibility thấy withdrawal, không chấm current item đã rút và không công
+bố từ answered evidence đã rút. Assessment giữ fence trước: withdrawal không commit
+được cho tới assessment commit/rollback; publication commit xảy ra trước withdrawal.
+Publication là commit atomic của COMPLETED + toàn bộ results + receipt/audit, không
+phải status update chưa commit trong _advance(). Statement timeout/deadlock rollback
+như các lỗi DB khác; không bypass fence để thử thành công.
+
+Withdrawal sau publication loại evidence khỏi các lần cấp câu/công bố tiếp theo;
+không xóa hay sửa kết quả đã công bố hoặc receipt. Kết quả là lịch sử tại publication
+point. Xử lý incident, notice/invalidation hoặc reassessment sau publication cần quy
+trình/version riêng ở giai đoạn sau, chưa có endpoint hay cơ chế tự sửa lịch sử.
+Fence toàn bank chưa phải tối ưu throughput; cần benchmark trước fine-grained locking.
+
+## Final review: GET nhất quán, không mutation
+
+get/current/result dùng REPEATABLE READ, READ ONLY, khai báo trước SELECT set_config
+và mọi query identity/session. authorize, current lookup, restore, status/count/item/
+results/result_available dùng cùng snapshot. GET có thể trả trạng thái trước một
+mutation vừa commit, nhưng không trộn status cũ với count hoặc results mới. Không lấy
+fence/owner lock, không cấp câu, đóng expiry, ghi receipt hoặc audit. PostgreSQL tự từ
+chối UPDATE trong read-only transaction. Mutations vẫn READ COMMITTED để đọc withdrawal
+đã commit sau thời gian chờ fence. Immutable acknowledgement replay giữ semantics cũ.
+
+Native tests dùng đúng ModuleDatabase.transaction, pool restricted và nhiều connection.
+Các test giữ transaction tại scoring/publication/read checkpoint, xác nhận exact PID
+wait bằng pg_blocking_pids, rồi mới nhả event. GET tests cho answer, completion và
+cancellation commit giữa read row và read states/present; response vẫn bằng snapshot
+ban đầu. Không gọi PGlite là concurrency verification.
+
+## Final review: migration tối thiểu và rollback
+
+20261210073504_assessment_scale_and_withdrawal_guards.sql thêm ba invoker functions và
+bốn triggers: config-link guard, result-link guard, hai withdrawal statement fences.
+Không thêm bảng/cột/enum/index hoặc UPDATE grant; không UPDATE/backfill framework,
+config hay result có sẵn. Hàm bị revoke EXECUTE khỏi public/anon/authenticated/service_role.
+Test synthetic positive path dùng OPERATIONAL discriminator chỉ trong disposable DB
+để đi đúng nhánh publication; toàn bộ identity, evidence, bank, target và policy mang
+nhãn SYNTHETIC TEST ONLY. Không cài fixture/config này lên Cloud hoặc output production.
+
+Rollback chỉ sau khi stop/drain assessment và content writers: drop bốn trigger rồi
+ba function mới, không CASCADE, không xóa field trong frozen config/snapshot hay result.
+API cũ không bảo đảm bốn tính chất được sửa; không khôi phục official assessment với
+mã cũ và guard đã gỡ mà chưa review lại. Migration trước (exposure lock/entry role)
+không bị thay đổi. Chưa apply Cloud hoặc deploy VPS.
+
+Tài liệu PostgreSQL tham chiếu: [advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS),
+[repeatable read](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-REPEATABLE-READ).
+Kết quả kiểm thử của lần final review xem [bàn giao final review](phase5-final-review.md).

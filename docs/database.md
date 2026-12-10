@@ -198,3 +198,14 @@ tạo bảng diagnosis trùng. Snapshot config đầy đủ nằm trong scope_sn
 án rollback. Chưa áp dụng Cloud hoặc provision LOGIN/password. PostgreSQL native
 trong CI dùng DB disposable riêng; không dùng service_role cho API hoặc mở rộng
 quyền để test PASS. Native fixture bootstrap roles là stub Supabase trong DB cô lập.
+
+
+## Phase 5 final review: scale-link và withdrawal guards
+
+Migration 20261210073504 không thêm bảng/cột hay backfill scale. Versioned scale-link
+attestations nằm trong assessment_configs.settings immutable; framework publication
+chưa đồng nghĩa đủ điều kiện đo. Guard mới kiểm tra link khi publish config; result
+MET/BELOW mới cần snapshot link khớp exact framework/config scale. Dữ liệu cũ giữ nguyên.
+Statement BEFORE UPDATE/DELETE trên q/parameter lấy evidence fence exclusive; Assessment
+Service giữ shared trước mọi mutation tới commit. Không cấp UPDATE q/parameter cho
+tn_assessment. GET dùng read-only repeatable snapshot. [Chi tiết/rollback](assessment-service.md).

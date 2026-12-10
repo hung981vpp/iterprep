@@ -366,3 +366,36 @@ người dùng; concurrency CI chỉ chứng minh các race đã test, chưa ph�
 Mobile/Admin source không đổi; CI vẫn chạy analyzer/tests hai client. Chưa mobile
 assessment UI, REASSESS đầy đủ, Bayes/GACAT, Agent/RAG/Learning/Pilot/calibration thật.
 Dừng tại PR #3 để review, không triển khai giai đoạn tiếp theo.
+
+
+## Phase 5 final review fixes — 10/12/2026
+
+Bổ sung versioned framework_scale_links trong frozen assessment config settings,
+pin target_scale_link trong session snapshot. Publication config mới kiểm tra exact
+framework-version/scale; DB chặn MET/BELOW mới thiếu pin tương thích. Không gán scale
+cho 20 framework DRAFT, không backfill hoặc chuyển đổi target/theta lịch sử. Framework
+publication độc lập với measurement readiness; config cần expert attestation riêng.
+
+Evidence shared/exclusive transaction fence serialize assessment với q/parameter
+withdrawal. Question write commands và importer lấy exclusive fence trước pre-locks;
+statement triggers bao phủ UPDATE/DELETE/review revocation/activation. Hiệu lực theo
+commit, không theo retired_at hoặc thời điểm request. Kết quả/receipt đã công bố giữ
+nguyên khi withdrawal tới sau. Không mở UPDATE privilege cho tn_assessment.
+
+GET dùng production ModuleDatabase.transaction với REPEATABLE READ READ ONLY từ
+trước identity query, đảm bảo status/count/item/results cùng snapshot. Engine Phase 4
+không đổi; service đòi đủ bảy field EAP ở start/restore, đối chiếu exact frozen config
+và fingerprint. Không ngầm dùng default hoặc đổi version của phiên đang chạy.
+
+Local full sau sửa: **344 PASS / 0 FAIL / 18 native SKIP**, 124.56s; một warning
+Starlette/httpx đã có. Dùng -p no:cacheprovider vì local pytest cache gặp lỗi ACL/path,
+không skip test hay thay assertion. Database/RLS **47 PASS / 0 FAIL / 0 SKIP**, Ruff
+check/format sạch. Native CI PostgreSQL 17 ở fab2a7f: **362 PASS / 0 FAIL / 0 SKIP**,
+gồm **18 native tests PASS**. [Source CI](https://github.com/hung981vpp/iterprep/actions/runs/48499553236)
+đã thành công, database và hai Flutter jobs đều PASS; Supabase Preview SKIPPED.
+[Bàn giao final review](phase5-final-review.md) lưu kết quả và phạm vi kiểm chứng.
+
+Fixture positive path cô lập đi đúng nhánh OPERATIONAL/CALIBRATED với mọi dữ liệu
+SYNTHETIC TEST ONLY, kiểm tra MET/BELOW thật trong test và từng blocker độc lập.
+Không cài fixture/config/target/calibration này vào production. Migration chỉ local/
+disposable CI; chưa Cloud/VPS, không sửa Muse, không merge PR #3 hoặc bắt đầu GACAT.

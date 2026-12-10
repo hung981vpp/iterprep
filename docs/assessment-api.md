@@ -44,7 +44,8 @@ chỉ hiện nếu đủ điều kiện publication. INSUFFICIENT trả null, TE
 | 403 | forbidden | learner không có quyền hiện hành hoặc bị khóa |
 | 404 | goal_not_found / assessment_not_found | gồm IDOR, không phân biệt tài nguyên người khác |
 | 409 | framework_not_published / goal_not_current / framework_skills_unavailable | không mở phiên |
-| 409 | measurement_configuration_missing / invalid / measurement_coverage_invalid | không fallback config hoặc hạ coverage |
+| 409 | measurement_configuration_missing / measurement_configuration_invalid / measurement_coverage_invalid | không fallback config hoặc hạ coverage |
+| 409 | measurement_scale_link_missing / measurement_scale_link_invalid | thiếu link cho framework hoặc link thiếu/sai schema, framework-version hay scale |
 | 409 | candidate_pool_insufficient / candidate_coverage_insufficient / family_skill_conflict | không tự giảm điều kiện |
 | 409 | assessment_already_open | không tạo session trùng |
 | 409 | idempotency_conflict | cùng operation/key nhưng body khác |
@@ -72,3 +73,24 @@ backend riêng, không public client. Ví dụ env để trống trong .env.exam
 credential được provision hoặc dịch vụ Cloud nào thay đổi trong giai đoạn này.
 [Kiến trúc/transaction/state/sequence](assessment-service.md) và
 [policy biên](posterior-boundary-policy.md).
+
+
+## Final review: scale, withdrawal và GET
+
+Readiness/start cần framework_scale_links trong published measurement config, đúng
+framework ID/version và scale_key; target_theta không tự có scale mặc định. Snapshot
+pin attestation và config version; người học không thể cung cấp link, scale hoặc EAP
+config. Thiếu bất kỳ field EAP bắt buộc nào bị từ chối, không fallback defaults.
+Restore legacy snapshot thiếu link hoặc không tương thích trả measurement_state_invalid;
+không tự sửa dữ liệu lịch sử hoặc chuyển scale. Không thêm endpoint trong final review.
+
+GET current/session/result là REPEATABLE READ READ ONLY. Nếu answer/completion/cancel
+commit trong khi GET đang đọc, response có thể là trạng thái trước commit nhưng mọi
+field thuộc cùng snapshot. GET không đóng phiên hay ghi audit/receipt; replay POST vẫn
+là acknowledgement bất biến, không phải live GET.
+
+Withdrawal hiệu lực tại commit. Scoring/issuance/publication và content retirement
+được serialize bằng shared/exclusive fence giữ tới commit. Câu current bị rút trước
+fence trả item_withdrawn, không tăng count; answered evidence đã rút làm kết quả
+INSUFFICIENT, result_available=false, theta/SD null. Withdrawal sau publication không
+sửa result/receipt đã commit. Không tự hiển thị thông báo hồi tố hoặc kết luận mới.
