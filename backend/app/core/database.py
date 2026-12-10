@@ -79,9 +79,11 @@ class ModuleDatabase:
         self.pool.close()
 
     @contextmanager
-    def transaction(self, user_id: UUID) -> Iterator[Connection]:
+    def transaction(self, user_id: UUID, *, read_only: bool = False) -> Iterator[Connection]:
         try:
             with self.pool.connection() as connection, connection.transaction():
+                if read_only:
+                    connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 # Both role and user context end on commit OR rollback; no pooled identity leakage.
                 connection.execute(f"SET LOCAL ROLE {self.role}")  # Fixed allowlisted capability.
                 connection.execute(

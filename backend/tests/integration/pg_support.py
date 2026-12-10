@@ -78,9 +78,11 @@ class Database:
         self.bridge, self.role = bridge, role
 
     @contextmanager
-    def transaction(self, user):
+    def transaction(self, user, *, read_only=False):
         self.bridge.execute("begin")
         try:
+            if read_only:
+                self.bridge.execute("set transaction isolation level repeatable read read only")
             self.bridge.execute(f"set local role {self.role}")
             self.bridge.execute(
                 "select set_config('request.jwt.claim.sub', %s, true)", (str(user),)

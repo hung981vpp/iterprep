@@ -20,6 +20,7 @@ def build_fixture(
     parameter_scale="synthetic-test-scale",
     question_scope="OPERATIONAL",
     measurement_mode="CALIBRATED",
+    publication_fixture=False,
 ):
     learner, other, expert = uuid4(), uuid4(), uuid4()
     for user in (learner, other, expert):
@@ -62,7 +63,8 @@ def build_fixture(
     engine = EAPConfig(scale_key="synthetic-test-scale")
     policy = {
         "schema_version": 1,
-        "purpose": "TEST",
+        # Explicit positive-path fixture only; never installed outside disposable tests.
+        "purpose": "OPERATIONAL" if publication_fixture else "TEST",
         "evidence_ref": "SYNTHETIC TEST ONLY",
         "engine_version": ENGINE_VERSION,
         "eap": engine.__dict__,
@@ -97,6 +99,15 @@ def build_fixture(
         "max_items": policy["stop"]["max_total"],
         "approved_by": str(expert),
         "assessment_service": policy,
+        "framework_scale_links": [
+            {
+                "framework_id": str(framework),
+                "framework_version": 1,
+                "link_version": 1,
+                "scale_key": "synthetic-test-scale",
+                "evidence_ref": "SYNTHETIC TEST ONLY",
+            }
+        ],
     }
     cfg = db.execute(
         """insert into app_private.assessment_configs
@@ -105,6 +116,44 @@ def build_fixture(
         (ENGINE_VERSION, measurement_mode, Jsonb(settings), expert),
     ).fetchone()["id"]
     db.execute("update app_private.assessment_configs set status='PUBLISHED' where id=%s", (cfg,))
+    questions = add_synthetic_questions(
+        db,
+        skills,
+        expert,
+        parameter_kind=parameter_kind,
+        parameter_scale=parameter_scale,
+        question_scope=question_scope,
+    )
+    db.execute("select set_config('request.jwt.claim.sub','',false)")
+    database = database_factory(db)
+    repository = AssessmentRepository(database)
+    return SimpleNamespace(
+        db=db,
+        user=learner,
+        other=other,
+        expert=expert,
+        skills=skills,
+        framework=framework,
+        goal=goal,
+        config=cfg,
+        questions=questions,
+        settings=settings,
+        engine=engine,
+        repository=repository,
+        service=AssessmentService(repository, allow_test_configs=True),
+    )
+
+
+def add_synthetic_questions(
+    db,
+    skills,
+    expert,
+    *,
+    parameter_kind="CALIBRATED",
+    parameter_scale="synthetic-test-scale",
+    question_scope="OPERATIONAL",
+):
+    """Guarded writes ONLY to disposable fixtures, never a research/production importer."""
     questions = []
     for i in range(8):
         q = db.execute(
@@ -152,20 +201,4 @@ def build_fixture(
         ).fetchone()["id"]
         questions.append((q, parameter))
     db.execute("select set_config('request.jwt.claim.sub','',false)")
-    database = database_factory(db)
-    repository = AssessmentRepository(database)
-    return SimpleNamespace(
-        db=db,
-        user=learner,
-        other=other,
-        expert=expert,
-        skills=skills,
-        framework=framework,
-        goal=goal,
-        config=cfg,
-        questions=questions,
-        settings=settings,
-        engine=engine,
-        repository=repository,
-        service=AssessmentService(repository, allow_test_configs=True),
-    )
+    return questions

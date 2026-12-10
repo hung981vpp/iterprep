@@ -5,7 +5,7 @@ from datetime import timedelta
 from uuid import UUID
 
 from app.assessment.boundary import diagnostics
-from app.assessment.configuration import MeasurementPolicy, validate_settings
+from app.assessment.configuration import MeasurementPolicy, scale_binding, validate_settings
 from app.assessment.psychometrics import (
     ENGINE_VERSION,
     PosteriorState,
@@ -69,6 +69,14 @@ class AssessmentService:
             policy, engine = validate_settings(cfg, allow_test=self.allow_test_configs)
         except (ValueError, TypeError, KeyError, OverflowError):
             raise AssessmentError("measurement_configuration_invalid") from None
+        try:
+            binding = scale_binding(
+                cfg["settings"], goal["framework_id"], goal["framework_version"], cfg["scale_key"]
+            )
+        except LookupError:
+            raise AssessmentError("measurement_scale_link_missing") from None
+        except (ValueError, TypeError, KeyError):
+            raise AssessmentError("measurement_scale_link_invalid") from None
         if len(skills) * policy.stop.min_per_skill > policy.stop.max_total:
             raise AssessmentError("measurement_coverage_invalid")
         scope = {
@@ -79,6 +87,7 @@ class AssessmentService:
             "technology": goal["technology"],
             "config_id": str(cfg["id"]),
             "config_version": cfg["version"],
+            "target_scale_link": binding,
             "scale_key": cfg["scale_key"],
             "measurement_mode": cfg["measurement_mode"],
             "engine_version": ENGINE_VERSION,
@@ -155,9 +164,31 @@ class AssessmentService:
             expected = digest({k: v for k, v in scope.items() if k != "measurement_hash"})
             if expected != scope["measurement_hash"]:
                 raise ValueError("Snapshot hash mismatch")
+            cfg = self.repo.config_by_id(c, row["config_id"])
+            if (
+                cfg is None
+                or str(cfg["id"]) != scope["config_id"]
+                or cfg["version"] != scope["config_version"]
+                or cfg["settings"] != scope["measurement_settings"]
+                or cfg["scale_key"] != scope["scale_key"]
+                or cfg["measurement_mode"] != scope["measurement_mode"]
+            ):
+                raise ValueError("Pinned configuration mismatch")
             policy = MeasurementPolicy.model_validate(scope["policy"])
+            if policy != MeasurementPolicy.model_validate(
+                scope["measurement_settings"]["assessment_service"]
+            ):
+                raise ValueError("Measurement policy mismatch")
             if policy.purpose == "TEST" and not self.allow_test_configs:
                 raise ValueError("Test session")
+            binding = scale_binding(
+                scope["measurement_settings"],
+                scope["framework_id"],
+                scope["framework_version"],
+                scope["scale_key"],
+            )
+            if binding != scope["target_scale_link"]:
+                raise ValueError("Target scale link mismatch")
             config = policy.engine_config(scope["scale_key"])
             if (
                 config.fingerprint != scope["config_fingerprint"]
@@ -190,13 +221,14 @@ class AssessmentService:
             if set(states) != set(scope["skills"]):
                 raise ValueError("Skill scope mismatch")
             return scope, policy, states, infos
-        except (ValueError, TypeError, KeyError, OverflowError):
+        except (ValueError, TypeError, KeyError, LookupError, OverflowError):
             raise AssessmentError("measurement_state_invalid", 409) from None
 
     def _command(self, user, key, operation, payload, run, identifier=None):
         request_hash = digest(payload)
         with self.repo.transaction(user) as c:
             self.repo.authorize(c)
+            self.repo.lock_evidence(c)
             self.repo.lock_owner(c, user)
             cached = self.repo.receipt(c, user, operation, key, request_hash)
             if cached is not None:
@@ -467,7 +499,7 @@ class AssessmentService:
         )
 
     def get(self, user, identifier=None):
-        with self.repo.transaction(user) as c:
+        with self.repo.transaction(user, read_only=True) as c:
             self.repo.authorize(c)
             if identifier is None:
                 current = self.repo.current(c)

@@ -1,6 +1,7 @@
 """Strict server-owned measurement policies. No client can supply these settings."""
 
 from typing import Literal
+from uuid import UUID
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
@@ -10,6 +11,48 @@ from app.assessment.psychometrics import ENGINE_VERSION, EAPConfig, build_grid, 
 
 class Policy(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+class ExplicitEAPConfig(Policy):
+    # No service-level defaults: the pure Phase 4 engine remains unchanged.
+    grid_min: float
+    grid_max: float
+    grid_step: float
+    prior_mean: float
+    prior_sd: float
+    quadrature: Literal["trapezoid", "rectangle"]
+    scale_key: str = Field(min_length=1)
+
+
+class ScaleLink(Policy):
+    framework_id: str
+    framework_version: int = Field(gt=0)
+    link_version: int = Field(gt=0)
+    scale_key: str = Field(min_length=1)
+    evidence_ref: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def identity(self):
+        if str(UUID(self.framework_id)) != self.framework_id:
+            raise ValueError("Canonical framework UUID required")
+        if not self.evidence_ref.strip() or not self.scale_key.strip():
+            raise ValueError("Explicit scale/evidence required")
+        return self
+
+
+def scale_binding(settings, framework_id, framework_version, scale_key):
+    raw = settings.get("framework_scale_links")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("Missing framework-scale links")
+    links = [ScaleLink.model_validate(item) for item in raw]
+    if len({link.framework_id for link in links}) != len(links):
+        raise ValueError("Duplicate framework-scale link")
+    link = next((link for link in links if link.framework_id == str(framework_id)), None)
+    if link is None:
+        raise LookupError("No link for this framework")
+    if link.framework_version != framework_version or link.scale_key != scale_key:
+        raise ValueError("Incompatible target scale")
+    return link.model_dump()
 
 
 class BoundaryPolicy(Policy):
@@ -41,7 +84,7 @@ class MeasurementPolicy(Policy):
     purpose: Literal["OPERATIONAL", "TEST"]
     evidence_ref: str = Field(min_length=1)
     engine_version: str
-    eap: dict
+    eap: ExplicitEAPConfig
     boundary: BoundaryPolicy
     stop: StopPolicy
     selection: Literal["ROUND_ROBIN_UUID_V1"]
@@ -53,7 +96,7 @@ class MeasurementPolicy(Policy):
     def engine_config(self, scale_key: str) -> EAPConfig:
         if self.engine_version != ENGINE_VERSION:
             raise ValueError("Unsupported measurement engine")
-        config = EAPConfig(**self.eap)
+        config = EAPConfig(**self.eap.model_dump())
         if config.scale_key != scale_key:
             raise ValueError("Measurement scale mismatch")
         if self.boundary.edge_band >= (config.grid_max - config.grid_min) / 2:

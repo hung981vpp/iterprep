@@ -15,7 +15,7 @@ const settings={method:'fixture-only',grid:[-1,0,1],prior:[0.25,0.5,0.25],thresh
 async function scalar(sql,params=[]) { return (await db.query(sql,params)).rows[0].id; }
 async function insertAssessment(forGoal=goal) {
   return scalar(`insert into app_private.assessments(goal_id,config_id,mode,scope_snapshot,expires_at)
-    values($1,$2,'INITIAL','{}',now()+interval '1 hour') returning id`,[forGoal,config]);
+    values($1,$2,'INITIAL',$3,now()+interval '1 hour') returning id`,[forGoal,config, {target_scale_link:settings.framework_scale_links[0]}]);
 }
 async function role(name,user,run) {
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);
@@ -47,6 +47,7 @@ before(async()=>{
   await db.query('insert into app_private.framework_skills values($1,$2,1,0,true)',[framework,skill]);
   await db.query("update app_private.frameworks set status='PUBLISHED',published_at=now(),approved_by=$2,approval_note='fixture-only' where id=$1",[framework,expert]);
   goal=await scalar('insert into app_private.learner_goals(user_id,framework_id) values($1,$2) returning id',[alice,framework]);
+  settings.framework_scale_links=[{framework_id:framework,framework_version:1,link_version:1,scale_key:'test-scale',evidence_ref:'SYNTHETIC test fixture only'}];
   config=await scalar(`insert into app_private.assessment_configs(version,algorithm_version,scale_key,measurement_mode,settings,created_by)
     values(1,'fixture-only','test-scale','CALIBRATED',$1,$2) returning id`,[settings,expert]);
   await db.query("update app_private.assessment_configs set status='PUBLISHED' where id=$1",[config]);
@@ -342,4 +343,29 @@ test('external AI research remains unassessable even with a calibrated fixture p
   await fails("update app_private.question_versions set data_scope='OPERATIONAL' where id=$1",[q],'23514');
   await fails("update app_private.question_versions set origin='EXPERT',external_batch_id=NULL where id=$1",[q],'23514');
   await fails("update app_private.question_import_batches set package_version='fake' where id=$1",[batch],'23514');
+});
+
+
+test('measurement config publication requires explicit exact framework-scale attestations',async()=>{
+  for(const change of ['missing','scale','version']) {
+    const candidate={...structuredClone(settings),assessment_service:{fixture:'SYNTHETIC ONLY'}};
+    if(change==='missing')delete candidate.framework_scale_links;
+    if(change==='scale')candidate.framework_scale_links[0].scale_key='incompatible-test-scale';
+    if(change==='version')candidate.framework_scale_links[0].framework_version=999;
+    const id=await scalar(`insert into app_private.assessment_configs
+      (version,algorithm_version,scale_key,measurement_mode,settings,created_by)
+      select max(version)+1,'fixture-only','test-scale','CALIBRATED',$1,$2
+      from app_private.assessment_configs returning id`,[candidate,expert]);
+    await fails("update app_private.assessment_configs set status='PUBLISHED' where id=$1",[id],'23514');
+  }
+});
+
+test('new MET or BELOW results cannot bypass missing frozen target-scale linkage',async()=>{
+  await assert.rejects(db.transaction(async tx=>{
+    const a=(await tx.query(`insert into app_private.assessments(goal_id,config_id,mode,scope_snapshot,expires_at)
+      values($1,$2,'INITIAL','{}',now()+interval '1 hour') returning id`,[goal,config])).rows[0].id;
+    await tx.query(`insert into app_private.skill_results
+      (assessment_id,skill_id,theta_hat,posterior_sd,evidence_count,target_theta,status,parameter_kind,scale_key)
+      values($1,$2,0,1,1,0,'MET','CALIBRATED','test-scale')`,[a,skill]);
+  }),e=>e.code==='23514'&&e.message.includes('frozen target-scale compatibility'));
 });

@@ -50,7 +50,9 @@ class AssessmentRepository:
     def __init__(self, database):
         self.database = database
 
-    def transaction(self, user):
+    def transaction(self, user, *, read_only=False):
+        if read_only:
+            return self.database.transaction(user, read_only=True)
         return self.database.transaction(user)
 
     @staticmethod
@@ -67,6 +69,11 @@ class AssessmentRepository:
         c.execute(
             "select pg_advisory_xact_lock(hashtextextended(%s,0))", ("exposure:" + str(user),)
         )
+
+    @staticmethod
+    def lock_evidence(c):
+        # Shared with every statement that can withdraw a question/parameter. Held to commit.
+        c.execute("select pg_advisory_xact_lock_shared(247,5)")
 
     @staticmethod
     def now(c):
@@ -127,6 +134,12 @@ class AssessmentRepository:
     def config(c):
         return c.execute("""select * from app_private.assessment_configs where status='PUBLISHED'
             order by version desc limit 1""").fetchone()
+
+    @staticmethod
+    def config_by_id(c, identifier):
+        return c.execute(
+            "select * from app_private.assessment_configs where id=%s", (identifier,)
+        ).fetchone()
 
     @staticmethod
     def questions(c):

@@ -2,19 +2,23 @@
 
 import os
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 import psycopg
 import pytest
-from assessment_fixture import build_fixture
+from assessment_fixture import add_synthetic_questions, build_fixture
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from app.assessment.repository import AssessmentError
-from app.core.database import _check_module_connection
+from app.core.database import DatabaseUnavailable, ModuleDatabase, _check_module_connection
+from app.questions.repository import QuestionRepository
 
 ROOT = Path(__file__).resolve().parents[3]
 DSN = os.environ.get("ITERPREP_NATIVE_TEST_DSN", "")
@@ -39,32 +43,34 @@ class NativeBridge:
         self.connection.close()
 
 
-class NativeCapability:
-    def __init__(self, bridge):
+class NativeCapability(ModuleDatabase):
+    """Use the production transaction implementation against explicit disposable CI PostgreSQL."""
+
+    def __init__(self, bridge, *, role="tn_assessment"):
         self.dsn = bridge.dsn
+        self.role = role
+        self.pool = ConnectionPool(
+            self.dsn,
+            min_size=0,
+            max_size=8,
+            kwargs={"user": f"{role}_api", "autocommit": True, "row_factory": dict_row},
+            configure=lambda c: _check_module_connection(c, f"{role}_api", role),
+        )
         self.pids = set()
         self.lock = threading.Lock()
         self.race_gate = None
         self.race_pids = []
 
     @contextmanager
-    def transaction(self, user):
-        with psycopg.connect(
-            self.dsn, user="tn_assessment_api", autocommit=True, row_factory=dict_row
-        ) as c:
-            _check_module_connection(c, "tn_assessment_api", "tn_assessment")
+    def transaction(self, user, *, read_only=False):
+        with super().transaction(user, read_only=read_only) as c:
             with self.lock:
                 self.pids.add(c.info.backend_pid)
                 if self.race_gate is not None:
                     self.race_pids.append(c.info.backend_pid)
             if self.race_gate is not None:
-                # Both real connections are alive before either transaction competes for locks.
                 self.race_gate.wait(timeout=10)
-            with c.transaction():
-                c.execute("set local role tn_assessment")
-                c.execute("select set_config('request.jwt.claim.sub',%s,true)", (str(user),))
-                c.execute("set local statement_timeout='5s'")
-                yield c
+            yield c
 
 
 @pytest.fixture(scope="module")
@@ -95,8 +101,12 @@ def native():
         tn_learning,tn_agents,tn_rag,tn_operations"""
         )
         # Only this disposable test server uses trust auth; no runtime credentials are committed.
-        db.execute("alter role tn_assessment_api login")
-        yield build_fixture(db, NativeCapability)
+        db.execute("alter role tn_assessment_api login; alter role tn_content_api login")
+        env = build_fixture(db, NativeCapability, publication_fixture=True)
+        try:
+            yield env
+        finally:
+            env.repository.database.close()
     finally:
         db.close()
 
@@ -191,3 +201,306 @@ def test_same_key_different_bodies_conflict_under_real_concurrency(native):
     assert "idempotency_conflict" in (a, b)
     assert s.get(native.user, session.id).answered_count == 1
     s.transition(native.user, session.id, "cancel", uuid4())
+
+
+@pytest.fixture
+def fresh_native(native):
+    """Independent synthetic learner/exposure history for each controlled interleaving."""
+    add_synthetic_questions(native.db, native.skills, native.expert)
+    user = uuid4()
+    native.db.execute(
+        "insert into auth.users(id,raw_user_meta_data) values(%s,%s)",
+        (user, psycopg.types.json.Jsonb({"name": "SYNTHETIC CONCURRENCY TEST ONLY"})),
+    )
+    goal = native.db.execute(
+        "insert into app_private.learner_goals(user_id,framework_id) values(%s,%s) returning id",
+        (user, native.framework),
+    ).fetchone()["id"]
+    return SimpleNamespace(**(vars(native) | {"user": user, "goal": goal}))
+
+
+def wait_for_block(db, waiter, holder):
+    """Assert the exact server lock wait, not the probability of a thread schedule."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        row = db.execute(
+            "select %s=any(pg_blocking_pids(%s)) as blocked", (holder, waiter)
+        ).fetchone()
+        if row["blocked"]:
+            return
+        threading.Event().wait(0.01)
+    pytest.fail(f"Expected PID {waiter} to be blocked by PID {holder}")
+
+
+def question_for(e, session):
+    item = e.repository.issued(e.db, session.id)
+    return next(
+        q
+        for q in e.repository.candidates(e.db, session.id)
+        if q["question_version_id"] == item["question_version_id"]
+    )
+
+
+def retire_sql(q, target):
+    if target == "question":
+        return (
+            "update app_private.question_versions set retired_at=clock_timestamp() where id=%s",
+            q["question_version_id"],
+        )
+    return "update app_private.question_parameters set retired_at=clock_timestamp() where id=%s", q[
+        "parameter_id"
+    ]
+
+
+def retire_connection(e, q, target, started, release=None):
+    sql, identifier = retire_sql(q, target)
+    with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c, c.transaction():
+        c.execute("set local role tn_content")
+        c.execute("select set_config('request.jwt.claim.sub',%s,true)", (str(e.expert),))
+        c.execute("set local statement_timeout='8s'")
+        assert c.execute("select current_user as name").fetchone()["name"] == "tn_content"
+        started["pid"] = c.info.backend_pid
+        if release is None:
+            started["event"].set()
+        c.execute(sql, (identifier,))
+        if release is not None:
+            started["event"].set()  # UPDATE finished but withdrawal is not committed yet.
+            assert release.wait(8)
+
+
+@pytest.mark.parametrize("target", ["question", "parameter"])
+@pytest.mark.parametrize("checkpoint", ["answer", "result"])
+def test_assessment_fence_serializes_scoring_and_publication_before_withdrawal(
+    fresh_native, monkeypatch, target, checkpoint
+):
+    e = fresh_native
+    s = e.service.start(e.user, e.goal, uuid4())
+    s = e.service.answer(e.user, s.id, s.current_item.item_id, "A", uuid4())
+    q = question_for(e, s)
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original = getattr(e.repository, checkpoint)
+
+    def held(c, *args, **kwargs):
+        if not reached.is_set():
+            point["pid"] = c.info.backend_pid
+            reached.set()
+            assert release.wait(8)
+        return original(c, *args, **kwargs)
+
+    monkeypatch.setattr(e.repository, checkpoint, held)
+    started = {"event": threading.Event()}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assessment = pool.submit(
+            e.service.answer, e.user, s.id, s.current_item.item_id, "B", uuid4()
+        )
+        retirement = None
+        try:
+            assert reached.wait(8)
+            retirement = pool.submit(retire_connection, e, q, target, started)
+            assert started["event"].wait(8)
+            assert started["pid"] != point["pid"]
+            wait_for_block(e.db, started["pid"], point["pid"])
+        finally:
+            release.set()
+        final = assessment.result(timeout=10)
+        retirement.result(timeout=10)
+    assert final.status == "COMPLETED" and final.result_available
+    # Withdrawal committed later: immutable published result and original acknowledgement remain.
+    assert e.service.get(e.user, s.id).result_available
+    assert all(r.status in ("MET", "BELOW") for r in final.results)
+
+
+@pytest.mark.parametrize("target", ["question", "parameter"])
+@pytest.mark.parametrize("previous_answer", [False, True])
+def test_withdrawal_commit_before_assessment_blocks_scoring_or_publication(
+    fresh_native, monkeypatch, target, previous_answer
+):
+    e = fresh_native
+    s = e.service.start(e.user, e.goal, uuid4())
+    q = question_for(e, s)
+    if previous_answer:
+        s = e.service.answer(e.user, s.id, s.current_item.item_id, "A", uuid4())
+    reached, release = threading.Event(), threading.Event()
+    started = {"event": threading.Event()}
+    point = {}
+    original = e.repository.lock_evidence
+
+    def entering(c):
+        point["pid"] = c.info.backend_pid
+        reached.set()
+        return original(c)
+
+    monkeypatch.setattr(e.repository, "lock_evidence", entering)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        retirement = pool.submit(retire_connection, e, q, target, started, release)
+        assessment = None
+        try:
+            assert started["event"].wait(8)
+            assessment = pool.submit(
+                e.service.answer, e.user, s.id, s.current_item.item_id, "B", uuid4()
+            )
+            assert reached.wait(8)
+            assert point["pid"] != started["pid"]
+            wait_for_block(e.db, point["pid"], started["pid"])
+        finally:
+            release.set()
+        retirement.result(timeout=10)
+        if previous_answer:
+            final = assessment.result(timeout=10)
+            assert (
+                final.status == "COMPLETED"
+                and final.answered_count == 2
+                and not final.result_available
+            )
+            assert all(r.status == "INSUFFICIENT" and r.theta_hat is None for r in final.results)
+        else:
+            with pytest.raises(AssessmentError, match="item_withdrawn"):
+                assessment.result(timeout=10)
+            final = e.service.get(e.user, s.id)
+            assert final.answered_count == 0 and not final.result_available
+            e.service.transition(e.user, s.id, "cancel", uuid4())
+
+
+@pytest.mark.parametrize("action", ["answer", "completion", "cancellation"])
+def test_get_is_one_read_only_snapshot_during_concurrent_mutation(
+    fresh_native, monkeypatch, action
+):
+    e = fresh_native
+    key = uuid4()
+    initial = e.service.start(e.user, e.goal, key)
+    s = initial
+    if action == "completion":
+        s = e.service.answer(e.user, s.id, s.current_item.item_id, "A", uuid4())
+    before = e.service.get(e.user, s.id)
+    reached, release = threading.Event(), threading.Event()
+    original = e.repository.states
+    isolation = {}
+
+    def held(c, identifier):
+        if (
+            c.execute("show transaction_read_only").fetchone()["transaction_read_only"] == "on"
+            and not reached.is_set()
+        ):
+            isolation["level"] = c.execute("show transaction_isolation").fetchone()[
+                "transaction_isolation"
+            ]
+            reached.set()
+            assert release.wait(8)
+        return original(c, identifier)
+
+    monkeypatch.setattr(e.repository, "states", held)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        read = pool.submit(e.service.get, e.user, s.id)
+        try:
+            assert reached.wait(8)
+            if action == "cancellation":
+                after = e.service.transition(e.user, s.id, "cancel", uuid4())
+            else:
+                after = e.service.answer(e.user, s.id, s.current_item.item_id, "B", uuid4())
+        finally:
+            release.set()
+        served = read.result(timeout=10)
+    assert isolation["level"] == "repeatable read"
+    assert served == before
+    assert e.service.get(e.user, s.id) == after.model_copy(update={"accepted_item_id": None})
+    assert e.service.start(e.user, e.goal, key) == initial  # Immutable receipt is NOT a live read.
+    if action == "answer":
+        e.service.transition(e.user, s.id, "cancel", uuid4())
+
+
+def test_native_read_only_mode_and_no_content_update_privilege(fresh_native):
+    e = fresh_native
+    with e.repository.transaction(e.user, read_only=True) as c:
+        assert c.execute("show transaction_read_only").fetchone()["transaction_read_only"] == "on"
+        row = c.execute("""select
+            has_table_privilege(current_user,'app_private.question_versions','UPDATE') as question,
+            has_table_privilege(current_user,
+                'app_private.question_parameters','UPDATE') as parameter
+            """).fetchone()
+        assert row == {"question": False, "parameter": False}
+    with pytest.raises(DatabaseUnavailable) as error:
+        with e.repository.transaction(e.user, read_only=True) as c:
+            c.execute("update app_private.assessments set status=status")
+    assert isinstance(error.value.__cause__, psycopg.errors.ReadOnlySqlTransaction)
+
+
+@pytest.mark.parametrize("retirement_first", [False, True])
+def test_real_question_retirement_entrypoint_fences_before_for_update(
+    fresh_native, monkeypatch, retirement_first
+):
+    e = fresh_native
+    s = e.service.start(e.user, e.goal, uuid4())
+    s = e.service.answer(e.user, s.id, s.current_item.item_id, "A", uuid4())
+    q = question_for(e, s)
+    content_db = NativeCapability(e.db, role="tn_content")
+    content = QuestionRepository(content_db)
+    reached, release, entered = threading.Event(), threading.Event(), threading.Event()
+    point = {}
+    try:
+        if retirement_first:
+            original = content._question_lock
+
+            def hold_content(c, *args, **kwargs):
+                value = original(c, *args, **kwargs)
+                point["holder"] = c.info.backend_pid
+                reached.set()
+                assert release.wait(8)
+                return value
+
+            monkeypatch.setattr(content, "_question_lock", hold_content)
+            original_evidence = e.repository.lock_evidence
+
+            def waiting_assessment(c):
+                point["waiter"] = c.info.backend_pid
+                entered.set()
+                original_evidence(c)
+
+            monkeypatch.setattr(e.repository, "lock_evidence", waiting_assessment)
+        else:
+            original_result = e.repository.result
+
+            def hold_assessment(c, *args, **kwargs):
+                point["holder"] = c.info.backend_pid
+                reached.set()
+                assert release.wait(8)
+                return original_result(c, *args, **kwargs)
+
+            monkeypatch.setattr(e.repository, "result", hold_assessment)
+            original_transaction = content_db.transaction
+
+            @contextmanager
+            def waiting_content(user, **kwargs):
+                with original_transaction(user, **kwargs) as c:
+                    point["waiter"] = c.info.backend_pid
+                    entered.set()
+                    yield c
+
+            monkeypatch.setattr(content_db, "transaction", waiting_content)
+
+        def answer():
+            return e.service.answer(e.user, s.id, s.current_item.item_id, "B", uuid4())
+
+        def retire():
+            return content.retire(e.expert, q["question_version_id"], q["revision"], uuid4())
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(retire if retirement_first else answer)
+            try:
+                assert reached.wait(8)
+                second = pool.submit(answer if retirement_first else retire)
+                assert entered.wait(8)
+                wait_for_block(e.db, point["waiter"], point["holder"])
+            finally:
+                release.set()
+            first.result(timeout=10)
+            if retirement_first:
+                with pytest.raises(AssessmentError, match="item_withdrawn"):
+                    second.result(timeout=10)
+                assert e.service.get(e.user, s.id).answered_count == 1
+                e.service.transition(e.user, s.id, "cancel", uuid4())
+            else:
+                assert second.result(timeout=10).retired_at is not None
+                assert e.service.get(e.user, s.id).result_available
+    finally:
+        content_db.close()
