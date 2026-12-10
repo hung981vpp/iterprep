@@ -90,3 +90,11 @@ provider, cold launch/logout hoặc toàn bộ luồng FFI. Xem `ios-debug.md`.
 dùng cùng venv, không cài SDK mô hình AI. Python đã kiểm tra local 3.13.17; project
 yêu cầu >=3.12 và CI dùng 3.13. Cấu hình Ruff known-first-party app/research được ghi
 rõ để kết quả không thay đổi theo cwd. CI kiểm tra research scripts và chạy smoke simulation.
+
+## Assessment Service (Phase 5)
+
+Không thêm dependency production; dùng psycopg/pool, Pydantic/FastAPI và NumPy/SciPy
+hiện có. CI backend có PostgreSQL 17 + pgvector service disposable để chạy test native
+nhiều connection. DSN/opt-in trong workflow chỉ trỏ loopback DB test trust-auth, không
+credential production. Local Docker daemon chưa sẵn nên native tests được skip rõ
+nếu không khai báo ITERPREP_NATIVE_TEST_DSN và ITERPREP_NATIVE_DISPOSABLE=1.

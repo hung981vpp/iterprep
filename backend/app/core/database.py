@@ -49,7 +49,7 @@ def _check_identity_connection(connection: Connection) -> None:
 
 class ModuleDatabase:
     def __init__(self, database_url: str, *, role: str, max_size: int = 4):
-        if role not in ("tn_identity", "tn_learning", "tn_content"):
+        if role not in ("tn_identity", "tn_learning", "tn_content", "tn_assessment"):
             raise ValueError("Unsupported API capability")
         self.role = role
         self.pool = ConnectionPool(
@@ -79,9 +79,11 @@ class ModuleDatabase:
         self.pool.close()
 
     @contextmanager
-    def transaction(self, user_id: UUID) -> Iterator[Connection]:
+    def transaction(self, user_id: UUID, *, read_only: bool = False) -> Iterator[Connection]:
         try:
             with self.pool.connection() as connection, connection.transaction():
+                if read_only:
+                    connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 # Both role and user context end on commit OR rollback; no pooled identity leakage.
                 connection.execute(f"SET LOCAL ROLE {self.role}")  # Fixed allowlisted capability.
                 connection.execute(

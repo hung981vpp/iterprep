@@ -322,3 +322,80 @@ còn một cảnh báo test dependency. [Final-review evidence](phase4-final-rev
 [Boundary policy](posterior-boundary-policy.md) chỉ là đặc tả cho Service tương lai,
 không ngưỡng chính thức hoặc thay grid âm thầm. Không triển khai Assessment Service,
 apply Cloud, publish hoặc merge PR trong nhiệm vụ sửa lỗi này.
+
+
+## Phase 5 — Assessment Service, 10/12/2026
+
+Đã merge PR #1 và #2 theo đúng HEAD được nghiệm thu, dùng merge commit và không xóa
+branch. PR #2 retarget main, diff không đổi, merge tree khớp approved HEAD; CI mới
+trên base đó thành công trước khi merge. Không có deployment workflow được kích hoạt.
+Main local đã đồng bộ; nhánh triển khai là feat/assessment-service, review tại
+[PR #3](https://github.com/hung981vpp/iterprep/pull/3), không tự merge PR này.
+
+Đã hiện thực readiness, INITIAL/start/restore/current/next/answer/pause/resume/cancel/
+finish/result, tái sử dụng nguyên engine Rasch/EAP. Snapshot đóng băng cấu hình đo,
+framework/goal, target/skills, question/parameter và policy; restore từ chối mismatch.
+Hard eligibility chặn RESEARCH/unreviewed/retired/sai scale-kind/AI chưa calibrated,
+loại family đã expose và kiểm tra coverage; không hạ điều kiện để mở phiên.
+Baseline ROUND_ROBIN_UUID_V1 không phải GACAT; exposure ghi ngay khi issuance.
+
+Answer dùng restricted tn_assessment, owner/exposure/session/item locks, canonical
+body hash và receipt/audit trong cùng transaction. Replays không tăng posterior lần
+hai; conflict body trả 409; failure rollback. Boundary diagnostics theo từng skill,
+không đổi grid/prior. COMPLETED khác đủ điều kiện công bố: TEST, EXPLORATORY/PROVISIONAL,
+warning, thiếu count/SD hoặc bằng chứng bị rút đều không có theta/kết luận chính thức.
+Learner DTO không trả đáp án, giải thích, b, posterior, pool hoặc trace nội bộ.
+
+Migration 20261210064940 chỉ thêm dedicated NOLOGIN capability và exposure-owner
+trigger lock cho assessment/practice; không thêm bảng/cột, không seed config/bank,
+không apply Cloud. Không thêm dependency production. [Kiến trúc và rollback](assessment-service.md),
+[11 endpoint và lỗi](assessment-api.md), [file/commit/bằng chứng](phase5-handoff.md).
+
+Baseline Phase 4: **265 backend PASS**. Local Phase 5: **312 PASS, 0 FAIL, 4 SKIP**
+(native PostgreSQL không cấu hình local), một warning Starlette/httpx đã có từ trước;
+**45 database PASS**, Ruff check và format check sạch (cả research/scripts theo CI).
+CI source cuối e2820bf chạy PostgreSQL 17 thật: **316 PASS, 0 FAIL, 0 SKIP**,
+gồm cả bốn test native. [PR Checks](https://github.com/hung981vpp/iterprep/actions/runs/48494791302)
+và push Checks đều thành công; database, Mobile và Admin Web đều PASS. Supabase
+Preview SKIPPED, không deployment. Không suy concurrency từ PGlite.
+
+Chưa có config/boundary policy production được thẩm định hoặc bank đủ điều kiện để
+mở phiên thật. 72 Muse vẫn nguyên RESEARCH/UNREVIEWED/IRT null. Chưa xác minh managed
+Supabase Auth/TLS/runtime pool/deployment, native PostgreSQL local hoặc tải nhiều
+người dùng; concurrency CI chỉ chứng minh các race đã test, chưa phải load test.
+Mobile/Admin source không đổi; CI vẫn chạy analyzer/tests hai client. Chưa mobile
+assessment UI, REASSESS đầy đủ, Bayes/GACAT, Agent/RAG/Learning/Pilot/calibration thật.
+Dừng tại PR #3 để review, không triển khai giai đoạn tiếp theo.
+
+
+## Phase 5 final review fixes — 10/12/2026
+
+Bổ sung versioned framework_scale_links trong frozen assessment config settings,
+pin target_scale_link trong session snapshot. Publication config mới kiểm tra exact
+framework-version/scale; DB chặn MET/BELOW mới thiếu pin tương thích. Không gán scale
+cho 20 framework DRAFT, không backfill hoặc chuyển đổi target/theta lịch sử. Framework
+publication độc lập với measurement readiness; config cần expert attestation riêng.
+
+Evidence shared/exclusive transaction fence serialize assessment với q/parameter
+withdrawal. Question write commands và importer lấy exclusive fence trước pre-locks;
+statement triggers bao phủ UPDATE/DELETE/review revocation/activation. Hiệu lực theo
+commit, không theo retired_at hoặc thời điểm request. Kết quả/receipt đã công bố giữ
+nguyên khi withdrawal tới sau. Không mở UPDATE privilege cho tn_assessment.
+
+GET dùng production ModuleDatabase.transaction với REPEATABLE READ READ ONLY từ
+trước identity query, đảm bảo status/count/item/results cùng snapshot. Engine Phase 4
+không đổi; service đòi đủ bảy field EAP ở start/restore, đối chiếu exact frozen config
+và fingerprint. Không ngầm dùng default hoặc đổi version của phiên đang chạy.
+
+Local full sau sửa: **344 PASS / 0 FAIL / 18 native SKIP**, 124.56s; một warning
+Starlette/httpx đã có. Dùng -p no:cacheprovider vì local pytest cache gặp lỗi ACL/path,
+không skip test hay thay assertion. Database/RLS **47 PASS / 0 FAIL / 0 SKIP**, Ruff
+check/format sạch. Native CI PostgreSQL 17 ở fab2a7f: **362 PASS / 0 FAIL / 0 SKIP**,
+gồm **18 native tests PASS**. [Source CI](https://github.com/hung981vpp/iterprep/actions/runs/48499553236)
+đã thành công, database và hai Flutter jobs đều PASS; Supabase Preview SKIPPED.
+[Bàn giao final review](phase5-final-review.md) lưu kết quả và phạm vi kiểm chứng.
+
+Fixture positive path cô lập đi đúng nhánh OPERATIONAL/CALIBRATED với mọi dữ liệu
+SYNTHETIC TEST ONLY, kiểm tra MET/BELOW thật trong test và từng blocker độc lập.
+Không cài fixture/config/target/calibration này vào production. Migration chỉ local/
+disposable CI; chưa Cloud/VPS, không sửa Muse, không merge PR #3 hoặc bắt đầu GACAT.

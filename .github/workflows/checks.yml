@@ -47,6 +47,21 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      ITERPREP_NATIVE_TEST_DSN: postgresql://postgres@127.0.0.1:5432/postgres
+      ITERPREP_NATIVE_DISPOSABLE: '1'
     defaults:
       run:
         working-directory: backend

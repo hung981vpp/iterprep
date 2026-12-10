@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 from contextlib import contextmanager
+from datetime import date, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -42,7 +43,14 @@ class Bridge:
         for index in range(len(params)):
             sql = sql.replace("%s", f"${index + 1}", 1)
         values = [
-            p.obj if isinstance(p, Jsonb) else str(p) if isinstance(p, UUID) else p for p in params
+            p.obj
+            if isinstance(p, Jsonb)
+            else p.isoformat()
+            if isinstance(p, (datetime, date))
+            else str(p)
+            if isinstance(p, UUID)
+            else p
+            for p in params
         ]
         rows = self.request({"sql": sql, "params": values})
 
@@ -70,9 +78,11 @@ class Database:
         self.bridge, self.role = bridge, role
 
     @contextmanager
-    def transaction(self, user):
+    def transaction(self, user, *, read_only=False):
         self.bridge.execute("begin")
         try:
+            if read_only:
+                self.bridge.execute("set transaction isolation level repeatable read read only")
             self.bridge.execute(f"set local role {self.role}")
             self.bridge.execute(
                 "select set_config('request.jwt.claim.sub', %s, true)", (str(user),)

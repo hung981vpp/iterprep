@@ -135,6 +135,8 @@ class QuestionRepository(ContentRepository):
     def _command(self, user, key, operation, payload, run, *, expert=False):
         fingerprint = digest(payload)
         with self.transaction(user, expert=expert) as c:
+            # Fence BEFORE receipt/question/family/row locks (including FK key-share conflicts).
+            c.execute("select pg_advisory_xact_lock(247,5)")
             c.execute(
                 "select pg_advisory_xact_lock(hashtextextended(%s,0))",
                 (f"{operation}:{user}:{key}",),

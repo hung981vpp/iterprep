@@ -193,6 +193,8 @@ class QuestionImportRepository(QuestionRepository):
         }
         try:
             with self.transaction(user) as c:
+                # Import may pre-lock an existing question; use the same writer lock order.
+                c.execute("select pg_advisory_xact_lock(247,5)")
                 name = manifest["package_name"]
                 c.execute(
                     "select pg_advisory_xact_lock(hashtextextended(%s,0))",

@@ -68,9 +68,16 @@ Xem [API/importer](docs/question-bank-api.md), [mapping](docs/research-skill-map
 
 Đã có engine số học thuần với posterior immutable theo kỹ năng, golden test tích phân
 độc lập và mô phỏng SYNTHETIC có seed/manifest. Cấu hình mặc định chưa được thẩm định;
-chưa có Assessment Session API hoặc tham số b cho 72 câu Muse. Xem
+đã có Assessment Session API INITIAL ở Phase 5, chưa có tham số b cho 72 câu Muse. Xem
 [psychometric-engine.md](docs/psychometric-engine.md) và [bàn giao](docs/phase4-handoff.md).
 Không có thay đổi Cloud/production từ giai đoạn này.
+
+## Assessment Service (Phase 5)
+
+INITIAL session/readiness/issuance/answers và pause/resume/cancel/finish đã có API,
+snapshot bất biến, transaction/receipt/audit và eligibility/boundary gating. Chưa
+triển khai runtime Cloud hoặc có ngân hàng đủ điều kiện thật. Xem
+[service + diagrams](docs/assessment-service.md) và [API/errors](docs/assessment-api.md).
 
 ## Chạy Flutter
 
