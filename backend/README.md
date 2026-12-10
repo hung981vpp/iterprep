@@ -64,3 +64,21 @@ Kiểm thử SQL repository trong `tests/integration/` chạy trên PostgreSQL/P
 cài `npm ci --ignore-scripts --prefix supabase/checks` từ gốc repo trước `pytest`.
 CI cài dependency này bắt buộc; máy chưa cài sẽ báo skip rõ ràng. Bridge chỉ dùng
 stdio, không mở cổng mạng, không có credential hoặc dữ liệu Cloud.
+
+
+## Phase 8 opt-in AI/RAG
+
+Install the verified SDK closure with `python -m pip install -e '.[dev]' -c requirements-ai.lock`.
+New restricted pools use AGENTS_DATABASE_URL / RAG_DATABASE_URL (tn_agents_api / tn_rag_api,
+TLS verify-full); credentials are provisioned separately, never by the migration or this task.
+OPENAI_API_KEY and R2_ENDPOINT/R2_BUCKET/R2_ACCESS_KEY/R2_SECRET_KEY remain server-only.
+No default production model/embedding/threshold/budget is installed: an accepted versioned
+operation_configs.settings.ai_agent and compatible registry are required. Source processing
+is expert-only; activation is explicit. AI job APIs are owner-only; no worker HTTP endpoint.
+
+The CLI `python ../scripts/ai_worker.py --owner <trusted-owner> --allow-live-provider-cost`
+executes at most one owner-scoped bounded job and requires real budget authorization. It does
+not create a daemon or imply permission for a live call. Plan output remains DRAFT/internal;
+new questions remain unreviewed candidates, not automatically practice/assessment ready.
+Read [AI Agent](../docs/ai-agent.md), [job lifecycle/quota/migration rollback](../docs/ai-job-lifecycle.md)
+and [handoff](../docs/phase8-handoff.md). CI uses deterministic fake providers only.
