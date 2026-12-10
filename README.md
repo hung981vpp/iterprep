@@ -64,6 +64,14 @@ có đáp án nằm ngoài Git, chưa duyệt và không dùng cho assessment ch
 Xem [API/importer](docs/question-bank-api.md), [mapping](docs/research-skill-mapping.md),
 [pilot](docs/pilot-study-design.md) và [kết quả kiểm thử](docs/implementation-status.md).
 
+## Rasch 1PL / Grid EAP (Phase 4)
+
+Đã có engine số học thuần với posterior immutable theo kỹ năng, golden test tích phân
+độc lập và mô phỏng SYNTHETIC có seed/manifest. Cấu hình mặc định chưa được thẩm định;
+chưa có Assessment Session API hoặc tham số b cho 72 câu Muse. Xem
+[psychometric-engine.md](docs/psychometric-engine.md) và [bàn giao](docs/phase4-handoff.md).
+Không có thay đổi Cloud/production từ giai đoạn này.
+
 ## Chạy Flutter
 
 Đã chạy debug trên iPhone bằng xcross và Android Emulator Pixel 5/API 33

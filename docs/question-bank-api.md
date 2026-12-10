@@ -101,3 +101,41 @@ migration; until deployed, new queries against the old schema return a controlle
 The historical Codex v0.3 ZIP remains a private candidate package with all 72 items UNREVIEWED,
 null IRT parameters, untouched 48-item corrected baseline, 24 new families and explicit QA
 limitations. Technical checks and references are evidence for editing, not expert approvals.
+
+## General manifest schema (Phase 4)
+
+New manifests use schema_version=1, source_format=external_ai_candidate_json_v1,
+package_version (an arbitrary release label), package_name, question_file, sha256,
+item_count, family_count and data_class=AI_AUTHORED_CANDIDATE. Counts must match
+the payload; no fixed size or six-skill/equal-coverage rule is built into the schema.
+An optional coverage object supplies required_skills and min_per_skill/max_per_skill
+for a particular bank. Skill codes still resolve through the reviewed mapping.
+
+Legacy manifests using version are handled by an explicit legacy-v1 adapter; their
+original manifest and namespace/provenance are retained. Missing legacy family_count
+is computed from validated items with an explicit adapter marker; a supplied count
+must match. Unknown schema/source formats fail. The repository version alias remains
+compatible with existing receipts, locks and batch identity. No raw Muse item is changed.
+
+Superseded v0.2 is rejected by both raw artifact hash and canonical base-content hash,
+independent of package name/version, JSON whitespace, item order or added metadata.
+This is a source fingerprint denylist, not a claim to detect arbitrary semantic edits.
+
+The optional projection.technologies list explicitly selects existing operational codes;
+its default preserves the prior Python-track behavior. Source technology labels remain
+verbatim in receipts and are never auto-created as taxonomy. Unknown/inactive operational
+codes fail the repository transaction. This source format still describes Vietnamese
+four-choice AI candidates; other item formats require a supported source decoder.
+
+## Operational replay contract (final review)
+
+Batch provenance now records a server-computed import_contract: decoder/schema/source,
+projection, class/scope/level, relevant skill mapping and protected provenance/lineage.
+Same package release/hash with a changed contract fails with 409 import_operational_conflict
+before any replay/mutation, in both preview/apply. Caller-supplied contract is ignored.
+Descriptions/notes/title are not operational and do not overwrite the original batch.
+Legacy/modern wrappers with identical semantics replay normally. Validation counts/coverage
+are rerun but do not change projected rows. Pre-contract batches use their saved manifest
+and persisted receipt/question skill mapping; ambiguous/missing evidence fails closed.
+No contract backfill or migration. See [final review](phase4-final-review.md) for tests
+and the exact protected/descriptive metadata distinction.

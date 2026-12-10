@@ -12,11 +12,16 @@ from pydantic import ConfigDict, Field, ValidationError, model_validator
 
 from app.content.authoring_repository import ContentError
 from app.content.authoring_schemas import Input
+from app.questions.import_manifest import (
+    adapt_manifest,
+    operational_contract,
+    reject_superseded_source,
+    validate_coverage,
+)
 from app.questions.repository import QuestionRepository, digest
 from app.questions.schemas import QuestionBody, Reference
 
 ROOT = Path(__file__).resolve().parents[3]
-OLD_V02_SHA256 = "9e1c06bcf1a98bf148911606e798b067f840282b89052be8d890b962b20b29ec"
 
 
 class Candidate(Input):
@@ -76,29 +81,18 @@ class Candidate(Input):
 
 def load_bundle(manifest_path):
     path = Path(manifest_path).resolve()
-    manifest = json.loads(path.read_text(encoding="utf-8-sig"))
-    filename = manifest["question_file"]
-    artifact = (path.parent / filename).resolve()
+    manifest, schema = adapt_manifest(json.loads(path.read_text(encoding="utf-8-sig")))
+    artifact = (path.parent / schema.question_file).resolve()
     if path.parent not in artifact.parents or artifact.suffix.lower() != ".json":
         raise ValueError("Question file must be a JSON file inside the bundle directory")
     raw = artifact.read_bytes()
     checksum = hashlib.sha256(raw).hexdigest()
-    if checksum != manifest["sha256"] or checksum == OLD_V02_SHA256:
-        raise ValueError("Hash mismatch or superseded v0.2 question bank")
-    if manifest["version"] not in ("0.2.1", "0.3", "0.3.2"):
-        raise ValueError(
-            "Only corrected baseline v0.2.1, historical v0.3 or Muse v0.3.2 is accepted"
-        )
-    if manifest["data_class"] != "AI_AUTHORED_CANDIDATE":
-        raise ValueError("External candidates must retain AI authorship")
+    if checksum != schema.sha256:
+        raise ValueError("Question artifact hash mismatch")
     values = json.loads(raw.decode("utf-8-sig"))
-    expected = 48 if manifest["version"] == "0.2.1" else 72
-    if (
-        not isinstance(values, list)
-        or len(values) != expected
-        or manifest["item_count"] != expected
-    ):
-        raise ValueError("Unexpected bank size")
+    if not isinstance(values, list) or len(values) != schema.item_count:
+        raise ValueError("Manifest item_count does not match artifact")
+    reject_superseded_source(checksum, values)
     questions = []
     issues = []
     for index, value in enumerate(values):
@@ -118,27 +112,26 @@ def load_bundle(manifest_path):
         (ROOT / "research/mappings/competency-v0.3.json").read_text(encoding="utf-8")
     )
     codes = {m["research_code"]: m["operational_code"] for m in mapping["mappings"]}
-    allowed = {"PYTHON", "OOP", "SQL", "HTTP", "API", "SECURITY"}
-    if {q.skill_id for q in questions} != allowed:
-        raise ValueError("Unexpected skill scope")
     families = {}
     for q in questions:
         if q.question_family_id in families and families[q.question_family_id] != q.skill_id:
             raise ValueError("A family cannot change skill")
         families[q.question_family_id] = q.skill_id
-        body_for(q, {q.skill_id: "00000000-0000-4000-8000-000000000001"})
+        body_for(q, {q.skill_id: "00000000-0000-4000-8000-000000000001"}, manifest["projection"])
         if q.skill_id not in codes:
             raise ValueError("Missing skill mapping")
         if q.repo_skill_id is not None and q.repo_skill_id != codes[q.skill_id]:
             raise ValueError("Supplied repository skill code conflicts with reviewed mapping")
-    if any(sum(q.skill_id == code for q in questions) != expected // 6 for code in allowed):
-        raise ValueError("Each of six skills must have equal item coverage")
-    if manifest["version"] in ("0.3", "0.3.2") and len(families) != 48:
-        raise ValueError("A 72-item bank must contain 48 families")
+    if schema.family_count is not None and len(families) != schema.family_count:
+        raise ValueError("Manifest family_count does not match artifact")
+    if schema.family_count is None:
+        manifest["family_count"] = len(families)
+        manifest["manifest_adapter"]["family_count_source"] = "computed_from_validated_payload"
+    validate_coverage(schema.coverage, questions)
     return manifest, questions, []
 
 
-def body_for(q, skills):
+def body_for(q, skills, projection=None):
     match = re.search(r"```(?:[A-Za-z0-9_]+)?\n(.*?)```", q.stem_vi, re.S)
     snippet = (
         q.code_snippet
@@ -152,7 +145,7 @@ def body_for(q, skills):
         code_snippet=snippet,
         skill_id=skills[q.skill_id],
         level="FRESHER",
-        technologies=["python"],
+        technologies=projection["technologies"] if projection else ["python"],
         stem=q.stem_vi,
         options=[{"id": k, "text": v} for k, v in q.options.items()],
         correct_option=q.correct_answer,
@@ -185,6 +178,11 @@ class QuestionImportRepository(QuestionRepository):
             (ROOT / "research/mappings/competency-v0.3.json").read_text(encoding="utf-8")
         )
         codes = {m["research_code"]: m["operational_code"] for m in mapping["mappings"]}
+        contract = operational_contract(
+            manifest, {q.skill_id: codes[q.skill_id] for q in questions}
+        )
+        # Authoritative server snapshot; never trust a caller-supplied import_contract.
+        batch_provenance = {**manifest, "import_contract": contract}
         result = {
             "applied": apply,
             "inserted": 0,
@@ -207,6 +205,30 @@ class QuestionImportRepository(QuestionRepository):
                 ).fetchone()
                 if row and row["artifact_sha256"] != manifest["sha256"]:
                     raise ContentError("import_version_hash_conflict", 409)
+                if row:
+                    stored_manifest = row["provenance"]
+                    stored_contract = stored_manifest.get("import_contract")
+                    if stored_contract is None:
+                        # Pre-contract batches retain their original manifest. Reconstruct only
+                        # semantics defined by that legacy format, without rewriting history.
+                        rows = c.execute(
+                            """select distinct
+                            coalesce(i.source_payload->>'skill_id',
+                                     v.authoring_meta->>'research_skill_code') as research_code,
+                            s.code as operational_code
+                            from app_private.question_import_items i
+                            join app_private.question_versions v on v.id=i.question_version_id
+                            join app_private.skills s on s.id=v.skill_id where i.batch_id=%s""",
+                            (row["id"],),
+                        ).fetchall()
+                        saved_mapping = {r["research_code"]: r["operational_code"] for r in rows}
+                        if len(rows) != len(saved_mapping) or set(saved_mapping) != set(
+                            contract["skill_mapping"]
+                        ):
+                            raise ContentError("import_operational_conflict", 409)
+                        stored_contract = operational_contract(stored_manifest, saved_mapping)
+                    if digest(stored_contract) != digest(contract):
+                        raise ContentError("import_operational_conflict", 409)
                 new_batch = row is None
                 if row:
                     batch = row["id"]
@@ -216,7 +238,13 @@ class QuestionImportRepository(QuestionRepository):
                         (package_name,package_version,artifact_sha256,
                          data_class,provenance,created_by)
                         values(%s,%s,%s,'AI_AUTHORED_CANDIDATE',%s,%s) returning id""",
-                        (name, manifest["version"], manifest["sha256"], Jsonb(manifest), user),
+                        (
+                            name,
+                            manifest["version"],
+                            manifest["sha256"],
+                            Jsonb(batch_provenance),
+                            user,
+                        ),
                     ).fetchone()["id"]
                 catalog = c.execute(
                     "select id,code from app_private.skills where is_active order by id for share"
@@ -246,7 +274,7 @@ class QuestionImportRepository(QuestionRepository):
                     family = uuid5(
                         NAMESPACE_URL, "iterprep.family:" + name + ":" + q.question_family_id
                     )
-                    body = body_for(q, skill_ids)
+                    body = body_for(q, skill_ids, manifest.get("projection"))
                     old = c.execute(
                         """select id,content_hash,family_key,origin,data_scope
                         from app_private.question_versions where question_key=%s

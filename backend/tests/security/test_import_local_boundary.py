@@ -63,7 +63,13 @@ def test_default_dry_run_never_connects_even_with_hosted_env(monkeypatch, capsys
         cli,
         "load_bundle",
         lambda path: (
-            {"version": "0.3.2", "sha256": "a" * 64},
+            {
+                "version": "0.3.2",
+                "package_version": "0.3.2",
+                "schema_version": 1,
+                "source_format": "external_ai_candidate_json_v1",
+                "sha256": "a" * 64,
+            },
             [SimpleNamespace(question_family_id="fixture", model_fields_set=set())],
             [],
         ),

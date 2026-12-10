@@ -4,7 +4,7 @@
 - `experiments/`: cấu hình, đầu vào và manifest cho từng lần chạy.
 - `results/`: đầu ra được truy vết theo cấu hình/phiên bản.
 
-Hiện chưa có thuật toán hoặc kết quả thực nghiệm. Dùng lõi đánh giá từ backend ở bước
+Đã có lõi Rasch/EAP và mô phỏng số học SYNTHETIC; chưa có thực nghiệm trên người tham gia. Dùng lõi đánh giá từ backend ở bước
 hiện thực sau; không sao chép thuật toán sang client. Không trộn dữ liệu mô phỏng vào
 hồ sơ người học thật. Chỉ báo RMSE/MAE hoặc Precision/Recall/F1 khi có đối chứng phù hợp.
 
@@ -28,3 +28,16 @@ Không coi QA kỹ thuật, dữ liệu mô phỏng hoặc fixture test là kế
 đáp án. Gói Codex v0.3 ở trên chỉ còn là lịch sử. Muse v0.3.2 có 72 câu, 59 item có
 content_version/revision_history và 13 item thiếu; importer không suy diễn phần thiếu.
 Xem [kết quả tiếp nhận và PostgreSQL local](../docs/question-bank-muse-v032.md).
+
+## Rasch simulation và sensitivity (Phase 4)
+
+`simulation/rasch_simulation.py` gọi trực tiếp engine backend, cho phép seed, số learner,
+kỹ năng, item/kỹ năng, phân phối normal/uniform, grid và prior. Xuất kết quả xác định
+riêng với runtime. `simulation/grid_sensitivity.py` so sánh grid với tích phân độc lập
+trên cùng miền và miền rộng, gồm stress gần biên. `quadrature_reference.py` chỉ là
+reference kiểm chứng, không dùng thay engine trong mô phỏng ước lượng.
+
+Tất cả dữ liệu/parameter/response mô phỏng gắn SYNTHETIC/SIMULATION, không ghi DB/hồ sơ
+người học, không đọc bank Muse hoặc ánh xạ EASY/HARD sang b. Raw output đặt ở
+`output/research/` ignored. Fixture golden số học an toàn ở backend/tests/fixtures/.
+Cách chạy, kết quả thực tế, giới hạn và phiên bản ở [psychometric engine](../docs/psychometric-engine.md).

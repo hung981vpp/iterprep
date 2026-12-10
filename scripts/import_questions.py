@@ -12,11 +12,12 @@ from uuid import UUID
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
+from psycopg import Error, connect  # noqa: E402
+from psycopg.rows import dict_row  # noqa: E402
+
 from app.content.authoring_repository import ContentError  # noqa: E402
 from app.core.database import DatabaseUnavailable, _check_module_connection  # noqa: E402
 from app.questions.importer import QuestionImportRepository, load_bundle  # noqa: E402
-from psycopg import Error, connect  # noqa: E402
-from psycopg.rows import dict_row  # noqa: E402
 
 
 class LocalImportDatabase:
@@ -74,7 +75,10 @@ def main():
             "valid": not issues,
             "applied": False,
             "database_checked": False,
-            "version": manifest["version"],
+            "version": manifest["version"],  # Compatibility alias for package_version.
+            "schema_version": manifest["schema_version"],
+            "package_version": manifest["package_version"],
+            "source_format": manifest["source_format"],
             "sha256": manifest["sha256"],
             "item_count": len(items),
             "family_count": len({q.question_family_id for q in items}),
