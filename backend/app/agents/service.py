@@ -1,0 +1,414 @@
+"""PostgreSQL queue/lease orchestration. External calls never hold a DB transaction."""
+
+from datetime import timedelta
+from uuid import uuid4
+
+from psycopg.types.json import Jsonb
+
+from app.agents.contracts import AIPolicy, JobDTO
+from app.agents.graph import AgentGraph
+from app.agents.provider import ProviderError
+from app.agents.validation import content_hash, validate_output
+from app.assessment.repository import digest, timestamp
+from app.core.database import DatabaseUnavailable
+from app.learning.context import ContextError, build_context
+from app.rag.service import RAGError, Retrieval
+
+
+class AIError(Exception):
+    def __init__(self, code, status=409):
+        self.code, self.status = code, status
+        super().__init__(code)
+
+
+class AIService:
+    def __init__(self, database, provider, *, allow_test=False, retrieval=None):
+        self.db, self.provider, self.allow_test = database, provider, allow_test
+        self.retrieval = retrieval or Retrieval(database, provider)
+
+    @staticmethod
+    def authorize(c):
+        if not c.execute("select app_private.has_app_role('learner') as ok").fetchone()["ok"]:
+            raise AIError("forbidden", 403)
+
+    def policy(self, c):
+        row = c.execute(
+            "select id,version,settings from app_private.operation_configs where status='ACTIVE'"
+        ).fetchone()
+        if not row:
+            raise AIError("ai_configuration_missing")
+        try:
+            p = AIPolicy.model_validate(row["settings"]["ai_agent"])
+        except (ValueError, KeyError, TypeError):
+            raise AIError("ai_configuration_invalid") from None
+        if p.purpose == "TEST" and not self.allow_test:
+            raise AIError("ai_configuration_invalid")
+        model = c.execute(
+            "select * from app_private.embedding_models where id=%s", (p.embedding_id,)
+        ).fetchone()
+        if (
+            not model
+            or model["model_name"] != p.embedding_model
+            or model["dimensions"] != p.dimensions
+            or model["provider"] != ("fake" if p.purpose == "TEST" else "openai")
+        ):
+            raise AIError("embedding_registry_mismatch")
+        return row, p
+
+    @staticmethod
+    def audit(c, user, identifier, action, metadata):
+        c.execute(
+            "insert into "
+            "app_private.audit_events(actor_user_id,action,entity_type,en"
+            "tity_id,details,outcome) "
+            "values(%s,%s,'ai_run',%s,%s,'SUCCESS')",
+            (user, action, identifier, Jsonb(metadata)),
+        )
+
+    @staticmethod
+    def dto(row):
+        result = None
+        if row["result_ref"]:
+            stored = row["result_ref"]
+            if stored.get("type") == "PLAN_DRAFT":
+                result = {"type": "PLAN_DRAFT", "status": "DRAFT", "draft": stored["draft"]}
+            elif stored.get("type") == "QUESTION_CANDIDATE":
+                result = {
+                    "type": "QUESTION_CANDIDATE",
+                    "status": "DRAFT",
+                    "question_version_id": str(row["id"]),
+                    "practice_ready": False,
+                    "reason": "expert_quality_review_required",
+                }
+            elif stored.get("type") == "GENERAL_STUDY_RESOURCES":
+                result = {k: stored[k] for k in ("type", "personalized", "source_ids")}
+        return JobDTO(
+            id=str(row["id"]),
+            status=row["status"],
+            kind=row["kind"],
+            error_code=row["error_code"],
+            result=result,
+        )
+
+    def create(self, user, request, key):
+        raw = request.model_dump(mode="json")
+        hashed = digest(raw)
+        try:
+            with self.db.transaction(user) as c:
+                self.authorize(c)
+                c.execute(
+                    "select pg_advisory_xact_lock(hashtextextended(%s,82))", (str(user) + str(key),)
+                )
+                old = c.execute(
+                    "select * from app_private.request_receipts where user_id=%s and "
+                    "operation='ai.create' and idempotency_key=%s",
+                    (user, key),
+                ).fetchone()
+                if old:
+                    if old["request_hash"] != hashed:
+                        raise AIError("idempotency_conflict")
+                    return JobDTO.model_validate(old["response_meta"])
+                # Shared evidence fence protects context creation against evidence withdrawal.
+                c.execute("select pg_advisory_xact_lock_shared(247,5)")
+                context = build_context(c, user, raw["goal_id"], raw["assessment_id"])
+                if raw["kind"] == "GENERATE" and raw["skill_id"] not in context["skills"]:
+                    raise AIError("unknown_skill", 422)
+                cfg, p = self.policy(c)
+                identifier = uuid4()
+                now = timestamp(c.execute("select clock_timestamp() as now").fetchone()["now"])
+                row = c.execute(
+                    """insert into app_private.ai_runs(id,goal_id,kind,request_data,
+                    model_config,reserved_budget,deadline_at)
+                    values(%s,%s,%s,%s,%s,%s,%s) returning *""",
+                    (
+                        identifier,
+                        raw["goal_id"],
+                        raw["kind"],
+                        Jsonb(
+                            {"request": raw, "context": context, "context_hash": digest(context)}
+                        ),
+                        Jsonb(
+                            {
+                                "config_id": str(cfg["id"]),
+                                "config_version": cfg["version"],
+                                "policy": p.model_dump(mode="json"),
+                            }
+                        ),
+                        p.reservation_units,
+                        now + timedelta(seconds=p.deadline_seconds),
+                    ),
+                ).fetchone()
+                dto = self.dto(row)
+                c.execute(
+                    "insert into "
+                    "app_private.request_receipts(user_id,operation,idempotency_k"
+                    "ey,request_hash,resource_id,response_meta) "
+                    "values(%s,'ai.create',%s,%s,%s,%s)",
+                    (user, key, hashed, identifier, Jsonb(dto.model_dump(mode="json"))),
+                )
+                self.audit(
+                    c,
+                    user,
+                    identifier,
+                    "ai.create",
+                    {"kind": raw["kind"], "config_version": cfg["version"]},
+                )
+                return dto
+        except ContextError as e:
+            raise AIError(str(e)) from None
+        except DatabaseUnavailable as e:
+            cause = e.__cause__
+            if (
+                cause
+                and getattr(cause, "sqlstate", None) == "23514"
+                and any(x in str(cause).lower() for x in ("quota", "budget"))
+            ):
+                raise AIError("ai_budget_conflict", 429) from None
+            raise
+
+    def get(self, user, identifier):
+        with self.db.transaction(user, read_only=True) as c:
+            self.authorize(c)
+            row = c.execute(
+                "select * from app_private.ai_runs where id=%s", (identifier,)
+            ).fetchone()
+            if not row:
+                raise AIError("ai_run_not_found", 404)
+            if row["result_ref"]:
+                for pin in row["result_ref"].get("sources", []):
+                    live = c.execute(
+                        "select c.text_hash from app_private.source_chunks c join "
+                        "app_private.source_versions s on s.id=c.source_version_id "
+                        "where c.id=%s and s.status='ACTIVE'",
+                        (pin["chunk_id"],),
+                    ).fetchone()
+                    if not live or live["text_hash"] != pin["text_hash"]:
+                        # Immutable stored result survives withdrawal;
+                        # read projection withholds stale content.
+                        row = row | {"result_ref": None, "error_code": "source_withdrawn"}
+                        break
+            return self.dto(row)
+
+    def claim(self, user):
+        """Trusted worker entrypoint scoped to an explicit owner, never a learner endpoint."""
+        with self.db.transaction(user) as c:
+            self.authorize(c)
+            # SKIP LOCKED: recovery never waits on a live finalizer/other worker.
+            rows = c.execute(
+                "select * from app_private.ai_runs where status in "
+                "('QUEUED','RUNNING') and model_config ? 'policy' and "
+                "(status='QUEUED' or lease_until<=clock_timestamp()) order by "
+                "created_at,id limit 1 for update skip locked"
+            ).fetchall()
+            now = timestamp(c.execute("select clock_timestamp() as now").fetchone()["now"])
+            for row in rows:
+                if "policy" not in row["model_config"]:
+                    continue
+                p = AIPolicy.model_validate(row["model_config"]["policy"])
+                if p.purpose == "TEST" and not self.allow_test:
+                    continue
+                if row["status"] == "RUNNING" and timestamp(row["lease_until"]) > now:
+                    continue
+                if timestamp(row["deadline_at"]) <= now or row["attempt_count"] >= p.max_claims:
+                    c.execute(
+                        "update app_private.ai_runs set "
+                        "status='FAILED',finished_at=clock_timestamp(),error_code='jo"
+                        "b_expired_or_attempt_limit' where id=%s",
+                        (row["id"],),
+                    )
+                    self.audit(
+                        c, user, row["id"], "ai.expire", {"reason": "deadline_or_claim_limit"}
+                    )
+                    continue
+                if row["status"] == "RUNNING":
+                    c.execute(
+                        "update app_private.ai_runs set "
+                        "status='QUEUED',lease_token=null,lease_until=null where id=%s",
+                        (row["id"],),
+                    )
+                token = uuid4()
+                claimed = c.execute(
+                    "update app_private.ai_runs set "
+                    "status='RUNNING',attempt_count=attempt_count+1,lease_token=%"
+                    "s,lease_until=%s where id=%s returning *",
+                    (
+                        token,
+                        min(
+                            now + timedelta(seconds=p.lease_seconds), timestamp(row["deadline_at"])
+                        ),
+                        row["id"],
+                    ),
+                ).fetchone()
+                self.audit(c, user, row["id"], "ai.claim", {"attempt": claimed["attempt_count"]})
+                return claimed
+        return None
+
+    def finalize(self, user, claimed, result):
+        with self.db.transaction(user) as c:
+            self.authorize(c)
+            # Same order in all finalizers: source fence, assessment evidence fence, run row.
+            c.execute("select pg_advisory_xact_lock_shared(247,8)")
+            c.execute("select pg_advisory_xact_lock_shared(247,5)")
+            c.execute("select pg_advisory_xact_lock_shared(247,1)")
+            row = c.execute(
+                "select * from app_private.ai_runs where id=%s for update", (claimed["id"],)
+            ).fetchone()
+            now = timestamp(c.execute("select clock_timestamp() as now").fetchone()["now"])
+            if (
+                not row
+                or row["status"] != "RUNNING"
+                or str(row["lease_token"]) != str(claimed["lease_token"])
+                or timestamp(row["lease_until"]) <= now
+                or timestamp(row["deadline_at"]) <= now
+            ):
+                raise AIError("stale_ai_lease")
+            data = row["request_data"]
+            p = AIPolicy.model_validate(row["model_config"]["policy"])
+            status, error = result["status"], result.get("error")
+            output = None
+            pins = []
+            try:
+                current = build_context(c, user, row["goal_id"], data["request"]["assessment_id"])
+                if digest(current) != data["context_hash"]:
+                    raise ContextError("context_changed")
+                cfg = c.execute(
+                    "select * from app_private.operation_configs where id=%s",
+                    (row["model_config"]["config_id"],),
+                ).fetchone()
+                if (
+                    not cfg
+                    or cfg["version"] != row["model_config"]["config_version"]
+                    or cfg["status"] != "ACTIVE"
+                    or cfg["settings"].get("ai_agent") != row["model_config"]["policy"]
+                ):
+                    raise ContextError("configuration_changed")
+                for source in result.get("sources", []):
+                    live = c.execute(
+                        "select c.text_hash,c.locator,c.embedding_model,s.checksum,s."
+                        "status from app_private.source_chunks c join "
+                        "app_private.source_versions s on s.id=c.source_version_id "
+                        "where c.id=%s and c.source_version_id=%s",
+                        (source["chunk_id"], source["source_version_id"]),
+                    ).fetchone()
+                    if (
+                        not live
+                        or live["status"] != "ACTIVE"
+                        or live["text_hash"] != source["text_hash"]
+                        or live["locator"] != source["locator"]
+                        or live["checksum"] != source["source_checksum"]
+                        or live["embedding_model"] != p.embedding_id
+                    ):
+                        raise ContextError("source_withdrawn")
+                    pins.append(
+                        {
+                            k: source[k]
+                            for k in ("chunk_id", "source_version_id", "text_hash", "locator")
+                        }
+                    )
+                if status == "SUCCEEDED":
+                    value, checks = validate_output(
+                        result["output"], row["kind"], current, data["request"], result["sources"]
+                    )
+                    if row["kind"] == "GENERATE":
+                        if c.execute(
+                            "select app_private.ai_duplicate(%s) as duplicate", (value["stem"],)
+                        ).fetchone()["duplicate"]:
+                            raise ContextError("duplicate_question")
+                        output = {
+                            "type": "QUESTION_CANDIDATE",
+                            "ai_run_id": str(row["id"]),
+                            "candidate": value,
+                            "content_hash": content_hash(value),
+                            "sources": pins,
+                            "validation": checks,
+                        }
+                    else:
+                        output = {
+                            "type": "PLAN_DRAFT",
+                            "status": "DRAFT",
+                            "ai_run_id": str(row["id"]),
+                            "draft": value,
+                            "sources": pins,
+                            "assessment_id": str(current["assessment_id"]),
+                        }
+                elif status == "FALLBACK" and pins:
+                    output = {
+                        "type": "GENERAL_STUDY_RESOURCES",
+                        "personalized": False,
+                        "source_ids": [x["chunk_id"] for x in pins],
+                        "sources": pins,
+                    }
+                else:
+                    status = "FAILED"
+            except (ContextError, ValueError, KeyError) as e:
+                status, error, output = (
+                    "FAILED",
+                    str(e) if isinstance(e, ContextError) else "finalization_invalid",
+                    None,
+                )
+            # No raw prompt/context or retrieved text retained in trace/usage/logs.
+            safe_log = (
+                result.get("validation", [])
+                + [{"node": node} for node in result.get("trace", [])]
+                + [{"generation_attempts": result.get("attempts", 0)}]
+            )
+            c.execute(
+                "update app_private.ai_runs set "
+                "status=%s,result_ref=%s,usage_data=%s,validation_log=%s,erro"
+                "r_code=%s,finished_at=clock_timestamp() where id=%s",
+                (
+                    status,
+                    Jsonb(output) if output else None,
+                    Jsonb(
+                        result.get("usage", {})
+                        | {
+                            "prior_claim_usage_unknown": row["attempt_count"] > 1,
+                            "claim_count": row["attempt_count"],
+                            "actual_cost_known": False,
+                        }
+                    ),
+                    Jsonb(safe_log),
+                    error,
+                    row["id"],
+                ),
+            )
+            if status == "SUCCEEDED" and row["kind"] == "GENERATE":
+                c.execute("select app_private.persist_ai_candidate(%s)", (row["id"],))
+            self.audit(
+                c,
+                user,
+                row["id"],
+                "ai.finalize",
+                {"status": status, "reason": error, "source_count": len(pins)},
+            )
+            return self.dto(
+                c.execute("select * from app_private.ai_runs where id=%s", (row["id"],)).fetchone()
+            )
+
+    def work_once(self, user):
+        claimed = self.claim(user)
+        if claimed is None:
+            return None
+        p = AIPolicy.model_validate(claimed["model_config"]["policy"])
+        # Claim transaction has committed before retrieval/provider/graph execution begins.
+        from datetime import UTC, datetime
+
+        seconds = (timestamp(claimed["deadline_at"]) - datetime.now(UTC)).total_seconds()
+        try:
+            result = AgentGraph(self.provider, self.retrieval, p).run(
+                user,
+                claimed["request_data"]["context"],
+                claimed["request_data"]["request"],
+                seconds,
+            )
+        except (ProviderError, RAGError, DatabaseUnavailable, ValueError, TypeError, KeyError):
+            result = {
+                "status": "FAILED",
+                "error": "agent_execution_failed",
+                "sources": [],
+                "output": None,
+                "trace": ["execution_failed"],
+                "validation": [],
+                "usage": {},
+            }
+        return self.finalize(user, claimed, result)

@@ -1,0 +1,132 @@
+"""Only published, server-verified evidence enters an AI learning context."""
+
+from app.assessment.repository import digest
+
+
+class ContextError(Exception):
+    pass
+
+
+def build_context(c, user, goal, assessment):
+    if not c.execute("select app_private.ai_assessment_usable(%s) as ok", (assessment,)).fetchone()[
+        "ok"
+    ]:
+        raise ContextError("assessment_evidence_unavailable")
+    row = c.execute(
+        """select g.id,g.framework_id,f.version as framework_version,f.status,
+        f.level,f.technology,f.career_role_id from app_private.learner_goals g
+        join app_private.frameworks f on f.id=g.framework_id
+        join app_private.assessments a on a.goal_id=g.id
+        where g.id=%s and g.user_id=%s and g.is_current and a.id=%s""",
+        (goal, user, assessment),
+    ).fetchone()
+    if not row or row["status"] != "PUBLISHED":
+        raise ContextError("context_goal_unavailable")
+    scope = c.execute(
+        "select scope_snapshot from app_private.assessments where id=%s", (assessment,)
+    ).fetchone()["scope_snapshot"]
+    if (
+        digest({k: v for k, v in scope.items() if k != "measurement_hash"})
+        != scope["measurement_hash"]
+    ):
+        raise ContextError("assessment_snapshot_invalid")
+    skills = {}
+    for result in c.execute(
+        """select r.skill_id,r.theta_hat,r.target_theta,r.posterior_sd,r.evidence_count,
+        r.status,r.scale_key,r.diagnosis_snapshot,s.name from app_private.skill_results r
+        join app_private.skills s on s.id=r.skill_id where r.assessment_id=%s
+        order by r.skill_id""",
+        (assessment,),
+    ).fetchall():
+        key = str(result["skill_id"])
+        pin = scope["skills"].get(key)
+        if (
+            not pin
+            or result["scale_key"] != scope["scale_key"]
+            or float(result["target_theta"]) != pin["target_theta"]
+        ):
+            raise ContextError("context_scale_mismatch")
+        skills[key] = {
+            "name": result["name"],
+            "theta": float(result["theta_hat"]),
+            "target": float(result["target_theta"]),
+            "sd": float(result["posterior_sd"]),
+            "gap": max(0.0, float(result["target_theta"]) - float(result["theta_hat"])),
+            "weight": pin["weight"],
+            "evidence_count": result["evidence_count"],
+            "misconceptions": [],
+        }
+        diagnostic = result["diagnosis_snapshot"].get("knowledge_diagnosis", {})
+        for model in diagnostic.get("models", []):
+            for hypothesis in model.get("hypotheses", []):
+                if (
+                    hypothesis.get("publication_eligible") is True
+                    and hypothesis.get("status") == "QUALIFIED"
+                ):
+                    skills[key]["misconceptions"].append(
+                        {
+                            "hypothesis_id": hypothesis["hypothesis_id"],
+                            "model_id": model["model_id"],
+                        }
+                    )
+    if set(skills) != set(scope["skills"]):
+        raise ContextError("context_incomplete_evidence")
+    prerequisites = [
+        {"skill_id": str(x["skill_id"]), "prerequisite_id": str(x["prerequisite_id"])}
+        for x in c.execute(
+            "select skill_id,prerequisite_id from "
+            "app_private.skill_prerequisites order by skill_id,prerequisite_id"
+        ).fetchall()
+        if str(x["skill_id"]) in skills
+    ]
+    order = ordered_skills(skills, prerequisites)
+    result = {
+        "schema_version": 1,
+        "framework_id": str(row["framework_id"]),
+        "framework_version": row["framework_version"],
+        "level": row["level"],
+        "technology": row["technology"],
+        "career_role_id": str(row["career_role_id"]),
+        "assessment_id": str(assessment),
+        "assessment_hash": scope["measurement_hash"],
+        "skills": skills,
+        "prerequisites": prerequisites,
+        "skill_order": order,
+    }
+    return result
+
+
+def ordered_skills(skills, prerequisites):
+    pending = set(skills)
+    out = []
+    while pending:
+        ready = [
+            k
+            for k in pending
+            if not any(
+                p["skill_id"] == k and p["prerequisite_id"] in pending for p in prerequisites
+            )
+        ]
+        if not ready:
+            raise ContextError("prerequisite_cycle")
+        ready.sort(key=lambda k: (-skills[k]["weight"] * skills[k]["gap"], k))
+        key = ready[0]
+        out.append(key)
+        pending.remove(key)
+    return out
+
+
+def provider_context(context):
+    # No owner/goal/assessment IDs, raw posterior, answer keys or personal profile.
+    return {
+        k: context[k]
+        for k in (
+            "framework_id",
+            "framework_version",
+            "level",
+            "technology",
+            "skills",
+            "prerequisites",
+            "skill_order",
+        )
+    }

@@ -16,10 +16,21 @@ class Settings(BaseSettings):
     learning_database_url: SecretStr = SecretStr("")
     content_database_url: SecretStr = SecretStr("")
     assessment_database_url: SecretStr = SecretStr("")
+    agents_database_url: SecretStr = SecretStr("")
+    rag_database_url: SecretStr = SecretStr("")
+    r2_endpoint: str = ""
+    r2_bucket: str = ""
+    r2_access_key: SecretStr = SecretStr("")
+    r2_secret_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
 
     @field_validator(
-        "database_url", "learning_database_url", "content_database_url", "assessment_database_url"
+        "database_url",
+        "learning_database_url",
+        "content_database_url",
+        "assessment_database_url",
+        "agents_database_url",
+        "rag_database_url",
     )
     @classmethod
     def validate_database_url(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
@@ -34,6 +45,8 @@ class Settings(BaseSettings):
             "learning_database_url": "tn_learning_api",
             "content_database_url": "tn_content_api",
             "assessment_database_url": "tn_assessment_api",
+            "agents_database_url": "tn_agents_api",
+            "rag_database_url": "tn_rag_api",
         }[info.field_name]
         if not url.username or url.username.split(".")[0] != expected:
             raise ValueError("Database URL requires its dedicated module login")

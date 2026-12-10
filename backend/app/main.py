@@ -4,6 +4,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.agents.provider import OpenAIProvider
+from app.agents.service import AIService
 from app.api.v1.router import router as v1_router
 from app.assessment.repository import AssessmentRepository
 from app.assessment.service import AssessmentService
@@ -15,6 +17,8 @@ from app.identity.repository import PostgresAccountRepository
 from app.identity.token_verifier import SupabaseTokenVerifier
 from app.operations.router import router as health_router
 from app.questions.repository import QuestionRepository
+from app.rag.service import RAGService
+from app.rag.storage import R2Storage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -41,8 +45,41 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else None
     )
 
+    agents_database = (
+        ModuleDatabase(config.agents_database_url.get_secret_value(), role="tn_agents")
+        if config.agents_database_url.get_secret_value()
+        else None
+    )
+    rag_database = (
+        ModuleDatabase(config.rag_database_url.get_secret_value(), role="tn_rag")
+        if config.rag_database_url.get_secret_value()
+        else None
+    )
+    provider = (
+        OpenAIProvider(config.openai_api_key.get_secret_value())
+        if config.openai_api_key.get_secret_value()
+        else None
+    )
+    storage = (
+        R2Storage(
+            endpoint=config.r2_endpoint,
+            bucket=config.r2_bucket,
+            access_key=config.r2_access_key.get_secret_value(),
+            secret_key=config.r2_secret_key.get_secret_value(),
+        )
+        if config.r2_endpoint
+        and config.r2_bucket
+        and config.r2_access_key.get_secret_value()
+        and config.r2_secret_key.get_secret_value()
+        else None
+    )
+
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        if agents_database is not None:
+            agents_database.open()
+        if rag_database is not None:
+            rag_database.open()
         if database is not None:
             database.open()
         if learning_database is not None:
@@ -54,6 +91,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            if agents_database is not None:
+                agents_database.close()
+            if rag_database is not None:
+                rag_database.close()
             if assessment_database is not None:
                 assessment_database.close()
             if database is not None:
@@ -64,6 +105,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 content_database.close()
 
     application = FastAPI(title=config.app_name, version=__version__, lifespan=lifespan)
+    application.state.ai_service = (
+        AIService(agents_database, provider) if agents_database and provider else None
+    )
+    application.state.rag_service = (
+        RAGService(rag_database, provider, storage)
+        if rag_database and provider and storage
+        else None
+    )
     application.state.assessment_service = (
         AssessmentService(AssessmentRepository(assessment_database))
         if assessment_database

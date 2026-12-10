@@ -369,3 +369,26 @@ test('new MET or BELOW results cannot bypass missing frozen target-scale linkage
       values($1,$2,0,1,1,0,'MET','CALIBRATED','test-scale')`,[a,skill]);
   }),e=>e.code==='23514'&&e.message.includes('frozen target-scale compatibility'));
 });
+
+
+test('Phase 8 dedicated entrypoints cannot inherit privileges or bypass RLS',async()=>{
+  const rows=(await db.query(`select rolname,rolcanlogin,rolsuper,rolbypassrls,rolinherit
+    from pg_roles where rolname in ('tn_agents_api','tn_rag_api') order by rolname`)).rows;
+  assert.equal(rows.length,2);
+  for(const row of rows) assert.deepEqual([row.rolcanlogin,row.rolsuper,row.rolbypassrls,row.rolinherit],[false,false,false,false]);
+});
+
+test('Phase 8 agents cannot read bank keys, write measurements or approve questions',async()=>{
+  for(const [table,privilege] of [['question_versions','SELECT'],['question_versions','INSERT'],['question_reviews','INSERT'],['question_parameters','INSERT'],['skill_results','UPDATE'],['assessment_skill_states','UPDATE']]){
+    assert.equal((await db.query('select has_table_privilege($1,$2,$3) as allowed',['tn_agents','app_private.'+table,privilege])).rows[0].allowed,false);
+  }
+});
+
+test('Phase 8 private candidate sink and queue guards are not public capabilities',async()=>{
+  for(const role of ['anon','authenticated','service_role']){
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.persist_ai_candidate(uuid)','EXECUTE') as allowed",[role])).rows[0].allowed,false);
+  }
+  const triggers=(await db.query(`select tgname from pg_trigger where not tgisinternal
+    and tgname in ('ai_window_quota','ai_lease_guard','a0_ai_source_fence')`)).rows;
+  assert.equal(triggers.length,3);
+});
