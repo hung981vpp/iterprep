@@ -25,3 +25,9 @@ htmlcov/
 *.iml
 .idea/
 **/.idea/
+
+# Private research artifacts include answer keys; never publish them.
+/private/
+/output/research/
+**/question_bank_candidates.json
+**/question_bank_candidates.csv

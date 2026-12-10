@@ -57,7 +57,11 @@ before(async()=>{
     values($1,0,'Fixture text','p1',$2,'fixture-3d','[1,0,0]') returning id`,[source,hash]);
   await db.query("update app_private.source_versions set status='ACTIVE',activated_at=now() where id=$1",[source]);
   question=await scalar(`insert into app_private.question_versions(version,family_key,skill_id,level,technologies,kind,origin,stem,options,correct_option,explanation,content_hash,validation_status,review_status,created_by)
-    values(1,gen_random_uuid(),$1,'INTERN',array['python'],'SINGLE_CHOICE','EXPERT','Fixture question',$2,'A','Fixture explanation',$3,'VALID','APPROVED',$4) returning id`,[skill,options,hash,expert]);
+    values(1,gen_random_uuid(),$1,'INTERN',array['python'],'SINGLE_CHOICE','EXPERT','Fixture question',$2,'A','Fixture explanation',$3,'DRAFT','DRAFT',$4) returning id`,[skill,options,hash,expert]);
+  await db.query("insert into app_private.question_sources(question_version_id,chunk_id) values($1,$2)",[question,chunk]);
+  await db.query("update app_private.question_versions set review_status='IN_REVIEW' where id=$1",[question]);
+  await db.query(`insert into app_private.question_reviews(question_version_id,reviewer_id,decision,reason,question_revision,rubric)
+    values($1,$2,'APPROVE','fixture-only',2,'{"key_confirmed":true,"source_checked":true,"family_checked":true}')`,[question,expert]);
   parameter=await scalar(`insert into app_private.question_parameters(question_version_id,version,scale_key,b,kind,evidence_ref,activated_at)
     values($1,1,'test-scale',0,'CALIBRATED','fixture-only',now()) returning id`,[question]);
 });
@@ -65,7 +69,7 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,32);
+  assert.equal(tables.length,34);
   assert.ok(tables.every(t=>t.rowsecurity));
   for(const r of ['tn_identity','tn_content','tn_assessment','tn_learning','tn_agents','tn_rag','tn_operations']) {
     const row=(await db.query('select rolcanlogin,rolbypassrls,rolsuper from pg_roles where rolname=$1',[r])).rows[0];
@@ -251,7 +255,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,32);
+  assert.equal(result.tables.length,34);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);
@@ -311,4 +315,31 @@ test('Content authoring rollback verifies approval/freeze/RLS and leaves no fixt
     from pg_auth_members m join pg_roles r on r.oid=m.roleid
     join pg_roles member on member.oid=m.member where member.rolname='tn_content_api'`)).rows;
   assert.deepEqual(memberships,[{rolname:'tn_content',admin_option:false,inherit_option:false,set_option:true}]);
+});
+
+
+test('external AI research remains unassessable even with a calibrated fixture parameter',async()=>{
+  const batch=await scalar(`insert into app_private.question_import_batches
+    (package_name,package_version,artifact_sha256,data_class,provenance,created_by)
+    values('fixture-only','0.3',$1,'AI_AUTHORED_CANDIDATE','{"fixture_only":true}',$2) returning id`,[hash,expert]);
+  const q=await scalar(`insert into app_private.question_versions
+    (version,family_key,skill_id,level,technologies,kind,origin,stem,options,correct_option,
+     explanation,content_hash,created_by,external_batch_id,data_scope)
+    values(1,gen_random_uuid(),$1,'FRESHER',array['python'],'SINGLE_CHOICE','AI',
+     'Fixture only external question',$2,'A','Fixture only',$3,$4,$5,'RESEARCH') returning id`,[skill,options,hash,expert,batch]);
+  await db.query(`insert into app_private.question_sources(question_version_id,reference_url,title,license_note)
+    values($1,'https://example.invalid/fixture','Fixture source','Fixture only')`,[q]);
+  await db.query("update app_private.question_versions set review_status='IN_REVIEW' where id=$1",[q]);
+  await db.query(`insert into app_private.question_reviews
+    (question_version_id,reviewer_id,decision,reason,question_revision,rubric)
+    values($1,$2,'APPROVE','fixture only',2,'{"key_confirmed":true,"source_checked":true,"family_checked":true}')`,[q,expert]);
+  const param=await scalar(`insert into app_private.question_parameters
+    (question_version_id,version,scale_key,b,kind,evidence_ref,activated_at)
+    values($1,1,'test-scale',0,'CALIBRATED','fixture only',now()) returning id`,[q]);
+  await assert.rejects(db.query(`insert into app_private.assessment_candidates
+    select $1,id,$2,family_key from app_private.question_versions where id=$3`,[assessment,param,q]),
+    e=>e.code==='23514'&&e.message.includes('Research questions'));
+  await fails("update app_private.question_versions set data_scope='OPERATIONAL' where id=$1",[q],'23514');
+  await fails("update app_private.question_versions set origin='EXPERT',external_batch_id=NULL where id=$1",[q],'23514');
+  await fails("update app_private.question_import_batches set package_version='fake' where id=$1",[batch],'23514');
 });

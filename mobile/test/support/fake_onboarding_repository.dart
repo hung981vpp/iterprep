@@ -4,12 +4,28 @@ import 'package:iterprep/features/career/career.dart';
 import 'package:iterprep/features/career/domain/career_framework.dart';
 
 class FakeOnboardingRepository implements CareerRepository {
-  static const frontendRole = CareerRole(id: 'frontend-role', code: 'frontend_developer', name: 'Frontend Developer');
+  static const frontendRole = CareerRole(
+    id: 'frontend-role',
+    code: 'frontend_developer',
+    name: 'Frontend Developer',
+  );
   List<CareerRole> roleOptions = const [
     frontendRole,
-    CareerRole(id: 'backend-role', code: 'backend_developer', name: 'Backend Developer'),
-    CareerRole(id: 'fullstack-role', code: 'fullstack_developer', name: 'Fullstack Developer'),
-    CareerRole(id: 'mobile-role', code: 'mobile_developer', name: 'Mobile Developer'),
+    CareerRole(
+      id: 'backend-role',
+      code: 'backend_developer',
+      name: 'Backend Developer',
+    ),
+    CareerRole(
+      id: 'fullstack-role',
+      code: 'fullstack_developer',
+      name: 'Fullstack Developer',
+    ),
+    CareerRole(
+      id: 'mobile-role',
+      code: 'mobile_developer',
+      name: 'Mobile Developer',
+    ),
     CareerRole(id: 'qa-role', code: 'qa_tester', name: 'QA / Tester'),
   ];
   bool failRoles = false;

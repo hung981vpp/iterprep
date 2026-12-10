@@ -230,3 +230,20 @@ Chưa có thuật toán đánh giá/AI.
 MVP ưu tiên Intern/Fresher ở năm vị trí đã nêu trong tài liệu; JD/phỏng vấn văn bản
 là mở rộng. Chín vấn đề CX còn mở, không chốt ngưỡng, trọng số hoặc số liệu thực nghiệm
 từ fixture. Quyền và idempotency thật phải được kiểm chứng ở máy chủ khi triển khai.
+
+## Question Bank và nghiên cứu v0.3
+
+`backend/app/questions/` sở hữu bản nháp, phiên bản, nguồn tham chiếu, review và import;
+tái sử dụng Content pool/capability/RLS hiện có. Router chỉ xử lý hợp đồng HTTP, repository
+quản lý transaction, khóa revision, audit và receipt. Importer không tải `.env` runtime,
+mặc định chỉ dry-run file; truy cập DB phải được bật rõ ràng và chỉ nhận localhost.
+
+Nguồn AI nội bộ liên kết `ai_run`; AI biên soạn bên ngoài liên kết batch/hash bất biến.
+Hai nhánh provenance loại trừ nhau, không tạo run hoặc expert approval giả. External bank
+ở RESEARCH, tách khỏi assessment vận hành bằng ràng buộc DB. Câu đã duyệt giữ nguyên
+nội dung; thay đổi phải tạo phiên bản mới và duyệt lại, không sao chép parameter/review.
+
+Admin Questions dùng domain/data/providers/presentation và design system hiện hành.
+Nguồn đáp án chỉ trả về API riêng cho expert/admin đang hoạt động. Mobile không nhúng
+ngân hàng có đáp án. Mapping nghiên cứu không sửa taxonomy hoặc tự công bố framework.
+Xem [question-bank-api.md](question-bank-api.md) và [pilot-study-design.md](pilot-study-design.md).

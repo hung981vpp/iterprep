@@ -12,6 +12,7 @@ from app.core.settings import Settings, get_settings
 from app.identity.repository import PostgresAccountRepository
 from app.identity.token_verifier import SupabaseTokenVerifier
 from app.operations.router import router as health_router
+from app.questions.repository import QuestionRepository
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -59,6 +60,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.content_repository = (
         ContentRepository(content_database) if content_database is not None else None
+    )
+    application.state.question_repository = (
+        QuestionRepository(content_database) if content_database is not None else None
     )
     application.state.token_verifier = (
         SupabaseTokenVerifier(config.supabase_url) if config.supabase_url else None
