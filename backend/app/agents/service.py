@@ -395,7 +395,10 @@ class AIService:
         # Claim transaction has committed before retrieval/provider/graph execution begins.
         from datetime import UTC, datetime
 
-        seconds = (timestamp(claimed["deadline_at"]) - datetime.now(UTC)).total_seconds()
+        seconds = (
+            min(timestamp(claimed["deadline_at"]), timestamp(claimed["lease_until"]))
+            - datetime.now(UTC)
+        ).total_seconds()
         try:
             result = AgentGraph(self.provider, self.retrieval, p).run(
                 user,

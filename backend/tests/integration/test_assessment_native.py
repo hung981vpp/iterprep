@@ -1160,3 +1160,40 @@ def test_native_ai_stale_lease_recovery_and_no_broad_bank_privilege(ai_native):
             ).fetchone()["allowed"]
             is False
         )
+
+
+def test_native_ai_crashed_worker_recovers_after_real_lease_expiry(fresh_native):
+    from ai_fixture import request, setup_ai
+
+    from app.agents.service import AIError
+
+    e = fresh_native
+    e.db.execute("alter role tn_agents_api login; alter role tn_rag_api login")
+    e = setup_ai(
+        e.db,
+        lambda db, role="tn_assessment": NativeCapability(db, role=role),
+        base=e,
+        lease_seconds=1,
+    )
+    try:
+        e.ai.create(e.user, request(e), uuid4())
+        old = e.ai.claim(e.user)
+        # No deadline/lease UPDATE in this test: advance real DB time past the short lease.
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            if e.db.execute(
+                "select clock_timestamp()>%s as expired", (old["lease_until"],)
+            ).fetchone()["expired"]:
+                break
+            threading.Event().wait(0.02)
+        assert e.db.execute(
+            "select clock_timestamp()<%s as live", (old["deadline_at"],)
+        ).fetchone()["live"]
+        new = e.ai.claim(e.user)
+        assert new and new["attempt_count"] == 2 and new["lease_token"] != old["lease_token"]
+        with pytest.raises(AIError, match="stale_ai_lease"):
+            e.ai.finalize(e.user, old, {"status": "FAILED"})
+        e.ai.finalize(e.user, new, {"status": "FAILED", "error": "SYNTHETIC cleanup"})
+    finally:
+        e.agents_db.close()
+        e.rag_db.close()

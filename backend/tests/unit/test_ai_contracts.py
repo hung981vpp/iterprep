@@ -217,7 +217,7 @@ def test_no_sources_does_not_call_generation():
         {"min_similarity": 2.0},
         {"dimensions": 0},
         {"accepted": False},
-        {"lease_seconds": 1},
+        {"lease_seconds": 0},
         {"reservation_units": -1.0},
     ],
 )

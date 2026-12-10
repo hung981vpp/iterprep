@@ -40,8 +40,6 @@ class AIPolicy(Strict):
     def bounds(self):
         if not self.accepted or not self.evidence_ref.strip():
             raise ValueError("Unaccepted AI policy")
-        if self.lease_seconds < self.deadline_seconds:
-            raise ValueError("Lease must cover bounded graph deadline")
         return self
 
 

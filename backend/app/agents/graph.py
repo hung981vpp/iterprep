@@ -81,7 +81,7 @@ class AgentGraph:
                         context,
                         skill,
                         request["objective"] + " " + context["skills"][skill]["name"],
-                        self.policy,
+                        self.policy.model_copy(update={"timeout_seconds": remaining()}),
                     )
                     counts = usage({"usage": counts}, used)
                     if not found:
