@@ -102,3 +102,11 @@ timing riêng, manifest ghi policy/dependency/source/migration hashes. SDK mock 
 serialization/strict schema nhưng **live OpenAI và R2 NOT_RUN** khi chưa có budget/resource
 permission. Expert rubric chỉ PREPARED_NOT_SCORED. Xem [validation/rubric](../docs/ai-validation.md),
 [Agent](../docs/ai-agent.md), [RAG](../docs/rag-pipeline.md) và [handoff](../docs/phase8-handoff.md).
+
+
+Phase 8 final-review reruns use a new ignored folder `output/research/phase8-final-review-v1`.
+The `review-a`/`review-b` deterministic outputs remain byte-identical to the accepted seven-case
+SHA `77c581ba180fe99b7f93c9d743305da8da21b10279cbc08be8b9d5ef7fee7a50`. Source/migration
+manifest hashes change to reflect the focused revocation/duplicate fixes; historical evidence
+is not overwritten. See [final review](../docs/phase8-final-review.md) for verification and
+remaining production prerequisites. Live OpenAI/R2 remain NOT_RUN.

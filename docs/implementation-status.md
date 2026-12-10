@@ -1,5 +1,27 @@
 # Trạng thái khung phát triển
 
+
+## Phase 8 final review — 10/12/2026
+
+PR [#6](https://github.com/hung981vpp/iterprep/pull/6) remains **DRAFT / unmerged** on
+`feat/ai-agent-rag`. Focused fix `a917392` adds claim/execution preflight, exact pinned
+policy/context/registry validation, policy retirement/finalization serialization, historical
+read projection guards and atomic terminal handling of known duplicate candidates. Content
+authoring shares the exact-stem fence; unrelated sink/audit/lease errors retain full rollback.
+No Rasch/EAP, Bayes, GACAT, Muse or Assessment Service rewrite; no new runtime privileges.
+
+[Verified source CI](https://github.com/hung981vpp/iterprep/actions/runs/48556005924):
+**629 backend PASS**, including **57 native PostgreSQL**; **51 database/RLS PASS**;
+Ruff, Mobile 66/Admin 24 and research smoke checks PASS. Local full backend: 572 PASS,
+0 FAIL, 57 native SKIP. Repeated fake AI/RAG outputs match each other and the accepted
+Phase-8 hash byte for byte. Historical evidence is preserved in separate directories.
+
+Live OpenAI/R2 remain **NOT_RUN**. Production blockers include scheduled recovery/expiration
+cleanup for locked/revoked owners and independent ingestion quota. Phase 9 draft consumption
+must revalidate current evidence/context/source/provenance; AI DRAFT is not practice-ready
+without appropriate semantic validation/review. No Cloud migration/deployment or Phase 9 work.
+See [final-review handoff](phase8-final-review.md) and [lifecycle](ai-job-lifecycle.md).
+
 ## Hiện trạng mới nhất — Phase 8, 10/12/2026
 
 PR #1–5 đã được nghiệm thu và merge theo quyền người dùng; PR #5 merge đúng accepted

@@ -30,13 +30,14 @@ sequenceDiagram
   DB-->>L: immutable 202 acknowledgment
   W->>DB: short tx: FOR UPDATE SKIP LOCKED, lease token, claim count
   DB-->>W: pinned request/context/policy; commit
+  W->>DB: short tx: execution preflight, exact pinned policy/context/registry, commit
   W->>G: retrieve / generate / validate, bounded timeout/retries
   Note over W,G: No DB transaction, row/advisory lock during provider request
   G-->>W: draft, citations, usage, classified failure
   W->>DB: short tx: shared fences, lock run, verify token/deadline/config/context/sources
   W->>DB: terminal run + candidate sink + audit, one commit
   L->>API: GET owner job
-  API->>DB: REPEATABLE READ READ ONLY, safe projection + live sources
+  API->>DB: REPEATABLE READ READ ONLY, safe projection + current context/policy/registry/sources
   DB-->>L: DRAFT contract / candidate ID / fallback / error
 ```
 
@@ -129,3 +130,104 @@ No rollback/migration is applied to Cloud in this task, and no credentials are p
 Read DTO status SUCCEEDED can have result withheld/source_withdrawn after withdrawal, without
 changing immutable historical status. GET does not write. Safe logs store node/check/reason/
 counts/known usage, not prompts, keys, retrieved text or raw private context.
+
+
+## Final-review revocation boundary
+
+`AIService.validate_pinned()` is shared by claim, execution preflight, finalization and
+current GET projection. It checks the current active owner/learner authorization (including
+account status), current goal, published framework and usable assessment evidence, immutable
+assessment scope, exact context hash, pinned operation-config ID/version/AI policy and embedding
+registry provider/name/dimension. Replacing a policy with identical settings but a different
+ID/version still invalidates the old job. No model, context or policy hot swap occurs.
+
+Claim rejects a queued/recoverable job with a persisted FAILED reason and audit when those
+conditions are already invalid. `work_once()` commits claim, then performs another short
+preflight transaction before **any** embedding/generation. Invalid preflight terminalizes the
+owned job without calling the provider. Locked/revoked owners instead receive 403 before any
+provider call: RLS intentionally prevents the owner-scoped runtime from administering their
+jobs. Cleanup for these owners is a separately authorized maintenance requirement below.
+
+New migration `20261210131313_ai_policy_revocation_duplicate_finalization.sql` adds an exclusive
+transaction policy fence `(247,9)` in a **BEFORE STATEMENT** trigger on operation-config writes,
+before row locks. Creation, claim, preflight and finalization take its shared counterpart.
+Order for combined business operations is policy(9), source(8), assessment evidence(5),
+prerequisites(1), then run row; creation additionally uses existing idempotency(82) first and
+quota(3) after context/policy, while candidate persistence takes normalized-stem(248) last.
+Policy writes do not acquire run/quota locks. No UPDATE privilege is granted to tn_agents.
+Administrative multi-resource transactions must follow this order; a mixed maintenance writer
+must acquire the common fences up front rather than enter them in reverse order.
+
+Retirement/replacement becomes effective at its transaction commit. If retirement obtains the
+exclusive policy fence first, finalization waits and then records FAILED after seeing the
+retired/replaced pin. If finalization has the shared fence first, retirement waits until the
+terminal result/candidate/audit commit. That historical result is preserved. These two orders
+are asserted using native connections and observed `pg_blocking_pids`, not random thread timing.
+Sources, evidence and prerequisites retain their existing withdrawal fences and guards.
+
+Execution authorization linearizes at the last preflight commit. No SQL transaction, advisory
+lock or row lock is held over provider execution. Revocation after that point cannot retract
+an external request already dispatched (or prevent the small dispatch race after commit).
+Finalization rechecks everything under the fences, so revocation effective before its
+publication point prevents accepting the result. Provider usage may still have occurred and
+is recorded without claiming a successful business result or exactly-once invocation.
+
+## Known duplicate versus infrastructure failure
+
+The narrow sink now returns a UUID for inserted/idempotently persisted candidate, and **NULL
+only for a known normalized exact duplicate**, after taking the stem fence and rechecking the
+bank. Ownership, invariant, source, DB and trigger failures still raise. This changes no public
+endpoint and grants no general bank access.
+
+Finalization places the terminal update plus sink inside a SQL savepoint. NULL rolls that
+savepoint back, restores RUNNING inside the same outer transaction, rechecks the lease, then
+writes FAILED/duplicate_question with original usage and validation metadata and one audit.
+It does not retry the provider. Outer run lock and withdrawal/policy fences remain held.
+An unrelated sink exception, stale lease or audit failure rolls the **whole** transaction back;
+there is no partial successful candidate/result. Existing audit rollback assertions remain.
+
+All question inserts/stem edits also take the same normalized-stem lock. Content authored
+first causes the AI sink to return NULL; an AI candidate committed first rejects another
+question key duplicating that Phase-8 operational stem. Ordinary expert/importer duplicates
+and revisions within the same question key retain their established semantics. This is an
+exact-match fence, not a near-duplicate/family or semantic-correctness guarantee.
+
+## Historical draft versus eligible future consumption
+
+GET remains REPEATABLE READ READ ONLY: terminal status/result in storage is immutable, while
+its read projection withholds a result with an explicit reason when current context, policy,
+registry or sources no longer match. Create receipts remain the original immutable
+acknowledgment. A historical SUCCEEDED DRAFT is evidence of generation, **not** permission to
+consume it later. GET is also not a transactional Phase-9 consumption authorization.
+
+Before Phase 9 activation/confirmation, the future consumer must atomically recheck ownership,
+active account/role/current goal, assessment eligibility/context hash and configuration pin,
+source identity/ACTIVE status, provenance and prerequisite order under the same fences. No
+historical draft is silently refreshed or relabeled valid. This task implements no Learning
+Service, confirmation endpoint or progress mutation.
+
+## Production prerequisites still open
+
+- Schedule workers, enumerate owners safely and run bounded recovery/expiration cleanup even
+  when an owner has been locked or lost the learner role. The current owner CLI alone cannot
+  release such reservations through RLS. A reviewed, narrowly scoped maintenance capability
+  and scheduler must terminalize overdue jobs without generation, preserve audit/unknown
+  usage, and release concurrent reservations within an operational bound. Deadline fields
+  alone do not release reservations; production enablement is blocked until this exists.
+- Window quotas continue conservatively charging all created jobs; expiry cleanup does not
+  refund unknown provider spend. Coordinate maintenance with policy/source/evidence locks,
+  leases and the existing quota fence; do not grant service_role/broad UPDATE as a shortcut.
+- Add independent expert/source-ingestion quota and reservation **before** enabling external
+  embedding/ingestion. AI job reservation does not cover that spend.
+- An AI question remains DRAFT and practice_ready=false. Structural/schema/citation validity
+  cannot establish semantic correctness. A reviewed semantic quality and source validation
+  workflow must precede any PRACTICE_READY transition. No automatic APPROVED/CALIBRATED,
+  invented IRT parameter or assessment-eligibility bypass is permitted.
+- Live OpenAI and R2 remain NOT_RUN; external smoke tests require explicit budget/configuration.
+
+Rollback for the final-review migration: first stop creation and workers, finish/fail active
+jobs under the current guards, preserve historical rows/receipts, then in a reviewed reverse
+migration restore the old sink body from `20261210114932` and drop only the two new triggers
+and their trigger-only functions. Deploy matching application code in the same maintenance
+window; do not leave the old caller ignoring the new NULL contract. No data backfill/table/
+column/enum, permission expansion or Cloud operation is required by this fix.

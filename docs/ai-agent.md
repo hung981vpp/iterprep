@@ -123,3 +123,24 @@ Live OpenAI/R2 integration: **NOT_RUN**, không có budget/resource authorizatio
 
 Xem [job lifecycle](ai-job-lifecycle.md), [RAG](rag-pipeline.md),
 [validation/rubric](ai-validation.md), [handoff](phase8-handoff.md).
+
+
+## Phase 8 final-review safeguards
+
+The worker now validates the frozen owner/goal/assessment context, operation-config identity,
+policy and embedding registry at claim **and immediately before external execution**. Jobs
+already invalid at either check never invoke embeddings/generation. The provider graph is
+unchanged; external requests run outside all DB transactions/locks. Policy retirement and
+result finalization share a transaction fence; requests already sent cannot be retracted.
+
+Known exact duplicate persistence is a terminal FAILED outcome with recorded usage/audit,
+not an implicit retry or a lingering RUNNING job. Other sink, invariant, audit and stale-lease
+failures remain transactional failures. Current read projections hide stale content without
+rewriting historical terminal results or immutable receipts.
+
+See [lifecycle and future-consumption requirements](ai-job-lifecycle.md#final-review-revocation-boundary)
+and [final review handoff](phase8-final-review.md). A stored DRAFT is not an active learning
+plan or practice-ready question. Production scheduling/locked-owner expiry cleanup and
+independent ingestion quotas remain required before live enablement; Phase 9 consumption
+must revalidate current evidence/context/source/provenance atomically. Live OpenAI/R2 remain
+NOT_RUN and no expert/IRT/model approval is created by these tests.
