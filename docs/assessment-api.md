@@ -94,3 +94,25 @@ Withdrawal hiệu lực tại commit. Scoring/issuance/publication và content r
 fence trả item_withdrawn, không tăng count; answered evidence đã rút làm kết quả
 INSUFFICIENT, result_available=false, theta/SD null. Withdrawal sau publication không
 sửa result/receipt đã commit. Không tự hiển thị thông báo hồi tố hoặc kết luận mới.
+
+
+## Phase 6 compatibility
+
+Không thêm learner endpoint hoặc field response cho diagnosis. Các mutation vẫn cùng
+input/receipt semantics. Optional server-owned diagnosis model invalid/state corrupt/
+update failed trả 409 diagnosis_configuration_invalid / diagnosis_state_invalid /
+diagnosis_update_failed; không trả model, likelihood, distractor tags hoặc internal
+posterior. Missing model/mapping/likelihood có chủ ý giữ scoring Rasch hợp lệ, audit
+reason nội bộ, không tự tạo diagnosis claim. Legacy snapshot không model giữ hành vi cũ.
+[Chi tiết Bayes](bayesian-knowledge-diagnosis.md).
+
+
+## Phase 6 final review: operational bindings
+
+Không thêm endpoint/learner payload. Start/readiness kiểm toàn model bundle có explicit
+framework applications và attested content identity trước khi activate subset của phiên.
+Cấu hình/schema/content/scope binding sai trả diagnosis_configuration_invalid; activated
+snapshot/model/goal binding không tương thích khi restore trả diagnosis_state_invalid.
+Không tự sửa hash, chọn config cũ hoặc coi model hỏng là không áp dụng. Framework không
+có applicable model vẫn dùng Rasch/EAP, không thêm diagnosis claim. Legacy Phase 5 config
+không diagnosis key tiếp tục hành vi đã nghiệm thu.

@@ -313,3 +313,42 @@ không bị thay đổi. Chưa apply Cloud hoặc deploy VPS.
 Tài liệu PostgreSQL tham chiếu: [advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS),
 [repeatable read](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-REPEATABLE-READ).
 Kết quả kiểm thử của lần final review xem [bàn giao final review](phase5-final-review.md).
+
+
+## Phase 6 — optional Bayesian Knowledge Diagnosis
+
+ModelBundle trong measurement_settings.knowledge_diagnosis tùy chọn, pin bundle và
+fingerprints vào session snapshot. Chỉ activated VALIDATED/OPERATIONAL models; SYNTHETIC
+qua test injection riêng. Legacy Phase 5 configs/snapshots thiếu key tiếp tục luồng cũ,
+không backfill prior. Key có mặt nhưng corrupt/không tương thích không được coi là absent.
+
+Answer gọi runtime adapter với exact qversion/family/selected option ID, cập nhật primary
+skill states/scopes, giữ posterior và boundary; answer/Rasch/Bayes/count/next/result/
+receipt/audit commit cùng transaction dưới evidence fence hiện có. Missing mapping/likelihood
+explicit skip, vẫn cập nhật Rasch hợp lệ; activated state/runtime error rollback toàn bộ.
+Restore kiểm model fingerprint/ledger/count tương thích frozen config/session. Version mới
+không thay phiên đang diễn ra. GET snapshot và immutable receipts giữ nguyên.
+
+Internal result summary lưu trong skill_results.diagnosis_snapshot, chỉ eligibility theo
+policy model và gate measurement/evidence Phase 5, không learner projection. Runtime errors
+409 diagnosis_configuration_invalid / diagnosis_state_invalid / diagnosis_update_failed.
+Audit ghi outcomes/count, không likelihood/option/key; learner DTO và selector giữ nguyên.
+Không Bayes từ nhãn distractor đơn thuần hoặc prior mặc định. Không migration/schema/dependency
+mới. [Mô hình, information gain, sequence và research](bayesian-knowledge-diagnosis.md).
+
+
+## Phase 6 final review — exact content và framework-scoped activation
+
+Model/bundle schema v2 bind VALIDATED likelihood mapping với attested content_hash,
+đối chiếu DB ở start/restore. DRAFT/REVISE đổi nội dung giữ IDs không tái dùng likelihood
+cũ; không tự gắn hash DB hiện tại vào model cũ. Candidate mapping null hash explicit skip,
+không đủ điều kiện diagnosis; eligibility/withdrawal fence không đổi.
+
+applications tham chiếu exact framework/version/scale_link_version và evidence_ref.
+Validation toàn bundle (kể cả model không áp dụng phiên), rồi pin active subset và
+config ID/version/source fingerprint. Không từ chối chỉ vì model của framework khác có
+skill khác; không che cấu hình hỏng bằng filter. Framework không có active model vẫn
+Rasch/EAP hợp lệ. Restore kiểm active subset/fingerprint/membership và immutable goal FK.
+Config selection vẫn latest PUBLISHED toàn hệ thống; legacy Phase 5 snapshot giữ nguyên.
+Không schema migration, grant mới, auto-upgrade model v1 hoặc thay thuật toán.
+[Mô hình/binding/versioning](bayesian-knowledge-diagnosis.md), [test/handoff](phase6-final-review.md).

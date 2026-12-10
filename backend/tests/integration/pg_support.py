@@ -42,16 +42,19 @@ class Bridge:
             raise psycopg.errors.CheckViolation("Injected audit failure")
         for index in range(len(params)):
             sql = sql.replace("%s", f"${index + 1}", 1)
-        values = [
-            p.obj
-            if isinstance(p, Jsonb)
-            else p.isoformat()
-            if isinstance(p, (datetime, date))
-            else str(p)
-            if isinstance(p, UUID)
-            else p
-            for p in params
-        ]
+
+        def parameter(value):
+            if isinstance(value, Jsonb):
+                return parameter(value.obj)
+            if isinstance(value, (UUID, date, datetime)):
+                return value.isoformat() if not isinstance(value, UUID) else str(value)
+            if isinstance(value, (list, tuple)):
+                return [parameter(item) for item in value]
+            if isinstance(value, dict):
+                return {key: parameter(item) for key, item in value.items()}
+            return value
+
+        values = [parameter(p) for p in params]
         rows = self.request({"sql": sql, "params": values})
 
         class Result:

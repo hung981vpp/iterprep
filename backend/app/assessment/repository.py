@@ -3,6 +3,7 @@
 import hashlib
 import json
 from datetime import datetime
+from uuid import UUID
 
 from psycopg.types.json import Jsonb
 
@@ -98,6 +99,26 @@ class AssessmentRepository:
             values(%s,%s,%s,%s,%s,%s)""",
             (user, operation, key, request_hash, resource, Jsonb(result)),
         )
+        details = {"status": result["status"], "request_hash": request_hash}
+        if operation == "assessment.answer" and result.get("accepted_item_id"):
+            outcomes = []
+            for row in c.execute(
+                """select skill_id,diagnosis_state from app_private.assessment_skill_states
+                where assessment_id=%s""",
+                (resource,),
+            ).fetchall():
+                diagnostic = row["diagnosis_state"].get("knowledge_diagnosis")
+                if diagnostic and diagnostic["last_item_id"] == result["accepted_item_id"]:
+                    outcomes.extend(
+                        {
+                            "skill_id": str(row["skill_id"]),
+                            "scope_id": o["scope_id"],
+                            "reason": o["reason"],
+                            "updated_hypothesis_count": len(o["updated_hypotheses"]),
+                        }
+                        for o in diagnostic["last_outcomes"]
+                    )
+            details["diagnosis_outcomes"] = outcomes or [{"reason": "NOT_CONFIGURED"}]
         c.execute(
             """insert into app_private.audit_events(actor_user_id,action,entity_type,
             entity_id,outcome,details) values(%s,%s,'assessments',%s,'SUCCESS',%s)""",
@@ -105,7 +126,7 @@ class AssessmentRepository:
                 user,
                 operation,
                 resource,
-                Jsonb({"status": result["status"], "request_hash": request_hash}),
+                Jsonb(details),
             ),
         )
 
@@ -140,6 +161,35 @@ class AssessmentRepository:
         return c.execute(
             "select * from app_private.assessment_configs where id=%s", (identifier,)
         ).fetchone()
+
+    @staticmethod
+    def diagnosis_catalog(c, identifiers):
+        if not identifiers:
+            return []
+        return c.execute(
+            """select id,skill_id,family_key,options,content_hash from app_private.question_versions
+            where id=any(%s::uuid[])""",
+            ([UUID(value) for value in identifiers],),
+        ).fetchall()
+
+    @staticmethod
+    def diagnosis_goal_framework(c, goal_id):
+        return c.execute(
+            """select f.id,f.version from app_private.learner_goals g
+            join app_private.frameworks f on f.id=g.framework_id where g.id=%s""",
+            (goal_id,),
+        ).fetchone()
+
+    @staticmethod
+    def diagnosis_frameworks(c, identifiers):
+        if not identifiers:
+            return []
+        return c.execute(
+            """select f.id,f.version,fs.skill_id from app_private.frameworks f
+            join app_private.framework_skills fs on fs.framework_id=f.id
+            where f.id=any(%s::uuid[])""",
+            ([UUID(value) for value in identifiers],),
+        ).fetchall()
 
     @staticmethod
     def questions(c):
@@ -285,7 +335,23 @@ class AssessmentRepository:
         )
 
     @staticmethod
-    def result(c, identifier, skill, estimate, target, status, kind, scale, publication, reason):
+    def result(
+        c,
+        identifier,
+        skill,
+        estimate,
+        target,
+        status,
+        kind,
+        scale,
+        publication,
+        reason,
+        *,
+        knowledge_diagnosis=None,
+    ):
+        snapshot = {"publication_eligible": publication, "reason": reason}
+        if knowledge_diagnosis is not None:
+            snapshot["knowledge_diagnosis"] = knowledge_diagnosis
         c.execute(
             """insert into app_private.skill_results(assessment_id,skill_id,theta_hat,
             posterior_sd,evidence_count,target_theta,status,parameter_kind,
@@ -301,7 +367,7 @@ class AssessmentRepository:
                 status,
                 kind,
                 scale,
-                Jsonb({"publication_eligible": publication, "reason": reason}),
+                Jsonb(snapshot),
             ),
         )
 

@@ -13,6 +13,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from assessment_fixture import add_synthetic_questions, build_fixture
+from diagnosis_fixture import install_diagnosis, knowledge_rows
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
@@ -505,3 +506,330 @@ def test_real_question_retirement_entrypoint_fences_before_for_update(
                 assert e.service.get(e.user, s.id).result_available
     finally:
         content_db.close()
+
+
+@pytest.fixture
+def diagnosis_native(fresh_native):
+    install_diagnosis(fresh_native)
+    return fresh_native
+
+
+@pytest.mark.parametrize("kind", ["replay", "different_keys", "body_conflict"])
+def test_native_diagnosis_evidence_updates_exactly_once_under_concurrent_answers(
+    diagnosis_native, kind
+):
+    e = diagnosis_native
+    s = e.service.start(e.user, e.goal, uuid4())
+    key = uuid4()
+    option = "A" if kind == "body_conflict" else "B"
+    other_key = uuid4() if kind == "different_keys" else key
+    a, b = race(
+        lambda: e.service.answer(e.user, s.id, s.current_item.item_id, "B", key),
+        lambda: e.service.answer(e.user, s.id, s.current_item.item_id, option, other_key),
+        e.repository.database,
+    )
+    if kind == "replay":
+        assert a == b
+    else:
+        assert sum(not isinstance(x, str) for x in (a, b)) == 1
+        assert ("item_not_current" if kind == "different_keys" else "idempotency_conflict") in (
+            a,
+            b,
+        )
+    rows = knowledge_rows(e, s.id)
+    assert sum(i["posterior"]["answered_count"] for i in rows.values()) == 1
+    assert (
+        sum(
+            st["observation_count"]
+            for i in rows.values()
+            for st in i["knowledge_diagnosis"]["states"]
+        )
+        == 1
+    )
+    assert (
+        sum(
+            h["evidence_count"]
+            for i in rows.values()
+            for st in i["knowledge_diagnosis"]["states"]
+            for h in st["hypotheses"]
+        )
+        == 1
+    )
+    assert (
+        e.db.execute(
+            "select count(*) as id from app_private.audit_events "
+            "where entity_id=%s and action='assessment.answer'",
+            (s.id,),
+        ).fetchone()["id"]
+        == 1
+    )
+    e.service.transition(e.user, s.id, "cancel", uuid4())
+
+
+def test_native_failed_transaction_rolls_back_both_posteriors_before_waiting_replay(
+    diagnosis_native, monkeypatch
+):
+    e = diagnosis_native
+    s = e.service.start(e.user, e.goal, uuid4())
+    key = uuid4()
+    reached, release, waiting = threading.Event(), threading.Event(), threading.Event()
+    point = {}
+    original_record = e.repository.record
+
+    def fail_after_audit(c, *args, **kwargs):
+        original_record(c, *args, **kwargs)
+        if not reached.is_set():
+            point["holder"] = c.info.backend_pid
+            reached.set()
+            assert release.wait(8)
+            raise RuntimeError("SYNTHETIC rollback after answer/posteriors/receipt/audit writes")
+
+    original_lock = e.repository.lock_owner
+
+    def observe_waiter(c, user):
+        if reached.is_set():
+            point["waiter"] = c.info.backend_pid
+            waiting.set()
+        return original_lock(c, user)
+
+    monkeypatch.setattr(e.repository, "record", fail_after_audit)
+    monkeypatch.setattr(e.repository, "lock_owner", observe_waiter)
+
+    def answer():
+        return e.service.answer(e.user, s.id, s.current_item.item_id, "B", key)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(answer)
+        try:
+            assert reached.wait(8)
+            second = pool.submit(answer)
+            assert waiting.wait(8)
+            wait_for_block(e.db, point["waiter"], point["holder"])
+        finally:
+            release.set()
+        with pytest.raises(RuntimeError, match="SYNTHETIC rollback"):
+            first.result(timeout=10)
+        after = second.result(timeout=10)
+    assert after.answered_count == 1
+    rows = knowledge_rows(e, s.id)
+    assert (
+        sum(
+            st["observation_count"]
+            for i in rows.values()
+            for st in i["knowledge_diagnosis"]["states"]
+        )
+        == 1
+    )
+    assert (
+        e.db.execute(
+            "select count(*) as id from app_private.request_receipts "
+            "where operation='assessment.answer' and idempotency_key=%s",
+            (key,),
+        ).fetchone()["id"]
+        == 1
+    )
+    assert (
+        e.db.execute(
+            "select count(*) as id from app_private.audit_events "
+            "where entity_id=%s and action='assessment.answer'",
+            (s.id,),
+        ).fetchone()["id"]
+        == 1
+    )
+    assert (
+        e.db.execute(
+            "select count(*) as id from app_private.question_exposures where user_id=%s", (e.user,)
+        ).fetchone()["id"]
+        == 2
+    )
+    e.service.transition(e.user, s.id, "cancel", uuid4())
+
+
+@pytest.mark.parametrize("action", ["answer", "completion", "cancellation"])
+def test_native_get_snapshot_stays_consistent_with_activated_diagnosis(
+    diagnosis_native, monkeypatch, action
+):
+    e = diagnosis_native
+    s = e.service.start(e.user, e.goal, uuid4())
+    if action == "completion":
+        for _ in range(3):
+            s = e.service.answer(e.user, s.id, s.current_item.item_id, "B", uuid4())
+    before = e.service.get(e.user, s.id)
+    reached, release = threading.Event(), threading.Event()
+    original = e.repository.states
+
+    def held(c, identifier):
+        if (
+            c.execute("show transaction_read_only").fetchone()["transaction_read_only"] == "on"
+            and not reached.is_set()
+        ):
+            reached.set()
+            assert release.wait(8)
+        return original(c, identifier)
+
+    monkeypatch.setattr(e.repository, "states", held)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        read = pool.submit(e.service.get, e.user, s.id)
+        try:
+            assert reached.wait(8)
+            if action == "cancellation":
+                after = e.service.transition(e.user, s.id, "cancel", uuid4())
+            else:
+                after = e.service.answer(e.user, s.id, s.current_item.item_id, "B", uuid4())
+        finally:
+            release.set()
+        assert read.result(timeout=10) == before
+    assert e.service.get(e.user, s.id) == after.model_copy(update={"accepted_item_id": None})
+    if action == "answer":
+        e.service.transition(e.user, s.id, "cancel", uuid4())
+
+
+@pytest.mark.parametrize("target", ["question", "parameter"])
+@pytest.mark.parametrize("withdrawal_first", [False, True])
+def test_native_diagnosis_preserves_withdrawal_publication_fence(
+    diagnosis_native, monkeypatch, target, withdrawal_first
+):
+    e = diagnosis_native
+    s = e.service.start(e.user, e.goal, uuid4())
+    previous = question_for(e, s)
+    for _ in range(3):
+        s = e.service.answer(e.user, s.id, s.current_item.item_id, "B", uuid4())
+    reached, release = threading.Event(), threading.Event()
+    started = {"event": threading.Event()}
+    point = {}
+    if withdrawal_first:
+        original = e.repository.lock_evidence
+
+        def entering(c):
+            point["pid"] = c.info.backend_pid
+            reached.set()
+            return original(c)
+
+        monkeypatch.setattr(e.repository, "lock_evidence", entering)
+    else:
+        original = e.repository.result
+
+        def held(c, *args, **kwargs):
+            if not reached.is_set():
+                point["pid"] = c.info.backend_pid
+                reached.set()
+                assert release.wait(8)
+            return original(c, *args, **kwargs)
+
+        monkeypatch.setattr(e.repository, "result", held)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        retirement = None
+        assessment = None
+        try:
+            if withdrawal_first:
+                retirement = pool.submit(retire_connection, e, previous, target, started, release)
+                assert started["event"].wait(8)
+                assessment = pool.submit(
+                    e.service.answer, e.user, s.id, s.current_item.item_id, "B", uuid4()
+                )
+                assert reached.wait(8)
+                wait_for_block(e.db, point["pid"], started["pid"])
+            else:
+                assessment = pool.submit(
+                    e.service.answer, e.user, s.id, s.current_item.item_id, "B", uuid4()
+                )
+                assert reached.wait(8)
+                retirement = pool.submit(retire_connection, e, previous, target, started)
+                assert started["event"].wait(8)
+                wait_for_block(e.db, started["pid"], point["pid"])
+        finally:
+            release.set()
+        final = assessment.result(timeout=10)
+        retirement.result(timeout=10)
+    assert final.status == "COMPLETED" and final.answered_count == 4
+    assert final.result_available is (not withdrawal_first)
+    rows = e.db.execute(
+        "select diagnosis_snapshot from app_private.skill_results where assessment_id=%s", (s.id,)
+    ).fetchall()
+    assert all(
+        row["diagnosis_snapshot"]["knowledge_diagnosis"]["evidence_valid_at_publication"]
+        is (not withdrawal_first)
+        for row in rows
+    )
+    assert all(
+        not h["publication_eligible"]
+        for r in rows
+        for m in r["diagnosis_snapshot"]["knowledge_diagnosis"]["models"]
+        for h in m["hypotheses"]
+    )
+    assert e.service.get(e.user, s.id).result_available is (not withdrawal_first)
+
+
+@pytest.mark.parametrize("edit", ["stem", "options"])
+def test_native_attested_mapping_blocks_reedited_same_version_content(fresh_native, edit):
+    from test_diagnosis_content_scope import approve, mutable_question
+
+    from app.questions.schemas import QuestionUpdate
+
+    e = fresh_native
+    content = NativeCapability(e.db, role="tn_content")
+    try:
+        repo, body, q = mutable_question(e, content)
+        old_hash = q.content_hash
+        changes = (
+            {"stem": "SYNTHETIC native edited stem"}
+            if edit == "stem"
+            else {
+                "options": [
+                    {"id": "A", "text": "SYNTHETIC native changed alpha"},
+                    {"id": "B", "text": "SYNTHETIC native changed beta"},
+                ]
+            }
+        )
+        edited = repo.update(
+            e.expert,
+            q.id,
+            QuestionUpdate(
+                **(
+                    body.model_dump(exclude={"family_key"})
+                    | changes
+                    | {"expected_revision": q.revision}
+                )
+            ),
+            uuid4(),
+        )
+        approved = approve(e, repo, edited)
+        assert approved.id == q.id and approved.family_key == q.family_key
+        assert {o.id for o in approved.options} == {o.id for o in q.options}
+        assert approved.content_hash != old_hash
+
+        def stale(raw):
+            for mapping in raw["questions"]:
+                if mapping["question_version_id"] == str(q.id):
+                    mapping["content_hash"] = old_hash
+
+        install_diagnosis(e, transform=stale)
+        with pytest.raises(AssessmentError, match="diagnosis_configuration_invalid"):
+            e.service.start(e.user, e.goal, uuid4())
+        assert (
+            e.db.execute(
+                "select count(*) as id from app_private.assessments where goal_id=%s", (e.goal,)
+            ).fetchone()["id"]
+            == 0
+        )
+    finally:
+        content.close()
+
+
+def test_native_distinct_shared_and_unmodelled_frameworks_use_one_config(fresh_native):
+    from test_diagnosis_content_scope import multiple_frameworks
+
+    e = fresh_native
+    f = multiple_frameworks(e)
+    for user, goal, expected in [
+        (e.user, e.goal, {"SYNTHETIC-private-a", "SYNTHETIC-shared"}),
+        (f.ub, f.gb, {"SYNTHETIC-private-b", "SYNTHETIC-shared"}),
+        (f.uc, f.gc, set()),
+    ]:
+        s = e.service.start(user, goal, uuid4())
+        scope = e.repository.session(e.db, s.id)["scope_snapshot"]
+        assert scope["config_id"] == str(e.config)
+        assert set(scope["knowledge_diagnosis"]["active_model_ids"]) == expected
+        after = e.service.answer(user, s.id, s.current_item.item_id, "B", uuid4())
+        assert after.answered_count == 1 and e.service.get(user, s.id).answered_count == 1
+        e.service.transition(user, s.id, "cancel", uuid4())
