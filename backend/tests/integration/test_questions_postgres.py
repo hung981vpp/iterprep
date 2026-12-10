@@ -1,6 +1,10 @@
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
+from pg_support import Database
+from test_content_postgres import ADMIN, EXPERT, LEARNER, LOCKED, database  # noqa: F401
+
 from app.content.authoring_repository import ContentError, ContentRepository
 from app.content.authoring_schemas import SkillCreate, TechnologyCreate
 from app.core.database import DatabaseUnavailable
@@ -10,9 +14,6 @@ from app.identity.principal import Principal
 from app.main import create_app
 from app.questions.repository import QuestionRepository
 from app.questions.schemas import QuestionCreate, QuestionUpdate, ReviewRequest
-from fastapi.testclient import TestClient
-from pg_support import Database
-from test_content_postgres import ADMIN, EXPERT, LEARNER, LOCKED, database  # noqa: F401
 
 
 @pytest.fixture

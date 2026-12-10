@@ -1,8 +1,9 @@
 from uuid import uuid4
 
 import pytest
-from app.questions.schemas import QuestionCreate, Reference, ReviewRequest
 from pydantic import ValidationError
+
+from app.questions.schemas import QuestionCreate, Reference, ReviewRequest
 
 
 def payload():
