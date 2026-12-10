@@ -9,6 +9,8 @@ description = "Modular FastAPI service for IterPrep"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115,<1",
+  "numpy==2.5.5",
+  "scipy==1.18.1",
   "pydantic-settings>=2.7,<3",
   "PyJWT[crypto]==2.15.1",
   "psycopg[binary]==3.3.9",
