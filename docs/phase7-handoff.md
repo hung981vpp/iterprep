@@ -33,6 +33,16 @@ Test mới kiểm independent score goldens, domain/invalid weights/zero terms, 
 | G, Fraction predictive/Bayes + Shannon | 0.003035541003696768 | 0.003035541003696851 | 8.33e-17 | 1e-12 |
 | Weighted qA / qB (System Design) | .658 / .580 | .658 / .580 | <=1.11e-16 | 1e-15 |
 
+### Kiểm chứng bổ sung toàn bộ output
+
+Offline verifier trong gói bằng chứng không gọi update/estimate của hai engine:
+Fraction Bayes kiểm **34.560 steps**, quadrature scalar kiểm **5.760 measured final
+skill estimates** (469 response sets duy nhất sau cache), math.fsum kiểm lại metrics.
+Sai số lớn nhất: probability **3.33e-16**, entropy **1.21e-15**, EAP grid so với tích
+phân liên tục **7.24e-7**, SD **1.31e-6**, metrics **1.11e-16**. Dung sai Bayes/entropy/
+metrics 1e-12, grid so với continuous mean/SD 1e-4; không sửa assertion engine/test.
+Shortage theta/SD vẫn null. Đây là kiểm chứng số học SYNTHETIC, không thẩm định model.
+
 ## Thiết kế nghiên cứu
 
 **SYNTHETIC/SIMULATION**, không người học thật, calibration hoặc chứng cứ GACAT vượt trội thực tế. Ba seeds 247/248/249, 24 virtual learners/seed = **72 unique simulated learners**, hai skill, 24 virtual items/families. 11 scenarios × 4 strategies × 72 learners = **3.168 sessions**, **6.336 skill estimates**, **34.560 response steps** trong mỗi run. Các session lặp cùng virtual learner không phải các đối tượng độc lập.

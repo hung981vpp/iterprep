@@ -94,6 +94,31 @@ flowchart TD
   K --> L
 ```
 
+## Pseudocode
+
+```text
+advance(session):
+    hold shared withdrawal fence + owner/session/item locks
+    restore and verify immutable measurement/model/state snapshots
+    if a live issued item exists: return its safe DTO
+    void withdrawn item if necessary
+    if sufficient evidence or max_items reached: complete through publication gates
+    Q = shared live hard eligibility + snapshot integrity + exposures/exclusions
+    if Q is empty: complete(NO_ELIGIBLE_ITEMS), retaining publication guards
+    if legacy strategy: choose original RoundRobin UUID order
+    else:
+        validate frozen policy, per-skill posterior and activated diagnosis states
+        F = candidates whose issuance leaves all coverage minima feasible
+        if F is empty: complete(COVERAGE_LIMIT), retaining publication guards
+        for q in F:
+            compute normalized I, G, R, C without updating any state
+            rank using frozen strategy (keyed random / staircase / IRT / GACAT)
+        choose best rank with deterministic UUID tie-break
+    issue exact pinned question/parameter + exposure + internal trace
+    write receipt and audit, then commit all writes atomically
+    on scoring/model error: rollback, never switch strategy
+```
+
 ## Module và public interface nội bộ
 
 - `assessment/selection.py`: legacy Selector/AdaptiveSelector protocols và shared eligibility.
@@ -187,6 +212,11 @@ outcome hash theo seed/learner/question, không theo strategy: common random num
 có thể ảnh hưởng chẩn đoán. E còn đảo distractor likelihood hoặc dịch prior. Đây là stress
 và trade-off tổng hợp, không empirical validation, calibration, nghiên cứu sinh viên hoặc
 bằng chứng nhân quả GACAT tốt hơn các baseline. Không dùng kết quả để chọn production weights.
+Trong base DGP, correctness factor chung hai hypothesis có thể triệt tiêu khi tính
+posterior odds; vì vậy mismatch joint likelihood không đồng nghĩa mọi posterior Bayes
+đều lệch. Tuy nhiên predictive option probabilities dùng cho expected gain vẫn giả định
+P(correct)=.5, khác xác suất Rasch theo theta/b và có thể làm sai kỳ vọng selection gain.
+Các scenario E chủ động thay prior/distractor likelihood để kiểm tra sai đặc tả thêm.
 
 Classification chỉ SYNTHETIC: cần >=2 family, positive p>=.8, negative p<=.2; còn lại abstain.
 Precision/recall/F1 chỉ decided cases luôn đi cùng abstention và full-population detection;
