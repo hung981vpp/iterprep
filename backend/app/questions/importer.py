@@ -14,6 +14,7 @@ from app.content.authoring_repository import ContentError
 from app.content.authoring_schemas import Input
 from app.questions.import_manifest import (
     adapt_manifest,
+    operational_contract,
     reject_superseded_source,
     validate_coverage,
 )
@@ -177,6 +178,11 @@ class QuestionImportRepository(QuestionRepository):
             (ROOT / "research/mappings/competency-v0.3.json").read_text(encoding="utf-8")
         )
         codes = {m["research_code"]: m["operational_code"] for m in mapping["mappings"]}
+        contract = operational_contract(
+            manifest, {q.skill_id: codes[q.skill_id] for q in questions}
+        )
+        # Authoritative server snapshot; never trust a caller-supplied import_contract.
+        batch_provenance = {**manifest, "import_contract": contract}
         result = {
             "applied": apply,
             "inserted": 0,
@@ -199,6 +205,30 @@ class QuestionImportRepository(QuestionRepository):
                 ).fetchone()
                 if row and row["artifact_sha256"] != manifest["sha256"]:
                     raise ContentError("import_version_hash_conflict", 409)
+                if row:
+                    stored_manifest = row["provenance"]
+                    stored_contract = stored_manifest.get("import_contract")
+                    if stored_contract is None:
+                        # Pre-contract batches retain their original manifest. Reconstruct only
+                        # semantics defined by that legacy format, without rewriting history.
+                        rows = c.execute(
+                            """select distinct
+                            coalesce(i.source_payload->>'skill_id',
+                                     v.authoring_meta->>'research_skill_code') as research_code,
+                            s.code as operational_code
+                            from app_private.question_import_items i
+                            join app_private.question_versions v on v.id=i.question_version_id
+                            join app_private.skills s on s.id=v.skill_id where i.batch_id=%s""",
+                            (row["id"],),
+                        ).fetchall()
+                        saved_mapping = {r["research_code"]: r["operational_code"] for r in rows}
+                        if len(rows) != len(saved_mapping) or set(saved_mapping) != set(
+                            contract["skill_mapping"]
+                        ):
+                            raise ContentError("import_operational_conflict", 409)
+                        stored_contract = operational_contract(stored_manifest, saved_mapping)
+                    if digest(stored_contract) != digest(contract):
+                        raise ContentError("import_operational_conflict", 409)
                 new_batch = row is None
                 if row:
                     batch = row["id"]
@@ -208,7 +238,13 @@ class QuestionImportRepository(QuestionRepository):
                         (package_name,package_version,artifact_sha256,
                          data_class,provenance,created_by)
                         values(%s,%s,%s,'AI_AUTHORED_CANDIDATE',%s,%s) returning id""",
-                        (name, manifest["version"], manifest["sha256"], Jsonb(manifest), user),
+                        (
+                            name,
+                            manifest["version"],
+                            manifest["sha256"],
+                            Jsonb(batch_provenance),
+                            user,
+                        ),
                     ).fetchone()["id"]
                 catalog = c.execute(
                     "select id,code from app_private.skills where is_active order by id for share"

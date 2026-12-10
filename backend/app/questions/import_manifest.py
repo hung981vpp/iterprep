@@ -71,6 +71,7 @@ class Manifest(BaseModel):
     item_count: int = Field(gt=0)
     family_count: int | None = Field(default=None, gt=0)
     data_class: Literal["AI_AUTHORED_CANDIDATE"]
+    data_scope: Literal["RESEARCH"] = "RESEARCH"
     coverage: Coverage | None = None
     projection: Projection = Field(default_factory=Projection)
 
@@ -129,3 +130,25 @@ def validate_coverage(policy, questions):
             raise ValueError("Bank-specific minimum coverage not met")
         if policy.max_per_skill is not None and count > policy.max_per_skill:
             raise ValueError("Bank-specific maximum coverage exceeded")
+
+
+def operational_contract(manifest, skill_mapping):
+    """Canonical materialized semantics, independent of legacy wrappers/descriptive labels.
+
+    provenance/lineage are protected attribution, not free-form replay annotations.
+    Coverage is an input validation gate and is rerun by load_bundle; it changes no rows.
+    """
+    normalized, parsed = adapt_manifest(manifest)
+    return {
+        "contract_version": 1,
+        "projection_decoder": "external-ai-projection-v1",
+        "schema_version": parsed.schema_version,
+        "source_format": parsed.source_format,
+        "projection": parsed.projection.model_dump(),
+        "data_class": parsed.data_class,
+        "data_scope": parsed.data_scope,
+        "level": "FRESHER",
+        "skill_mapping": dict(sorted(skill_mapping.items())),
+        "provenance": normalized.get("provenance"),
+        "lineage": normalized.get("lineage"),
+    }
