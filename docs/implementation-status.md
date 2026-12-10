@@ -1,13 +1,37 @@
 # Trạng thái khung phát triển
 
-## Hiện trạng mới nhất — Phase 7, 10/12/2026
 
-Question Bank/Importer, Rasch/EAP, Assessment Service và Bayesian Diagnosis đã có mã
-nguồn/kiểm thử; PR #1–4 đã merge theo quyền người dùng. GACAT cùng Random/Rule-based/
-IRT-CAT được hiện thực ở **feat/gacat**, PR [#5](https://github.com/hung981vpp/iterprep/pull/5)
-dừng để review, **chưa merge**. Không có config/ngân hàng production được thẩm định,
-không Cloud/VPS deploy. Các snapshot ngày trước bên dưới là lịch sử, không thay thế
-trạng thái Phase 7 này hoặc [bàn giao](phase7-handoff.md).
+## Phase 8 final review — 10/12/2026
+
+PR [#6](https://github.com/hung981vpp/iterprep/pull/6) remains **DRAFT / unmerged** on
+`feat/ai-agent-rag`. Focused fix `a917392` adds claim/execution preflight, exact pinned
+policy/context/registry validation, policy retirement/finalization serialization, historical
+read projection guards and atomic terminal handling of known duplicate candidates. Content
+authoring shares the exact-stem fence; unrelated sink/audit/lease errors retain full rollback.
+No Rasch/EAP, Bayes, GACAT, Muse or Assessment Service rewrite; no new runtime privileges.
+
+[Verified source CI](https://github.com/hung981vpp/iterprep/actions/runs/48556005924):
+**629 backend PASS**, including **57 native PostgreSQL**; **51 database/RLS PASS**;
+Ruff, Mobile 66/Admin 24 and research smoke checks PASS. Local full backend: 572 PASS,
+0 FAIL, 57 native SKIP. Repeated fake AI/RAG outputs match each other and the accepted
+Phase-8 hash byte for byte. Historical evidence is preserved in separate directories.
+
+Live OpenAI/R2 remain **NOT_RUN**. Production blockers include scheduled recovery/expiration
+cleanup for locked/revoked owners and independent ingestion quota. Phase 9 draft consumption
+must revalidate current evidence/context/source/provenance; AI DRAFT is not practice-ready
+without appropriate semantic validation/review. No Cloud migration/deployment or Phase 9 work.
+See [final-review handoff](phase8-final-review.md) and [lifecycle](ai-job-lifecycle.md).
+
+## Hiện trạng mới nhất — Phase 8, 10/12/2026
+
+PR #1–5 đã được nghiệm thu và merge theo quyền người dùng; PR #5 merge đúng accepted
+HEAD d28a500 bằng merge commit bbdc7c3. Phase 8 nằm trên **feat/ai-agent-rag**, PR
+[#6](https://github.com/hung981vpp/iterprep/pull/6) Draft, **chưa merge**. Một bounded
+LangGraph workflow, OpenAI adapter, private R2 adapter, text/Markdown ingestion và pgvector
+retrieval, evidence-gated context, queue/lease/quota và DRAFT generation đã hiện thực.
+Không production model/config/calibration/approval/framework publication hoặc Cloud/VPS.
+Live OpenAI/R2 và expert evaluation **NOT_RUN**; fake/synthetic test không chứng minh
+chất lượng LLM thật. [Bàn giao hiện hành](phase8-handoff.md); các mục bên dưới là lịch sử.
 
 ## Đổi tên IterPrep — 09/12/2026
 
@@ -535,3 +559,58 @@ signatures, giữ nguyên Muse và accepted Phase 4/6 evidence. Raw synthetic ar
 Chưa production weights/config/bank/model/stop policy thẩm định, large-bank performance
 hoặc study thật; chưa Agent/RAG/Learning Plan/full mobile/reassess/Pilot/calibration.
 Không deploy Cloud/VPS, không publish framework/config thật hoặc tự chuyển Phase 8.
+
+
+## Phase 8 — AI Agent & RAG, 10/12/2026
+
+Implement một StateGraph với deterministic context/needs/retrieve/generate/validate/retry/
+fallback flow. OpenAI Responses structured output (strict wire records, no tools/store,
+SDK retry=0), embeddings và S3-compatible R2 adapters; fake provider/MemoryStorage test-only.
+Dependencies pin openai 3.66.0 / langgraph 1.3.1 / boto3 1.44.22 và 46 dependency constraints,
+verified Python 3.13 + pip check. Model IDs/dimensions/thresholds/quota/retries explicit trong
+versioned operation_configs, không default hoặc tự chọn production policy.
+
+Text/Markdown expert ingestion: private media key, raw checksum, deterministic chunk IDs/
+locators/text_hash/version, registry dimensions, all-chunks transaction, retry lease/receipt,
+READY rồi explicit activation. ACTIVE source/chunks và bound media metadata được bảo vệ.
+Cosine retrieval exact model/skill/framework/level/tech/scope/threshold, phân biệt no-source
+với provider/DB/hash error. Source withdrawal và finalization serialize bằng fence mới;
+result sử dụng nguồn retired bị withhold trên GET nhưng history không bị viết lại.
+
+Context chỉ từ published ability results và current compatible scope/live evidence, qualified
+fingerprint-bound misconception metadata, prerequisites và progress counts hợp lệ của ACTIVE
+plan cùng assessment. Không prior-as-ability, answer key/private bank/PII/token/raw posterior
+đến provider. Agent không có DB/tool execution, không sửa engine hoặc kết luận MET/BELOW.
+PLAN là internal DRAFT contract cho Phase 9; GENERATE persist origin AI/ai_run_id/source links
+vào question_versions DRAFT, numeric b/IRT null. Semantic/near-family quality UNKNOWN, cần
+expert; không tự PRACTICE_READY/APPROVED/CALIBRATED hoặc issue practice.
+
+Idempotent QUEUED creation, SKIP LOCKED owner-scoped claim, bounded attempts/short recoverable
+lease/overall deadline, stale-worker rejection, atomic terminal/candidate/audit. No transaction
+trong external call. Existing reservation khác rolling-window quota: charge worst-case units
+cho mọi job kể cả terminal, không gọi units là actual cost. Crash unknown usage explicit,
+không exactly-once provider invocation claim. No source fallback -> FAILED; valid retrieved
+resources -> nonpersonalized FALLBACK, không bịa personalized plan hoặc câu hỏi.
+
+Migration local/CI duy nhất 20261210114932: restricted NOLOGIN entrypoints, minimal source/config
+grants, trigger guards/indexes và narrow boolean predicates/candidate sink. Deferred readiness
+constraints được flush trong sink, không cấp agents quyền bank SELECT/INSERT. Không new table/
+column/enum hoặc Cloud apply. Full regression, native, evaluation và CI thực tế ở [handoff](phase8-handoff.md).
+
+Evaluation chỉ FAKE_PROVIDER/SYNTHETIC: six labelled queries + no-match, seven generation/error
+cases, repeated deterministic bytes và timing riêng. Expert rubric PREPARED_NOT_SCORED; chưa
+live provider/resource/budget authorization, ingestion window billing ledger, global scheduler,
+PDF parser, semantic expert validation, large-corpus retrieval benchmark hoặc full learning UI.
+Không sửa Muse, Rasch/EAP, Bayes, GACAT formula/weights, historical research hoặc learner data.
+Dừng tại PR #6 để review, không merge hoặc bắt đầu Phase 9.
+
+
+Phase 8 verification: full local **556 PASS / 0 FAIL / 52 native SKIP**, 285.08s;
+DB/RLS **50 PASS**; pip check sạch; Ruff full scope **113 files** sạch.
+[Source CI 37b4a02](https://github.com/hung981vpp/iterprep/actions/runs/48547456691)
+**607 backend PASS / 0 FAIL / 0 SKIP**, gồm **52 native PostgreSQL PASS**, 399.65s;
+50 DB/RLS, Mobile/Admin và cả bốn research smoke PASS. Một thêm retry-after-failure
+test đã PASS local sau source CI; HEAD cuối được kiểm full CI riêng tại PR #6/bàn giao.
+Không suy native verification từ PGlite. Two seven-case evaluation outputs byte-identical,
+SHA 77c581ba180fe99b7f93c9d743305da8da21b10279cbc08be8b9d5ef7fee7a50; case/metric mẫu số
+và failure history ở [phase8-handoff.md](phase8-handoff.md). Live OpenAI/R2 NOT_RUN.

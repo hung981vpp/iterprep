@@ -49,7 +49,14 @@ def _check_identity_connection(connection: Connection) -> None:
 
 class ModuleDatabase:
     def __init__(self, database_url: str, *, role: str, max_size: int = 4):
-        if role not in ("tn_identity", "tn_learning", "tn_content", "tn_assessment"):
+        if role not in (
+            "tn_identity",
+            "tn_learning",
+            "tn_content",
+            "tn_assessment",
+            "tn_agents",
+            "tn_rag",
+        ):
             raise ValueError("Unsupported API capability")
         self.role = role
         self.pool = ConnectionPool(

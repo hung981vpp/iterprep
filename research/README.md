@@ -83,3 +83,30 @@ cho mọi strategy; một option dùng cho cả Rasch và Bayes. DGP/likelihood 
 full-population detection; shortage không báo prior mean thành measured ability.
 Không tuning weights hoặc tuyên bố GACAT luôn thắng.
 [Công thức/phương pháp](../docs/gacat-algorithm.md), [kết quả và manifest](../docs/phase7-handoff.md).
+
+
+## AI/RAG evaluation — Phase 8
+
+`evaluation/ai_rag_evaluation.py` dùng production pipeline/pgvector/graph/job finalizer nhưng
+vectors là lexical orthogonal fixture 3D và generation/errors/usage là FakeProvider. Không
+đo chất lượng OpenAI thật, không real expert score hoặc real learner data. Six labelled
+retrieval queries + no-match; seven generation cases phân biệt malformed schema, wrong key,
+unknown citation, timeout/quota/no sources. MRR/Recall@k không được quảng cáo là real RAG quality.
+
+```powershell
+backend/.venv/Scripts/python.exe research/evaluation/ai_rag_evaluation.py --output output/research/phase8-ai-rag-v1/new-run
+```
+
+Directory phải mới, không overwrite history. JSON deterministic UTF-8/LF + SHA từ bytes,
+timing riêng, manifest ghi policy/dependency/source/migration hashes. SDK mock HTTP test kiểm
+serialization/strict schema nhưng **live OpenAI và R2 NOT_RUN** khi chưa có budget/resource
+permission. Expert rubric chỉ PREPARED_NOT_SCORED. Xem [validation/rubric](../docs/ai-validation.md),
+[Agent](../docs/ai-agent.md), [RAG](../docs/rag-pipeline.md) và [handoff](../docs/phase8-handoff.md).
+
+
+Phase 8 final-review reruns use a new ignored folder `output/research/phase8-final-review-v1`.
+The `review-a`/`review-b` deterministic outputs remain byte-identical to the accepted seven-case
+SHA `77c581ba180fe99b7f93c9d743305da8da21b10279cbc08be8b9d5ef7fee7a50`. Source/migration
+manifest hashes change to reflect the focused revocation/duplicate fixes; historical evidence
+is not overwritten. See [final review](../docs/phase8-final-review.md) for verification and
+remaining production prerequisites. Live OpenAI/R2 remain NOT_RUN.

@@ -912,3 +912,530 @@ def test_native_gacat_issuance_fence_before_withdrawal(diagnosis_native, monkeyp
         e.service.answer(e.user, s.id, s.current_item.item_id, "A", uuid4())
     assert e.service.get(e.user, s.id).answered_count == 0
     e.service.transition(e.user, s.id, "cancel", uuid4())
+
+
+@pytest.fixture
+def ai_native(fresh_native):
+    from ai_fixture import setup_ai
+
+    e = fresh_native
+    e.db.execute("alter role tn_agents_api login; alter role tn_rag_api login")
+    result = setup_ai(
+        e.db, lambda db, role="tn_assessment": NativeCapability(db, role=role), base=e
+    )
+    try:
+        yield result
+    finally:
+        # Preserve history but isolate ACTIVE source scope between shared-DB native cases.
+        for source_id in getattr(result, "ai_source_ids", []):
+            result.db.execute(
+                "update app_private.source_versions set status='RETIRED' "
+                "where id=%s and status='ACTIVE'",
+                (source_id,),
+            )
+        result.agents_db.close()
+        result.rag_db.close()
+
+
+def test_native_ai_one_claim_skips_locked_job(ai_native, monkeypatch):
+    from ai_fixture import request
+
+    e = ai_native
+    e.ai.create(e.user, request(e), uuid4())
+    reached, release = threading.Event(), threading.Event()
+    original = e.ai.audit
+    point = {}
+
+    def hold(c, user, identifier, action, metadata):
+        original(c, user, identifier, action, metadata)
+        if action == "ai.claim" and not reached.is_set():
+            point["holder"] = c.info.backend_pid
+            reached.set()
+            assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "audit", hold)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(e.ai.claim, e.user)
+        try:
+            assert reached.wait(8)
+            assert pool.submit(e.ai.claim, e.user).result(timeout=4) is None
+        finally:
+            release.set()
+        claimed = first.result(timeout=8)
+    assert claimed["attempt_count"] == 1
+    assert len(e.agents_db.pids) >= 2
+    e.ai.finalize(e.user, claimed, {"status": "FAILED", "error": "SYNTHETIC cleanup"})
+
+
+def test_native_ai_budget_serialization_two_create_requests(fresh_native, monkeypatch):
+    from ai_fixture import request, setup_ai
+
+    e = fresh_native
+    e.db.execute("alter role tn_agents_api login; alter role tn_rag_api login")
+    e = setup_ai(
+        e.db,
+        lambda db, role="tn_assessment": NativeCapability(db, role=role),
+        base=e,
+        user_quota_units=1.0,
+    )
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original = e.ai.audit
+
+    def hold(c, user, identifier, action, metadata):
+        original(c, user, identifier, action, metadata)
+        if action == "ai.create" and not reached.is_set():
+            point["holder"] = c.info.backend_pid
+            reached.set()
+            assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "audit", hold)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(e.ai.create, e.user, request(e), uuid4())
+            try:
+                assert reached.wait(8)
+                second = pool.submit(e.ai.create, e.user, request(e), uuid4())
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    blocked = e.db.execute(
+                        "select pid from pg_stat_activity where %s=any(pg_blocking_pids(pid))",
+                        (point["holder"],),
+                    ).fetchall()
+                    if blocked:
+                        break
+                    threading.Event().wait(0.01)
+                assert blocked
+            finally:
+                release.set()
+            first.result(timeout=8)
+            from app.agents.service import AIError
+
+            with pytest.raises(AIError, match="ai_budget_conflict"):
+                second.result(timeout=8)
+        assert (
+            e.db.scalar(
+                "select count(*) as id from app_private.ai_runs where goal_id=%s", (e.goal,)
+            )
+            == 1
+        )
+        claimed = e.ai.claim(e.user)
+        e.ai.finalize(e.user, claimed, {"status": "FAILED", "error": "SYNTHETIC cleanup"})
+    finally:
+        e.agents_db.close()
+        e.rag_db.close()
+
+
+def test_native_ai_live_request_holds_no_db_transaction(ai_native):
+    from ai_fixture import chunks, question, request, source
+
+    e = ai_native
+    source(e)
+    refs = chunks(e)
+    original = e.provider.generate
+    e.provider.outputs = [question(e, refs)]
+
+    def checked(*args, **kwargs):
+        for pid in e.agents_db.pids:
+            state = e.db.execute(
+                "select state,xact_start from pg_stat_activity where pid=%s", (pid,)
+            ).fetchone()
+            assert state["state"] == "idle" and state["xact_start"] is None
+        return original(*args, **kwargs)
+
+    e.provider.generate = checked
+    e.ai.create(e.user, request(e), uuid4())
+    assert e.ai.work_once(e.user).status == "SUCCEEDED"
+
+
+@pytest.mark.parametrize("withdrawal_first", [False, True])
+def test_native_ai_source_withdrawal_finalization_fence(ai_native, monkeypatch, withdrawal_first):
+    from ai_fixture import chunks, question, request, source
+
+    from app.agents.graph import AgentGraph
+
+    e = ai_native
+    src, _, _ = source(e)
+    e.provider.outputs = [question(e, chunks(e))]
+    e.ai.create(e.user, request(e), uuid4())
+    claimed = e.ai.claim(e.user)
+    result = AgentGraph(e.provider, e.ai.retrieval, e.policy).run(
+        e.user, claimed["request_data"]["context"], claimed["request_data"]["request"], 30
+    )
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+
+    def withdraw():
+        with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c, c.transaction():
+            c.execute("set local role tn_content")
+            c.execute("select set_config('request.jwt.claim.sub',%s,true)", (str(e.expert),))
+            point["withdraw_pid"] = c.info.backend_pid
+            if not withdrawal_first:
+                reached.set()
+            c.execute(
+                "update app_private.source_versions set status='RETIRED' where id=%s", (src["id"],)
+            )
+            if withdrawal_first:
+                reached.set()
+                assert release.wait(8)
+
+    original = e.ai.authorize
+
+    def observe(c):
+        point["final_pid"] = c.info.backend_pid
+        if not withdrawal_first:
+            # Hold the shared source fence at finalization, before the source snapshot read.
+            c.execute("select pg_advisory_xact_lock_shared(247,8)")
+            reached.set()
+            assert release.wait(8)
+        return original(c)
+
+    monkeypatch.setattr(e.ai, "authorize", observe)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            if withdrawal_first:
+                retired = pool.submit(withdraw)
+                assert reached.wait(8)
+                final = pool.submit(e.ai.finalize, e.user, claimed, result)
+                deadline = time.monotonic() + 5
+                while "final_pid" not in point and time.monotonic() < deadline:
+                    threading.Event().wait(0.01)
+                try:
+                    wait_for_block(e.db, point["final_pid"], point["withdraw_pid"])
+                finally:
+                    release.set()
+            else:
+                final = pool.submit(e.ai.finalize, e.user, claimed, result)
+                assert reached.wait(8)
+                # Separate event, since finalize has already announced reaching its fence.
+                retired = pool.submit(withdraw)
+                deadline = time.monotonic() + 5
+                while "withdraw_pid" not in point and time.monotonic() < deadline:
+                    threading.Event().wait(0.01)
+                try:
+                    wait_for_block(e.db, point["withdraw_pid"], point["final_pid"])
+                finally:
+                    release.set()
+            completed = final.result(timeout=10)
+            retired.result(timeout=10)
+        assert completed.status == ("FAILED" if withdrawal_first else "SUCCEEDED")
+        assert e.db.scalar(
+            "select count(*) as id from app_private.question_versions where ai_run_id=%s",
+            (claimed["id"],),
+        ) == (0 if withdrawal_first else 1)
+    finally:
+        release.set()
+
+
+def test_native_ai_stale_lease_recovery_and_no_broad_bank_privilege(ai_native):
+    from ai_fixture import request
+
+    from app.agents.service import AIError
+
+    e = ai_native
+    job = e.ai.create(e.user, request(e), uuid4())
+    old = e.ai.claim(e.user)
+    e.db.execute(
+        "update app_private.ai_runs set "
+        "lease_until=clock_timestamp()-interval '1 second' where id=%s",
+        (job.id,),
+    )
+    new = e.ai.claim(e.user)
+    with pytest.raises(AIError, match="stale_ai_lease"):
+        e.ai.finalize(e.user, old, {"status": "FAILED"})
+    assert new["attempt_count"] == 2
+    e.ai.finalize(e.user, new, {"status": "FAILED", "error": "SYNTHETIC cleanup"})
+    with e.agents_db.transaction(e.user) as c:
+        assert (
+            c.execute(
+                "select has_table_privilege('tn_agents','app_private.skill_re"
+                "sults','UPDATE') as allowed"
+            ).fetchone()["allowed"]
+            is False
+        )
+        assert (
+            c.execute(
+                "select has_table_privilege('tn_agents','app_private.question"
+                "_versions','SELECT') as allowed"
+            ).fetchone()["allowed"]
+            is False
+        )
+        assert (
+            c.execute(
+                "select has_table_privilege('tn_agents','app_private.question"
+                "_versions','INSERT') as allowed"
+            ).fetchone()["allowed"]
+            is False
+        )
+
+
+def test_native_ai_crashed_worker_recovers_after_real_lease_expiry(fresh_native):
+    from ai_fixture import request, setup_ai
+
+    from app.agents.service import AIError
+
+    e = fresh_native
+    e.db.execute("alter role tn_agents_api login; alter role tn_rag_api login")
+    e = setup_ai(
+        e.db,
+        lambda db, role="tn_assessment": NativeCapability(db, role=role),
+        base=e,
+        lease_seconds=1,
+    )
+    try:
+        e.ai.create(e.user, request(e), uuid4())
+        old = e.ai.claim(e.user)
+        # No deadline/lease UPDATE in this test: advance real DB time past the short lease.
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            if e.db.execute(
+                "select clock_timestamp()>%s as expired", (old["lease_until"],)
+            ).fetchone()["expired"]:
+                break
+            threading.Event().wait(0.02)
+        assert e.db.execute(
+            "select clock_timestamp()<%s as live", (old["deadline_at"],)
+        ).fetchone()["live"]
+        new = e.ai.claim(e.user)
+        assert new and new["attempt_count"] == 2 and new["lease_token"] != old["lease_token"]
+        with pytest.raises(AIError, match="stale_ai_lease"):
+            e.ai.finalize(e.user, old, {"status": "FAILED"})
+        e.ai.finalize(e.user, new, {"status": "FAILED", "error": "SYNTHETIC cleanup"})
+    finally:
+        e.agents_db.close()
+        e.rag_db.close()
+
+
+def prepared_ai_result(e):
+    from ai_fixture import chunks, question, request, source
+
+    from app.agents.graph import AgentGraph
+
+    source(e)
+    e.provider.outputs = [question(e, chunks(e))]
+    e.ai.create(e.user, request(e), uuid4())
+    claimed = e.ai.claim(e.user)
+    result = AgentGraph(e.provider, e.ai.retrieval, e.policy).run(
+        e.user, claimed["request_data"]["context"], claimed["request_data"]["request"], 30
+    )
+    assert result["status"] == "SUCCEEDED"
+    return claimed, result
+
+
+@pytest.mark.parametrize("retirement_first", [True, False])
+def test_native_ai_policy_retirement_finalization_both_orders(
+    ai_native, monkeypatch, retirement_first
+):
+    e = ai_native
+    claimed, result = prepared_ai_result(e)
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original = e.ai.authorize
+
+    def observe(c):
+        point["final"] = c.info.backend_pid
+        if not retirement_first:
+            c.execute("select pg_advisory_xact_lock_shared(247,9)")
+            reached.set()
+            assert release.wait(8)
+        original(c)
+
+    def retire():
+        with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c, c.transaction():
+            # Isolated fixture operator; capability checks below verify agents cannot do this.
+            point["retire"] = c.info.backend_pid
+            c.execute(
+                "update app_private.operation_configs set status='RETIRED' where id=%s",
+                (e.operation_config,),
+            )
+            if retirement_first:
+                reached.set()
+                assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "authorize", observe)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            first = pool.submit(
+                retire if retirement_first else e.ai.finalize,
+                *(() if retirement_first else (e.user, claimed, result)),
+            )
+            assert reached.wait(8)
+            second = pool.submit(
+                e.ai.finalize if retirement_first else retire,
+                *((e.user, claimed, result) if retirement_first else ()),
+            )
+            waiter, holder = ("final", "retire") if retirement_first else ("retire", "final")
+            deadline = time.monotonic() + 5
+            while waiter not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point[waiter], point[holder])
+        finally:
+            release.set()
+        values = [first.result(timeout=10), second.result(timeout=10)]
+    done = values[1 if retirement_first else 0]
+    assert done.status == ("FAILED" if retirement_first else "SUCCEEDED")
+    assert e.db.scalar(
+        "select count(*) as id from app_private.question_versions where ai_run_id=%s",
+        (claimed["id"],),
+    ) == (0 if retirement_first else 1)
+    historical = e.db.execute(
+        "select * from app_private.ai_runs where id=%s", (claimed["id"],)
+    ).fetchone()
+    monkeypatch.setattr(e.ai, "authorize", original)
+    assert e.ai.get(e.user, claimed["id"]).result is None
+    assert (
+        e.db.execute("select * from app_private.ai_runs where id=%s", (claimed["id"],)).fetchone()
+        == historical
+    )
+    assert not e.db.execute(
+        "select has_table_privilege('tn_agents','app_private.operation_configs','UPDATE') as ok"
+    ).fetchone()["ok"]
+
+
+def test_native_ai_duplicate_jobs_both_terminal_with_usage_and_audit(ai_native, monkeypatch):
+    from ai_fixture import request
+
+    e = ai_native
+    first_claim, result = prepared_ai_result(e)
+    e.ai.create(e.user, request(e), uuid4())
+    second_claim = e.ai.claim(e.user)
+    from app.agents.graph import AgentGraph
+
+    e.provider.outputs = [result["output"]]
+    second_result = AgentGraph(e.provider, e.ai.retrieval, e.policy).run(
+        e.user, second_claim["request_data"]["context"], second_claim["request_data"]["request"], 30
+    )
+    assert second_result["status"] == "SUCCEEDED"
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original_audit, original_lease = e.ai.audit, e.ai.check_lease
+
+    def record(c, row, claimed):
+        point[str(claimed["id"])] = c.info.backend_pid
+        original_lease(c, row, claimed)
+
+    def hold(c, user, identifier, action, metadata):
+        original_audit(c, user, identifier, action, metadata)
+        if action == "ai.finalize" and str(identifier) == str(first_claim["id"]):
+            reached.set()
+            assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "audit", hold)
+    monkeypatch.setattr(e.ai, "check_lease", record)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(e.ai.finalize, e.user, first_claim, result)
+        try:
+            assert reached.wait(8)
+            second = pool.submit(e.ai.finalize, e.user, second_claim, second_result)
+            deadline = time.monotonic() + 5
+            while str(second_claim["id"]) not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point[str(second_claim["id"])], point[str(first_claim["id"])])
+        finally:
+            release.set()
+        assert first.result(timeout=10).status == "SUCCEEDED"
+        failed = second.result(timeout=10)
+        assert failed.status == "FAILED" and failed.error_code == "duplicate_question"
+    ids = [first_claim["id"], second_claim["id"]]
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.question_versions where "
+            "ai_run_id=any(%s::uuid[])",
+            (ids,),
+        )
+        == 1
+    )
+    for identifier in ids:
+        row = e.db.execute(
+            "select status,usage_data from app_private.ai_runs where id=%s", (identifier,)
+        ).fetchone()
+        assert row["status"] in ("SUCCEEDED", "FAILED") and row["usage_data"]["output_tokens"] == 20
+        assert (
+            e.db.scalar(
+                "select count(*) as id from app_private.audit_events where entity_id=%s "
+                "and action='ai.finalize'",
+                (identifier,),
+            )
+            == 1
+        )
+    assert len([x for x in e.provider.calls if x["operation"] == "generate"]) == 2
+    assert e.ai.work_once(e.user) is None
+
+
+@pytest.mark.parametrize("author_first", [True, False])
+def test_native_ai_duplicate_with_content_authoring_both_orders(
+    ai_native, monkeypatch, author_first
+):
+    e = ai_native
+    claimed, result = prepared_ai_result(e)
+    stem = result["output"]["stem"]
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original_audit, original_lease = e.ai.audit, e.ai.check_lease
+
+    def record(c, row, token):
+        point["final"] = c.info.backend_pid
+        original_lease(c, row, token)
+
+    def hold(c, user, identifier, action, metadata):
+        original_audit(c, user, identifier, action, metadata)
+        if action == "ai.finalize" and not author_first:
+            reached.set()
+            assert release.wait(8)
+
+    def author():
+        with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c, c.transaction():
+            point["author"] = c.info.backend_pid
+            c.execute("set local role tn_content")
+            c.execute("select set_config('request.jwt.claim.sub',%s,true)", (str(e.expert),))
+            c.execute(
+                "insert into "
+                "app_private.question_versions(question_key,version,family_key,skill_id,level,"
+                "technologies,kind,origin,stem,options,correct_option,explanation,"
+                "content_hash,created_by) "
+                "select "
+                "gen_random_uuid(),1,gen_random_uuid(),skill_id,level,technologies,kind,'EXPERT',"
+                "%s,options,correct_option,explanation,content_hash,%s "
+                "from app_private.question_versions where id=%s",
+                (stem, e.expert, e.questions[0][0]),
+            )
+            if author_first:
+                reached.set()
+                assert release.wait(8)
+
+    monkeypatch.setattr(e.ai, "audit", hold)
+    monkeypatch.setattr(e.ai, "check_lease", record)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            first = pool.submit(
+                author if author_first else e.ai.finalize,
+                *(() if author_first else (e.user, claimed, result)),
+            )
+            assert reached.wait(8)
+            second = pool.submit(
+                e.ai.finalize if author_first else author,
+                *((e.user, claimed, result) if author_first else ()),
+            )
+            waiter, holder = ("final", "author") if author_first else ("author", "final")
+            deadline = time.monotonic() + 5
+            while waiter not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point[waiter], point[holder])
+        finally:
+            release.set()
+        if author_first:
+            first.result(timeout=10)
+            done = second.result(timeout=10)
+            assert done.status == "FAILED" and done.error_code == "duplicate_question"
+        else:
+            assert first.result(timeout=10).status == "SUCCEEDED"
+            with pytest.raises(
+                psycopg.errors.CheckViolation, match="Exact duplicate of AI candidate"
+            ):
+                second.result(timeout=10)
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.question_versions where stem=%s", (stem,)
+        )
+        == 1
+    )
