@@ -1,0 +1,335 @@
+{
+  "method": "Independent scalar math log-likelihood + adaptive scipy.integrate.quad, epsabs/epsrel 1e-12; no engine calls used for reference values",
+  "domain": [
+    -5,
+    5
+  ],
+  "cases": [
+    {
+      "name": "prior",
+      "data_class": "SYNTHETIC",
+      "responses": [],
+      "config": {},
+      "reference": {
+        "eap": 0.0,
+        "variance": 0.9999851327963295,
+        "sd": 0.9999925663705354,
+        "expected_information": 0.2066210793826985,
+        "quad_max_abs_error_estimate": 2.7822761574380205e-14
+      },
+      "tolerance": 5e-06
+    },
+    {
+      "name": "one_correct",
+      "data_class": "SYNTHETIC",
+      "responses": [
+        [
+          0,
+          1
+        ]
+      ],
+      "config": {},
+      "reference": {
+        "eap": 0.41323922512625383,
+        "variance": 0.8292184756133826,
+        "sd": 0.9106143396704132,
+        "expected_information": 0.20662107938269847,
+        "quad_max_abs_error_estimate": 1.7269322662870327e-13
+      },
+      "tolerance": 5e-06
+    },
+    {
+      "name": "one_wrong",
+      "data_class": "SYNTHETIC",
+      "responses": [
+        [
+          0,
+          0
+        ]
+      ],
+      "config": {},
+      "reference": {
+        "eap": -0.41323922512625383,
+        "variance": 0.8292184756133826,
+        "sd": 0.9106143396704132,
+        "expected_information": 0.2066210793826984,
+        "quad_max_abs_error_estimate": 1.7261788100987197e-13
+      },
+      "tolerance": 5e-06
+    },
+    {
+      "name": "mixed",
+      "data_class": "SYNTHETIC",
+      "responses": [
+        [
+          -2,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1.5,
+          1
+        ],
+        [
+          0.5,
+          0
+        ],
+        [
+          -1,
+          1
+        ]
+      ],
+      "config": {},
+      "reference": {
+        "eap": 0.17744909667642741,
+        "variance": 0.5325223328059254,
+        "sd": 0.7297412779923618,
+        "expected_information": 0.22208820951860897,
+        "quad_max_abs_error_estimate": 9.995275012364868e-13
+      },
+      "tolerance": 5e-06
+    },
+    {
+      "name": "twenty_correct",
+      "data_class": "SYNTHETIC",
+      "responses": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "config": {},
+      "reference": {
+        "eap": 2.2144337340568274,
+        "variance": 0.3576482076565028,
+        "sd": 0.598036961781212,
+        "expected_information": 0.09531022894901019,
+        "quad_max_abs_error_estimate": 3.563660113800618e-13
+      },
+      "tolerance": 5e-06
+    },
+    {
+      "name": "twenty_wrong",
+      "data_class": "SYNTHETIC",
+      "responses": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "config": {},
+      "reference": {
+        "eap": -2.214433734056827,
+        "variance": 0.35764820765650285,
+        "sd": 0.598036961781212,
+        "expected_information": 0.09531022894901023,
+        "quad_max_abs_error_estimate": 3.5638540632727256e-13
+      },
+      "tolerance": 5e-06
+    },
+    {
+      "name": "rare_correct",
+      "data_class": "SYNTHETIC",
+      "responses": [
+        [
+          1000,
+          1
+        ]
+      ],
+      "config": {},
+      "reference": {
+        "eap": 0.9998661716114741,
+        "variance": 0.9994646077751069,
+        "sd": 0.9997322680473543,
+        "expected_information": 0.17794884428877672,
+        "quad_max_abs_error_estimate": 3.246275642165555e-14
+      },
+      "tolerance": 5e-06
+    },
+    {
+      "name": "shifted_prior",
+      "data_class": "SYNTHETIC",
+      "responses": [
+        [
+          -1,
+          1
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "config": {
+        "prior_mean": 0.6,
+        "prior_sd": 1.4
+      },
+      "reference": {
+        "eap": 0.9513850006933207,
+        "variance": 1.0170637354571583,
+        "sd": 1.0084957786015558,
+        "expected_information": 0.18071225368760346,
+        "quad_max_abs_error_estimate": 3.1500869643217246e-14
+      },
+      "tolerance": 5e-06
+    }
+  ]
+}
