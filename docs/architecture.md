@@ -226,7 +226,7 @@ API Identity/career đã nối DB runtime, Flutter đã có adapter/profile/goal
 chưa thử API bằng token thật từ thiết bị hoặc triển khai VPS. Content authoring có
 API thật, Admin Web đã nối Auth/API và có các form quản lý. Web release/analyzer/test
 đã qua; callback allowlist và đăng nhập/mutation qua trình duyệt thật chưa xác minh.
-Chưa có thuật toán đánh giá/AI.
+Đã có lõi số học Rasch/EAP thuần; API đánh giá chính thức và AI chưa hiện thực.
 MVP ưu tiên Intern/Fresher ở năm vị trí đã nêu trong tài liệu; JD/phỏng vấn văn bản
 là mở rộng. Chín vấn đề CX còn mở, không chốt ngưỡng, trọng số hoặc số liệu thực nghiệm
 từ fixture. Quyền và idempotency thật phải được kiểm chứng ở máy chủ khi triển khai.
@@ -247,3 +247,12 @@ Admin Questions dùng domain/data/providers/presentation và design system hiệ
 Nguồn đáp án chỉ trả về API riêng cho expert/admin đang hoạt động. Mobile không nhúng
 ngân hàng có đáp án. Mapping nghiên cứu không sửa taxonomy hoặc tự công bố framework.
 Xem [question-bank-api.md](question-bank-api.md) và [pilot-study-design.md](pilot-study-design.md).
+
+## Pure psychometric engine (Phase 4)
+
+`assessment/psychometrics.py` là module thuần chỉ dùng standard library, NumPy/SciPy.
+Frozen config/posterior/multi-skill state ngăn chia sẻ mutable state; serialization kiểm
+tra schema và fingerprint cấu hình. Reference quad độc lập chỉ dùng kiểm chứng tại
+research; simulation gọi engine backend. Chưa nối engine vào session API hoặc DB.
+Assessment Service tương lai sở hữu eligibility, nguồn/thang b, quyền, idempotency,
+transaction và kết quả chính thức; các hàm số học không thay thế các ràng buộc đó.

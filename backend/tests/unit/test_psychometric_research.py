@@ -117,5 +117,5 @@ def test_boundary_stress_exposes_truncation_and_grid_discretization():
         values.append(distribution_moments(state)[0])
     assert abs(values[1] - matched) < abs(values[0] - matched)
     assert abs(matched - wide) > 0.9
-    # No universal default-grid accuracy claim: this stress case exceeds the eight-case golden bound.
+    # Boundary stress exceeds the eight-case golden bound; there is no universal accuracy claim.
     assert abs(values[1] - matched) > 5e-6

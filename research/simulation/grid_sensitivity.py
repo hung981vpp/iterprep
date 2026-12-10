@@ -82,7 +82,13 @@ def analyze() -> tuple[dict, dict]:
             "rows": rows,
             "limits": "Synthetic examples plus a boundary stress case, not an optimal-grid claim",
         },
-        {"deterministic": False, "repeats": 5, "timings": timings},
+        {
+            "data_class": "SYNTHETIC",
+            "purpose": "SIMULATION",
+            "deterministic": False,
+            "repeats": 5,
+            "timings": timings,
+        },
     )
 
 

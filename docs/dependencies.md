@@ -77,3 +77,16 @@ lệnh Dart/Flutter. CI chạy bộ sinh mã trước analyzer và widget tests.
 Ngoài kiểm tra manifest, đã build/ký/cài/chạy iOS debug bằng xcross trên iPhone iOS 27.
 Callback OAuth và khôi phục phiên sau hot restart đã qua. Chưa kiểm thử riêng từng
 provider, cold launch/logout hoặc toàn bộ luồng FFI. Xem `ios-debug.md`.
+
+## Numerical engine (Phase 4)
+
+| Dependency | Phiên bản | Mục đích |
+| --- | --- | --- |
+| NumPy | 2.5.5 (exact) | Broadcast float64, lưới, vector, RNG mô phỏng |
+| SciPy | 1.18.1 (exact) | expit/logsumexp, reference quad/minimize_scalar |
+| Ruff (dev) | 0.17.6 (exact) | Formatter/lint tái lập giữa local và CI |
+
+Được khai báo trong backend/pyproject.toml. Engine không phụ thuộc API/DB/LLM; research
+dùng cùng venv, không cài SDK mô hình AI. Python đã kiểm tra local 3.13.17; project
+yêu cầu >=3.12 và CI dùng 3.13. Cấu hình Ruff known-first-party app/research được ghi
+rõ để kết quả không thay đổi theo cwd. CI kiểm tra research scripts và chạy smoke simulation.

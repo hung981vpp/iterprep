@@ -273,3 +273,36 @@ Còn một cảnh báo deprecation Starlette/httpx trong test, không gây thấ
 migration/import Cloud, không tự duyệt/hiệu chuẩn/công bố framework, không commit/push.
 Chưa chuyển sang Rasch/EAP Engine. Chi tiết tại [tiếp nhận Muse v0.3.2](question-bank-muse-v032.md).
 Ngân hàng/source ZIP/báo cáo có đáp án nằm ở output ignored, không nằm trong Git public.
+
+## Phase 4 — Rasch 1PL / Grid EAP, 10/12/2026
+
+Đã tổng quát hóa importer: schema_version độc lập package_version, legacy adapter rõ
+ràng, count/family theo payload, coverage tùy bank, projection công nghệ vận hành,
+chặn nguồn bị loại cả khi đổi package/reformat/thêm metadata. Muse giữ nguyên byte
+JSON, namespace/hash/provenance và tỷ lệ metadata 59/13; import local rollback/replay qua.
+Không tạo thêm câu hoặc b, không thay đổi Cloud.
+
+Đã hiện thực lõi assessment số học Rasch/Fisher, grid/prior log-space, EAP/variance/SD,
+Expected Fisher Information, immutable posterior/multi-skill và serialization/config
+compatibility. Kỹ năng chưa có đáp án trả UNMEASURED và EAP/SD None, không phải năng lực 0.
+Không scoring API/session/idempotency mới; caller nghiệp vụ vẫn phải xác minh nguồn b.
+
+Baseline backend 167 PASS; sau giai đoạn **253 PASS, 0 FAIL, 0 SKIP**, gồm 17 regression
+manifest và 69 test numeric/golden/research. Ruff check/format sạch từ cwd backend
+như CI; còn một cảnh báo deprecation Starlette/httpx trong test. Database **45 PASS**;
+Admin **24 PASS** và analyzer sạch; mobile **66 PASS** và analyzer sạch sau format fixture.
+
+Tám golden case đối chiếu quad độc lập, dung sai abs 5e-6, max observed khoảng
+2.5251e-6. Stress gần biên có sai số lớn hơn: không có bảo đảm độ chính xác chung cho
+grid mặc định. 45 sensitivity comparisons tách discretization khỏi truncation. Hai
+run seed 247 / 500 learner mô phỏng / 2 skill / 24 item/skill cho kết quả bằng byte;
+RMSE 0.4684358282, MAE 0.3683182389, Bias -0.0236196060, không phải hiệu chuẩn/participant data.
+
+Quy trình Git/review đã thêm AGENTS.md; Question Bank/Importer ở PR #1 riêng, engine ở
+feat/rasch-eap-engine phụ thuộc PR đó. Không merge main, force push, viết lại lịch sử
+hoặc công bố ngân hàng đáp án. Xem [engine](psychometric-engine.md) và [bàn giao](phase4-handoff.md)
+cho file/commit/PR, kết quả và giới hạn.
+
+Chưa làm: Assessment Service/Session API chính thức, Pilot API, mobile assessment,
+IRT calibration thật, Bayes/GACAT, Agent/RAG/Learning/reassessment, framework publication,
+Cloud migration/import hoặc VPS deployment. Dừng ở bàn giao để review.
