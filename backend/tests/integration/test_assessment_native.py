@@ -1917,3 +1917,81 @@ def test_native_ingestion_expired_lease_cleanup_fences_late_embedding(learning_n
         )
         == 0
     )
+
+
+def test_native_ingestion_retry_serializes_cleanup_before_ledger_rows(learning_native, monkeypatch):
+    from ai_fixture import source
+    from test_worker_ingestion import replace_ingestion_policy
+
+    from app.agents.worker import SYSTEM_ACTOR
+    from app.rag import quota
+
+    e = learning_native
+    e.operation_config = replace_ingestion_policy(e, lease_seconds=1)
+    captured = {}
+    ingest, embed = e.rag.ingest, e.provider.embed
+
+    def record(user, body, key):
+        captured.update(user=user, body=body, key=key)
+        return ingest(user, body, key)
+
+    def crash(*args, **kwargs):
+        raise SystemExit("SYNTHETIC process loss")
+
+    monkeypatch.setattr(e.rag, "ingest", record)
+    monkeypatch.setattr(e.provider, "embed", crash)
+    with pytest.raises(SystemExit):
+        source(e, activate=False)
+    ledger = e.db.execute(
+        "select * from app_private.source_ingestion_reservations where owner_id=%s "
+        "and status='RUNNING' order by created_at desc limit 1",
+        (e.expert,),
+    ).fetchone()
+    deadline = time.monotonic() + 4
+    while time.monotonic() < deadline:
+        if e.db.execute(
+            "select clock_timestamp()>%s as expired", (ledger["lease_until"],)
+        ).fetchone()["expired"]:
+            break
+        threading.Event().wait(0.02)
+    monkeypatch.setattr(e.provider, "embed", embed)
+    # Use a longer new lease after expiry, preserving the old attempt and charge.
+    e.operation_config = replace_ingestion_policy(e, lease_seconds=120)
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    reserve = quota.reserve
+
+    def held(c, *args, **kwargs):
+        result = reserve(c, *args, **kwargs)
+        point["retry"] = c.info.backend_pid
+        reached.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(quota, "reserve", held)
+
+    def cleanup():
+        with e.maintenance.transaction(SYSTEM_ACTOR) as c:
+            point["cleanup"] = c.info.backend_pid
+            return c.execute("select app_private.maintain_ingestion(100) as n").fetchone()["n"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(ingest, captured["user"], captured["body"], captured["key"])
+        try:
+            assert reached.wait(10)
+            second = pool.submit(cleanup)
+            deadline = time.monotonic() + 5
+            while "cleanup" not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point["cleanup"], point["retry"])
+        finally:
+            release.set()
+        assert first.result(timeout=10)["status"] == "READY"
+        second.result(timeout=10)
+    rows = e.db.execute(
+        "select status from app_private.source_ingestion_reservations where source_id=%s "
+        "order by created_at",
+        (ledger["source_id"],),
+    ).fetchall()
+    assert [r["status"] for r in rows] == ["EXPIRED", "SUCCEEDED"]
+    assert len([call for call in e.provider.calls if call["operation"] == "embed"]) == 2

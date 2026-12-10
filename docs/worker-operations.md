@@ -69,7 +69,9 @@ stateDiagram-v2
 ```
 
 Lock order: policy9 -> source8 -> quota (generation3, ingestion10); source reservation fence81
-precedes ingestion10. Maintenance functions use separate short transactions so generation locks
+precedes ingestion10, and quota10 is acquired before expiring an old attempt row. Source writes
+also take a statement fence before PostgreSQL row locks. Short pre-embedding preflight checks
+owner, exact policy/lease and registry; retirement before this point prevents a paid call. Maintenance functions use separate short transactions so generation locks
 do not enter ingestion cleanup. Finalize rechecks exact policy/lease; source READY/chunks/ledger
 success commit atomically. Crash cannot partially activate a source; activation remains expert.
 

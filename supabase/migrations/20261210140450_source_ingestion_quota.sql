@@ -1,4 +1,8 @@
 begin;
+-- Serialize source mutation before PostgreSQL obtains row locks, including direct retirement.
+-- Keep the existing row fence as defense in depth; no runtime privilege expansion.
+create trigger source_write_statement_fence before update or delete on app_private.source_versions
+    for each statement execute function app_private.ai_source_fence();
 -- Separate ledger is necessary: source.processing_meta retains only the latest lease,
 -- while rolling-window charging must preserve every external attempt, including crashes.
 create table app_private.source_ingestion_reservations (

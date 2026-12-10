@@ -220,3 +220,38 @@ def test_crashed_ingestion_reservation_expires_and_retry_stays_charged(env, monk
     ).fetchall()
     assert [r["status"] for r in rows] == ["EXPIRED", "SUCCEEDED"]
     assert rows[0]["usage_data"]["unknown_after_crash_or_owner_revocation"] is True
+
+
+@pytest.mark.parametrize("revocation", ["config", "owner"])
+def test_ingestion_rechecks_before_embedding_and_never_calls_invalid_provider(
+    env, monkeypatch, revocation
+):
+    from app.rag.service import RAGError
+
+    e = env
+    original = e.storage.get
+
+    def invalidate(*args):
+        raw = original(*args)
+        if revocation == "config":
+            e.db.execute(
+                "update app_private.operation_configs set status='RETIRED' where id=%s",
+                (e.operation_config,),
+            )
+        else:
+            e.db.execute(
+                "update public.profiles set account_status='LOCKED' where id=%s", (e.expert,)
+            )
+        return raw
+
+    monkeypatch.setattr(e.storage, "get", invalidate)
+    # A revoked expert cannot perform owner-scoped failure cleanup; maintenance does that.
+    expected = (RAGError, DatabaseUnavailable) if revocation == "owner" else RAGError
+    with pytest.raises(expected):
+        source(e)
+    assert e.provider.calls == []
+    with Database(e.db, "tn_ai_maintenance").transaction(UUID(int=0)) as c:
+        c.execute("select app_private.maintain_ingestion(10)")
+    row = e.db.execute("select status from app_private.source_ingestion_reservations").fetchone()
+    assert row["status"] in ("FAILED", "EXPIRED")
+    assert e.db.scalar("select count(*) as id from app_private.source_chunks") == 0

@@ -1,6 +1,6 @@
 # Learning API — Phase 9A
 
-Paths relative to `/api/v1`. All require JWT, active role/account and ownership. POST requires
+Paths relative to `/v1`. All require JWT, active role/account and ownership. POST requires
 UUID Idempotency-Key: same body replays immutable response; changed body conflicts. Unknown
 request fields are rejected. Responses retain no-store semantics.
 

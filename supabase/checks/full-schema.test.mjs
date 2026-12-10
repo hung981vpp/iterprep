@@ -449,3 +449,14 @@ test('Phase 9A maintenance rejects NULL and out-of-range batch requests',async()
     }
   });
 });
+
+
+test('Phase 9A source withdrawal takes a statement fence before row locks',async()=>{
+  const triggers=(await db.query("select tgtype from pg_trigger where tgname='source_write_statement_fence' and tgrelid='app_private.source_versions'::regclass")).rows;
+  assert.equal(triggers.length,1);
+  assert.equal(triggers[0].tgtype & 1,0);
+  assert.equal(triggers[0].tgtype & 2,2);
+  for(const role of ['anon','authenticated','service_role','tn_rag','tn_ai_maintenance']){
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.ai_source_fence()','EXECUTE') as allowed",[role])).rows[0].allowed,false);
+  }
+});

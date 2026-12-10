@@ -175,6 +175,7 @@ class RAGService:
             token = str(reservation["id"])
             with self.db.transaction(user) as c:
                 self.authorize(c)
+                quota.check(c, reservation)
                 c.execute("select pg_advisory_xact_lock(hashtextextended(%s,81))", (sid,))
                 source = c.execute(
                     "select * from app_private.source_versions where id=%s for update", (sid,)
@@ -226,6 +227,12 @@ class RAGService:
             try:
                 raw = self.storage.get(spec)
                 chunks = chunk_text(raw, sid, body.chunking, body.content_type)
+                # Commit preflight before paid execution; do not hold locks across the call.
+                with self.db.transaction(user) as c:
+                    self.authorize(c)
+                    quota.check(c, reservation)
+                    if self.policy(c) != policy:
+                        raise RAGError("embedding_registry_or_policy_changed")
                 vectors, usage = self.provider.embed(
                     [x["text_body"] for x in chunks],
                     model=policy.embedding_model,
@@ -238,6 +245,8 @@ class RAGService:
                 with self.db.transaction(user) as c:
                     self.authorize(c)
                     quota.check(c, reservation)
+                    if self.policy(c) != policy:
+                        raise RAGError("embedding_registry_or_policy_changed")
                     source = c.execute(
                         "select * from app_private.source_versions where id=%s for update", (sid,)
                     ).fetchone()
@@ -290,6 +299,8 @@ class RAGService:
     def activate(self, user, sid):
         with self.db.transaction(user) as c:
             self.authorize(c)
+            c.execute("select pg_advisory_xact_lock_shared(247,9)")
+            c.execute("select pg_advisory_xact_lock(247,8)")
             row = c.execute(
                 "select * from app_private.source_versions where id=%s for update", (sid,)
             ).fetchone()

@@ -40,7 +40,10 @@ def reserve(c, user, sid, mid, body, allow_test):
     from app.rag.service import RAGError
 
     c.execute("select pg_advisory_xact_lock_shared(247,9)")
+    c.execute("select pg_advisory_xact_lock(247,8)")
     c.execute("select pg_advisory_xact_lock(hashtextextended(%s,81))", (sid,))
+    # Cleanup also locks quota before ledger rows; never invert that order on retry.
+    c.execute("select pg_advisory_xact_lock(247,10)")
     cfg = c.execute(
         "select id,version,settings from app_private.operation_configs where status='ACTIVE'"
     ).fetchone()
