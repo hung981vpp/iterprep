@@ -12,11 +12,15 @@ from pydantic import ConfigDict, Field, ValidationError, model_validator
 
 from app.content.authoring_repository import ContentError
 from app.content.authoring_schemas import Input
+from app.questions.import_manifest import (
+    adapt_manifest,
+    reject_superseded_source,
+    validate_coverage,
+)
 from app.questions.repository import QuestionRepository, digest
 from app.questions.schemas import QuestionBody, Reference
 
 ROOT = Path(__file__).resolve().parents[3]
-OLD_V02_SHA256 = "9e1c06bcf1a98bf148911606e798b067f840282b89052be8d890b962b20b29ec"
 
 
 class Candidate(Input):
@@ -76,29 +80,18 @@ class Candidate(Input):
 
 def load_bundle(manifest_path):
     path = Path(manifest_path).resolve()
-    manifest = json.loads(path.read_text(encoding="utf-8-sig"))
-    filename = manifest["question_file"]
-    artifact = (path.parent / filename).resolve()
+    manifest, schema = adapt_manifest(json.loads(path.read_text(encoding="utf-8-sig")))
+    artifact = (path.parent / schema.question_file).resolve()
     if path.parent not in artifact.parents or artifact.suffix.lower() != ".json":
         raise ValueError("Question file must be a JSON file inside the bundle directory")
     raw = artifact.read_bytes()
     checksum = hashlib.sha256(raw).hexdigest()
-    if checksum != manifest["sha256"] or checksum == OLD_V02_SHA256:
-        raise ValueError("Hash mismatch or superseded v0.2 question bank")
-    if manifest["version"] not in ("0.2.1", "0.3", "0.3.2"):
-        raise ValueError(
-            "Only corrected baseline v0.2.1, historical v0.3 or Muse v0.3.2 is accepted"
-        )
-    if manifest["data_class"] != "AI_AUTHORED_CANDIDATE":
-        raise ValueError("External candidates must retain AI authorship")
+    if checksum != schema.sha256:
+        raise ValueError("Question artifact hash mismatch")
     values = json.loads(raw.decode("utf-8-sig"))
-    expected = 48 if manifest["version"] == "0.2.1" else 72
-    if (
-        not isinstance(values, list)
-        or len(values) != expected
-        or manifest["item_count"] != expected
-    ):
-        raise ValueError("Unexpected bank size")
+    if not isinstance(values, list) or len(values) != schema.item_count:
+        raise ValueError("Manifest item_count does not match artifact")
+    reject_superseded_source(checksum, values)
     questions = []
     issues = []
     for index, value in enumerate(values):
@@ -118,9 +111,6 @@ def load_bundle(manifest_path):
         (ROOT / "research/mappings/competency-v0.3.json").read_text(encoding="utf-8")
     )
     codes = {m["research_code"]: m["operational_code"] for m in mapping["mappings"]}
-    allowed = {"PYTHON", "OOP", "SQL", "HTTP", "API", "SECURITY"}
-    if {q.skill_id for q in questions} != allowed:
-        raise ValueError("Unexpected skill scope")
     families = {}
     for q in questions:
         if q.question_family_id in families and families[q.question_family_id] != q.skill_id:
@@ -131,10 +121,12 @@ def load_bundle(manifest_path):
             raise ValueError("Missing skill mapping")
         if q.repo_skill_id is not None and q.repo_skill_id != codes[q.skill_id]:
             raise ValueError("Supplied repository skill code conflicts with reviewed mapping")
-    if any(sum(q.skill_id == code for q in questions) != expected // 6 for code in allowed):
-        raise ValueError("Each of six skills must have equal item coverage")
-    if manifest["version"] in ("0.3", "0.3.2") and len(families) != 48:
-        raise ValueError("A 72-item bank must contain 48 families")
+    if schema.family_count is not None and len(families) != schema.family_count:
+        raise ValueError("Manifest family_count does not match artifact")
+    if schema.family_count is None:
+        manifest["family_count"] = len(families)
+        manifest["manifest_adapter"]["family_count_source"] = "computed_from_validated_payload"
+    validate_coverage(schema.coverage, questions)
     return manifest, questions, []
 
 
