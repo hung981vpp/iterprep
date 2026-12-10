@@ -1,0 +1,87 @@
+"""Strict server-owned measurement policies. No client can supply these settings."""
+
+from typing import Literal
+
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+
+from app.assessment.psychometrics import ENGINE_VERSION, EAPConfig, build_grid, initialize
+
+
+class Policy(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+class BoundaryPolicy(Policy):
+    version: str = Field(min_length=1)
+    accepted: StrictBool
+    evidence_ref: str = Field(min_length=1)
+    edge_band: float = Field(gt=0)
+    mass_threshold: float = Field(gt=0, lt=1)
+    distance_threshold: float = Field(ge=0)
+    credible_level: float = Field(gt=0, lt=1)
+    sticky: StrictBool
+
+
+class StopPolicy(Policy):
+    min_total: int = Field(gt=0, le=10000)
+    max_total: int = Field(gt=0, le=10000)
+    min_per_skill: int = Field(gt=0)
+    max_sd: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def counts(self):
+        if self.min_total > self.max_total:
+            raise ValueError("Minimum exceeds maximum")
+        return self
+
+
+class MeasurementPolicy(Policy):
+    schema_version: Literal[1]
+    purpose: Literal["OPERATIONAL", "TEST"]
+    evidence_ref: str = Field(min_length=1)
+    engine_version: str
+    eap: dict
+    boundary: BoundaryPolicy
+    stop: StopPolicy
+    selection: Literal["ROUND_ROBIN_UUID_V1"]
+    family_policy: Literal["UNSEEN_EVER"]
+    parameter_kind: Literal["CALIBRATED", "PROVISIONAL"]
+    session_seconds: int = Field(gt=0, le=86400)
+    item_seconds: int = Field(gt=0, le=86400)
+
+    def engine_config(self, scale_key: str) -> EAPConfig:
+        if self.engine_version != ENGINE_VERSION:
+            raise ValueError("Unsupported measurement engine")
+        config = EAPConfig(**self.eap)
+        if config.scale_key != scale_key:
+            raise ValueError("Measurement scale mismatch")
+        if self.boundary.edge_band >= (config.grid_max - config.grid_min) / 2:
+            raise ValueError("Boundary bands overlap")
+        if not self.boundary.accepted:
+            raise ValueError("Boundary policy not accepted")
+        return config
+
+
+def validate_settings(row, *, allow_test=False):
+    policy = MeasurementPolicy.model_validate(row["settings"]["assessment_service"])
+    if policy.purpose == "TEST" and not allow_test:
+        raise ValueError("Test configuration is not available to the runtime service")
+    config = policy.engine_config(row["scale_key"])
+    if row["algorithm_version"] != ENGINE_VERSION:
+        raise ValueError("Config engine mismatch")
+    if row["measurement_mode"] == "CALIBRATED" and policy.parameter_kind != "CALIBRATED":
+        raise ValueError("Wrong parameter kind")
+    if not np.allclose(row["settings"]["grid"], build_grid(config), atol=1e-12, rtol=0):
+        raise ValueError("Legacy grid differs from engine grid")
+    weights = np.asarray(row["settings"]["prior"], dtype=float)
+    if weights.shape != (config.point_count,) or not np.all(np.isfinite(weights)):
+        raise ValueError("Invalid configured prior")
+    if not np.allclose(weights, np.exp(initialize(config).log_weights), atol=1e-12, rtol=0):
+        raise ValueError("Configured prior differs from engine prior")
+    if (
+        row["settings"]["min_items"] != policy.stop.min_total
+        or row["settings"]["max_items"] != policy.stop.max_total
+    ):
+        raise ValueError("Stop policies differ")
+    return policy, config

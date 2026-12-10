@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.assessment.router import router as assessment_router
 from app.content.authoring_router import router as content_router
 from app.content.router import router as career_router
 from app.identity.router import router as identity_router
@@ -12,3 +13,5 @@ router.include_router(career_router)
 router.include_router(content_router)
 
 router.include_router(question_router)
+
+router.include_router(assessment_router)

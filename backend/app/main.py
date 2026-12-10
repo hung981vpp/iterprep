@@ -5,6 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.v1.router import router as v1_router
+from app.assessment.repository import AssessmentRepository
+from app.assessment.service import AssessmentService
 from app.content.authoring_repository import ContentRepository
 from app.content.repository import CareerRepository
 from app.core.database import IdentityDatabase, ModuleDatabase
@@ -33,6 +35,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else None
     )
 
+    assessment_database = (
+        ModuleDatabase(config.assessment_database_url.get_secret_value(), role="tn_assessment")
+        if config.assessment_database_url.get_secret_value()
+        else None
+    )
+
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         if database is not None:
@@ -41,9 +49,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             learning_database.open()
         if content_database is not None:
             content_database.open()
+        if assessment_database is not None:
+            assessment_database.open()
         try:
             yield
         finally:
+            if assessment_database is not None:
+                assessment_database.close()
             if database is not None:
                 database.close()
             if learning_database is not None:
@@ -52,6 +64,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 content_database.close()
 
     application = FastAPI(title=config.app_name, version=__version__, lifespan=lifespan)
+    application.state.assessment_service = (
+        AssessmentService(AssessmentRepository(assessment_database))
+        if assessment_database
+        else None
+    )
     application.state.account_repository = (
         PostgresAccountRepository(database) if database is not None else None
     )

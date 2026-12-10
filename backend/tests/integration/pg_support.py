@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 from contextlib import contextmanager
+from datetime import date, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -42,7 +43,14 @@ class Bridge:
         for index in range(len(params)):
             sql = sql.replace("%s", f"${index + 1}", 1)
         values = [
-            p.obj if isinstance(p, Jsonb) else str(p) if isinstance(p, UUID) else p for p in params
+            p.obj
+            if isinstance(p, Jsonb)
+            else p.isoformat()
+            if isinstance(p, (datetime, date))
+            else str(p)
+            if isinstance(p, UUID)
+            else p
+            for p in params
         ]
         rows = self.request({"sql": sql, "params": values})
 

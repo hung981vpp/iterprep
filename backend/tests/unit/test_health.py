@@ -17,5 +17,6 @@ def test_process_health_without_external_services():
 
 def test_unimplemented_business_endpoints_remain_absent():
     with TestClient(create_app(Settings(_env_file=None))) as client:
-        assert client.get("/v1/assessments").status_code == 404
+        assert client.get("/v1/assessments").status_code == 405
+        assert client.get("/v1/diagnosis").status_code == 404
         assert client.get("/v1/admin/overview").status_code == 404
