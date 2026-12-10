@@ -18,12 +18,12 @@ from app.assessment.psychometrics import (  # noqa: E402
     initialize,
     update,
 )
-
 from research.simulation.quadrature_reference import reference_moments  # noqa: E402
 
 
 def analyze() -> tuple[dict, dict]:
     cases = json.loads((ROOT / "backend/tests/fixtures/rasch_eap_golden.json").read_text())["cases"]
+    cases.append({"name": "boundary_stress", "responses": [(3.0, 1)] * 100, "config": {}})
     configs = [(-5, 5, 0.1), (-5, 5, 0.05), (-5, 5, 0.025), (-8, 8, 0.05), (-8, 8, 0.025)]
     rows = []
     timings = []
@@ -80,7 +80,7 @@ def analyze() -> tuple[dict, dict]:
             "engine_version": ENGINE_VERSION,
             "method": "Grid vs independent adaptive quadrature on matched domain and [-12,12]",
             "rows": rows,
-            "limits": "Eight synthetic cases, not an optimal-grid or validated-prior claim",
+            "limits": "Synthetic examples plus a boundary stress case, not an optimal-grid claim",
         },
         {"deterministic": False, "repeats": 5, "timings": timings},
     )
@@ -98,7 +98,15 @@ def main():
         json.dumps(report, indent=2, sort_keys=True) + "\n"
     )
     (args.output / "timings.json").write_text(json.dumps(timings, indent=2, sort_keys=True) + "\n")
-    print(json.dumps({"cases": 8, "configurations": 5, "comparisons": len(report["rows"])}))
+    print(
+        json.dumps(
+            {
+                "cases": len({row["case"] for row in report["rows"]}),
+                "configurations": 5,
+                "comparisons": len(report["rows"]),
+            }
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import pytest
+
 from app.assessment.psychometrics import (
     EAPConfig,
     PosteriorState,
@@ -89,3 +90,32 @@ def test_invalid_distribution_and_incomplete_serialized_config():
     state["config"].pop("prior_sd")
     with pytest.raises(ValueError):
         PosteriorState.from_dict(state)
+
+
+def test_engine_imports_without_web_database_or_ai_runtime_dependencies():
+    import os
+    import subprocess
+
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "backend")}
+    program = (
+        "import sys; import app.assessment.psychometrics; "
+        "assert not any(m.split('.')[0] in {'fastapi','psycopg','supabase','openai'} "
+        "for m in sys.modules)"
+    )
+    subprocess.run([sys.executable, "-c", program], env=env, cwd=ROOT, check=True)
+
+
+def test_boundary_stress_exposes_truncation_and_grid_discretization():
+    answers = [(3.0, 1)] * 100
+    matched = reference_moments(answers)["eap"]
+    wide = reference_moments(answers, lower=-12, upper=12)["eap"]
+    values = []
+    for step in [0.1, 0.025]:
+        state = initialize(EAPConfig(grid_step=step))
+        for b, u in answers:
+            state = update(state, b, u)
+        values.append(distribution_moments(state)[0])
+    assert abs(values[1] - matched) < abs(values[0] - matched)
+    assert abs(matched - wide) > 0.9
+    # No universal default-grid accuracy claim: this stress case exceeds the eight-case golden bound.
+    assert abs(values[1] - matched) > 5e-6

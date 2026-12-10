@@ -3,6 +3,8 @@ from dataclasses import FrozenInstanceError, replace
 
 import numpy as np
 import pytest
+from scipy.special import logsumexp
+
 from app.assessment.psychometrics import (
     EAPConfig,
     MultiSkillState,
@@ -16,7 +18,6 @@ from app.assessment.psychometrics import (
     rasch_probability,
     update,
 )
-from scipy.special import logsumexp
 
 
 def test_rasch_symmetry_monotonicity_bounds_and_information():
