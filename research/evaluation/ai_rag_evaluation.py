@@ -212,6 +212,13 @@ def evaluate(output):
             *Path(ROOT / "backend/app/rag").glob("*.py"),
             ROOT / "backend/app/learning/context.py",
             Path(__file__),
+            ROOT / "backend/requirements-ai.lock",
+            ROOT / "backend/app/core/database.py",
+            ROOT / "backend/tests/integration/ai_fixture.py",
+            ROOT / "backend/tests/integration/assessment_fixture.py",
+            ROOT / "backend/tests/integration/pg_support.py",
+            ROOT / "supabase/checks/backend-bridge.mjs",
+            *sorted((ROOT / "supabase/migrations").glob("*.sql")),
         ]
         manifest = {
             "label": "FAKE_PROVIDER/SYNTHETIC",
@@ -221,6 +228,16 @@ def evaluate(output):
             "commit_sha": subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
             ).strip(),
+            "working_tree_dirty": bool(
+                subprocess.check_output(
+                    ["git", "status", "--porcelain"], cwd=ROOT, text=True
+                ).strip()
+            ),
+            "database": "Isolated PGlite + pgvector; not native concurrency verification",
+            "source_provenance": (
+                "Authored SYNTHETIC/CC0 fixtures; no real/private question bank or participant data"
+            ),
+            "randomness": "DB UUIDs normalized out; no stochastic model or seed tuning",
             "versions": {
                 "python": platform.python_version(),
                 **{

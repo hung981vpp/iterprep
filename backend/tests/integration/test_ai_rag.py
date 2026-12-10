@@ -3,6 +3,7 @@
 import json
 from uuid import uuid4
 
+import psycopg
 import pytest
 from ai_fixture import chunks, question, request, setup_ai, source
 from pg_support import Bridge, Database
@@ -449,7 +450,7 @@ def test_activated_source_media_cannot_be_redirected_or_replaced(env, field, val
     mid = e.db.execute(
         "select media_object_id from app_private.source_versions where id=%s", (src["id"],)
     ).fetchone()["media_object_id"]
-    with pytest.raises(Exception):
+    with pytest.raises(psycopg.errors.CheckViolation):
         e.db.execute(f"update app_private.media_objects set {field}=%s where id=%s", (value, mid))
     assert (
         e.db.execute(
@@ -498,3 +499,24 @@ def test_context_reads_only_valid_existing_progress_without_measuring_ability(en
         after = build_context(c, e.user, e.goal, e.assessment)
     assert after["learning_progress"][str(e.skills[0])]["pending_tasks"] == 1
     assert after["skills"] == before["skills"]
+
+
+def test_failed_ingestion_same_receipt_retries_without_duplicate_chunks(env, monkeypatch):
+    e = env
+    _, body, _ = source(e, activate=False)
+    key = uuid4()
+    before = e.db.scalar("select count(*) as id from app_private.source_chunks")
+    original = e.provider.embed
+
+    def fail(*args, **kwargs):
+        raise ProviderError("provider_timeout", True)
+
+    monkeypatch.setattr(e.provider, "embed", fail)
+    with pytest.raises(ProviderError):
+        e.rag.ingest(e.expert, body, key)
+    assert e.db.scalar("select count(*) as id from app_private.source_chunks") == before
+    monkeypatch.setattr(e.provider, "embed", original)
+    retried = e.rag.ingest(e.expert, body, key)
+    assert retried["status"] == "READY"
+    assert e.rag.ingest(e.expert, body, key) == retried
+    assert e.db.scalar("select count(*) as id from app_private.source_chunks") == 2 * before
