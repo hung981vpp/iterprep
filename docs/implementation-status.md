@@ -399,3 +399,49 @@ Fixture positive path cô lập đi đúng nhánh OPERATIONAL/CALIBRATED với m
 SYNTHETIC TEST ONLY, kiểm tra MET/BELOW thật trong test và từng blocker độc lập.
 Không cài fixture/config/target/calibration này vào production. Migration chỉ local/
 disposable CI; chưa Cloud/VPS, không sửa Muse, không merge PR #3 hoặc bắt đầu GACAT.
+
+
+## Phase 6 — Bayesian Knowledge Diagnosis, 10/12/2026
+
+Đã merge PR #3 bằng merge commit 7f37752f162246b395dfdbe8b8742e2f7a542d58 sau kiểm tra
+HEAD chính xác 5b053ae được user nghiệm thu, CI/mergeability/reviews/workflow/deployments.
+Main local synced, merged tree bằng accepted tree; nhánh mới feat/knowledge-diagnosis.
+[PR #4](https://github.com/hung981vpp/iterprep/pull/4) để review, không tự merge.
+
+Engine diagnosis/engine.py độc lập FastAPI/PostgreSQL/OpenAI/Rasch: separate binary
+marginals mỗi hypothesis, full-option likelihood, log-space posterior, immutable state,
+model/version/fingerprint/context, independent-family ledger, explicit unknown outside
+model và max expected binary entropy gain đúng System Design 10.3. Không tạo taxonomy
+hoặc xác suất từ 216 nhãn ứng viên Muse, không coi một sai thành kết luận chắc chắn.
+NO_EVIDENCE/INSUFFICIENT/LIKELY/QUALIFIED phụ thuộc policy tường minh; SYNTHETIC không
+được runtime production bật kể cả đổi scope. Không ngưỡng production mặc định.
+
+Bundle trong frozen assessment config settings được pin snapshot; start/restore check
+exact qversion/family/option IDs và model/state compatibility. diagnosis_state giữ cả
+posterior/boundary cũ, thêm state theo skill/scope. Answer/Rasch/Bayes/count/issuance/
+receipt/audit nguyên tử dưới fence Phase 5; missing component explicit skip khác corrupt
+activated state/update failure rollback. Không learner posterior/likelihood/tags/trace,
+không đổi RoundRobinUUID hoặc engine psychometrics.py. Legacy Phase 5 snapshot không
+model tiếp tục như cũ, không backfill. Không migration/schema/dependency production mới.
+
+Baseline Phase 5 **362 backend PASS / 47 database PASS / 18 native PASS**. Local cuối:
+**417 PASS / 0 FAIL / 29 native SKIP**, 168.90s; database **47 PASS / 0 FAIL / 0 SKIP**.
+[Source CI 65c48b8](https://github.com/hung981vpp/iterprep/actions/runs/48510008160):
+**446 backend PASS / 0 FAIL / 0 SKIP**, 205.59s, gồm **29 native PASS**. Ruff check/format
+sạch (87 files), cả hai Flutter jobs và database PASS. Một warning Starlette/httpx cũ.
+Local -p no:cacheprovider vì cache ACL/path lỗi; không bỏ test hoặc yếu assertion. Full
+run đầu phát hiện adapter PGlite chưa serialize nested UUID arrays, đã sửa adapter và
+rerun full PASS; native vẫn dùng UUID parameters thật. Không suy concurrency từ PGlite.
+
+Hai simulation seed 247 / 300 learner tổng hợp / 8 họ / 3 scenarios byte-identical,
+manifest khớp hash file thực; sensitivity prior/likelihood sai đặc tả được báo với
+coverage/abstention, conditional precision/recall/F1 và Brier all. Independent Fraction
+Bayes golden max error 2.22e-16, entropy gain error 5.55e-17, tolerance 1e-12. Output
+chỉ SYNTHETIC/SIMULATION ignored, không participant/calibration/GACAT evidence.
+[Mô hình, policy, golden, simulation và sequence](bayesian-knowledge-diagnosis.md),
+[bàn giao/manifest/Git/file list](phase6-handoff.md).
+
+Chưa có model/policy production thẩm định, learner diagnosis projection, model-authoring
+UI, Learning Plan, GACAT/Agent/RAG/Pilot/full reassess/mobile UI hoặc empirical calibration.
+Chưa deploy Cloud/VPS, không apply migration, publish framework/config thật hoặc sửa Muse.
+Dừng tại PR #4 để ChatGPT review, không bắt đầu Phase 7.

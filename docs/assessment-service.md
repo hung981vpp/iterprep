@@ -313,3 +313,25 @@ không bị thay đổi. Chưa apply Cloud hoặc deploy VPS.
 Tài liệu PostgreSQL tham chiếu: [advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS),
 [repeatable read](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-REPEATABLE-READ).
 Kết quả kiểm thử của lần final review xem [bàn giao final review](phase5-final-review.md).
+
+
+## Phase 6 — optional Bayesian Knowledge Diagnosis
+
+ModelBundle trong measurement_settings.knowledge_diagnosis tùy chọn, pin bundle và
+fingerprints vào session snapshot. Chỉ activated VALIDATED/OPERATIONAL models; SYNTHETIC
+qua test injection riêng. Legacy Phase 5 configs/snapshots thiếu key tiếp tục luồng cũ,
+không backfill prior. Key có mặt nhưng corrupt/không tương thích không được coi là absent.
+
+Answer gọi runtime adapter với exact qversion/family/selected option ID, cập nhật primary
+skill states/scopes, giữ posterior và boundary; answer/Rasch/Bayes/count/next/result/
+receipt/audit commit cùng transaction dưới evidence fence hiện có. Missing mapping/likelihood
+explicit skip, vẫn cập nhật Rasch hợp lệ; activated state/runtime error rollback toàn bộ.
+Restore kiểm model fingerprint/ledger/count tương thích frozen config/session. Version mới
+không thay phiên đang diễn ra. GET snapshot và immutable receipts giữ nguyên.
+
+Internal result summary lưu trong skill_results.diagnosis_snapshot, chỉ eligibility theo
+policy model và gate measurement/evidence Phase 5, không learner projection. Runtime errors
+409 diagnosis_configuration_invalid / diagnosis_state_invalid / diagnosis_update_failed.
+Audit ghi outcomes/count, không likelihood/option/key; learner DTO và selector giữ nguyên.
+Không Bayes từ nhãn distractor đơn thuần hoặc prior mặc định. Không migration/schema/dependency
+mới. [Mô hình, information gain, sequence và research](bayesian-knowledge-diagnosis.md).
