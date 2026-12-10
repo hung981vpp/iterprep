@@ -833,3 +833,82 @@ def test_native_distinct_shared_and_unmodelled_frameworks_use_one_config(fresh_n
         after = e.service.answer(user, s.id, s.current_item.item_id, "B", uuid4())
         assert after.answered_count == 1 and e.service.get(user, s.id).answered_count == 1
         e.service.transition(user, s.id, "cancel", uuid4())
+
+
+@pytest.mark.parametrize("kind", ["replay", "different_keys", "body_conflict"])
+def test_native_gacat_concurrent_answer_regression(diagnosis_native, kind):
+    from adaptive_fixture import install_adaptive
+
+    install_adaptive(diagnosis_native)
+    test_native_diagnosis_evidence_updates_exactly_once_under_concurrent_answers(
+        diagnosis_native, kind
+    )
+
+
+def test_native_gacat_controlled_rollback_and_waiting_replay(diagnosis_native, monkeypatch):
+    from adaptive_fixture import install_adaptive
+
+    install_adaptive(diagnosis_native)
+    test_native_failed_transaction_rolls_back_both_posteriors_before_waiting_replay(
+        diagnosis_native, monkeypatch
+    )
+
+
+@pytest.mark.parametrize("action", ["answer", "completion", "cancellation"])
+def test_native_gacat_repeatable_read_regression(diagnosis_native, monkeypatch, action):
+    from adaptive_fixture import install_adaptive
+
+    install_adaptive(diagnosis_native)
+    test_native_get_snapshot_stays_consistent_with_activated_diagnosis(
+        diagnosis_native, monkeypatch, action
+    )
+
+
+@pytest.mark.parametrize("target", ["question", "parameter"])
+@pytest.mark.parametrize("withdrawal_first", [False, True])
+def test_native_gacat_controlled_publication_withdrawal(
+    diagnosis_native, monkeypatch, target, withdrawal_first
+):
+    from adaptive_fixture import install_adaptive
+
+    install_adaptive(diagnosis_native)
+    test_native_diagnosis_preserves_withdrawal_publication_fence(
+        diagnosis_native, monkeypatch, target, withdrawal_first
+    )
+
+
+@pytest.mark.parametrize("target", ["question", "parameter"])
+def test_native_gacat_issuance_fence_before_withdrawal(diagnosis_native, monkeypatch, target):
+    from adaptive_fixture import install_adaptive
+
+    e = diagnosis_native
+    install_adaptive(e)
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original = e.repository.issue
+
+    def held(c, identifier, q, now, trace):
+        point.update(pid=c.info.backend_pid, q=q)
+        reached.set()
+        assert release.wait(8)
+        return original(c, identifier, q, now, trace)
+
+    monkeypatch.setattr(e.repository, "issue", held)
+    started = {"event": threading.Event()}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        issuance = pool.submit(e.service.start, e.user, e.goal, uuid4())
+        try:
+            assert reached.wait(8)
+            retirement = pool.submit(retire_connection, e, point["q"], target, started)
+            assert started["event"].wait(8)
+            wait_for_block(e.db, started["pid"], point["pid"])
+        finally:
+            release.set()
+        s = issuance.result(timeout=10)
+        retirement.result(timeout=10)
+    assert s.current_item and s.answered_count == 0
+    # Issued before effective withdrawal. Subsequent answer must not score retired evidence.
+    with pytest.raises(AssessmentError, match="item_withdrawn"):
+        e.service.answer(e.user, s.id, s.current_item.item_id, "A", uuid4())
+    assert e.service.get(e.user, s.id).answered_count == 0
+    e.service.transition(e.user, s.id, "cancel", uuid4())

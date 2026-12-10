@@ -1,11 +1,20 @@
-"""Replaceable baseline selector; hard eligibility is evaluated separately."""
+"""Shared hard eligibility and replaceable legacy/adaptive selector contracts."""
 
 from collections.abc import Sequence
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from app.assessment.adaptive import AdaptivePolicy, Context, Decision
 
 
 class Selector(Protocol):
     def select(self, candidates: Sequence[dict], counts: dict[str, int]) -> dict | None: ...
+
+
+class AdaptiveSelector(Protocol):
+    def select(
+        self, candidates: Sequence[dict], context: "Context", policy: "AdaptivePolicy"
+    ) -> "Decision": ...
 
 
 class RoundRobinUUID:
