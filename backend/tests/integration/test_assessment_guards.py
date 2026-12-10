@@ -174,3 +174,19 @@ def test_withdrawn_current_item_is_void_before_next_issue(make_env):
         == 1
     )
     assert e.db.scalar("select count(*) as id from app_private.question_exposures") == 2
+
+
+def test_exploratory_parameters_never_become_official_result(make_env):
+    e = make_env(
+        parameter_kind="PROVISIONAL",
+        measurement_mode="EXPLORATORY",
+        policy_changes={"parameter_kind": "PROVISIONAL"},
+    )
+    session = e.service.start(e.user, e.goal, uuid4())
+    assert session.measurement_mode == "EXPLORATORY"
+    while session.status == "ACTIVE":
+        session = e.service.answer(e.user, session.id, session.current_item.item_id, "A", uuid4())
+    assert session.status == "COMPLETED" and not session.result_available
+    assert all(
+        result.status == "INSUFFICIENT" and result.theta_hat is None for result in session.results
+    )

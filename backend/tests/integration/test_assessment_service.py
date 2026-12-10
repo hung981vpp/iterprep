@@ -26,6 +26,8 @@ def test_initial_restore_answer_replay_and_primary_skill_only(env):
     assert service.start(env.user, env.goal, key) == start
     assert service.get(env.user, start.id).current_item == start.current_item
     assert service.get(env.user).id == start.id
+    fresh = AssessmentService(env.repository, allow_test_configs=True)
+    assert fresh.get(env.user, start.id) == service.get(env.user, start.id)
     before = {str(x["skill_id"]): x for x in env.repository.states(env.db, start.id)}
     answer_key = uuid4()
     after = service.answer(env.user, start.id, start.current_item.item_id, "A", answer_key)

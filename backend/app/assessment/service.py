@@ -317,10 +317,20 @@ class AssessmentService:
         if reason:
             self.repo.status(c, row["id"], "COMPLETED", reason=reason, now=now)
             # Completion always commits all skill results, but may publish no ability conclusion.
+            answered = self.repo.answered_question_ids(c, row["id"])
+            live = {str(q["question_version_id"]): q for q in self.repo.candidates(c, row["id"])}
+            evidence_valid = all(
+                key in live and self._eligible(live[key], scope, policy, now, set())
+                for key in answered
+            )
             for key, state in states.items():
                 result = estimate(state)
-                allowed = policy.purpose == "OPERATIONAL" and self._sufficient(
-                    policy, states, infos
+                allowed = (
+                    policy.purpose == "OPERATIONAL"
+                    and scope["measurement_mode"] == "CALIBRATED"
+                    and policy.parameter_kind == "CALIBRATED"
+                    and evidence_valid
+                    and self._sufficient(policy, states, infos)
                 )
                 target = scope["skills"][key]["target_theta"]
                 status = ("MET" if result.eap >= target else "BELOW") if allowed else "INSUFFICIENT"
@@ -334,7 +344,7 @@ class AssessmentService:
                     policy.parameter_kind,
                     scope["scale_key"],
                     allowed,
-                    "VALIDATED_POLICY" if allowed else "INSUFFICIENT_OR_TEST",
+                    "VALIDATED_POLICY" if allowed else "INSUFFICIENT_TEST_EXPLORATORY_OR_WITHDRAWN",
                 )
             return
         chosen = self.selector.select(pool, {k: s.answered_count for k, s in states.items()})

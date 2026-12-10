@@ -45,6 +45,7 @@ class Session(BaseModel):
     goal_id: UUID
     status: Literal["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"]
     answered_count: int
+    measurement_mode: Literal["CALIBRATED", "EXPLORATORY"]
     current_item: IssuedQuestion | None
     result_available: bool
     expires_at: datetime

@@ -176,3 +176,18 @@ def test_native_rls_blocks_other_owner_and_direct_client_read(native):
             native.db.execute("select * from app_private.assessment_items")
     finally:
         native.db.execute("reset role")
+
+
+def test_same_key_different_bodies_conflict_under_real_concurrency(native):
+    s = native.service
+    session = s.start(native.user, native.goal, uuid4())
+    key = uuid4()
+    a, b = race(
+        lambda: s.answer(native.user, session.id, session.current_item.item_id, "A", key),
+        lambda: s.answer(native.user, session.id, session.current_item.item_id, "B", key),
+        native.repository.database,
+    )
+    assert sum(not isinstance(value, str) for value in (a, b)) == 1
+    assert "idempotency_conflict" in (a, b)
+    assert s.get(native.user, session.id).answered_count == 1
+    s.transition(native.user, session.id, "cancel", uuid4())

@@ -19,6 +19,7 @@ def build_fixture(
     parameter_kind="CALIBRATED",
     parameter_scale="synthetic-test-scale",
     question_scope="OPERATIONAL",
+    measurement_mode="CALIBRATED",
 ):
     learner, other, expert = uuid4(), uuid4(), uuid4()
     for user in (learner, other, expert):
@@ -100,8 +101,8 @@ def build_fixture(
     cfg = db.execute(
         """insert into app_private.assessment_configs
         (version,algorithm_version,scale_key,measurement_mode,settings,created_by)
-        values(1,%s,'synthetic-test-scale','CALIBRATED',%s,%s) returning id""",
-        (ENGINE_VERSION, Jsonb(settings), expert),
+        values(1,%s,'synthetic-test-scale',%s,%s,%s) returning id""",
+        (ENGINE_VERSION, measurement_mode, Jsonb(settings), expert),
     ).fetchone()["id"]
     db.execute("update app_private.assessment_configs set status='PUBLISHED' where id=%s", (cfg,))
     questions = []

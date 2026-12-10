@@ -342,9 +342,21 @@ class AssessmentRepository:
             goal_id=row["goal_id"],
             status=row["status"],
             answered_count=count,
+            measurement_mode=row["scope_snapshot"]["measurement_mode"],
             current_item=current,
             result_available=available,
             expires_at=row["expires_at"],
             stop_reason=row["stop_reason"],
             results=results,
         ).model_dump(mode="json")
+
+    @staticmethod
+    def answered_question_ids(c, identifier):
+        return {
+            str(row["question_version_id"])
+            for row in c.execute(
+                "select question_version_id from app_private.assessment_items "
+                "where assessment_id=%s and state='ANSWERED'",
+                (identifier,),
+            ).fetchall()
+        }
