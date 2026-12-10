@@ -1,5 +1,8 @@
 # Phase 6 handoff — Bayesian Knowledge Diagnosis
 
+Baseline handoff 64c2e2e; các sửa tích hợp và evidence mới xem
+[Phase 6 final review](phase6-final-review.md).
+
 ## Git và phạm vi nghiệm thu
 
 PR #3 HEAD được user nghiệm thu: 5b053aed715589678d53ac8c8f3d23481169beb0.

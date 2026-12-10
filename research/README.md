@@ -56,3 +56,10 @@ Hai run seed 247 / 300 learner tổng hợp / 8 họ / ba scenarios đã byte-id
 likelihood sai đặc tả làm metric khác nhau; không kết luận accurate trên learner thật hoặc
 GACAT. Raw output nằm output/research/phase6-diagnosis ignored; không dùng Muse/DB/participant data.
 Cách chạy, số liệu, phương pháp và giới hạn ở [Bayesian diagnosis](../docs/bayesian-knowledge-diagnosis.md).
+
+
+Phase 6 final review: model metadata schema v2 thêm attested content_hash; công thức Bayes/
+entropy/IG không đổi. Hai run mới ở output/research/phase6-final-review/ có hash mới do
+metadata/fingerprint, toàn bộ 7.200 bước số học và metrics bằng artifact cũ. Không ghi đè
+Phase 6 evidence. schema-change-and-reproducibility.json ghi old/new SHA và lý do;
+[chi tiết](../docs/phase6-final-review.md). Không tạo attestation cho dữ liệu thật.

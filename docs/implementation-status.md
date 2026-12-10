@@ -445,3 +445,43 @@ Chưa có model/policy production thẩm định, learner diagnosis projection, 
 UI, Learning Plan, GACAT/Agent/RAG/Pilot/full reassess/mobile UI hoặc empirical calibration.
 Chưa deploy Cloud/VPS, không apply migration, publish framework/config thật hoặc sửa Muse.
 Dừng tại PR #4 để ChatGPT review, không bắt đầu Phase 7.
+
+
+## Phase 6 final review — 10/12/2026
+
+PR #4 giữ nguyên thuật toán binary Bayes/log-space/entropy/IG đã nghiệm thu ở 64c2e2e;
+AST mọi module-level engine function không đổi. Model/bundle metadata schema v2 thêm
+attested content_hash và applications explicit framework/version/scale_link_version/
+evidence_ref. VALIDATED mapping thiếu hash bị reject, không tự gắn hash hiện tại vào
+model cũ; CANDIDATE null hash không được áp dụng. Start/restore đối chiếu content identity,
+không dùng likelihood cũ cho stem/options đổi mà giữ IDs/family.
+
+Một latest global config có thể phục vụ nhiều framework: validation toàn bundle trước
+projection, không bỏ model hỏng ngoài phạm vi. Activate đúng model được khai báo; shared
+skill/model cần application provenance riêng từng framework. Pin config ID/version,
+source-bundle fingerprint, framework/version, active IDs/fingerprints/projected bundle.
+Restore kiểm pin và immutable learner-goal FK. Framework không model vẫn Rasch/EAP; không
+fallback config cũ, giữ compatibility Phase 5 thiếu diagnosis key. Model/bundle v1 cần
+attestation/new version riêng nếu muốn dùng, không auto-upgrade hoặc backfill lịch sử.
+
+Regressions mới: actual DRAFT/REVISE stem/options edit rồi review, stale hash bị chặn;
+private/shared/no-model framework cùng latest config; broken nonapplicable model,
+provenance/membership/ambiguity/link mismatch và rehashed activation/goal tampering.
+Không schema migration/grant/dependency mới; eligibility và withdrawal fence giữ nguyên.
+
+Full local cuối **442 PASS / 0 FAIL / 32 native SKIP**, 251.58s. Database/RLS **47 PASS**,
+Ruff check/format sạch (88 files). [CI source 534f62c](https://github.com/hung981vpp/iterprep/actions/runs/48518228697)
+**474 backend PASS / 0 FAIL / 0 SKIP**, 231.80s, gồm **32 native PostgreSQL PASS**; Mobile/
+Admin jobs và database PASS. Một warning Starlette/httpx cũ, local vẫn no-cacheprovider.
+Run đầu chỉ fail test mới do guard Phase 5 chặn trước nhánh intended; đã sửa fixture
+scale pin để đi đúng diagnosis goal check, assertion không đổi và full rerun PASS.
+
+Hai simulation mới seed 247 / 300 learner giả lập / 8 items / 3 scenarios byte-identical;
+SHA mới 1138263ae786ff2e091088a6931eb5f069f0999b92341fafff6967e2bcf32b39 do metadata schema/content
+hash/fingerprint, không numeric change. Tất cả 7.200 steps/metrics khớp artifact cũ, delta=0;
+golden Fraction rerun max error 2.22e-16. Giữ nguyên ZIP accepted và 34 file evidence cũ.
+[Mô hình/binding](bayesian-knowledge-diagnosis.md), [bàn giao final review](phase6-final-review.md).
+
+Không sửa Muse, Cloud/VPS, dữ liệu learner thật hoặc tự đặt/thẩm định likelihood/policy.
+Không GACAT/RAG/Agent/Learning Plan hoặc tái cấu trúc hệ thống. Nhánh feat/knowledge-diagnosis,
+PR #4 chỉ cập nhật để review, chưa merge; dừng sau bàn giao.

@@ -335,3 +335,20 @@ policy model và gate measurement/evidence Phase 5, không learner projection. R
 Audit ghi outcomes/count, không likelihood/option/key; learner DTO và selector giữ nguyên.
 Không Bayes từ nhãn distractor đơn thuần hoặc prior mặc định. Không migration/schema/dependency
 mới. [Mô hình, information gain, sequence và research](bayesian-knowledge-diagnosis.md).
+
+
+## Phase 6 final review — exact content và framework-scoped activation
+
+Model/bundle schema v2 bind VALIDATED likelihood mapping với attested content_hash,
+đối chiếu DB ở start/restore. DRAFT/REVISE đổi nội dung giữ IDs không tái dùng likelihood
+cũ; không tự gắn hash DB hiện tại vào model cũ. Candidate mapping null hash explicit skip,
+không đủ điều kiện diagnosis; eligibility/withdrawal fence không đổi.
+
+applications tham chiếu exact framework/version/scale_link_version và evidence_ref.
+Validation toàn bundle (kể cả model không áp dụng phiên), rồi pin active subset và
+config ID/version/source fingerprint. Không từ chối chỉ vì model của framework khác có
+skill khác; không che cấu hình hỏng bằng filter. Framework không có active model vẫn
+Rasch/EAP hợp lệ. Restore kiểm active subset/fingerprint/membership và immutable goal FK.
+Config selection vẫn latest PUBLISHED toàn hệ thống; legacy Phase 5 snapshot giữ nguyên.
+Không schema migration, grant mới, auto-upgrade model v1 hoặc thay thuật toán.
+[Mô hình/binding/versioning](bayesian-knowledge-diagnosis.md), [test/handoff](phase6-final-review.md).

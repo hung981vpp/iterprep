@@ -53,14 +53,14 @@ component (explicit skip), không tạo vector mặc định hoặc suy từ dis
 
 ## Model, provenance và policy
 
-Model JSON gồm schema/engine version, model_id/version, skill_id, scope_id, data_scope,
+Model metadata schema v2 gồm schema/engine version, model_id/version, skill_id, scope_id, data_scope,
 validation_status, evidence_ref, provenance, hypotheses[], questions[] và policy nullable.
 
 | Thành phần | Trường và ràng buộc |
 | --- | --- |
 | Hypothesis | hypothesis_id, name, description, prior, evidence_ref; IDs distinct trong model |
 | Provenance | author_type EXPERT/RESEARCH/SYNTHETIC, producer, source_version, reference |
-| Question mapping | exact question_version_id, family_id, toàn bộ option_ids, hypothesis_ids, validation_status/evidence_ref |
+| Question mapping | exact question_version_id + attested content_hash, family_id, toàn bộ option_ids, hypothesis_ids, validation_status/evidence_ref |
 | Likelihood | hypothesis_id, present[]/absent[] theo option_ids; mỗi vector tổng 1 trong 1e-12, đủ mọi option; validation_status/evidence_ref |
 | Evidence policy | version/status/scope/accepted/evidence_ref, min_observations, min_independent_families, min_supporting_families, likely_threshold, qualified_threshold |
 
@@ -151,8 +151,9 @@ Withdrawal sau publication giữ kết quả/receipt immutable theo policy Phase
 
 `runtime.py` là adapter thuần cho server-owned `assessment_configs.settings.knowledge_diagnosis`
 ModelBundle. Không bảng/enum/migration mới; config đã immutable/expert-gated theo schema cũ.
-Khi start, kiểm tra exact skill/question/family/option IDs với DB rồi pin toàn bundle cùng
-fingerprints vào scope_snapshot. Hash measurement bao phủ pin/config như Phase 5.
+Khi start, kiểm tra toàn bộ bundle với DB: exact framework/version/scale-link provenance,
+skill membership và question/family/option/content identity. Sau đó pin CHỈ tập model áp
+dụng cho framework/version của phiên, cùng config ID/version và source-bundle fingerprint. Hash measurement bao phủ pin/config như Phase 5.
 Mỗi `assessment_skill_states.diagnosis_state` giữ `posterior` + `boundary` cũ và thêm
 `knowledge_diagnosis` envelope, gồm states theo scope, context và last outcomes.
 
@@ -293,3 +294,93 @@ gồm 29 native PostgreSQL PASS. Database 47 PASS, Ruff sạch. Một warning St
 53 numerical/golden/simulation tests, 20 diagnosis integration cases và 11 native cases mới;
 assertions Phase 4/5 giữ nguyên. [CI source](https://github.com/hung981vpp/iterprep/actions/runs/48510008160).
 Xem [bàn giao Phase 6](phase6-handoff.md) cho Git, manifests, full/native tests và giới hạn môi trường.
+
+
+## Phase 6 final review — content identity và framework applications
+
+Thuật toán binary Bayes/log-space/entropy/expected gain đã được nghiệm thu giữ nguyên
+(AST mọi hàm module-level so với 64c2e2e bằng nhau). Chỉ model/bundle metadata schema lên
+**v2**; numerical engine version và posterior state schema không đổi.
+
+### Attested content identity
+
+Mapping v2 bắt buộc field content_hash (64 lowercase hex hoặc null). VALIDATED mapping
+không chấp nhận null; CANDIDATE có thể null để biểu diễn chưa xác nhận nội dung, luôn
+UNVALIDATED_MAPPING và không update posterior/IG từ component đó. Hash được khai báo
+trong model đã thẩm định, không lấy hash DB hiện tại để tự điền model cũ.
+
+Runtime SELECT thêm question_versions.content_hash và đối chiếu cho từng VALIDATED
+mapping ở start và restore. QuestionRepository.update tính content_hash mới từ body khi
+sửa DRAFT/REVISE dù ID/family/option IDs giữ nguyên. Hash khác bị reject; không tự đổi
+likelihood, không đánh dấu mapping cũ đã thẩm định lại. Content hash thuộc fingerprint
+model và activation snapshot. Question version ID, family, skill và option IDs vẫn phải khớp.
+
+Hard eligibility/review/calibration/data-scope và shared/exclusive evidence fence giữ
+nguyên. Diagnosis mapping không cấp eligibility cho draft, retired hoặc Muse research.
+Retirement không đổi content hash hay likelihood; snapshot/fingerprint giữ nguyên, live
+withdrawal policy tiếp tục chặn scoring/publication. Hash attestation bảo vệ nội dung;
+không phải bằng chứng chương trình tự xác nhận chất lượng khoa học của likelihood.
+
+Không sửa schema DB, không backfill hash/model/config/snapshot lịch sử. Model/bundle v1
+thiếu identity/applicability bị từ chối rõ ở validation; không tự nâng version hoặc gắn hash
+hiện tại. Nếu sau này vận hành cần dùng lại, phải có attestation thật và new config/model
+version qua quy trình được phép riêng. Snapshot Phase 5 thiếu diagnosis key vẫn hoạt động.
+
+### Explicit framework applicability
+
+ModelBundle v2 thêm applications[] với mỗi entry:
+
+| Field | Binding |
+| --- | --- |
+| model_id | Một model trong bundle; không unknown/orphan model |
+| framework_id / framework_version | Exact published framework version đã có trong framework_scale_links của config |
+| scale_link_version | Đúng link_version của framework-scale attestation trong config |
+| evidence_ref | Bằng chứng model phù hợp phạm vi framework này, không suy từ việc trùng skill |
+
+Mọi model phải có application tường minh; một model có thể chia sẻ giữa nhiều framework
+khi khai báo bằng chứng cho từng application. Model ID unique; mỗi framework/version/
+skill/scope chỉ một model. Hai framework có thể có model riêng khác nhau cho cùng skill/
+scope; không có mặc định global. Các application phải đúng skill membership của framework
+trong DB và đúng link_version của config immutable. Không chỉ kiểm skill set của phiên
+để rồi vô tình từ chối model thuộc framework khác.
+
+Validation thực hiện **trước projection trên TOÀN BỘ cấu hình**: schema, numeric/model
+status/provenance, mọi application/link/membership và mapping/content bindings. Model ngoài
+phiên bị hỏng vẫn khiến config invalid; không âm thầm filter nó hoặc fallback config cũ.
+Candidate mapping được biểu diễn hợp lệ là explicit unvalidated component, khác corrupt model.
+
+Sau validation, pin có config ID/version, framework ID/version, source_bundle_fingerprint,
+active_model_ids, active fingerprints và projected bundle/applications thực sự áp dụng.
+Full source bundle vẫn nằm trong measurement_settings immutable. Start/restore chỉ initialize/
+update states của active models. Restore tính lại expected activation từ config, đối chiếu
+fingerprint/pin và immutable learner-goal framework identity; không nhận rehashed pin từ
+framework khác. Chính sách chọn config PUBLISHED version cao nhất toàn hệ thống giữ nguyên.
+
+Framework không có applications là trường hợp không áp dụng theo khai báo: active_model_ids=[],
+states rỗng, Rasch/EAP tiếp tục theo policy/eligibility Phase 5. Audit hiện dùng reason
+NO_MODEL_FOR_SKILL trong envelope rỗng; đây là không áp dụng theo thiết kế, không phải cấu
+hình hỏng. Khác với NOT_CONFIGURED của legacy config hoàn toàn không có diagnosis key và
+MISSING_MAPPING/MISSING_LIKELIHOOD trong model có áp dụng nhưng thiếu component.
+
+Regression dùng ba framework synthetic trong một latest config: A/private-A + shared,
+B/private-B + shared và C/no-model. Kiểm cả cross-framework provenance/link, broken model
+ngoài phạm vi không bị filter, activation pin/goal/fingerprint tampering và real DRAFT/REVISE
+stem/options edit+review giữ IDs nhưng stale likelihood bị chặn. Native PostgreSQL còn
+chạy lại toàn bộ concurrency/withdrawal/RLS đã nghiệm thu, thêm content và scope cases.
+
+### Artifact lineage
+
+Giữ nguyên ZIP đã nghiệm thu SHA-256
+58336d152e72b8671bc799964bde8a2ecb786054a21601afa7ffacd602b87cc2 và 34 file bằng chứng cũ.
+Hai run mới seed 247/300 learner giả lập/8 items/3 scenarios được ghi sang
+output/research/phase6-final-review/run-a và run-b, không overwrite.
+
+Deterministic SHA cũ: 5be782a929661ba0005dab15b1c6056a7812ec06e9c9edd7f9093d5ba3a71966.
+Deterministic SHA mới: 1138263ae786ff2e091088a6931eb5f069f0999b92341fafff6967e2bcf32b39.
+Hash thay đổi vì model schema=2 và content_hash attestation thêm vào metadata/fingerprint,
+không thay prior/likelihood, entropy hoặc classification algorithm. Tất cả 7.200 steps,
+truth/options/posteriors/entropy/counts, configs và metrics khớp dữ liệu cũ chính xác;
+max observed numerical delta=0. Hai output mới byte-identical, hash file thực khớp manifest.
+Mỗi virtual question trong simulation có synthetic content identity khai báo rõ, không hash
+suy diễn cho question thật. Fixture DB tạo model mới với hash fixture, không nâng model cũ.
+Chi tiết thực nghiệm/test/CI ở [bàn giao final review](phase6-final-review.md).
