@@ -437,3 +437,32 @@ def test_withdrawal_after_terminal_preserves_history_but_withholds_read_result(e
         ).fetchone()["result_ref"]
         == before
     )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("object_key", "sources/redirect"), ("checksum", "f" * 64), ("status", "DELETED")],
+)
+def test_activated_source_media_cannot_be_redirected_or_replaced(env, field, value):
+    e = env
+    src, _, _ = source(e)
+    mid = e.db.execute(
+        "select media_object_id from app_private.source_versions where id=%s", (src["id"],)
+    ).fetchone()["media_object_id"]
+    with pytest.raises(Exception):
+        e.db.execute(f"update app_private.media_objects set {field}=%s where id=%s", (value, mid))
+    assert (
+        e.db.execute(
+            "select status from app_private.source_versions where id=%s", (src["id"],)
+        ).fetchone()["status"]
+        == "ACTIVE"
+    )
+
+
+def test_provider_absence_does_not_hide_owned_job_history(env):
+    e = env
+    job = e.ai.create(e.user, request(e), uuid4())
+    e.ai.provider = None
+    assert e.ai.get(e.user, job.id) == job
+    with pytest.raises(AIError, match="ai_provider_unavailable"):
+        e.ai.create(e.user, request(e), uuid4())

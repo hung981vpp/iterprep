@@ -13,6 +13,23 @@ grant insert on app_private.source_versions,app_private.source_skills to tn_rag;
 create policy source_skill_ingest on app_private.source_skills for insert to tn_rag
     with check(app_private.has_app_role('expert'));
 
+-- Do not let mutable media metadata redirect an activated immutable source artifact.
+create function app_private.guard_activated_source_media() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+    if old.purpose='SOURCE' and exists(select 1 from app_private.source_versions
+        where media_object_id=old.id) then
+        if tg_op='DELETE' or to_jsonb(new) is distinct from to_jsonb(old) then
+            raise exception 'Bound source media is immutable' using errcode='23514'; end if;
+    end if;
+    if tg_op='DELETE' then return old; end if;
+    return new;
+end $$;
+create trigger activated_source_media_guard before update or delete on app_private.media_objects
+    for each row execute function app_private.guard_activated_source_media();
+revoke all on function app_private.guard_activated_source_media() from public,anon,authenticated,service_role;
+create index source_media_reference on app_private.source_versions(media_object_id);
+
 -- A trigger-only fence serializes source withdrawal against result finalization.
 create function app_private.ai_source_fence() returns trigger
 language plpgsql security definer set search_path='' as $$
@@ -160,6 +177,10 @@ begin
         insert into app_private.question_sources(question_version_id,chunk_id,note)
         values(r.id,chunk::uuid,'AI candidate; structural validation only; expert review required');
     end loop;
+    -- Flush deferred readiness constraints while still inside this narrow definer
+    -- capability. No general bank SELECT is granted to the caller at commit time.
+    set constraints app_private.question_ready,app_private.question_source_ready immediate;
+    set constraints app_private.question_ready,app_private.question_source_ready deferred;
     return r.id;
 end $$;
 revoke all on function app_private.persist_ai_candidate(uuid) from public,anon,authenticated,service_role;

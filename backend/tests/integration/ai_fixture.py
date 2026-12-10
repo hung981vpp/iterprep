@@ -146,6 +146,7 @@ def source(
     result = e.rag.ingest(e.expert, body, key)
     if activate:
         e.rag.activate(e.expert, result["id"])
+    e.ai_source_ids = getattr(e, "ai_source_ids", []) + [result["id"]]
     return result, body, key
 
 
@@ -161,7 +162,8 @@ def request(e, kind="GENERATE", **changes):
     )
 
 
-def question(e, refs, stem="SYNTHETIC generated new question"):
+def question(e, refs, stem=None):
+    stem = stem or f"SYNTHETIC generated question for isolated fixture {e.goal}"
     return {
         "schema_version": 1,
         "skill_id": str(e.skills[0]),
@@ -192,6 +194,7 @@ def chunks(e):
             "dy,s.checksum as source_checksum from "
             "app_private.source_chunks c join "
             "app_private.source_versions s on s.id=c.source_version_id "
-            "order by c.ordinal"
+            "where s.id=any(%s::uuid[]) order by c.ordinal,c.id",
+            (getattr(e, "ai_source_ids", []),),
         ).fetchall()
     ]

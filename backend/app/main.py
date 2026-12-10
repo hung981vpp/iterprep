@@ -105,9 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 content_database.close()
 
     application = FastAPI(title=config.app_name, version=__version__, lifespan=lifespan)
-    application.state.ai_service = (
-        AIService(agents_database, provider) if agents_database and provider else None
-    )
+    application.state.ai_service = AIService(agents_database, provider) if agents_database else None
     application.state.rag_service = (
         RAGService(rag_database, provider, storage)
         if rag_database and provider and storage

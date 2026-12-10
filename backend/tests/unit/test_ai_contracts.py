@@ -364,3 +364,50 @@ def test_actual_openai_sdk_serialization_with_mock_http_transport():
         )
     finally:
         client.close()
+
+
+def test_qualified_context_uses_pinned_metadata_and_never_raw_likelihood():
+    from app.learning.context import ContextError, qualified_context
+
+    pin = {
+        "active_model_ids": ["SYNTHETIC-model"],
+        "fingerprints": ["SYNTHETIC-hash"],
+        "bundle": {
+            "models": [
+                {
+                    "model_id": "SYNTHETIC-model",
+                    "version": "SYNTHETIC-v1",
+                    "hypotheses": [
+                        {
+                            "hypothesis_id": "SYNTHETIC-h",
+                            "name": "SYNTHETIC name",
+                            "description": "SYNTHETIC description",
+                        }
+                    ],
+                    "likelihoods": "DO NOT SEND",
+                }
+            ]
+        },
+    }
+    summary = {
+        "models": [
+            {
+                "model_id": "SYNTHETIC-model",
+                "model_version": "SYNTHETIC-v1",
+                "model_fingerprint": "SYNTHETIC-hash",
+                "hypotheses": [
+                    {
+                        "hypothesis_id": "SYNTHETIC-h",
+                        "publication_eligible": True,
+                        "status": "QUALIFIED",
+                    }
+                ],
+            }
+        ]
+    }
+    assert qualified_context(summary, pin)[0]["description"] == "SYNTHETIC description"
+    assert "likelihood" not in json.dumps(qualified_context(summary, pin))
+    with pytest.raises(ContextError):
+        qualified_context(summary, None)
+    summary["models"][0]["hypotheses"][0]["status"] = "INSUFFICIENT"
+    assert qualified_context(summary, None) == []

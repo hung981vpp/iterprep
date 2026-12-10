@@ -57,18 +57,9 @@ def build_context(c, user, goal, assessment):
             "misconceptions": [],
         }
         diagnostic = result["diagnosis_snapshot"].get("knowledge_diagnosis", {})
-        for model in diagnostic.get("models", []):
-            for hypothesis in model.get("hypotheses", []):
-                if (
-                    hypothesis.get("publication_eligible") is True
-                    and hypothesis.get("status") == "QUALIFIED"
-                ):
-                    skills[key]["misconceptions"].append(
-                        {
-                            "hypothesis_id": hypothesis["hypothesis_id"],
-                            "model_id": model["model_id"],
-                        }
-                    )
+        skills[key]["misconceptions"] = qualified_context(
+            diagnostic, scope.get("knowledge_diagnosis")
+        )
     if set(skills) != set(scope["skills"]):
         raise ContextError("context_incomplete_evidence")
     prerequisites = [
@@ -130,3 +121,37 @@ def provider_context(context):
             "skill_order",
         )
     }
+
+
+def qualified_context(summary, pin):
+    result = []
+    models = pin["bundle"]["models"] if pin else []
+    fingerprints = (
+        dict(zip(pin["active_model_ids"], pin["fingerprints"], strict=True)) if pin else {}
+    )
+    for model in summary.get("models", []):
+        for h in model.get("hypotheses", []):
+            if not (h.get("publication_eligible") is True and h.get("status") == "QUALIFIED"):
+                continue
+            source = next((m for m in models if m["model_id"] == model["model_id"]), None)
+            if (
+                not source
+                or fingerprints.get(model["model_id"]) != model["model_fingerprint"]
+                or source["version"] != model["model_version"]
+            ):
+                raise ContextError("qualified_diagnosis_pin_invalid")
+            hypothesis = next(
+                (x for x in source["hypotheses"] if x["hypothesis_id"] == h["hypothesis_id"]), None
+            )
+            if not hypothesis:
+                raise ContextError("qualified_diagnosis_hypothesis_invalid")
+            result.append(
+                {
+                    "hypothesis_id": h["hypothesis_id"],
+                    "model_id": model["model_id"],
+                    "model_version": model["model_version"],
+                    "name": hypothesis["name"],
+                    "description": hypothesis["description"],
+                }
+            )
+    return result

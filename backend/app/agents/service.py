@@ -108,6 +108,8 @@ class AIService:
                     if old["request_hash"] != hashed:
                         raise AIError("idempotency_conflict")
                     return JobDTO.model_validate(old["response_meta"])
+                if self.provider is None:
+                    raise AIError("ai_provider_unavailable", 503)
                 # Shared evidence fence protects context creation against evidence withdrawal.
                 c.execute("select pg_advisory_xact_lock_shared(247,5)")
                 context = build_context(c, user, raw["goal_id"], raw["assessment_id"])
