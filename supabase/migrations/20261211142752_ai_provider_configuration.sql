@@ -373,12 +373,23 @@ declare h app_private.ai_operator_policy_heads; v app_private.ai_provider_versio
     c app_private.ai_provider_credentials; b app_private.ai_budget_policies; g app_private.ai_budget_policies;
     source app_private.operation_configs; r jsonb; d jsonb; rid uuid; cid uuid; e text;
     units bigint; n bigint; subject_n bigint; concurrent_n bigint; subject_c bigint;
-    window_seconds integer; next_version integer;
+    window_seconds integer; next_version integer; observed record; observed_impact jsonb;
 begin
     if not app_private.has_app_role('admin') then raise exception 'Forbidden' using errcode='42501'; end if;
     perform pg_advisory_xact_lock(247,9);
     e:=p->>'environment';rid:=(p->>'id')::uuid;
     select * into h from app_private.ai_operator_policy_heads where environment=e;
+    if command in ('RETIRE_PROVIDER','REVOKE_CREDENTIAL','ROLLBACK_CONFIG') then
+        select * into observed from app_private.ai_operator_policy_heads where environment='_catalog';
+        if (p->'expected_epochs'->>'operation_epoch')::bigint is distinct from observed.operation_epoch
+            or (p->'expected_epochs'->>'catalog_epoch')::bigint is distinct from observed.catalog_epoch
+            or (p->'expected_epochs'->>'policy_epoch')::bigint is distinct from coalesce(h.policy_epoch,0) then
+            raise exception 'Configuration CAS conflict' using errcode='23505'; end if;
+        observed_impact:=app_private.ai_configuration_impact(rid,case command when 'RETIRE_PROVIDER' then 'RETIRE'
+            when 'REVOKE_CREDENTIAL' then 'REVOKE' else 'ROLLBACK' end);
+        if (p->>'acknowledged_maximum')::bigint is null or (observed_impact->>'total')::bigint>(p->>'acknowledged_maximum')::bigint then
+            raise exception 'Impact acknowledgement required' using errcode='23514'; end if;
+    end if;
     if command='CREATE_PROVIDER' then
         d:=p->'config';cid:=(d->>'credential_id')::uuid;
         select coalesce(max(version),0)+1 into next_version from app_private.ai_provider_versions
@@ -464,6 +475,10 @@ begin
             b.body->>'budget_class'<>'PROVIDER_TEST' or g.body->>'budget_class'<>'PROVIDER_TEST' or
             b.body->>'unit_definition_id'<>g.body->>'unit_definition_id' then
             raise exception 'Budget unavailable' using errcode='23514'; end if;
+        if p->'pins'->>'provider_id' is distinct from v.id::text or
+            p->'pins'->>'provider_hash' is distinct from v.config_sha256 or
+            p->'pins'->>'credential_id' is distinct from c.id::text then
+            raise exception 'Admin job pin mismatch' using errcode='23514'; end if;
         units:=(p->>'reserved_units')::bigint;
         if units<1 then raise exception 'Invalid reservation' using errcode='23514'; end if;
         for d in select b.body union all select g.body loop

@@ -517,3 +517,45 @@ def test_standalone_embedding_revision_and_registry_dimension_guard(f):
             uuid4(),
             ProviderDraft.model_validate_json(json.dumps({**body, "dimensions": 4})),
         )
+
+
+def test_target_readiness_reports_pinned_security_and_retired_state(f):
+    result = create(f)
+    pid = UUID(result["id"])
+    ready = f.service.read(f.admin, "provider_readiness", pid)
+    assert ready["pinned_refs"]["provider"]["sha256"] == result["config_fingerprint"]
+    assert ready["can_activate_ai"] is False
+    preview = f.service.impact(f.admin, "RETIRE", pid)
+    f.service.mutate(
+        f.admin,
+        "RETIRE_PROVIDER",
+        uuid4(),
+        ImpactMutation(
+            confirmation_token=preview["confirmation_token"],
+            acknowledged_maximum=0,
+            reason="Synthetic",
+        ),
+        identity=pid,
+        if_match=preview["etag"],
+    )
+    retired = f.service.read(f.admin, "provider_readiness", pid)
+    assert "PROVIDER_RETIRED_OR_REVOKED" in retired["blockers"]
+    assert any(
+        g["name"] == "provider_lifecycle" and g["status"] == "BLOCKED" for g in retired["gates"]
+    )
+
+
+def test_sql_admin_command_cannot_skip_impact_cas(f):
+    from pg_support import Database
+    from psycopg.types.json import Jsonb
+
+    from app.core.database import DatabaseUnavailable
+
+    result = create(f)
+    with pytest.raises(DatabaseUnavailable):
+        with Database(f.db, "tn_operations").transaction(f.admin) as c:
+            c.execute(
+                "select app_private.ai_configuration_command('RETIRE_PROVIDER',%s)",
+                (Jsonb({"id": result["id"], "environment": f.environment}),),
+            )
+    assert f.service.read(f.admin, "provider", UUID(result["id"]))["provider"]["state"] == "DRAFT"

@@ -236,12 +236,75 @@ class ConfigurationService:
                     "A4_INDEX_UNAVAILABLE",
                     "LIVE_VERIFICATION_REQUIRED",
                 ]
+                gates = [
+                    {"name": "runtime_v2", "status": "BLOCKED", "reason": "A3_RUNTIME_UNAVAILABLE"},
+                    {
+                        "name": "derived_index",
+                        "status": "BLOCKED",
+                        "reason": "A4_INDEX_UNAVAILABLE",
+                    },
+                    {
+                        "name": "live_compatibility",
+                        "status": "NOT_RUN",
+                        "reason": "A6_AUTHORIZATION_REQUIRED",
+                    },
+                ]
+                pinned_refs = {}
                 heads = self.heads(c)
                 bootstrap = False
                 security_ready = False
                 if identity is not None:
                     if resource == "provider_readiness":
-                        self.provider(c, identity)
+                        provider = self.provider(c, identity)
+                        credential = self.credential(c, provider["credential_id"])
+                        pinned_refs["provider"] = {
+                            "id": str(provider["id"]),
+                            "version": provider["version"],
+                            "sha256": provider["config_sha256"],
+                            "environment": self.environment,
+                        }
+                        for name, valid, reason in (
+                            (
+                                "provider_lifecycle",
+                                provider["state"] in ("DRAFT", "VERIFIED"),
+                                "PROVIDER_RETIRED_OR_REVOKED",
+                            ),
+                            (
+                                "credential_lifecycle",
+                                credential["state"] != "REVOKED",
+                                "CREDENTIAL_REVOKED",
+                            ),
+                        ):
+                            gates.append(
+                                {
+                                    "name": name,
+                                    "status": "PASS" if valid else "BLOCKED",
+                                    "reason": "ELIGIBLE_FOR_ADMISSION" if valid else reason,
+                                }
+                            )
+                            if not valid:
+                                blockers.append(reason)
+                        try:
+                            row, policy = self.policy(c, provider["security_id"], "SECURITY")
+                            pinned_refs["security"] = ref(row)
+                            if ref(row) != provider["config"]["security_policy_ref"]:
+                                raise ControlError("policy_reference_mismatch")
+                            gates.append(
+                                {
+                                    "name": "pinned_security",
+                                    "status": "PASS",
+                                    "reason": "SIGNATURE_VALID",
+                                }
+                            )
+                        except ControlError:
+                            blockers.append("PINNED_SECURITY_UNAVAILABLE")
+                            gates.append(
+                                {
+                                    "name": "pinned_security",
+                                    "status": "BLOCKED",
+                                    "reason": "POLICY_UNAVAILABLE",
+                                }
+                            )
                     elif resource == "config_readiness":
                         value(
                             c.execute(
@@ -268,6 +331,8 @@ class ConfigurationService:
                     ready_for_activation=False,
                     ready_for_new_work=False,
                     blockers=blockers,
+                    gates=gates,
+                    pinned_refs=pinned_refs,
                     indexes={"status": "UNAVAILABLE", "reason": "A4_NOT_IMPLEMENTED"},
                 )
             return result
@@ -498,7 +563,12 @@ class ConfigurationService:
                     raise ControlError("impact_changed")
                 if operation == "ACTIVATE_CONFIG":
                     raise ControlError("ai_v2_runtime_unavailable", 503)
-                payload.update(id=str(identity), source_id=str(identity))
+                payload.update(
+                    id=str(identity),
+                    source_id=str(identity),
+                    expected_epochs=epochs,
+                    acknowledged_maximum=body.acknowledged_maximum,
+                )
                 if operation == "ROLLBACK_CONFIG":
                     payload["id"] = str(uuid4())
             elif operation == "CREATE_CONFIG":

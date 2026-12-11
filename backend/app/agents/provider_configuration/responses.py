@@ -96,6 +96,12 @@ class IndexAvailability(Safe):
     reason: Literal["A4_NOT_IMPLEMENTED"]
 
 
+class Gate(Safe):
+    name: str
+    status: Literal["PASS", "BLOCKED", "NOT_RUN", "NOT_APPLICABLE"]
+    reason: str
+
+
 class Read(Safe):
     read_at: str
     snapshot_ref: Epochs
@@ -120,6 +126,8 @@ class Read(Safe):
     ready_for_activation: Literal[False] | None = None
     ready_for_new_work: Literal[False] | None = None
     blockers: list[str] | None = None
+    gates: list[Gate] | None = None
+    pinned_refs: dict[str, Ref] | None = None
     indexes: IndexAvailability | None = None
     action: Literal["RETIRE", "REVOKE", "ACTIVATE", "ROLLBACK"] | None = None
     target_id: str | None = None
