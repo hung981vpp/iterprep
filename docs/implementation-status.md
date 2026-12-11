@@ -1,6 +1,30 @@
 # Trạng thái khung phát triển
 
 
+## Phase 9B.0A provider management - design review only (11/12/2026)
+
+[Audit and architecture proposal](phase9b0a-provider-management.md) cover independent
+provider revisions, Responses/Chat adapters, encrypted masked credentials, capability
+gates, immutable job bindings, SSRF controls, controlled derived-vector reindexing,
+[database/API changes](phase9b0a-provider-database-api.md),
+[security](phase9b0a-provider-security.md) and
+[Admin/test plan](phase9b0a-provider-admin-tests.md).
+
+Status: PROPOSED / NOT IMPLEMENTED. The supplied Xingchi profile declares Responses; the latest operator instruction selects
+gpt-6-luna as the sole generation-model candidate. Direct backend, strict-schema, auth and embeddings capabilities
+are not verified. No live key/header value is copied to documentation. No source adapter,
+UI, dependency, migration, Cloud/VPS or production configuration change is included.
+Existing LangGraph, quota, RAG provenance and assessment algorithms remain unchanged.
+Design follow-up to reviewed HEAD 28022f5 specifies standalone signed operator security/
+budget registries and no-rebuild updates, circular-dependency-free bootstrap probes,
+complete Admin read/impact contracts, separate retirement/replacement semantics,
+verified vector reuse and independent A1-A6 implementation review milestones. Synthetic
+contract evidence, live compatibility and semantic quality are distinct. All implementation
+and live acceptance remain NOT_IMPLEMENTED/NOT_RUN pending final design approval.
+
+
+
+
 ## Public R2-managed client images (11/12/2026)
 
 The 50 paths in assets/manifest.json (7,318,747 bytes) are managed by immutable public
