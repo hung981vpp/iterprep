@@ -2080,9 +2080,10 @@ def provider_control(native, tmp_path):
 def _a2_wait_for_blocked(db, minimum):
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
-        n = db.execute("""select count(*) as n from pg_stat_activity where
-            usename in ('tn_operations_api','tn_ai_policy_operator_api')
-            and wait_event='advisory'""").fetchone()["n"]
+        # pg_stat_activity can cache the backend list for this coordinator transaction
+        # before fresh pool connections exist. pg_locks reports the live lock queue.
+        n = db.execute("""select count(*) as n from pg_locks where locktype='advisory'
+            and classid=247 and objid=9 and objsubid=2 and not granted""").fetchone()["n"]
         if n >= minimum:
             return
         time.sleep(0.01)
