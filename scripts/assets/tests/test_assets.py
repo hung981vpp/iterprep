@@ -272,7 +272,8 @@ class UploadTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
         self.client = FakeR2()
-        self.redirect = contextlib.redirect_stdout(io.StringIO())
+        self.output = io.StringIO()
+        self.redirect = contextlib.redirect_stdout(self.output)
         self.redirect.__enter__()
         self.addCleanup(self.redirect.__exit__, None, None, None)
         # Fake writes only; production --apply remains blocked in CI.
@@ -284,11 +285,99 @@ class UploadTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {}, clear=True),
             patch.object(upload, "r2_client", side_effect=AssertionError),
+            patch.object(upload, "apply_credentials", side_effect=AssertionError),
         ):
             result = upload.upload(self.root, self.value)
         self.assertTrue(result["dry_run"])
         self.assertEqual(result["uploaded"], 0)
         self.assertEqual(self.client.puts, [])
+
+    def write_env(self, text):
+        path = self.root / "assets" / ".env"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(text.replace("\n", "\r\n").encode("utf-8-sig"))
+
+    def test_apply_reads_literal_allowlisted_file_without_exporting_environment(self):
+        self.write_env(
+            "# synthetic only\nexport R2_ASSETS_ENDPOINT=https://example.invalid\n"
+            "R2_ASSETS_ACCESS_KEY_ID='synthetic-id' # comment\n"
+            'R2_ASSETS_SECRET_ACCESS_KEY="literal-$HOME-$(ignored)"\n'
+            "UNRELATED_SECRET=not-forwarded\n"
+        )
+        with patch.dict(os.environ, {"CI": "false"}, clear=True):
+            with patch.object(upload, "r2_client", return_value=self.client) as client:
+                result = upload.upload(self.root, self.value, apply=True)
+            self.assertEqual(result["uploaded"], 2)
+            client.assert_called_once_with(
+                {
+                    "R2_ASSETS_ENDPOINT": "https://example.invalid",
+                    "R2_ASSETS_ACCESS_KEY_ID": "synthetic-id",
+                    "R2_ASSETS_SECRET_ACCESS_KEY": "literal-$HOME-$(ignored)",
+                }
+            )
+            self.assertNotIn("R2_ASSETS_ACCESS_KEY_ID", os.environ)
+        self.assertNotIn("synthetic-id", self.output.getvalue())
+        self.assertNotIn("literal-$HOME", self.output.getvalue())
+
+    def test_environment_wins_per_key_including_empty_values(self):
+        self.write_env(
+            "R2_ASSETS_ENDPOINT=https://file.invalid\n"
+            "R2_ASSETS_ACCESS_KEY_ID=file-id\nR2_ASSETS_SECRET_ACCESS_KEY=file-secret\n"
+        )
+        values = upload.apply_credentials(
+            self.root, {"R2_ASSETS_ENDPOINT": "https://env.invalid", "R2_ASSETS_ACCESS_KEY_ID": ""}
+        )
+        self.assertEqual(values["R2_ASSETS_ENDPOINT"], "https://env.invalid")
+        self.assertEqual(values["R2_ASSETS_ACCESS_KEY_ID"], "")
+        self.assertEqual(values["R2_ASSETS_SECRET_ACCESS_KEY"], "file-secret")
+        with patch.object(Path, "open", side_effect=AssertionError):
+            complete = dict.fromkeys(upload.CREDENTIAL_KEYS, "env-only")
+            self.assertEqual(upload.apply_credentials(self.root, complete), complete)
+
+    def test_missing_file_and_invalid_syntax_are_safe(self):
+        self.assertEqual(upload.apply_credentials(self.root, {}), {})
+        for text in (
+            "R2_ASSETS_ACCESS_KEY_ID='unterminated-secret",
+            "R2_ASSETS_ACCESS_KEY_ID=one\nR2_ASSETS_ACCESS_KEY_ID=two",
+            "#" * 65537,
+        ):
+            self.write_env(text)
+            with self.assertRaises(manifest.AssetError) as error:
+                upload.apply_credentials(self.root, {})
+            self.assertNotIn("unterminated-secret", str(error.exception))
+
+    def test_download_and_ci_apply_never_read_asset_credentials(self):
+        with patch.object(upload, "apply_credentials", side_effect=AssertionError):
+            download.restore(self.root, self.value, fetch=lambda _: self.fail("Unexpected fetch"))
+            with patch.dict(os.environ, {"CI": "true"}), self.assertRaises(manifest.AssetError):
+                upload.upload(self.root, self.value, apply=True)
+
+    def test_cli_apply_error_does_not_log_credentials(self):
+        self.write_env("R2_ASSETS_ACCESS_KEY_ID='synthetic-secret-unterminated")
+        errors = io.StringIO()
+        with (
+            patch.dict(os.environ, {"CI": "false"}, clear=True),
+            patch.object(sys, "argv", ["upload.py", "--apply", "--root", str(self.root)]),
+            patch.object(upload, "load", return_value=self.value),
+            patch.object(upload, "r2_client", side_effect=AssertionError),
+            contextlib.redirect_stderr(errors),
+        ):
+            self.assertEqual(upload.main(), 1)
+        self.assertNotIn("synthetic-secret", errors.getvalue())
+        self.assertIn("details/credentials suppressed", errors.getvalue())
+
+    def test_asset_dotenv_is_ignored_and_example_is_safe(self):
+        ignored = subprocess.check_output(
+            ["git", "check-ignore", "assets/.env"], cwd=manifest.REPO, text=True
+        )
+        self.assertEqual(ignored.strip(), "assets/.env")
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "--", "assets/.env"], cwd=manifest.REPO, text=True
+        )
+        self.assertEqual(tracked, "")
+        sample = (manifest.REPO / "assets" / ".env.example").read_text(encoding="utf-8")
+        self.assertIn("R2_ASSETS_ACCESS_KEY_ID=<access-key-id>", sample)
+        self.assertIn("R2_ASSETS_SECRET_ACCESS_KEY=<secret-access-key>", sample)
 
     def test_conditional_upload_readback_and_exact_rerun_are_immutable(self):
         first = upload.upload(self.root, self.value, apply=True, client_factory=lambda: self.client)

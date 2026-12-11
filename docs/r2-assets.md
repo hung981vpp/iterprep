@@ -4,6 +4,11 @@ Branch: feat/r2-assets. This phase provides tooling, a byte-exact manifest, dry-
 preparation. It does not upload, delete/untrack/modify images, configure a bucket/domain,
 merge a PR, change backend business/Supabase/VPS/CD, or use Cloudinary/private staging.
 
+Follow-up: the operator reports that all 50 objects have been uploaded successfully.
+This credential-loading change preserves the manifest and does not re-upload, modify or
+independently verify those remote objects. Public verification and clean-restore acceptance
+remain separate gates; no removal/untracking is performed.
+
 ## Inventory and immutable identity
 
 [Full 50-file inventory](asset-inventory.md) and [manifest](../assets/manifest.json).
@@ -51,10 +56,10 @@ worktrees and does not touch image contents or Git's index. Review regenerated m
 The preparation coverage test intentionally requires all 50 current images still tracked;
 a future removal phase must explicitly update this guard after operator acceptance.
 
-## Local upload — future operator action, NOT performed here
+## Local upload (explicit operator action)
 
-Supply ONLY these dedicated environment variables through the operator's local secret
-mechanism; do not commit them, pass them as command flags or reuse a private-source bucket:
+Supply ONLY these dedicated settings through the operator's environment or the local
+`assets/.env` file; do not commit them, pass them as command flags or reuse a private-source bucket:
 
 - R2_ASSETS_ENDPOINT: https://<32-lowercase-hex-account-id>.r2.cloudflarestorage.com.
 - R2_ASSETS_ACCESS_KEY_ID.
@@ -63,6 +68,18 @@ mechanism; do not commit them, pass them as command flags or reuse a private-sou
 Use an R2 token scoped to object read/write for iterprep-assets only, with no access to
 iterprep-staging or bucket/account administration. This tooling creates no credentials.
 Credentials are read only with explicit --apply; errors do not print SDK details/keys.
+Copy `assets/.env.example` to `assets/.env` only if it does not already exist, and replace
+its placeholders locally. Never overwrite an existing credential file. `assets/.env` is
+Git ignored; the example contains placeholders only. The uploader resolves this path from
+the repository root (`--root` when supplied), independently of the current working directory.
+For each of the three keys above, an existing environment variable takes precedence,
+including an empty value (which fails credential validation rather than falling back).
+If all three variables exist, no file is opened. Other keys are ignored; `backend/.env` is
+never loaded. No process environment is modified. The file supports literal KEY=value,
+optional `export`, single/double quotes and comments; no variable interpolation, shell
+execution, escape processing or multiline values. Invalid/duplicate selected entries fail
+with sanitized errors. UTF-8 with or without BOM and Windows/Linux newlines are supported.
+Dry-run and download never invoke this loader or read credential files.
 No bucket creation, ACL/public-domain/policy change, listing, deletion or overwrite occurs.
 
 For a fresh local upload venv (optional), install the same SDK pin/constraints as the repo:
@@ -167,7 +184,8 @@ Then, with the documented Flutter toolchain on PATH (portable environment on Win
 pub get --enforce-lockfile, build_runner, analyze, tests and the target builds in both app
 folders, using the same commands as CI. The exported snapshot has no .git; it is an isolated
 missing-assets rehearsal, not a claim of a completed Git removal/merge. Preserve its outputs
-until review. The clean restore/public 50-object check and live R2 upload remain NOT_RUN.
+until review. The clean restore/public 50-object check remains NOT_RUN by this tooling task; the
+operator-reported upload was not repeated or independently verified in this follow-up.
 
 References:
 - https://developers.cloudflare.com/r2/api/s3/api/

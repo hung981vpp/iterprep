@@ -19,6 +19,42 @@ from asset_manifest import (
     verify_bytes,
 )
 
+CREDENTIAL_KEYS = (
+    "R2_ASSETS_ENDPOINT",
+    "R2_ASSETS_ACCESS_KEY_ID",
+    "R2_ASSETS_SECRET_ACCESS_KEY",
+)
+
+
+def apply_credentials(root, env):
+    """Read only missing upload settings from assets/.env; never mutate process env."""
+    values = {key: env[key] for key in CREDENTIAL_KEYS if key in env}
+    if len(values) == len(CREDENTIAL_KEYS):
+        return values
+    try:
+        with (Path(root) / "assets" / ".env").open(encoding="utf-8-sig") as stream:
+            text = stream.read(65537)
+    except FileNotFoundError:
+        return values
+    if len(text) > 65536:
+        raise AssetError("Asset credential file exceeds size limit")
+    seen = set()
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("export "):
+            line = line[7:].lstrip()
+        key, separator, value = line.partition("=")
+        key = key.strip()
+        if key not in CREDENTIAL_KEYS or key in env:
+            continue
+        # A deliberately small literal dotenv subset: no expansion, escapes or execution.
+        match = re.fullmatch(r"(?:\"([^\"]*)\"|'([^']*)'|([^\s#\"']*))\s*(?:#.*)?", value.strip())
+        if not separator or not match or key in seen:
+            raise AssetError("Invalid asset credential file syntax")
+        seen.add(key)
+        values[key] = next(part for part in match.groups() if part is not None)
+    return values
+
 
 def r2_client(env):
     endpoint = env["R2_ASSETS_ENDPOINT"]
@@ -85,7 +121,7 @@ def upload(root, manifest, *, apply=False, client_factory=None):
         return summary
     if os.environ.get("CI", "").lower() in ("1", "true"):
         raise AssetError("Live asset upload is local-operator-only, not a CI action")
-    client = client_factory() if client_factory else r2_client(os.environ)
+    client = client_factory() if client_factory else r2_client(apply_credentials(root, os.environ))
     for entry, data in contents:
         existed = False
         try:
