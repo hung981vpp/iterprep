@@ -1,62 +1,52 @@
-"""Prepare/validate the Git-tracked image inventory; never untrack or change images."""
+"""Validate manifest-owned R2 images and prevent image blobs from entering Git."""
 
 import argparse
-import hashlib
-import json
 import subprocess
 import sys
 from pathlib import Path
 
-from asset_manifest import (
-    BUCKET,
-    DEFAULT_MANIFEST,
-    PUBLIC_BASE,
-    REPO,
-    SCHEME,
-    TYPES,
-    object_key,
-    validate,
-)
+from asset_manifest import REPO, TYPES, AssetError, load, local_bytes
 
 BEGIN = "# BEGIN IterPrep R2 managed image paths"
 END = "# END IterPrep R2 managed image paths"
+# Unsupported image formats must not bypass the Git guard either.
+IMAGE_SUFFIXES = set(TYPES) | {".apng", ".jfif", ".jpe", ".jxl", ".heic", ".heif", ".icns", ".psd"}
+
+
+def git_images(root, *, untracked=False):
+    flags = ["--others", "--exclude-standard"] if untracked else ["--cached"]
+    files = subprocess.check_output(
+        ["git", "ls-files", *flags, "-z", "--", "mobile", "admin_web"], cwd=root
+    )
+    return sorted(
+        p
+        for p in files.decode("utf-8").split("\0")
+        if p and Path(p).suffix.lower() in IMAGE_SUFFIXES
+    )
 
 
 def tracked_images(root):
-    files = subprocess.check_output(["git", "ls-files", "-z", "mobile", "admin_web"], cwd=root)
-    return sorted(
-        p for p in files.decode("utf-8").split("\0") if p and Path(p).suffix.lower() in TYPES
-    )
+    return git_images(root)
 
 
 def build(root):
-    entries = []
-    for name in tracked_images(root):
-        # Git index bytes are canonical; reject uncommitted or line-ending-altered image bytes.
-        data = subprocess.check_output(["git", "show", ":" + name], cwd=root)
-        if (root / name).read_bytes() != data:
-            raise ValueError("Image worktree differs from Git index: " + name)
-        digest = hashlib.sha256(data).hexdigest()
-        entries.append(
-            {
-                "local_path": name,
-                "object_key": object_key(name, digest),
-                "size_bytes": len(data),
-                "sha256": digest,
-                "content_type": TYPES[Path(name).suffix.lower()],
-            }
+    # Manifest bytes are authoritative; never rebuild it from the now-empty image index.
+    value = load(root / "assets/manifest.json")
+    tracked = tracked_images(root)
+    if tracked:
+        raise AssetError("Image files must not be tracked in Git: " + ", ".join(tracked))
+    approved = {e["local_path"] for e in value["files"]}
+    unknown = [name for name in git_images(root, untracked=True) if name not in approved]
+    if unknown:
+        raise AssetError(
+            "Images require the manifest/upload/ignore workflow: " + ", ".join(unknown)
         )
-    return validate(
-        {
-            "schema_version": 1,
-            "bucket": BUCKET,
-            "public_base_url": PUBLIC_BASE,
-            "key_scheme": SCHEME,
-            "asset_count": len(entries),
-            "total_size_bytes": sum(e["size_bytes"] for e in entries),
-            "files": entries,
-        }
-    )
+    return value
+
+
+def verify_local(root, value):
+    for entry in value["files"]:
+        local_bytes(root, entry)
 
 
 def ignore_block(value):
@@ -65,9 +55,9 @@ def ignore_block(value):
 
 def report(value):
     lines = [
-        "# IterPrep tracked image inventory",
+        "# IterPrep R2-managed image inventory",
         "",
-        "Preparation only: no upload/untrack/removal.",
+        "Images are untracked and ignored locally; restore from public R2 before Flutter commands.",
         "",
         f"{value['asset_count']} paths; {value['total_size_bytes']:,} bytes; "
         f"{len({e['sha256'] for e in value['files']})} unique contents. "
@@ -84,47 +74,54 @@ def report(value):
     return "\n".join(lines) + "\n"
 
 
+def metadata(root, value, *, write=False):
+    ignore = root / ".gitignore"
+    text = ignore.read_text(encoding="utf-8")
+    if text.count(BEGIN) != 1 or text.count(END) != 1:
+        raise AssetError("Exactly one managed image ignore block is required")
+    start, end_marker = text.index(BEGIN), text.index(END)
+    end = end_marker + len(END)
+    if end_marker < start:
+        raise AssetError("Invalid managed image ignore block")
+    target = root / "docs/asset-inventory.md"
+    if write:
+        ignore.write_bytes((text[:start] + ignore_block(value) + text[end:]).encode("utf-8"))
+        target.write_bytes(report(value).encode("utf-8"))
+    elif text[start:end] != ignore_block(value) or target.read_text(encoding="utf-8") != report(
+        value
+    ):
+        raise AssetError("Generated inventory/ignore metadata differs; review --write-metadata")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--check", action="store_true", help="Read-only validation (also the default)"
+    )
+    mode.add_argument(
+        "--write-metadata",
+        action="store_true",
+        help="Refresh report/ignore block from approved manifest only",
+    )
     parser.add_argument(
-        "--check", action="store_true", help="Validate preparation inventory without writing"
+        "--verify-local",
+        action="store_true",
+        help="Require every local asset and verify its SHA-256",
     )
     args = parser.parse_args()
     try:
         value = build(REPO)
-        serialized = json.dumps(value, ensure_ascii=False, indent=2) + "\n"
-        if args.check:
-            if (
-                json.loads(DEFAULT_MANIFEST.read_text(encoding="utf-8")) != value
-                or ignore_block(value) not in (REPO / ".gitignore").read_text(encoding="utf-8")
-                or report(value) != (REPO / "docs/asset-inventory.md").read_text(encoding="utf-8")
-            ):
-                raise ValueError(
-                    "Manifest, inventory report or ignore block differs from tracked files"
-                )
-        else:
-            DEFAULT_MANIFEST.parent.mkdir(exist_ok=True)
-            DEFAULT_MANIFEST.write_bytes(serialized.encode("utf-8"))
-            (REPO / "docs/asset-inventory.md").write_bytes(report(value).encode("utf-8"))
-            ignore = REPO / ".gitignore"
-            text = ignore.read_text(encoding="utf-8")
-            if BEGIN in text:
-                start, end = text.index(BEGIN), text.index(END) + len(END)
-                text = text[:start] + ignore_block(value) + text[end:]
-            else:
-                text = (
-                    text.rstrip()
-                    + "\n\n# Future restored images only; currently tracked files remain tracked.\n"
-                    + ignore_block(value)
-                    + "\n"
-                )
-            ignore.write_bytes(text.encode("utf-8"))
+        if args.verify_local:
+            verify_local(REPO, value)
+        metadata(REPO, value, write=args.write_metadata)
         print(
-            f"Inventory PASS: {value['asset_count']} files, "
-            f"{value['total_size_bytes']} bytes; images unchanged"
+            f"Inventory PASS: {value['asset_count']} R2-managed files, "
+            f"{value['total_size_bytes']} bytes; tracked images=0; "
+            f"local verification={'complete' if args.verify_local else 'not requested'}"
         )
     except Exception:
-        print("Inventory validation FAILED (no images changed)", file=sys.stderr)
+        print("R2 inventory validation FAILED (manifest/images/index unchanged)", file=sys.stderr)
         return 1
     return 0
 

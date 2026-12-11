@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Restore and verify client assets before Flutter commands (no credentials)
-        run: python ../scripts/assets/download.py --app ${{ matrix.app }}
+        run: python ../scripts/assets/download.py --app ${{ matrix.app }} --require-missing
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.2'
@@ -156,7 +156,7 @@ jobs:
         run: python3 deploy/tests/real_compose_rollback.py
 
   asset-tools:
-    # Preparation only: all live R2 operations are forbidden here.
+    # Public image GETs only; no credentials or live upload.
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -170,8 +170,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m unittest discover -s scripts/assets/tests -v
       - run: python scripts/assets/inventory.py --check
+      - name: Restore every image from public R2 in a fresh checkout (no credentials)
+        run: python scripts/assets/download.py --require-missing
+      - run: python scripts/assets/inventory.py --check --verify-local
+      - run: python -m unittest discover -s scripts/assets/tests -v
       - run: python scripts/assets/upload.py --dry-run
-      - name: Verify tracked assets locally without public network access
-        run: python scripts/assets/download.py

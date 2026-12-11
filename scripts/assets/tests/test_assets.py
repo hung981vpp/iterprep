@@ -50,9 +50,12 @@ def fixture():
 
 
 class ManifestTests(unittest.TestCase):
-    def test_real_preparation_manifest_covers_all_tracked_image_bytes_and_ignores(self):
+    def test_real_r2_managed_manifest_has_no_tracked_images_and_restored_bytes_match(self):
         expected = inventory.build(manifest.REPO)
         self.assertEqual(manifest.load(), expected)
+        self.assertEqual(inventory.tracked_images(manifest.REPO), [])
+        inventory.metadata(manifest.REPO, expected)
+        inventory.verify_local(manifest.REPO, expected)
         self.assertEqual(expected["asset_count"], 50)
         self.assertEqual(expected["total_size_bytes"], 7318747)
         self.assertEqual(len({e["object_key"] for e in expected["files"]}), 50)
@@ -122,6 +125,71 @@ class ManifestTests(unittest.TestCase):
         self.assertNotEqual(a["object_key"], b["object_key"])
 
 
+class InventoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.value, self.contents = fixture()
+        (self.root / "assets").mkdir()
+        (self.root / "docs").mkdir()
+        import json
+
+        self.raw = (json.dumps(self.value, indent=2) + "\n").encode()
+        (self.root / "assets/manifest.json").write_bytes(self.raw)
+        (self.root / ".gitignore").write_text(inventory.ignore_block(self.value) + "\n")
+        (self.root / "docs/asset-inventory.md").write_text(inventory.report(self.value))
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.root)
+
+    def test_manifest_survives_empty_git_image_index_and_metadata_refresh(self):
+        self.assertEqual(inventory.build(self.root), self.value)
+        inventory.metadata(self.root, self.value)
+        inventory.metadata(self.root, self.value, write=True)
+        self.assertEqual((self.root / "assets/manifest.json").read_bytes(), self.raw)
+        self.assertEqual(inventory.tracked_images(self.root), [])
+        with self.assertRaises(FileNotFoundError):
+            inventory.verify_local(self.root, self.value)
+        for path, data in self.contents.items():
+            target = self.root / path
+            target.parent.mkdir(parents=True)
+            target.write_bytes(data)
+        inventory.verify_local(self.root, self.value)
+        (self.root / next(iter(self.contents))).write_bytes(b"changed")
+        with self.assertRaises(manifest.AssetError):
+            inventory.verify_local(self.root, self.value)
+
+    def test_any_forced_tracked_image_is_rejected_even_if_in_manifest(self):
+        for path in (next(iter(self.contents)), "mobile/new.JPEG", "admin_web/new.HEIC"):
+            target = self.root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"synthetic")
+            self.git("add", "-f", "--", path)
+            with self.assertRaises(manifest.AssetError):
+                inventory.build(self.root)
+        self.assertEqual(len(inventory.tracked_images(self.root)), 3)
+
+    def test_unknown_untracked_image_requires_manifest_workflow(self):
+        target = self.root / "mobile/new.png"
+        target.parent.mkdir()
+        target.write_bytes(b"synthetic")
+        with self.assertRaises(manifest.AssetError):
+            inventory.build(self.root)
+
+    def test_metadata_drift_is_rejected_and_never_rehashes_manifest(self):
+        ignore = self.root / ".gitignore"
+        ignore.write_text(
+            inventory.ignore_block(self.value).replace("/admin_web/web/favicon.png", "/other.png")
+        )
+        with self.assertRaises(manifest.AssetError):
+            inventory.metadata(self.root, self.value)
+        inventory.metadata(self.root, self.value, write=True)
+        inventory.metadata(self.root, self.value)
+        self.assertEqual((self.root / "assets/manifest.json").read_bytes(), self.raw)
+
+
 class DownloadTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -148,6 +216,45 @@ class DownloadTests(unittest.TestCase):
 
         self.assertEqual(download.restore(self.root, self.value, fetch=trap)["verified_local"], 2)
         self.assertEqual(list(self.root.rglob(".iterprep-asset-*")), [])
+
+    def test_fresh_checkout_requires_all_missing_then_downloads_every_image(self):
+        result = download.restore(self.root, self.value, require_missing=True, fetch=self.fetch)
+        self.assertEqual(result, {"verified_local": 0, "downloaded": 2, "verified_public": 0})
+        with self.assertRaises(manifest.AssetError):
+            download.restore(
+                self.root,
+                self.value,
+                require_missing=True,
+                fetch=lambda _: self.fail("Fresh guard must fail before network"),
+            )
+
+    def test_fresh_guard_preflights_whole_selection_and_preserves_existing_files(self):
+        existing = self.root / self.value["files"][-1]["local_path"]
+        existing.parent.mkdir(parents=True)
+        existing.write_bytes(b"local edit")
+        with self.assertRaises(manifest.AssetError):
+            download.restore(
+                self.root,
+                self.value,
+                require_missing=True,
+                fetch=lambda _: self.fail("Must not fetch first image before checking last"),
+            )
+        self.assertEqual(existing.read_bytes(), b"local edit")
+        self.assertFalse((self.root / self.value["files"][0]["local_path"]).exists())
+
+    def test_fresh_guard_rejects_incompatible_modes_and_concurrent_local_skip(self):
+        for kwargs in ({"repair": True}, {"verify_public": True}):
+            with self.assertRaises(manifest.AssetError):
+                download.restore(self.root, self.value, require_missing=True, **kwargs)
+
+        def appear(item):
+            path = self.root / item["local_path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(self.fetch(item))
+            return self.fetch(item)
+
+        with self.assertRaises(manifest.AssetError):
+            download.restore(self.root, self.value, require_missing=True, fetch=appear)
 
     def test_sha_or_size_mismatch_and_http_failure_write_no_asset(self):
         for fetch in (lambda _: b"wrong", lambda _: b"x" * 999):

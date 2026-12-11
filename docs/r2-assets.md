@@ -1,191 +1,140 @@
-# IterPrep public client assets — preparation only
+# IterPrep R2-managed client images
 
-Branch: feat/r2-assets. This phase provides tooling, a byte-exact manifest, dry-run and CI
-preparation. It does not upload, delete/untrack/modify images, configure a bucket/domain,
-merge a PR, change backend business/Supabase/VPS/CD, or use Cloudinary/private staging.
+The current Git tree contains no image files under mobile/ or admin_web/. The exact
+50 images in [assets/manifest.json](../assets/manifest.json) are restored from public
+Cloudflare R2 at their original paths before Flutter commands. They total 7,318,747
+bytes (45 mobile, 5 admin_web; 48 PNG and 2 SVG; 39 unique contents, 50 immutable keys).
+[The full inventory](asset-inventory.md) lists every path, size and SHA-256.
 
-Follow-up: the operator reports that all 50 objects have been uploaded successfully.
-This credential-loading change preserves the manifest and does not re-upload, modify or
-independently verify those remote objects. Public verification and clean-restore acceptance
-remain separate gates; no removal/untracking is performed.
+Bucket: iterprep-assets. Public base: https://assets.tracnghiem247.click.
+iterprep-staging is private and is never used. No Cloudinary or runtime network-image
+migration is involved: Flutter still bundles the restored files, with unchanged UI,
+pubspec, launcher icons and splash definitions. No format conversion or compression
+is performed by these tools. Old image blobs remain in Git history; it is not rewritten.
 
-## Inventory and immutable identity
-
-[Full 50-file inventory](asset-inventory.md) and [manifest](../assets/manifest.json).
-
-| Application | Image paths | Bytes |
-|---|---:|---:|
-| mobile | 45 | 7,277,694 |
-| admin_web | 5 | 41,053 |
-| Total | 50 | 7,318,747 (about 6.98 MiB) |
-
-There are 48 PNG and 2 SVG files, with 39 unique byte sequences. Every local path gets its
-own immutable object key, including duplicates: 50 paths/50 keys/50 public URLs. Nothing
-is compressed, resized, converted or deduplicated. Fonts, README files and platform JSON/
-XML remain in Git. Pubspec, UI, native launcher/splash and original asset paths are unchanged.
-R2 is build-time source storage; the apps continue to bundle/use their existing local assets.
-
-Manifest v1 fixes bucket=iterprep-assets and public_base_url=https://assets.tracnghiem247.click.
-Each entry records local_path, object_key, size_bytes, full SHA-256 and content_type. Keys
-have the form iterprep/assets/v1/sha256/<full-content-hash>/<original-local-path>. New content
-requires a new key. No mutable latest path or signed URL is used. The private iterprep-staging
-bucket is rejected by the validator and is never a target. Scripts expose no bucket override.
-The two SVG paths use -text attributes to prevent Git newline conversion on Windows; existing
-worktree/index bytes were verified identical. PNGs were already binary. No image bytes change.
-
-## Local preparation and dry-run (no credentials/network/SDK)
+## Local development (Windows/Linux)
 
 Python 3.12+; use python on PATH or the existing backend venv interpreter. From repo root:
 
 ```text
 python scripts/assets/inventory.py --check
-python scripts/assets/upload.py --dry-run
 python scripts/assets/download.py
-python -m unittest discover -s scripts/assets/tests -v
+python scripts/assets/inventory.py --check --verify-local
 ```
 
-The download command hashes valid local files and skips network access. In this preparation
-checkout it should report verified_local=50, downloaded=0, verified_public=0. That result is
-NOT proof that R2 or the public domain serves these objects. Upload defaults to dry-run even
-without --dry-run; it validates all local bytes against the manifest before creating a client.
-No R2 credentials, boto3, AWS profile/instance metadata or cloud requests are needed for dry-run.
+On this Windows checkout the interpreter can be
+`backend/.venv/Scripts/python.exe`. For Flutter use the existing portable environment
+`E:\DATN\xcross\portable-env.ps1`; Android JDK/SDK configuration is documented in
+[android-debug.md](android-debug.md). Restore assets BEFORE pub get, build_runner,
+analyze, test or build in mobile/ and admin_web/.
 
-inventory.py without --check explicitly regenerates only manifest, inventory report and the
-exact-path ignore block from Git index bytes. It rejects modified/line-ending-altered image
-worktrees and does not touch image contents or Git's index. Review regenerated metadata.
-The preparation coverage test intentionally requires all 50 current images still tracked;
-a future removal phase must explicitly update this guard after operator acceptance.
+Download needs no SDK, credentials, .env, backend runtime or cloud login. It uses only
+public HTTPS, validates bounded size/SHA-256 in memory before any write, then installs
+verified bytes atomically. Existing valid files are verified/skipped. Existing edits
+are preserved with an error; --repair explicitly authorizes replacement after public
+verification. Do not enable CDN image transformations that change the pinned bytes.
 
-## Local upload (explicit operator action)
+App-specific restore: `python scripts/assets/download.py --app mobile` or
+`--app admin_web`. `--verify-public` reads every selected public URL without writing.
+No presigned URLs or Authorization headers are used. Non-200, redirects, encoded or
+wrong-size/hash responses fail. Partial successful restores are resumable; failures
+never install unverified bytes. Run tools from a trusted directory.
 
-Supply ONLY these dedicated settings through the operator's environment or the local
-`assets/.env` file; do not commit them, pass them as command flags or reuse a private-source bucket:
+## Manifest and Git guard
 
-- R2_ASSETS_ENDPOINT: https://<32-lowercase-hex-account-id>.r2.cloudflarestorage.com.
-- R2_ASSETS_ACCESS_KEY_ID.
-- R2_ASSETS_SECRET_ACCESS_KEY.
+The manifest is authoritative; inventory.py never reconstructs or rewrites it from
+Git's empty image index. Default / --check validate its schema, generated inventory,
+exact ignore block and Git boundaries without requiring local images. --verify-local
+additionally requires every file and checks size/SHA. No network or credentials are
+used by inventory.py.
 
-Use an R2 token scoped to object read/write for iterprep-assets only, with no access to
-iterprep-staging or bucket/account administration. This tooling creates no credentials.
-Credentials are read only with explicit --apply; errors do not print SDK details/keys.
-Copy `assets/.env.example` to `assets/.env` only if it does not already exist, and replace
-its placeholders locally. Never overwrite an existing credential file. `assets/.env` is
-Git ignored; the example contains placeholders only. The uploader resolves this path from
-the repository root (`--root` when supplied), independently of the current working directory.
-For each of the three keys above, an existing environment variable takes precedence,
-including an empty value (which fails credential validation rather than falling back).
-If all three variables exist, no file is opened. Other keys are ignored; `backend/.env` is
-never loaded. No process environment is modified. The file supports literal KEY=value,
-optional `export`, single/double quotes and comments; no variable interpolation, shell
-execution, escape processing or multiline values. Invalid/duplicate selected entries fail
-with sanitized errors. UTF-8 with or without BOM and Windows/Linux newlines are supported.
-Dry-run and download never invoke this loader or read credential files.
-No bucket creation, ACL/public-domain/policy change, listing, deletion or overwrite occurs.
+All tracked image paths in mobile/ or admin_web/ are rejected, even if listed in the
+manifest or staged with git add -f. Unknown untracked images are also rejected until
+they follow the manifest workflow. The guard recognizes supported image extensions
+plus common unsupported formats such as HEIC/JXL, case-insensitively. It is a source
+control convention guard, not a detector of deliberately disguised binary payloads.
 
-For a fresh local upload venv (optional), install the same SDK pin/constraints as the repo:
+.gitignore has exact per-file paths, not broad image globs. Do not force-add images.
+Fonts, pubspec, platform XML/JSON and source files stay tracked. .gitattributes keeps
+the two restored SVGs byte-exact on Windows; download already writes binary bytes.
+Use `git check-ignore <path>` to diagnose ignore rules.
 
-```text
-python -m pip install boto3==1.44.22 --constraint backend/requirements-ai.lock
-```
+## New or changed assets (separate operator-reviewed process)
 
-The existing backend venv already supplies this dependency; no app dependencies are changed.
-Operator commands after separate authorization:
+1. Prepare the new original image locally. Existing content identities are immutable;
+   changed bytes need a new SHA-256 and key, never an overwrite of an existing key.
+2. Review a manifest entry with local_path, size_bytes, sha256, content_type and key
+   `iterprep/assets/v1/sha256/<sha256>/<local_path>`, plus correct counts/totals.
+   Update expected inventory-count tests intentionally when the bank changes.
+3. An authorized operator uploads/verifies the proposed content before publishing a
+   manifest referencing it. Normal development/CI must never upload.
+4. Run `python scripts/assets/inventory.py --write-metadata` to refresh ONLY the report
+   and managed ignore block from the reviewed manifest. This command never hashes new
+   bytes into the manifest, changes an image or alters Git's index.
+5. Verify all public URLs, local checksums and applicable Flutter checks/builds. Commit
+   only the manifest, ignore/report/test/source updates. No image blobs or credentials.
 
-```text
-python scripts/assets/upload.py --dry-run
-python scripts/assets/upload.py --apply
-```
+A forced image add fails CI. Download mismatch is not permission to replace a manifest
+checksum. Images outside the manifest cannot silently enter the new bank.
 
-Windows with the existing repo venv:
+## CI: actual fresh-checkout restoration
 
-```powershell
-.\backend\.venv\Scripts\python.exe scripts/assets/upload.py --dry-run
-# LIVE UPLOAD, only when the operator authorizes it and env credentials are supplied:
-.\backend\.venv\Scripts\python.exe scripts/assets/upload.py --apply
-```
+The Windows/Linux asset-tools jobs validate the no-image Git tree and metadata, then
+run `download.py --require-missing` BEFORE tests/dry-run. This mode preflights that
+ALL selected image paths are absent before any fetch. It fails instead of deleting
+existing files or accepting a local skip, and requires every selected image to be
+downloaded. The post-restore inventory checks all SHA-256 values. Tests use synthetic
+fake HTTP/S3 for error paths; the preceding CI step does real public HTTPS downloads.
 
---apply is blocked in CI. Conditional PutObject If-None-Match:* prevents replacement of an
-existing key. Content-MD5 protects transport; full SHA-256 is the content identity. The uploader
-sets the original Content-Type and public max-age=31536000, immutable; no Content-Encoding or
-image transformation is applied. It then GETs/checks actual stored bytes and metadata. A 412
-is accepted only if the existing object's bytes/type/SHA match. Conflicts abort, never overwrite.
-Uploads are resumable per file; partial failure can leave valid immutable objects. Re-running
-the same manifest verifies/skips identical objects. It does not delete a failed batch.
+Each Flutter job uses --app plus --require-missing immediately after checkout, before
+Flutter setup/pub get/codegen/analyze/test. It therefore downloads 45 mobile or 5 admin
+images from R2; no restored-image cache or secret is configured. The asset-tools jobs
+download all 50. Outage or checksum failure blocks CI. Existing CD/publish workflows
+and backend business code are unchanged.
 
-## Public restore and verification (Windows/Linux; no credentials)
+## Local uploader (operator only; no upload in this removal step)
 
-```text
-python scripts/assets/download.py --app mobile
-python scripts/assets/download.py --app admin_web
-python scripts/assets/download.py --verify-public
-```
+Dry-run is default: `python scripts/assets/upload.py --dry-run`. It validates all
+local files without reading credentials, initializing boto3 or making cloud calls.
+Explicit --apply alone can load three allowlisted values from ignored assets/.env;
+existing environment variables take precedence per key, including empty values:
 
-Default: validate size/SHA of local files, skip valid ones, fetch missing ones. Local mismatches
-are preserved and fail; --repair explicitly permits replacement after remote verification.
---verify-public fetches every selected URL and verifies bytes without writing any asset. Use it
-without --app for the required full 50-object acceptance. Non-200/redirect/encoded/wrong-length/
-wrong-hash responses fail. No R2 SDK, access token, Authorization header or presigned URL is used.
+- R2_ASSETS_ENDPOINT=https://<32-lowercase-hex-account-id>.r2.cloudflarestorage.com
+- R2_ASSETS_ACCESS_KEY_ID
+- R2_ASSETS_SECRET_ACCESS_KEY
 
-Remote data is size-bounded and SHA-verified in memory BEFORE any image bytes are written.
-A verified file is installed atomically in its original path. Symlinks, traversal, reserved
-Windows paths, unsupported types and duplicate/case-colliding paths are rejected. Each file is
-atomic; a failed batch preserves existing files and any earlier verified restores. Run from a
-trusted checkout, not a directory writable by an untrusted concurrent process. Do not enable
-CDN image transforms that change bytes; a checksum failure must not be bypassed or auto-rehashed.
+assets/.env.example contains placeholders. Copy only if assets/.env does not already
+exist; never overwrite an existing file. Other variables/backend/.env are not loaded;
+no process environment is changed. Literal KEY=value, optional export, quotes and
+comments are supported, without interpolation or shell execution. Errors suppress
+secrets. If all three environment keys exist, the file is not read. Download never
+loads credential files. Use bucket-scoped object read/write credentials only.
 
-## CI preparation
+Use the existing SDK pin for a separate local uploader environment if needed:
+`python -m pip install boto3==1.44.22 --constraint backend/requirements-ai.lock`.
+`python scripts/assets/upload.py --apply` is a separately authorized live action and
+is blocked in CI. Conditional writes prevent overwrite; actual stored bytes and
+metadata are read back. Retries verify existing immutable objects instead of replacing
+them. No bucket creation/listing/deletion/policy change occurs. This PR performs no
+upload/re-upload or other mutation on R2.
 
-Checks restores/verifies the relevant app assets before Flutter setup/pub get/codegen/test.
-Current images remain tracked, so this stage makes no R2/public requests and needs no secrets.
-The asset-tools matrix runs on Windows/Linux: manifest/ignore/Git-byte checks, synthetic HTTP/
-SDK/filesystem tests, upload dry-run and verified-local restore. Existing CD/publish workflows
-are unchanged. This does not run a live upload or pretend synthetic tests prove public access.
+## Accepted migration evidence and remaining limits
 
-The root .gitignore lists precisely the 50 manifest paths. Ignore rules do not untrack current
-files. After an approved future removal, restored files will be ignored instead of re-added.
-New images require manifest/inventory/ignore review; broad wildcards do not silently hide them.
-No history rewrite or removal is part of this task. Future untracking also leaves old Git
-history intact; changing that history is not implicitly authorized.
+PR #12 established public upload/verification and an independent clean-source build
+at source commit 39de32515e3bcc4ac0e876db143017cf6dc482d1: 50 files restored without
+credentials, 7,318,747 bytes, SHA-256 50/50. Mobile pub get/codegen/analyze passed,
+66 mobile tests and 24 admin tests passed. Android release APK, Mobile Web and Admin
+Web builds passed. APK Flutter images and Web images matched byte hashes (22 checks);
+10 compiled launcher images matched decoded ARGB pixels exactly. Native splash color
+and resource references were verified. 289 client source files were preserved after
+text-only LF normalization. The removal step keeps the manifest/image bytes unchanged.
 
-## Required acceptance before any later untracking
-
-1. Operator authorizes --apply with bucket-scoped local credentials; all 50 objects are
-   uploaded or already present with verified matching bytes. Preserve the original inventory.
-2. Run download.py --verify-public for ALL 50 URLs; report count, bytes and all SHA checks.
-   A local skip, S3 read-back or a bucket root response is not sufficient public verification.
-3. Rehearse a clean source snapshot with no image files, then restore from the public URL,
-   check all 50 original paths/hashes and run both applications' existing Flutter checks/builds.
-   Keep icons/splash/pubspec/UI and their bytes unchanged. No credentials are required.
-4. Record evidence and request explicit approval for a separate removal PR. This preparation
-   contains no untrack command or automation; do not remove anything just because CI is green.
-
-For the clean-snapshot rehearsal AFTER upload/public verification, an operator can save/run
-this Python snippet locally. It exports only tracked source and omits images into a fresh
-separate directory, without deleting or altering the current checkout. It is NOT run here:
-
-```python
-import io, json, subprocess, sys, tarfile, tempfile
-from pathlib import Path
-
-repo = Path.cwd()
-manifest = json.loads((repo / "assets/manifest.json").read_text(encoding="utf-8"))
-images = {item["local_path"] for item in manifest["files"]}
-target = Path(tempfile.mkdtemp(prefix="iterprep-clean-assets-"))
-archive_bytes = subprocess.check_output(["git", "archive", "HEAD"], cwd=repo)
-with tarfile.open(fileobj=io.BytesIO(archive_bytes)) as archive:
-    members = [member for member in archive.getmembers() if member.name not in images]
-    archive.extractall(target, members=members, filter="data")
-assert all(not (target / path).exists() for path in images)
-subprocess.run([sys.executable, str(target / "scripts/assets/download.py")], cwd=target, check=True)
-print("Clean restored snapshot:", target)
-```
-
-Then, with the documented Flutter toolchain on PATH (portable environment on Windows), run
-pub get --enforce-lockfile, build_runner, analyze, tests and the target builds in both app
-folders, using the same commands as CI. The exported snapshot has no .git; it is an isolated
-missing-assets rehearsal, not a claim of a completed Git removal/merge. Preserve its outputs
-until review. The clean restore/public 50-object check remains NOT_RUN by this tooling task; the
-operator-reported upload was not repeated or independently verified in this follow-up.
+The Android build reported a MaterialIcons font-family warning. No UI/pubspec/font fix
+is included here. Normal Android compilation optimizes native PNG representation;
+this is separate from unchanged original/R2 bytes and passed pixel comparisons.
+iOS native build/device cold launch, browser visual smoke and live OAuth/API integration
+were not run for this migration. Catalog references and original iOS image bytes were
+checked; those checks do not establish a successful iOS native build.
 
 References:
 - https://developers.cloudflare.com/r2/api/s3/api/

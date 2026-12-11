@@ -79,6 +79,29 @@ snapshot bất biến, transaction/receipt/audit và eligibility/boundary gating
 triển khai runtime Cloud hoặc có ngân hàng đủ điều kiện thật. Xem
 [service + diagrams](docs/assessment-service.md) và [API/errors](docs/assessment-api.md).
 
+## Client assets (public R2)
+
+Before any Flutter command after cloning, restore the 50 images at their original paths:
+
+```text
+python scripts/assets/inventory.py --check
+python scripts/assets/download.py
+python scripts/assets/inventory.py --check --verify-local
+```
+
+Python 3.12+ and public HTTPS are sufficient; no R2 credentials/backend environment are
+needed. Images are ignored and must not be committed, including launcher icons, splash
+images and onboarding artwork. Fonts and platform metadata remain in Git. Manifest paths,
+SHA-256 and immutable URLs are authoritative. See [local asset setup and contribution
+workflow](docs/r2-assets.md) and the [exact 50-image inventory](docs/asset-inventory.md).
+
+CI downloads missing images before Flutter pub get/analyze/tests. If download/checksum
+verification fails, stop and check connectivity/source availability; do not regenerate
+hashes to accept different content or force-add images. Git history is not rewritten.
+The accepted clean rehearsal built Android APK, Mobile Web and Admin Web; iOS native
+build remains untested for this migration. The Android MaterialIcons warning is recorded
+in the asset guide; this migration does not change UI/fonts.
+
 ## Chạy Flutter
 
 Đã chạy debug trên iPhone bằng xcross và Android Emulator Pixel 5/API 33
