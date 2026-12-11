@@ -1,0 +1,4 @@
+# REVIEW ONLY. Root:root 0440; validate with visudo -cf before installation.
+# Empty argument string is intentional: no arbitrary flags/paths/interpreters.
+Defaults:iterprep-deploy env_reset, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+iterprep-deploy ALL=(root) NOPASSWD: NOSETENV: /usr/local/sbin/iterprep-deploy ""

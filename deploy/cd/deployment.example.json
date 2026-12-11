@@ -1,0 +1,7 @@
+{
+  "enabled": false,
+  "runtime_dir": "/home/ubuntu/apps/iterprep-runtime",
+  "compose_file": "compose.yaml",
+  "project": "iterprep",
+  "service": "iterprep-api"
+}
