@@ -2,28 +2,62 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const guard = require('./ghcr-visibility.cjs');
 const context = {repo: {owner: 'example', repo: 'iterprep'}};
+const privatePackage = {
+  name: 'iterprep-api-private',
+  visibility: 'private',
+  repository: {full_name: 'example/iterprep'},
+};
 const call = (data) => ({request: async () => ({data})});
-const fail = (status) => ({request: async () => {throw Object.assign(new Error('sensitive response'), {status});}});
+const fail = (status) => ({request: async () => {
+  throw Object.assign(new Error('sensitive response'), {status});
+}});
 
-test('existing private package can be reused before and after publication', async () => {
-  for (const allowMissing of [true, false]) {
-    assert.deepEqual(await guard({context, github: call({visibility: 'private', repository: {full_name: 'example/iterprep'}}), allowMissing}), {exists: true, visibility: 'private'});
+test('only the new private package is queried; the public package is never a fallback', async () => {
+  const calls = [];
+  const github = {request: async (route, params) => {
+    calls.push({route, params});
+    return {data: privatePackage};
+  }};
+  assert.deepEqual(await guard({context, github}), {exists: true, visibility: 'private'});
+  assert.deepEqual(calls, [{
+    route: 'GET /users/{username}/packages/container/{package_name}',
+    params: {username: 'example', package_name: 'iterprep-api-private'},
+  }]);
+});
+
+test('404 is blocked even if a legacy caller supplies allowMissing true', async () => {
+  for (const allowMissing of [true, false, undefined]) {
+    await assert.rejects(guard({context, github: fail(404), allowMissing}), /blocked/);
   }
 });
-test('new package is allowed only before publication', async () => {
-  assert.deepEqual(await guard({context, github: fail(404), allowMissing: true}), {exists: false});
-  await assert.rejects(guard({context, github: fail(404), allowMissing: false}), /blocked/);
+
+test('public, internal, missing or malformed metadata is blocked', async () => {
+  for (const visibility of ['public', 'internal', undefined, null]) {
+    await assert.rejects(guard({context, github: call({...privatePackage, visibility})}), /private/);
+  }
+  await assert.rejects(guard({context, github: call(null)}), /private/);
 });
-test('public and internal packages are blocked', async () => {
-  for (const visibility of ['public', 'internal', undefined]) {
-    await assert.rejects(guard({context, github: call({visibility}), allowMissing: true}), /private/);
+
+test('a response naming the old or another package is blocked even if it says private', async () => {
+  for (const name of ['iterprep-api', 'other', undefined]) {
+    await assert.rejects(guard({context, github: call({...privatePackage, name})}), /private/);
   }
 });
-test('permission, auth, network and server errors fail closed without echoing response', async () => {
-  for (const status of [401, 403, 429, 500, undefined]) {
-    await assert.rejects(guard({context, github: fail(status), allowMissing: true}), (error) => !error.message.includes('sensitive') && error.message.includes('blocked'));
+
+test('permission, auth, network and server failures are blocked without echoing response', async () => {
+  for (const status of [401, 403, 404, 429, 500, undefined]) {
+    await assert.rejects(guard({context, github: fail(status)}), (error) =>
+      !error.message.includes('sensitive') && error.message.includes('blocked'));
   }
 });
-test('a package linked to another repository is blocked', async () => {
-  await assert.rejects(guard({context, github: call({visibility: 'private', repository: {full_name: 'other/repo'}}), allowMissing: false}), /different repository/);
+
+test('a private package linked to another repository is blocked', async () => {
+  await assert.rejects(guard({context, github: call({
+    ...privatePackage, repository: {full_name: 'other/repo'},
+  })}), /different repository/);
+});
+
+test('a private package may use separately granted Actions access without a repository link', async () => {
+  assert.deepEqual(await guard({context, github: call({...privatePackage, repository: null})}),
+    {exists: true, visibility: 'private'});
 });

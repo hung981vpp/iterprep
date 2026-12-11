@@ -42,13 +42,13 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
-          echo "tag=ghcr.io/${OWNER,,}/iterprep-api:sha-$REVISION" >> "$GITHUB_OUTPUT"
-      - name: Refuse an existing non-private package
+          echo "tag=ghcr.io/${OWNER,,}/iterprep-api-private:sha-$REVISION" >> "$GITHUB_OUTPUT"
+      - name: Require the existing private package before build/push
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const guard = require('./.github/scripts/ghcr-visibility.cjs');
-            await guard({github, context, allowMissing: true});
+            await guard({github, context});
       - name: Build and test the image without registry credentials
         uses: ./.github/actions/backend-image
         with:
@@ -73,7 +73,7 @@ jobs:
         with:
           script: |
             const guard = require('./.github/scripts/ghcr-visibility.cjs');
-            await guard({github, context, allowMissing: false});
+            await guard({github, context});
       - name: Record published SHA tag
         env:
           IMAGE: ${{ steps.image.outputs.tag }}
