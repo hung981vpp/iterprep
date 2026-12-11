@@ -15,7 +15,7 @@ Proposed subpages:
 
 | Page | Main content | Actions / safeguards |
 |---|---|---|
-| /settings/ai | Two independent Generation and Embeddings summaries, current operation config, readiness and pending changes | No external request on open; clear unconfigured/unsupported/expired/revoked/loading/error states. |
+| /settings/ai | Bootstrap policies/readiness and current operation config (including no-active state); two independent Generation and Embeddings summaries, current operation config, readiness and pending changes | No external request on open; clear unconfigured/unsupported/expired/revoked/loading/error states. |
 | /settings/ai/providers | Purpose/vendor/version/model/base URL/status table | Filter/paginate; create new revision; inspect masked metadata/history. No saved-secret reveal or automatic model choice. |
 | /settings/ai/providers/{id} | Immutable fields, credential configured flag, capability matrix with timestamps/expiry, privacy and backend-access approval | Test explicitly with visible bounded budget; verify; propose operation binding; retire. Failed/unknown required cells disable activation. |
 | /settings/ai/operation-configs/{id} | Generation + embedding + exact index/check bindings and a safe diff from current configuration | Save DRAFT, deterministic readiness, impact counts, explicit activate with expected version; rollback creates a new DRAFT. |
@@ -59,7 +59,8 @@ Use visible labels/helper text, inline errors, keyboard focus and semantic label
 1440px layouts. Status must use words/icons as well as color. Keep forms opaque/readable;
 liquid-glass effects are not required. Retain drafts safely without retaining secrets.
 
-Activation flow: edit new revision -> explicit synthetic tests -> inspect capability
+Activation flow: offline contract evidence -> edit new revision -> separately authorized
+LIVE_COMPATIBILITY tests with synthetic INPUT -> inspect capability
 and data-use approval -> create operation-config DRAFT -> inspect impact/readiness ->
 explicit activation. No automatic activation after a successful test. Show that existing
 policy semantics can invalidate old jobs/plans; use current learning recovery, not an
@@ -72,18 +73,67 @@ stateDiagram-v2
   [*] --> Draft
   Draft --> Testing: Explicit bounded test job
   Testing --> Draft: Failed or unknown capability
-  Testing --> Verified: Evidence accepted by admin
+  Testing --> Verified: Live compatibility plus backend and data-use approval
   Verified --> OperationDraft: Bind exact generation and embedding revisions
   OperationDraft --> ReadinessBlocked: Missing corpus or stale evidence
   ReadinessBlocked --> OperationDraft: Create corrected revision
   OperationDraft --> ActiveOperation: Explicit activation and atomic audit
   ActiveOperation --> ReplacementDraft: Change or rollback proposal
   ReplacementDraft --> ActiveOperation: Validate and activate newer operation revision
-  Verified --> Revoked: Retirement or credential revocation
+  Verified --> Retired: Explicit provider retirement only
+  ActiveOperation --> ExecutionBlocked: Provider or credential becomes unusable
+  ExecutionBlocked --> ReplacementDraft: Propose eligible replacement, no automatic switch
 ```
 
 This is an interaction proposal, not an implemented state machine. Provider rows are
-not independently ACTIVE; only operation_configs selects the active binding.
+not independently ACTIVE; only operation_configs selects the active binding. Operation
+replacement leaves old eligible providers VERIFIED; explicit retirement and credential
+revocation are different actions. A config can remain ACTIVE but execution-blocked.
+
+## Read, impact and recovery UI contract
+
+Use the [exact read DTOs](phase9b0a-provider-database-api.md#exact-admin-read-contracts).
+An empty current config is an explicit NO_ACTIVE_CONFIG view, not an error or a fake
+provider. Read errors are unavailable/retry, never interpreted as empty history. Operator
+policy refs/epochs/status are visible and read-only; the Admin cannot edit allowlists or
+budget guards. Show POLICY_BOOTSTRAP_REQUIRED and operator setup guidance when missing.
+
+Overview reads current/readiness and the relevant history/index endpoints; do not
+combine differing snapshot_ref epochs into one supposedly consistent activation view.
+Refresh on stale pagination/catalog epochs. GET and passive model-selection rendering
+never call the provider. Incomplete A2/A3 integrations show feature-unavailable, not a
+fake successful test or an empty corpus claiming ready status.
+
+Before activation/retirement, present a scoped impact preview with observed action-caused
+queued/running-job and DRAFT/ACTIVE-plan counts, reasons and expiry. Separate already-
+unusable records from newly affected ones. Bind confirmation to the target, expected
+operation head, policy/catalog epochs and acknowledged maximum impact; recompute at
+mutation. Changed impact requires a fresh preview/confirmation. Explicitly explain:
+operation replacement invalidates old-config unfinished jobs and can stale plans even
+when provider names match; it does not automatically retire providers or revoke keys.
+Provider retirement alone blocks new AI work, not all saved historical learning content.
+
+Learners retain their existing goal and history. Existing plan_policy_changed or source/
+evidence blockers lead to Phase 9A readiness/recovery: request a new draft from current
+eligible evidence/sources, or explain why reassessment is needed. Do not auto-confirm,
+supersede an active plan or carry invalid progress. Confirmation still uses the owner
+lock, receipt semantics and one-active-plan invariant. Historical receipt replay is not
+proof of current activation; refresh current/readiness afterward.
+
+## Review-follow-up acceptance cases (all NOT_RUN)
+
+| IDs | Required cases and observations |
+|---|---|
+| POLICY-01..04 | Signed import/CAS head update visible to two running consumers without rebuild/restart; app-admin mutation denied; invalid signatures/versions/environment rejected; pointer/audit rollback and concurrent operator conflict. |
+| POLICY-05..08 | Widening never expands old pins; narrowing/revocation blocks the correct target, missing trust/DB/head fails closed, DNS remains bound on each connection, caches do not authorize stale heads. |
+| BOOT-01..05 | No eligible AI config/provider exists: policies absent -> zero calls/readiness blocker; standalone policies + DRAFT + A6 permit admit one generation-only OR embedding-only live probe with operation_config_id NULL; no permit -> zero live calls; no fake goal/config/publication. |
+| REF-01..04 | Exact ID/version/hash/environment mismatch or revoked/expired ref blocks; same-class guard intersection; version updates cannot reset quota ledger or unknown spend; no pin rewrite on guard change. |
+| READ-01..05 | No-active 200/null vs DB-failure 503; all new GETs are read-only/no-network; RR consistency, stable-cursor high-water/epoch rejection, safe projections/no context/key/vector leakage. |
+| IMPACT-01..03 | Changes after preview recomputed under fence; larger-than-acknowledged/stale structural state -> 409/no mutation; successful idempotent replay precedes expired preview checks with current authorization. |
+| LIFE-01..04 | C1->C2 leaves P1 VERIFIED; exact C1 jobs fail and plan recovery stays Phase 9A; provider retirement does not switch configs or blanket-revoke shared keys; C3 rollback only uses currently eligible refs, never resurrects revoked credentials or failed jobs. |
+| REUSE-01..05 | Direct same-space index reuse and exact vector copies preserve lineage/hash/usage with zero new provider calls; false equivalence or unclear compromise blocks; only changed/missing chunks embed; COPY_ONLY never invokes fallback; source/equivalence withdrawal and concurrent insert/cutover are native-controlled races. |
+| EVIDENCE-01..03 | Fake CONTRACT_PASS cannot verify OPERATIONAL provider; synthetic input sent to real service is LIVE_COMPATIBILITY and charged/bounded; live compatibility does not grant semantic/expert approval or ability writes. |
+| STAGE-01..03 | A1-A5 have no automatic live use or operational activation with fake evidence; additive schema gates reject premature ACTIVE ai-v2 even via SQL; A6 needs separate explicit scoped authorization and does not authorize production/CD/Cloud rollout. |
 
 ## Acceptance test plan (all new tests NOT_RUN)
 
@@ -120,8 +170,8 @@ implementation must provide traceable test names/results for each ID.
 | MIG-01..04 | Upgrade old fixtures, no historical backfill, downgrade with referenced v2 rows, recovery key/DB backup | Legacy snapshots preserved; explicit compatibility/readiness; no destructive rollback or claimed decryption without keys. |
 
 Expected information-source tests must distinguish schema support, source grounding,
-semantic quality and provider data-use approval. Synthetic capability output is not
-proof of real AI quality. The new index must pass coverage and retrieval relevance
+semantic quality and provider data-use approval. Synthetic contract verification, live compatibility and semantic quality use separate
+evidence classes; none substitutes for the other. Synthetic output is not real AI quality. The new index must pass coverage and retrieval relevance
 fixtures before availability; no production similarity threshold is invented.
 
 ## Native concurrency interleavings required
@@ -132,6 +182,14 @@ preflight/finalization in both commit orders. Block a fake external call and pro
 retirement can commit while HTTP is in flight. Test two activations with the same
 expected current config, duplicate test/reindex claims and rollback on audit failure.
 Exercise existing source/evidence/prerequisite fences and quota locks to detect inversion.
+
+## Review milestones
+
+The [A1-A6 scope/dependency/stop matrix](phase9b0a-provider-management.md#independent-implementation-review-milestones)
+is the implementation plan. Each milestone has its own review boundary. Do not combine
+transport, credentials, runtime pins, indexes, Admin UI and live acceptance into one PR.
+A6 is not implicitly authorized by accepting A1-A5, this design or the supplied client
+configuration. All new acceptance cases remain NOT_RUN here.
 
 ## Future verification commands and evidence
 

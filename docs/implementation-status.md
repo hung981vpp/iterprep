@@ -15,6 +15,13 @@ gpt-6-luna as the sole generation-model candidate. Direct backend, strict-schema
 are not verified. No live key/header value is copied to documentation. No source adapter,
 UI, dependency, migration, Cloud/VPS or production configuration change is included.
 Existing LangGraph, quota, RAG provenance and assessment algorithms remain unchanged.
+Design follow-up to reviewed HEAD 28022f5 specifies standalone signed operator security/
+budget registries and no-rebuild updates, circular-dependency-free bootstrap probes,
+complete Admin read/impact contracts, separate retirement/replacement semantics,
+verified vector reuse and independent A1-A6 implementation review milestones. Synthetic
+contract evidence, live compatibility and semantic quality are distinct. All implementation
+and live acceptance remain NOT_IMPLEMENTED/NOT_RUN pending final design approval.
+
 
 
 

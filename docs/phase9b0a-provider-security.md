@@ -66,6 +66,54 @@ hashes use a separately keyed HMAC with retained key-version metadata for replay
 metadata fingerprints are ordinary canonical SHA-256. A compromise of runtime + KEK is
 outside the protection of DB encryption alone; document operator access and recovery.
 
+## Operator-managed hot policy updates
+
+This is a future control-plane protocol, not a new VPS command executed by this task.
+The [policy registry contract](phase9b0a-provider-database-api.md#exact-policy-references-and-independent-bootstrap)
+is authoritative. Once A2 support ships, endpoint allowlist/budget changes do not require
+a Docker rebuild, process restart, image replacement or operation-config replacement.
+
+1. An OS/operator-authorized tool prepares a new strict canonical policy revision,
+   signs it with an operator-owned key and verifies schema, environment, version/hash,
+   expiry, permitted endpoint prefix/ports/auth profile and impact. No signing key or
+   provider secret is placed in the image/registry/request logs. A separately mounted,
+   read-only TRUST-PUBLIC-KEY directory enables verification; it is not the credential
+   KEK store. Use a directory mount so deliberate atomic trust-file rotation is visible
+   without rebuilding; normal endpoint edits use existing trusted signing keys.
+2. The tool uses its separate restricted policy-operator login, never an Admin JWT or
+   service_role, to register the immutable signed document. Registration alone changes
+   no head or routing. Invalid schema/digest/signature/environment or replayed lower
+   version is refused; consumers verify signatures too, not a caller verified flag.
+3. Preview impact, then CAS-activate the specific head with expected policy_epoch,
+   reason and operator operation UUID. Under exclusive (247,9), update pointers/epoch
+   and the scoped audit replay record atomically. Competing updates conflict; no partial
+   head/audit commit. Rollback means a new higher revision copying an eligible earlier
+   policy, never mutation/revival of revoked rows or lower-epoch replay.
+4. API/worker reads authoritative current heads/revocation inside EVERY privileged
+   preflight/finalization. Cache immutable verified bodies by exact ref only; never
+   authorize from a stale head. New connections resolve/pin approved public IPs anew.
+   Polling/notification may refresh UI/caches but is not the authorization mechanism.
+   Missing DB/head/trust/signature means blocked execution, not cached emergency allow.
+5. Effective outbound permission is intersection(pinned security rules, current guard,
+   non-weakenable transport floors). A widening allows a newly pinned candidate but
+   does not widen an old job. A removal/tighter guard can block an existing target;
+   it never changes that job's URL/model/auth. Destination-bound credential reuse rules
+   still apply. No signed policy can enable HTTP, private/metadata destinations,
+   certificate bypass, redirects, arbitrary headers or unpinned DNS connections.
+6. Explicit policy revocation commits under the same fence and blocks all unfinished
+   work using that exact ref; a new head is not an automatic substitute. If a current
+   head is revoked/expired, readiness reports unavailable until operator action. A
+   request authorized before the commit may already be in flight; finalize can reject
+   it, not retract it. Preserve committed history and Phase 8/9A source/evidence checks.
+
+App admins can inspect signed refs/allowlist/budget readiness and select eligible
+provider revisions, but cannot import/sign/edit/revoke operator policies, alter trust
+roots or mint live permits. Runtime workers can read only the relevant policy metadata;
+maintenance can expire/release jobs, not enlarge permissions or decrypt credentials.
+Trust-key rotation/revocation is operator-only, audited and accompanied by policy-epoch
+invalidation; each authorization verifies current key trust rather than indefinitely
+caching a revoked signer. This is independent of credential KEK rewrapping.
+
 ## Mandatory outbound gate
 
 The same gate applies to generation, embeddings, model discovery, capability probes
@@ -133,7 +181,7 @@ sequenceDiagram
   participant W as Worker
   participant P as Provider
   A->>D: Create immutable revision + encrypted credential
-  A->>D: Queue bounded synthetic capability test
+  A->>D: Queue explicitly authorized live compatibility test
   W->>D: Claim lease; authorize exact pins + budget
   D-->>W: Commit preflight; encrypted credential handle
   W->>P: Bounded HTTPS request (no SQL lock held)
@@ -150,13 +198,20 @@ is retained to pretend otherwise. If revocation wins before finalization, do not
 the result. If finalization commits first, historical outcome remains immutable;
 current usability is evaluated separately. Test both interleavings explicitly.
 
+Operation replacement does not implicitly retire a provider or revoke its credential.
+Provider retirement is a separate explicit future-execution restriction, not withdrawal
+of already published content. Use the [lifecycle matrix](phase9b0a-provider-management.md#running-jobs-replacement-and-rollback)
+to distinguish these actions; historical use still obeys unchanged operation/source/
+evidence/goal guards. It must not rerun a live-execution resolver on a historical
+confirmed plan merely because a transport was retired.
+
 Operation replacement keeps current job/plan invalidation semantics. A copy of an old
 config may be rolled forward as a new revision only if current credentials, capability
 attestations, space/index, evidence/source and budgets still qualify. No revoked-key
 resurrection or historical row edit. Missing/stale checks block activation; do not
 hot-swap provider or fall back to an environment/default endpoint.
 
-Capability attestations should be valid through a proposed job's deadline at creation;
+LIVE_COMPATIBILITY attestations should be valid through a proposed job's deadline at creation;
 otherwise readiness fails before reserving/executing. A job pins its accepted test IDs;
 a later routine test does not overwrite them. Explicit revocation still blocks use.
 Caches cannot bypass current status or authorize indefinite use of an expired test.
@@ -170,6 +225,7 @@ Authorization failures and denied destinations are audited without secrets. Term
 persistence, receipts and audit succeed or roll back atomically. An audit failure must
 not leave an activated provider/config or a successful unrecorded result.
 
+Admin tests use standalone policy admission, not an eligible AI operation config.
 Admin tests/reindex have bounded lease recovery and expiration. Recheck current admin
 role/account before sending or finalizing; lost authority terminates without sending.
 Release concurrent reservations on terminal outcome; retain known/unknown cumulative
