@@ -1,6 +1,6 @@
-# IterPrep tracked image inventory
+# IterPrep R2-managed image inventory
 
-Preparation only: no upload/untrack/removal.
+Images are untracked and ignored locally; restore from public R2 before Flutter commands.
 
 50 paths; 7,318,747 bytes; 39 unique contents. Each path has its own immutable key.
 

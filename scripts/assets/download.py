@@ -62,12 +62,26 @@ def write_verified(path, data):
             os.unlink(name)
 
 
-def restore(root, manifest, *, app=None, repair=False, verify_public=False, fetch=public_get):
+def restore(
+    root,
+    manifest,
+    *,
+    app=None,
+    repair=False,
+    verify_public=False,
+    require_missing=False,
+    fetch=public_get,
+):
     validate(manifest)
+    selected = [e for e in manifest["files"] if not app or e["local_path"].startswith(app + "/")]
+    if require_missing and (
+        repair or verify_public or any(destination(root, e).exists() for e in selected)
+    ):
+        raise AssetError(
+            "Fresh restore requires all selected images absent and no repair/public-only mode"
+        )
     summary = {"verified_local": 0, "downloaded": 0, "verified_public": 0}
-    for entry in manifest["files"]:
-        if app and not entry["local_path"].startswith(app + "/"):
-            continue
+    for entry in selected:
         path = destination(root, entry)
         if path.exists() and not verify_public:
             try:
@@ -93,6 +107,8 @@ def restore(root, manifest, *, app=None, repair=False, verify_public=False, fetc
             write_verified(path, data)
             summary["downloaded"] += 1
         print(("PUBLIC VERIFIED " if verify_public else "RESTORED ") + entry["local_path"])
+    if require_missing and summary["downloaded"] != len(selected):
+        raise AssetError("Fresh restore must download every selected image")
     return summary
 
 
@@ -111,6 +127,11 @@ def main():
         action="store_true",
         help="Fetch and verify all public URLs without writing files",
     )
+    parser.add_argument(
+        "--require-missing",
+        action="store_true",
+        help="Require all selected images absent, then download every image (CI guard)",
+    )
     args = parser.parse_args()
     try:
         summary = restore(
@@ -119,6 +140,7 @@ def main():
             app=args.app,
             repair=args.repair,
             verify_public=args.verify_public,
+            require_missing=args.require_missing,
         )
         print("Assets PASS: " + ", ".join(f"{k}={v}" for k, v in summary.items()))
     except AssetError as error:

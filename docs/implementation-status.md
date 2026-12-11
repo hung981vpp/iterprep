@@ -1,20 +1,24 @@
 # Trạng thái khung phát triển
 
 
-## Public R2 asset migration — preparation only, 11/12/2026
+## Public R2-managed client images (11/12/2026)
 
-feat/r2-assets inventories 50 tracked image paths (7,318,747 bytes), preserving all image
-bytes, app paths/pubspec/UI/icons/splash. assets/manifest.json pins each path to an immutable
-SHA-256 object key in public iterprep-assets with assets.tracnghiem247.click. Local uploader
-is dry-run by default and requires separate --apply credentials; Windows/Linux restore
-uses public HTTPS and checks hashes before writes. CI and exact-path ignore rules are ready;
-images remain tracked. Live R2 upload, full public verification, clean missing-assets source
-rehearsal, image untracking and merge are NOT_RUN/not authorized here. No private staging,
-Cloudinary, backend business, Supabase, VPS or CD workflow change. See [asset guide](r2-assets.md).
-Follow-up: --apply can load only three dedicated R2 settings from ignored assets/.env,
-with existing environment variables taking precedence; assets/.env.example has placeholders.
-Dry-run/download do not load credentials. The operator reports all 50 objects uploaded;
-this follow-up does not repeat upload, change the manifest or verify remote objects.
+The 50 paths in assets/manifest.json (7,318,747 bytes) are managed by immutable public
+R2 keys. The approved follow-up removes only their Git index entries; local files,
+manifest hashes/paths, pubspec/UI/launcher/splash and R2 objects are preserved. Fonts
+and platform metadata remain tracked. Inventory treats the manifest as authoritative
+and rejects any tracked client image plus unknown untracked images. Exact-path ignore
+rules prevent ordinary re-adds; force-adds fail CI. No Git history rewrite occurs.
+
+Fresh-checkout CI uses download --require-missing before Flutter commands and verifies
+all restored bytes. The all-assets jobs perform real public downloads on Windows/Linux;
+normal download/inventory never needs credentials. See [asset setup](r2-assets.md) and
+[exact 50-path list](asset-inventory.md). No backend/VPS/Supabase/CD change or R2 mutation.
+
+Accepted PR #12 clean-source evidence: 50/50 public restores/hashes; mobile 66 tests,
+admin 24 tests; analyze and Android APK/Mobile Web/Admin Web builds PASS at 39de325.
+Android MaterialIcons warning remains recorded. iOS native build, device cold launch,
+browser visual smoke and live OAuth/API integration remain untested for this migration.
 
 
 ## Staging CD preparation — disabled, proposed 11/12/2026

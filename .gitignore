@@ -32,7 +32,7 @@ htmlcov/
 **/question_bank_candidates.json
 **/question_bank_candidates.csv
 
-# Future restored images only; currently tracked files remain tracked.
+# R2-managed images: restore locally; never add image blobs to Git.
 # BEGIN IterPrep R2 managed image paths
 /admin_web/web/favicon.png
 /admin_web/web/icons/Icon-192.png
