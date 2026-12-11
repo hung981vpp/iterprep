@@ -15,6 +15,17 @@ results are linked from the separate Draft PR. All fixtures are SYNTHETIC_CONTRA
 Live gateway/backend/auth/schema compatibility and semantic AI quality remain NOT_RUN.
 A2-A6, executable migrations, Admin UI and provider activation are not implemented.
 
+### A1 final-review follow-up to 4dc9566
+
+[A1 F01-F04 contracts](ai-provider-transport.md#a1-securitycontract-review-follow-up-f01-f04)
+cover explicit no-key-log certifi TLS contexts (including injected-context checks),
+context-scoped suppression of raw HTTPCore trace records, float32 conversion for the
+new embedding adapter and safe optional provider request IDs distinct from internal
+correlation IDs. Windows A1: 174 PASS; 18 real namespace cases are exercised by CI.
+Full regression/native/RLS results are recorded at the final PR #15 HEAD. Legacy vector
+behavior and all Phase 4-9A assertions remain unchanged. A2/runtime integration, live
+provider compatibility, Cloud/VPS/CD/R2 changes and PR merging remain outside scope.
+
 ## Phase 9B.0A provider management - design review only (11/12/2026)
 
 [Audit and architecture proposal](phase9b0a-provider-management.md) cover independent
