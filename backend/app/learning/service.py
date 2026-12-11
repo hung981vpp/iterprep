@@ -2,7 +2,7 @@
 
 from psycopg.types.json import Jsonb
 
-from app.agents.contracts import JobRequest, ScopedJobRequest
+from app.agents.contracts import JobDTO, JobRequest, ScopedJobRequest
 from app.agents.service import AIError, AIService
 from app.agents.validation import validate_output
 from app.assessment.comparison import compare
@@ -10,6 +10,7 @@ from app.assessment.repository import AssessmentError, AssessmentRepository, dig
 from app.assessment.service import json_values
 from app.learning.context import ContextError, build_context
 from app.learning.contracts import LearningPolicy, validate_source_pins
+from app.learning.review import milestone_pin, stale_reason
 
 
 class LearningError(Exception):
@@ -149,12 +150,20 @@ class LearningService:
             # Progress changes after confirmation; other context fields remain pinned.
             live = build_context(c, user, plan["goal_id"], plan["based_on_assessment_id"])
             old = run["request_data"]["context"]
-            ignored = {"learning_progress", "adjustment", "practice_task"}
+            ignored = {"learning_progress", "adjustment", "practice_task", "recovery"}
             if {k: v for k, v in live.items() if k not in ignored} != {
                 k: v for k, v in old.items() if k not in ignored
             }:
                 raise LearningError("plan_evidence_changed")
-        definitions = [self.task_definition(t) for t in self.tasks(c, plan["id"])]
+        task_rows = self.tasks(c, plan["id"])
+        if any(
+            t["task_type"] == "REASSESS"
+            and t["status"] == "COMPLETED"
+            and not t["reassessment_evidence"]
+            for t in task_rows
+        ):
+            raise LearningError("learning_milestone_evidence_unbound")
+        definitions = [self.task_definition(t) for t in task_rows]
         if digest({"summary": plan["summary"], "tasks": definitions}) != snapshot["content_hash"]:
             raise LearningError("plan_content_changed")
         validate_source_pins(c, snapshot["sources"])
@@ -189,6 +198,7 @@ class LearningService:
                     "sources": t["source_refs"],
                     "carried_from_id": str(t["carried_from_id"]) if t["carried_from_id"] else None,
                     "progress": progress,
+                    "reassessment_id": t["reassessment_evidence"].get("assessment_id"),
                 }
             )
         return {
@@ -244,7 +254,10 @@ class LearningService:
                 "select * from app_private.learning_plans where goal_id=%s and status='ACTIVE'",
                 (run["goal_id"],),
             ).fetchone()
-            parent = context.get("adjustment", {}).get("parent_plan_id")
+            recovery = context.get("recovery")
+            parent = context.get("adjustment", {}).get("parent_plan_id") or (recovery or {}).get(
+                "replaces_plan_id"
+            )
             if (active is not None and str(active["id"]) != parent) or (
                 parent is not None and active is None
             ):
@@ -297,6 +310,8 @@ class LearningService:
                 "sources": pins,
                 "content_hash": digest({"summary": value["summary"], "tasks": definitions}),
             }
+            if recovery:
+                snap["recovery"] = recovery
             snap["hash"] = digest(snap)
             version = c.execute(
                 "select coalesce(max(version),0)+1 as n from app_private.learning_plans "
@@ -317,7 +332,7 @@ class LearningService:
                     Jsonb(snap),
                 ),
             ).fetchone()
-            previous = self.tasks(c, parent) if parent else []
+            previous = self.tasks(c, parent) if parent and not recovery else []
             used = set()
             for i, t in enumerate(definitions, 1):
                 carry = next(
@@ -464,9 +479,12 @@ class LearningService:
             "accuracy": correct / len(eligible) if eligible else None,
         }
 
-    def complete_task(self, user, identifier, key):
+    def complete_task(self, user, identifier, key, assessment_id=None):
         def work(c):
             task, plan = self.task(c, user, identifier)
+            if assessment_id is not None and task["task_type"] != "REASSESS":
+                raise LearningError("assessment_id_requires_reassessment_task", 422)
+            pin = {}
             if task["task_type"] == "PRACTICE":
                 stats = self.progress(c, task)
                 rule = task["criteria"]["practice"]
@@ -477,23 +495,36 @@ class LearningService:
                 ):
                     raise LearningError("practice_criteria_not_met")
             elif task["task_type"] == "REASSESS":
-                rows = c.execute(
-                    "select id from app_private.assessments where goal_id=%s and "
-                    "baseline_id=%s and mode='REASSESS' "
-                    "and status='COMPLETED' and created_at>=%s order by created_at desc limit 1",
-                    (plan["goal_id"], plan["based_on_assessment_id"], plan["confirmed_at"]),
+                candidates = c.execute(
+                    "select id from app_private.assessments where goal_id=%s and baseline_id=%s "
+                    "and mode='REASSESS' and status='COMPLETED' and (%s::uuid is null or id=%s) "
+                    "order by created_at desc,id desc",
+                    (plan["goal_id"], plan["based_on_assessment_id"], assessment_id, assessment_id),
                 ).fetchall()
-                if not rows:
+                if not candidates:
                     raise LearningError("reassessment_required")
-                compare(c, rows[0]["id"])
+                for candidate in candidates:
+                    value = c.execute(
+                        "select app_private.learning_reassessment_pin(%s,%s) as pin",
+                        (plan["id"], candidate["id"]),
+                    ).fetchone()["pin"]
+                    if value:
+                        compare(c, candidate["id"])
+                        pin = value
+                        break
+                if not pin:
+                    raise LearningError("learning_reassessment_temporal_ineligible")
             c.execute(
                 "update app_private.learning_tasks set status='COMPLETED',"
-                "completed_at=clock_timestamp() where id=%s",
-                (identifier,),
+                "completed_at=clock_timestamp(),reassessment_evidence=%s where id=%s",
+                (Jsonb(pin), identifier),
             )
             return self.project_plan(c, user, self.plan(c, plan["id"]))
 
-        return self.command(user, key, "learning.complete_task", {"id": str(identifier)}, work)
+        payload = {"id": str(identifier)}
+        if assessment_id is not None:
+            payload["assessment_id"] = str(assessment_id)
+        return self.command(user, key, "learning.complete_task", payload, work)
 
     def get(self, user, identifier):
         with self.db.transaction(user, read_only=True) as c:
@@ -525,11 +556,38 @@ class LearningService:
             ).fetchone()
             return self.project_plan(c, user, row) if row else None
 
+    @staticmethod
+    def replay_job(c, key, expected):
+        receipt = c.execute(
+            "select request_hash,resource_id,response_meta from "
+            "app_private.request_receipts where operation='ai.create' and "
+            "idempotency_key=%s",
+            (key,),
+        ).fetchone()
+        if not receipt:
+            return None
+        run = c.execute(
+            "select request_data from app_private.ai_runs where id=%s", (receipt["resource_id"],)
+        ).fetchone()
+        if not run or digest(run["request_data"]["request"]) != receipt["request_hash"]:
+            raise LearningError("job_receipt_invalid")
+        raw = run["request_data"]["request"]
+        if any(raw.get(k) != v for k, v in expected.items()):
+            raise LearningError("idempotency_conflict")
+        return JobDTO.model_validate(receipt["response_meta"])
+
     def request_generation(self, user, task_id, difficulty, key):
         with self.db.transaction(user) as c:
             self.authorize(c)
             AIService.fences(c)
             AssessmentRepository.lock_owner(c, user)
+            replay = self.replay_job(
+                c,
+                key,
+                {"kind": "GENERATE", "task_id": str(task_id), "practice_difficulty": difficulty},
+            )
+            if replay is not None:
+                return replay
             task, plan = self.task(c, user, task_id)
             if task["task_type"] != "PRACTICE":
                 raise LearningError("practice_task_required")
@@ -547,9 +605,22 @@ class LearningService:
     def request_adjustment(self, user, plan_id, assessment_id, key):
         with self.db.transaction(user, read_only=True) as c:
             self.authorize(c)
+            replay = self.replay_job(
+                c,
+                key,
+                {
+                    "kind": "ADJUST",
+                    "parent_plan_id": str(plan_id),
+                    "assessment_id": str(assessment_id),
+                },
+            )
+            if replay is not None:
+                return replay
             plan = self.plan(c, plan_id)
             if plan["status"] != "ACTIVE":
                 raise LearningError("plan_not_active")
+            self.validate_plan(c, user, plan)
+            milestone_pin(c, plan_id, assessment_id, completed=True)
             result = compare(c, assessment_id)
             if result["baseline_id"] != str(plan["based_on_assessment_id"]):
                 raise LearningError("adjustment_baseline_mismatch")
@@ -569,6 +640,18 @@ class LearningService:
     def request_plan(self, user, goal_id, assessment_id, key):
         with self.db.transaction(user, read_only=True) as c:
             self.authorize(c)
+            replay = self.replay_job(
+                c,
+                key,
+                {
+                    "kind": "PLAN",
+                    "goal_id": str(goal_id),
+                    "assessment_id": str(assessment_id),
+                    "replaces_plan_id": None,
+                },
+            )
+            if replay is not None:
+                return replay
             self.goal(c, goal_id)
             if c.execute(
                 "select 1 from app_private.learning_plans where goal_id=%s and status='ACTIVE'",
@@ -588,6 +671,96 @@ class LearningService:
             ),
             key,
         )
+
+    def recovery_readiness(self, user, plan_id):
+        with self.db.transaction(user, read_only=True) as c:
+            self.authorize(c)
+            plan = self.plan(c, plan_id)
+            self.goal(c, plan["goal_id"])
+            if plan["status"] != "ACTIVE":
+                raise LearningError("plan_not_active")
+            reason = stale_reason(c, user, plan)
+            if reason is None:
+                return {"ready": False, "code": "plan_recovery_not_required"}
+            try:
+                self.learning_policy(c)
+            except (LearningError, AIError) as error:
+                return {"ready": False, "code": error.code, "reason": reason}
+            rows = c.execute(
+                "select id from app_private.assessments where goal_id=%s and "
+                "status='COMPLETED' order by created_at desc,id desc",
+                (plan["goal_id"],),
+            ).fetchall()
+            for row in rows:
+                if c.execute(
+                    "select app_private.ai_assessment_usable(%s) as ok", (row["id"],)
+                ).fetchone()["ok"]:
+                    context = build_context(c, user, plan["goal_id"], row["id"])
+                    _, policy = self.ai.policy(c)
+                    has_source = c.execute(
+                        "select 1 from app_private.source_versions s "
+                        "join app_private.source_chunks c "
+                        "on c.source_version_id=s.id join app_private.source_skills sk "
+                        "on sk.source_version_id=s.id where s.status='ACTIVE' "
+                        "and sk.skill_id=any(%s::uuid[]) and %s=any(s.technologies) "
+                        "and c.embedding_model=%s and "
+                        "s.processing_meta->'scope'->'framework_ids' ? %s "
+                        "and s.processing_meta->'scope'->'levels' ? %s limit 1",
+                        (
+                            list(context["skills"]),
+                            context["technology"],
+                            policy.embedding_id,
+                            context["framework_id"],
+                            context["level"],
+                        ),
+                    ).fetchone()
+                    if not has_source:
+                        return {
+                            "ready": False,
+                            "code": "current_knowledge_sources_required",
+                            "reason": reason,
+                        }
+                    return {
+                        "ready": True,
+                        "code": "replacement_ready",
+                        "reason": reason,
+                        "assessment_id": str(row["id"]),
+                        "carry_progress": False,
+                    }
+            return {"ready": False, "code": "new_assessment_required", "reason": reason}
+
+    def request_replacement(self, user, plan_id, assessment_id, key):
+        with self.db.transaction(user, read_only=True) as c:
+            self.authorize(c)
+            replay = self.replay_job(
+                c,
+                key,
+                {
+                    "kind": "PLAN",
+                    "replaces_plan_id": str(plan_id),
+                    "assessment_id": str(assessment_id),
+                },
+            )
+            if replay is not None:
+                return replay
+            plan = self.plan(c, plan_id)
+            self.goal(c, plan["goal_id"])
+            if plan["status"] != "ACTIVE":
+                raise LearningError("plan_not_active")
+            if stale_reason(c, user, plan) is None:
+                raise LearningError("plan_recovery_not_required")
+            request = ScopedJobRequest(
+                goal_id=str(plan["goal_id"]),
+                assessment_id=str(assessment_id),
+                kind="PLAN",
+                replaces_plan_id=str(plan_id),
+                objective=(
+                    "Propose a replacement from current eligible evidence and active sources; "
+                    "do not carry stale progress."
+                ),
+                practice_difficulty="STANDARD",
+            )
+        return self.ai.create(user, request, key)
 
     def readiness(self, user, goal_id):
         with self.db.transaction(user, read_only=True) as c:

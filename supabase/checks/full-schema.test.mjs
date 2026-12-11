@@ -460,3 +460,14 @@ test('Phase 9A source withdrawal takes a statement fence before row locks',async
     assert.equal((await db.query("select has_function_privilege($1,'app_private.ai_source_fence()','EXECUTE') as allowed",[role])).rows[0].allowed,false);
   }
 });
+
+
+test('Phase 9A review milestone evidence remains private and guarded',async()=>{
+  for(const role of ['anon','authenticated','service_role','tn_content','tn_assessment']){
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.learning_reassessment_pin(uuid,uuid)','EXECUTE') as allowed",[role])).rows[0].allowed,false);
+  }
+  const column=(await db.query("select column_default,is_nullable,data_type from information_schema.columns where table_schema='app_private' and table_name='learning_tasks' and column_name='reassessment_evidence'")).rows[0];
+  assert.equal(column.data_type,'jsonb');assert.equal(column.is_nullable,'NO');
+  const rows=(await db.query("select tgname,tgtype from pg_trigger where tgname in ('a0_learning_task_write_fence','a1_learning_review_evidence')")).rows;
+  assert.equal(rows.length,2);assert.equal(rows.find(r=>r.tgname==='a0_learning_task_write_fence').tgtype & 1,0);
+});

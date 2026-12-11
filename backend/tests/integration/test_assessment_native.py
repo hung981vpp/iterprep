@@ -1994,3 +1994,62 @@ def test_native_ingestion_retry_serializes_cleanup_before_ledger_rows(learning_n
     ).fetchall()
     assert [r["status"] for r in rows] == ["EXPIRED", "SUCCEEDED"]
     assert len([call for call in e.provider.calls if call["operation"] == "embed"]) == 2
+
+
+def test_native_learning_temporal_milestone_preserves_early_measurement(learning_native):
+    from test_learning_final_review import (
+        test_early_reassessment_never_completes_learning_milestone_or_adjusts,
+    )
+
+    test_early_reassessment_never_completes_learning_milestone_or_adjusts(learning_native)
+
+
+@pytest.mark.parametrize("withdrawal", ["source", "config", "evidence"])
+def test_native_stale_plan_recovery_uses_current_evidence(learning_native, withdrawal):
+    from test_learning_final_review import (
+        test_stale_active_plan_recovery_is_explicit_and_never_carries_progress,
+    )
+
+    test_stale_active_plan_recovery_is_explicit_and_never_carries_progress(
+        learning_native, withdrawal
+    )
+
+
+def test_native_recovery_confirmation_race_keeps_exact_parent_and_one_active(
+    learning_native, monkeypatch
+):
+    from learning_fixture import confirmed_plan, plan_output
+    from test_worker_ingestion import replace_ingestion_policy
+
+    from app.learning.service import LearningError
+
+    e = learning_native
+    parent = confirmed_plan(e)
+    replace_ingestion_policy(e)
+    drafts = []
+    for _ in range(2):
+        e.provider.outputs = [plan_output(e)]
+        job = e.learning.request_replacement(e.user, parent["id"], e.assessment, uuid4())
+        assert e.ai.work_once(e.user).status == "SUCCEEDED"
+        drafts.append(e.learning.materialize(e.user, job.id, uuid4()))
+    first, second = controlled_learning_commands(
+        e,
+        monkeypatch,
+        lambda: e.learning.transition(e.user, drafts[0]["id"], "confirm", uuid4()),
+        lambda: e.learning.transition(e.user, drafts[1]["id"], "confirm", uuid4()),
+        "learning.confirm",
+    )
+    assert first["id"] == drafts[0]["id"] and first["status"] == "ACTIVE"
+    with pytest.raises(LearningError, match="recovery_parent_unavailable"):
+        second.result()
+    assert e.learning.get(e.user, parent["id"])["status"] == "SUPERSEDED"
+    assert e.learning.get(e.user, drafts[1]["id"])["status"] == "DRAFT"
+    assert all(t["carried_from_id"] is None for t in first["tasks"])
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.learning_plans where "
+            "goal_id=%s and status='ACTIVE'",
+            (e.goal,),
+        )
+        == 1
+    )

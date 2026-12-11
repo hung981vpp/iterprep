@@ -80,3 +80,24 @@ def test_learning_openapi_exposes_safe_response_contracts():
         "skill_id",
     }
     assert schemas["PracticeAnswer"]["additionalProperties"] is False
+
+
+def test_recovery_endpoints_require_identity_and_public_ai_rejects_recovery_scope():
+    a = app()
+    identifier = str(uuid4())
+    with TestClient(a) as client:
+        assert client.get(f"/v1/plans/{identifier}/recovery-readiness").status_code == 401
+        assert client.post(f"/v1/plans/{identifier}/replacements").status_code == 401
+    with pytest.raises(ValidationError):
+        JobRequest.model_validate(
+            {
+                "goal_id": identifier,
+                "assessment_id": identifier,
+                "kind": "PLAN",
+                "objective": "SYNTHETIC",
+                "practice_difficulty": "STANDARD",
+                "replaces_plan_id": identifier,
+            }
+        )
+    properties = a.openapi()["components"]["schemas"]["CompleteTaskRequest"]["properties"]
+    assert set(properties) == {"assessment_id"}

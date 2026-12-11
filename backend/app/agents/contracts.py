@@ -67,8 +67,9 @@ class ScopedJobRequest(JobRequest):
     kind: Literal["PLAN", "GENERATE", "ADJUST"]
     parent_plan_id: str | None = None
     task_id: str | None = None
+    replaces_plan_id: str | None = None
 
-    @field_validator("parent_plan_id", "task_id")
+    @field_validator("parent_plan_id", "task_id", "replaces_plan_id")
     @classmethod
     def scoped_identities(cls, value):
         return cls.identities(value)

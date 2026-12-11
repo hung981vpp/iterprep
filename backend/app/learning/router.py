@@ -10,6 +10,7 @@ from app.core.database import DatabaseUnavailable
 from app.identity.dependencies import CurrentUser
 from app.learning.context import ContextError
 from app.learning.contracts import (
+    CompleteTaskRequest,
     Input,
     MaterializeRequest,
     PlanView,
@@ -129,8 +130,16 @@ def adjust(
 
 
 @router.post("/tasks/{identifier}/complete")
-def task_complete(identifier: UUID, user: CurrentUser, s: Service, key: Key) -> PlanView:
-    return call(s.complete_task, user.user_id, identifier, key)
+def task_complete(
+    identifier: UUID,
+    user: CurrentUser,
+    s: Service,
+    key: Key,
+    body: CompleteTaskRequest | None = None,
+) -> PlanView:
+    return call(
+        s.complete_task, user.user_id, identifier, key, body.assessment_id if body else None
+    )
 
 
 @router.get("/tasks/{identifier}/practice-readiness")
@@ -192,3 +201,15 @@ def practice_history(
     goal_id: UUID, user: CurrentUser, s: Service, limit: Limit = 20, cursor: UUID | None = None
 ) -> list[dict]:
     return call(s.practice.history, user.user_id, goal_id, limit, cursor)
+
+
+@router.get("/plans/{identifier}/recovery-readiness")
+def recovery_readiness(identifier: UUID, user: CurrentUser, s: Service) -> dict:
+    return call(s.recovery_readiness, user.user_id, identifier)
+
+
+@router.post("/plans/{identifier}/replacements", status_code=202)
+def replacement(
+    identifier: UUID, body: EvidenceRequest, user: CurrentUser, s: Service, key: Key
+) -> JobDTO:
+    return call(s.request_replacement, user.user_id, identifier, body.assessment_id, key)

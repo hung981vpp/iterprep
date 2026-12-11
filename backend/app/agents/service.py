@@ -161,7 +161,11 @@ class AIService:
     def create(self, user, request, key):
         raw = request.model_dump(
             mode="json",
-            exclude={k for k in ("parent_plan_id", "task_id") if getattr(request, k, None) is None},
+            exclude={
+                k
+                for k in ("parent_plan_id", "task_id", "replaces_plan_id")
+                if getattr(request, k, None) is None
+            },
         )
         hashed = digest(raw)
         try:

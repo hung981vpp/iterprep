@@ -200,6 +200,29 @@ def build_job_context(c, user, request):
     from app.learning.contracts import validate_source_pins
 
     context = build_context(c, user, request["goal_id"], request["assessment_id"])
+    if request.get("replaces_plan_id"):
+        from app.learning.review import stale_reason
+
+        if request["kind"] != "PLAN" or request.get("parent_plan_id") or request.get("task_id"):
+            raise ContextError("invalid_recovery_scope")
+        parent = c.execute(
+            "select * from app_private.learning_plans where id=%s and goal_id=%s "
+            "and status='ACTIVE'",
+            (request["replaces_plan_id"], request["goal_id"]),
+        ).fetchone()
+        if not parent:
+            raise ContextError("recovery_parent_unavailable")
+        reason = stale_reason(c, user, parent)
+        if reason is None:
+            raise ContextError("plan_recovery_not_required")
+        context["learning_progress"] = []
+        context["recovery"] = {
+            "replaces_plan_id": str(parent["id"]),
+            "parent_version": parent["version"],
+            "parent_policy_hash": parent["policy_snapshot"]["hash"],
+            "reason": reason,
+            "carry_progress": False,
+        }
     if request["kind"] == "ADJUST":
         parent = c.execute(
             "select * from app_private.learning_plans where id=%s and goal_id=%s and "
@@ -208,6 +231,11 @@ def build_job_context(c, user, request):
         ).fetchone()
         if not parent:
             raise ContextError("adjustment_parent_unavailable")
+        from app.learning.review import milestone_pin, stale_reason
+
+        if stale_reason(c, user, parent) is not None:
+            raise ContextError("plan_recovery_required")
+        learning_pin = milestone_pin(c, parent["id"], request["assessment_id"], completed=True)
         try:
             comparison = compare(c, request["assessment_id"])
         except AssessmentError as error:
@@ -228,6 +256,7 @@ def build_job_context(c, user, request):
             "summary": parent["summary"],
             "tasks": [dict(t) | {"skill_id": str(t["skill_id"])} for t in tasks],
             "comparison": comparison,
+            "learning_milestone": learning_pin,
         }
     elif request.get("parent_plan_id") is not None:
         raise ContextError("unexpected_parent_plan")

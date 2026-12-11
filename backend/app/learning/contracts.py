@@ -37,6 +37,10 @@ class MaterializeRequest(Input):
     ai_run_id: UUID
 
 
+class CompleteTaskRequest(Input):
+    assessment_id: UUID | None = None
+
+
 class PracticeRequest(Input):
     task_id: UUID
 
@@ -92,6 +96,7 @@ class TaskView(BaseModel):
     practice_criteria: PracticeCriteria | None
     sources: list[SourceRef]
     carried_from_id: UUID | None
+    reassessment_id: UUID | None = None
     progress: TaskProgress
 
 
