@@ -8,3 +8,8 @@
 *.ttf binary
 *.png binary
 *.pdf binary
+
+# Content-addressed client assets must retain exact bytes on Windows/Linux.
+/mobile/assets/auth/github-black.svg -text
+/mobile/assets/auth/github-white.svg -text
+/assets/manifest.json text eol=lf
