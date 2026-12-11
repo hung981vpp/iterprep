@@ -15,6 +15,7 @@ from app.agents.provider_transport.contracts import (
     ProviderSpec,
     SecurityPolicy,
     SecurityPolicyRef,
+    TransportResponse,
     VersionRef,
 )
 
@@ -172,9 +173,10 @@ def chat_response(value=None):
 
 
 class RecordingTransport:
-    def __init__(self, result, s=None):
+    def __init__(self, result, s=None, request_id=None):
+        self.request_id = request_id
         self.result, self.policy, self.calls = result, policy(s), []
 
     def post(self, spec, credentials, path, body, budget):
         self.calls.append((path, body, credentials.headers(spec)))
-        return self.result
+        return TransportResponse(self.result, self.request_id)

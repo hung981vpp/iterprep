@@ -157,3 +157,119 @@ def test_real_malformed_or_unsolicited_informational_head(tmp_path, raw):
         s, _, t = client(server)
         with pytest.raises(ProviderError, match="provider_protocol"):
             t.post(s, credentials(s), "responses", {}, budget())
+
+
+# A1 final-review additions. The original eleven namespace cases remain unchanged.
+def test_real_keylog_env_is_ignored_with_verified_tls(tmp_path, monkeypatch):
+    with TLSServer(tmp_path, address=IP, port=443) as server:
+        path = tmp_path / "must-not-log.keys"
+        monkeypatch.setenv("SSLKEYLOGFILE", str(path))
+        before = dict(os.environ)
+        s = spec()
+        t = SecureTransport(policy(s), resolver=DNS((IP,)))
+        for ca in server.client_context.get_ca_certs(binary_form=True):
+            t.context.load_verify_locations(cadata=ssl.DER_cert_to_PEM_cert(ca))
+        assert (
+            ResponsesAdapter(s, credentials(s), t).generate({}, kind="PLAN", budget=budget()).value
+            == plan()
+        )
+        assert t.context.keylog_filename is None and not path.exists()
+        assert t.context.check_hostname and t.context.verify_mode == ssl.CERT_REQUIRED
+        assert t.context.minimum_version >= ssl.TLSVersion.TLSv1_2
+        assert dict(os.environ) == before
+        assert server.sni == ["provider.example"] and len(server.requests) == 1
+
+
+def test_real_late_key_logging_change_is_blocked_before_tls(tmp_path):
+    with TLSServer(tmp_path, address=IP, port=443) as server:
+        s, _, t = client(server)
+        path = tmp_path / "caller.keys"
+        original = []
+
+        class MutatingDNS:
+            def resolve(self, host, timeout):
+                t.context.keylog_filename = str(path)
+                original.append(path.read_bytes())
+                return (IP,)
+
+        t.resolver = MutatingDNS()
+        with pytest.raises(ProviderError, match="provider_tls_policy"):
+            t.post(s, credentials(s), "responses", {}, budget())
+        assert path.read_bytes() == original[0]
+        assert not server.sni and not server.requests
+
+
+def test_real_debug_logging_and_safe_provider_request_id(tmp_path, caplog):
+    import logging
+    from uuid import UUID
+
+    canary = "SYNTHETIC-canary-token"
+
+    def reflected(tls):
+        raw = wire(
+            headers=[(b"X-Echo-Secret", canary.encode()), (b"X-Request-ID", b"req_native_safe-7")]
+        )
+        tls.sendall(raw.replace(b"200 Fixture", b"200 " + canary.encode()))
+
+    with TLSServer(tmp_path, address=IP, port=443, handler=reflected) as server:
+        s, _, t = client(server)
+        with caplog.at_level(logging.DEBUG):
+            result = ResponsesAdapter(s, credentials(s), t).generate(
+                {}, kind="PLAN", budget=budget()
+            )
+        assert result.value == plan() and result.request_id == "req_native_safe-7"
+        assert canary not in caplog.text and "req_native_safe-7" not in caplog.text
+        assert all(canary not in repr(r.__dict__) for r in caplog.records)
+        ours = [r for r in caplog.records if hasattr(r, "internal_correlation_id")]
+        assert ours and all(UUID(r.internal_correlation_id) for r in ours)
+        assert len(server.requests) == 1
+
+
+def test_real_debug_malformed_header_cannot_leak_upstream_exception(tmp_path, caplog):
+    import logging
+
+    canary = "SYNTHETIC-canary-token"
+
+    def malformed(tls):
+        tls.sendall(b"HTTP/1.1 200 OK\r\n" + canary.encode() + b"\r\n\r\n")
+
+    with TLSServer(tmp_path, address=IP, port=443, handler=malformed) as server:
+        s, _, t = client(server)
+        with caplog.at_level(logging.DEBUG):
+            with pytest.raises(ProviderError, match="provider_protocol") as error:
+                t.post(s, credentials(s), "responses", {}, budget())
+        assert str(error.value) == "provider_protocol" and canary not in caplog.text
+        assert all(canary not in repr(r.__dict__) for r in caplog.records)
+        assert len(server.requests) == 1
+
+
+@pytest.mark.parametrize(
+    "values,expected",
+    [
+        ([4e38, 0, 0], None),
+        ([1e-46, 1e-46, 1e-46], None),
+        ([0.1, 0.2, 0.3], (0.10000000149011612, 0.20000000298023224, 0.30000001192092896)),
+    ],
+)
+def test_real_embedding_float32_and_request_id(tmp_path, values, expected):
+    from app.agents.provider_transport.adapters import OpenAIEmbeddingsAdapter
+
+    def embedding(tls):
+        tls.sendall(
+            wire(
+                {"data": [{"index": 0, "embedding": values}]},
+                headers=[(b"X-Request-ID", b"req_embedding_native-3")],
+            )
+        )
+
+    with TLSServer(tmp_path, address=IP, port=443, handler=embedding) as server:
+        s = spec("OPENAI_EMBEDDINGS_V1")
+        t = SecureTransport(policy(s), resolver=DNS((IP,)), ssl_context=server.client_context)
+        adapter = OpenAIEmbeddingsAdapter(s, credentials(s), t)
+        if expected is None:
+            with pytest.raises(ProviderError, match="embedding_invalid_vector"):
+                adapter.embed(("SYNTHETIC",), budget=budget())
+        else:
+            result = adapter.embed(("SYNTHETIC",), budget=budget())
+            assert result.vectors == (expected,) and result.request_id == "req_embedding_native-3"
+        assert len(server.requests) == 1
