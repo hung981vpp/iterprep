@@ -1,6 +1,16 @@
 # Trạng thái khung phát triển
 
 
+## Backend GHCR workflow — proposed, 11/12/2026
+
+Separate `ci/backend-ghcr` review adds backend-only image build and secret-free container
+smoke checks, existing SDK dependency constraints in Dockerfile, and SHA-tagged private
+GHCR publication after successful same-repository main push Checks. Publication does not
+repeat the test suite. Feature/PR builds cannot publish; no automatic deployment or
+Supabase operation is added. Real registry publication awaits review/merge and successful
+main CI. See [backend container publishing](backend-container-publishing.md).
+
+
 ## Phase 8 final review — 10/12/2026
 
 PR [#6](https://github.com/hung981vpp/iterprep/pull/6) remains **DRAFT / unmerged** on

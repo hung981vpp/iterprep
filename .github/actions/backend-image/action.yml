@@ -1,0 +1,34 @@
+name: Build and smoke-test backend image
+description: Build only backend/ with its SDK constraints and test the image without secrets or networking.
+inputs:
+  image:
+    description: Local or GHCR image tag; no credentials.
+    required: true
+  revision:
+    description: Full commit SHA to record in OCI metadata.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Build backend only
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        REVISION: ${{ inputs.revision }}
+        SOURCE: ${{ github.server_url }}/${{ github.repository }}
+      run: |
+        set -euo pipefail
+        [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+        # Synthetic canary proves .env exclusion in the actual built filesystem.
+        canary=$(mktemp backend/app/.env.image-check.XXXXXX)
+        trap 'rm -f -- "$canary"' EXIT
+        printf '%s\n' 'ITERPREP_SYNTHETIC_CANARY=not-a-credential' > "$canary"
+        docker build --pull --tag "$IMAGE" \
+          --label "org.opencontainers.image.source=$SOURCE" \
+          --label "org.opencontainers.image.revision=$REVISION" \
+          backend
+    - name: Verify image and HTTP health before publication
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: python3 .github/scripts/check_backend_image.py "$IMAGE"

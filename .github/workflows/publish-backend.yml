@@ -1,0 +1,84 @@
+name: Publish backend image
+
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ghcr-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # workflow_run can also follow PRs/forks: only trust successful same-repo main pushes.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/checks.yml'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the exact commit that passed Checks
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Set SHA-only image tag
+        id: image
+        shell: bash
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REVISION: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          echo "tag=ghcr.io/${OWNER,,}/iterprep-api:sha-$REVISION" >> "$GITHUB_OUTPUT"
+      - name: Refuse an existing non-private package
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const guard = require('./.github/scripts/ghcr-visibility.cjs');
+            await guard({github, context, allowMissing: true});
+      - name: Build and test the image without registry credentials
+        uses: ./.github/actions/backend-image
+        with:
+          image: ${{ steps.image.outputs.tag }}
+          revision: ${{ github.event.workflow_run.head_sha }}
+      - name: Sign in and publish the tested image
+        shell: bash
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          REGISTRY_USER: ${{ github.actor }}
+          IMAGE: ${{ steps.image.outputs.tag }}
+          DOCKER_CONFIG: ${{ runner.temp }}/iterprep-ghcr-auth
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
+          docker push "$IMAGE"
+      - name: Verify the published package remains private
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const guard = require('./.github/scripts/ghcr-visibility.cjs');
+            await guard({github, context, allowMissing: false});
+      - name: Record published SHA tag
+        env:
+          IMAGE: ${{ steps.image.outputs.tag }}
+          CHECKED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          echo "Backend image: $IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Checked commit: $CHECKED_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "No VPS deployment." >> "$GITHUB_STEP_SUMMARY"
