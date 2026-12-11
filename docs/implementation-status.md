@@ -750,3 +750,19 @@ stale ACTIVE-plan replacement recovery without progress carry, and restore immut
 job replay after state changes. New local-only migration adds guarded evidence, no broad grants.
 [Review report](phase9a-final-review.md) and PR #7 contain contracts and final verification.
 No engine, Muse, Cloud/VPS or Phase 9B change.
+
+
+## Phase 9B.0A-A2: provider configuration (review pending)
+
+A1 PR #15 was owner-authorized merged at `910bcea0b2031704078efa59cb0810dc68bc217f`;
+main Checks passed before A2 branched. A2 adds local-only immutable provider and
+credential revisions, AES-GCM envelopes, signed operator policy registries/head CAS,
+independent provider-test admission/reservations, restricted identities and secret-safe
+Admin management/read APIs. See [configuration control plane](ai-provider-configuration.md).
+
+A2 cannot execute a test, verify an operational provider or activate ai-v2. A3 runtime
+routing/worker integration, A4 derived indexes, A5 UI and A6 authorized live acceptance
+remain unavailable. No Cloud migration, login provisioning, deployment or live API/R2
+operation was performed. Existing AI/learning/assessment workflows remain unchanged.
+
+Validation results and review handoff are recorded in [A2 handoff](phase9b0a-a2-handoff.md).
