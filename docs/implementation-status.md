@@ -1,6 +1,18 @@
 # Trạng thái khung phát triển
 
 
+## Public R2 asset migration — preparation only, 11/12/2026
+
+feat/r2-assets inventories 50 tracked image paths (7,318,747 bytes), preserving all image
+bytes, app paths/pubspec/UI/icons/splash. assets/manifest.json pins each path to an immutable
+SHA-256 object key in public iterprep-assets with assets.tracnghiem247.click. Local uploader
+is dry-run by default and requires separate --apply/env credentials; Windows/Linux restore
+uses public HTTPS and checks hashes before writes. CI and exact-path ignore rules are ready;
+images remain tracked. Live R2 upload, full public verification, clean missing-assets source
+rehearsal, image untracking and merge are NOT_RUN/not authorized here. No private staging,
+Cloudinary, backend business, Supabase, VPS or CD workflow change. See [asset guide](r2-assets.md).
+
+
 ## Staging CD preparation — disabled, proposed 11/12/2026
 
 Adds fixed phase logs, a checksum-bound exact-push digest receipt, trusted upstream-run

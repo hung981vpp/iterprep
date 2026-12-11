@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "bucket": "iterprep-assets",
+  "public_base_url": "https://assets.tracnghiem247.click",
+  "key_scheme": "iterprep-assets-sha256-v1",
+  "asset_count": 50,
+  "total_size_bytes": 7318747,
+  "files": [
+    {
+      "local_path": "admin_web/web/favicon.png",
+      "object_key": "iterprep/assets/v1/sha256/7ab2525f4b86b65d3e4c70358a17e5a1aaf6f437f99cbcc046dad73d59bb9015/admin_web/web/favicon.png",
+      "size_bytes": 917,
+      "sha256": "7ab2525f4b86b65d3e4c70358a17e5a1aaf6f437f99cbcc046dad73d59bb9015",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "admin_web/web/icons/Icon-192.png",
+      "object_key": "iterprep/assets/v1/sha256/3dce99077602f70421c1c6b2a240bc9b83d64d86681d45f2154143310c980be3/admin_web/web/icons/Icon-192.png",
+      "size_bytes": 5292,
+      "sha256": "3dce99077602f70421c1c6b2a240bc9b83d64d86681d45f2154143310c980be3",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "admin_web/web/icons/Icon-512.png",
+      "object_key": "iterprep/assets/v1/sha256/baccb205ae45f0b421be1657259b4943ac40c95094ab877f3bcbe12cd544dcbe/admin_web/web/icons/Icon-512.png",
+      "size_bytes": 8252,
+      "sha256": "baccb205ae45f0b421be1657259b4943ac40c95094ab877f3bcbe12cd544dcbe",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "admin_web/web/icons/Icon-maskable-192.png",
+      "object_key": "iterprep/assets/v1/sha256/d2c842e22a9f4ec9d996b23373a905c88d9a203b220c5c151885ad621f974b5c/admin_web/web/icons/Icon-maskable-192.png",
+      "size_bytes": 5594,
+      "sha256": "d2c842e22a9f4ec9d996b23373a905c88d9a203b220c5c151885ad621f974b5c",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "admin_web/web/icons/Icon-maskable-512.png",
+      "object_key": "iterprep/assets/v1/sha256/6aee06cdcab6b2aef74b1734c4778f4421d2da100b0ff9e52b21b55240202929/admin_web/web/icons/Icon-maskable-512.png",
+      "size_bytes": 20998,
+      "sha256": "6aee06cdcab6b2aef74b1734c4778f4421d2da100b0ff9e52b21b55240202929",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/drawable-hdpi/ic_launcher_foreground.png",
+      "object_key": "iterprep/assets/v1/sha256/715f6f8349821f10c3853ea44e7fb80e1d7ab9a1c2f6df17834bb45d19f0e085/mobile/android/app/src/main/res/drawable-hdpi/ic_launcher_foreground.png",
+      "size_bytes": 19393,
+      "sha256": "715f6f8349821f10c3853ea44e7fb80e1d7ab9a1c2f6df17834bb45d19f0e085",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/drawable-mdpi/ic_launcher_foreground.png",
+      "object_key": "iterprep/assets/v1/sha256/302a5e4b61937eb245dd6814a42c4e2955e305a16c6f5b63f0363bc72614c15a/mobile/android/app/src/main/res/drawable-mdpi/ic_launcher_foreground.png",
+      "size_bytes": 9720,
+      "sha256": "302a5e4b61937eb245dd6814a42c4e2955e305a16c6f5b63f0363bc72614c15a",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/drawable-xhdpi/ic_launcher_foreground.png",
+      "object_key": "iterprep/assets/v1/sha256/ca711777992e64412fa0b3c11ffb3f9a8c5e0d0974a9a7eec7391447faec12c0/mobile/android/app/src/main/res/drawable-xhdpi/ic_launcher_foreground.png",
+      "size_bytes": 32682,
+      "sha256": "ca711777992e64412fa0b3c11ffb3f9a8c5e0d0974a9a7eec7391447faec12c0",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/drawable-xxhdpi/ic_launcher_foreground.png",
+      "object_key": "iterprep/assets/v1/sha256/ca2b6ecf1f785ce61caafb6f31f5836c4538b0549f5448270db7ae54a3f91e6e/mobile/android/app/src/main/res/drawable-xxhdpi/ic_launcher_foreground.png",
+      "size_bytes": 71633,
+      "sha256": "ca2b6ecf1f785ce61caafb6f31f5836c4538b0549f5448270db7ae54a3f91e6e",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png",
+      "object_key": "iterprep/assets/v1/sha256/6d51826292845eab276e5a68087fee129994346c53ea8480177cf55f194df53a/mobile/android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png",
+      "size_bytes": 127908,
+      "sha256": "6d51826292845eab276e5a68087fee129994346c53ea8480177cf55f194df53a",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "object_key": "iterprep/assets/v1/sha256/446961c2fa722201bf356e83121e2cc800199d1bf2c0ad7baac075581b9e44db/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "size_bytes": 5160,
+      "sha256": "446961c2fa722201bf356e83121e2cc800199d1bf2c0ad7baac075581b9e44db",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "object_key": "iterprep/assets/v1/sha256/9f0bdf0e6385882a09fdf45c2f86f21380115e460079c116929793b1a438daea/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "size_bytes": 2797,
+      "sha256": "9f0bdf0e6385882a09fdf45c2f86f21380115e460079c116929793b1a438daea",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "object_key": "iterprep/assets/v1/sha256/34d34c7466586ad3582b439b55e2f70a4e1b5c302c02d186c4cb756099ee055b/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "size_bytes": 8020,
+      "sha256": "34d34c7466586ad3582b439b55e2f70a4e1b5c302c02d186c4cb756099ee055b",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "object_key": "iterprep/assets/v1/sha256/60136cb9a2f2c8877be593b5b57d890d116697974b74632d88e73343c5e0fc5e/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "size_bytes": 15835,
+      "sha256": "60136cb9a2f2c8877be593b5b57d890d116697974b74632d88e73343c5e0fc5e",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "object_key": "iterprep/assets/v1/sha256/4724d07ad1f02c742e8c2bd50a7f0100f17a31ff0175fdac602861087e35d314/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "size_bytes": 26314,
+      "sha256": "4724d07ad1f02c742e8c2bd50a7f0100f17a31ff0175fdac602861087e35d314",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/assets/auth/github-black.svg",
+      "object_key": "iterprep/assets/v1/sha256/693d7abe6f899646cc2e96856723b45e95f71885a54910b2749f6decdf7e1ee1/mobile/assets/auth/github-black.svg",
+      "size_bytes": 1559,
+      "sha256": "693d7abe6f899646cc2e96856723b45e95f71885a54910b2749f6decdf7e1ee1",
+      "content_type": "image/svg+xml"
+    },
+    {
+      "local_path": "mobile/assets/auth/github-white.svg",
+      "object_key": "iterprep/assets/v1/sha256/ccd84c89b1056345608fc3489357f8acc7397e49a3cdc2d418b6c8016911d47b/mobile/assets/auth/github-white.svg",
+      "size_bytes": 1559,
+      "sha256": "ccd84c89b1056345608fc3489357f8acc7397e49a3cdc2d418b6c8016911d47b",
+      "content_type": "image/svg+xml"
+    },
+    {
+      "local_path": "mobile/assets/auth/google-dark-icon.png",
+      "object_key": "iterprep/assets/v1/sha256/b3c9cbc019a473dc9fdee0c2e56e7f79eb78275bdbf09d4608d08fae722bdadb/mobile/assets/auth/google-dark-icon.png",
+      "size_bytes": 10436,
+      "sha256": "b3c9cbc019a473dc9fdee0c2e56e7f79eb78275bdbf09d4608d08fae722bdadb",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/assets/auth/interview-pair-v1.png",
+      "object_key": "iterprep/assets/v1/sha256/bbed2f953a02b4aaba6dd2eafaf19d761a2bd2b4155f62e4bbcf9238346998f5/mobile/assets/auth/interview-pair-v1.png",
+      "size_bytes": 1673871,
+      "sha256": "bbed2f953a02b4aaba6dd2eafaf19d761a2bd2b4155f62e4bbcf9238346998f5",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/assets/auth/welcome-it.png",
+      "object_key": "iterprep/assets/v1/sha256/e2699ed7e68ff1593043bec22446bb23f933627fd3949580c06afa202a6406d6/mobile/assets/auth/welcome-it.png",
+      "size_bytes": 2996012,
+      "sha256": "e2699ed7e68ff1593043bec22446bb23f933627fd3949580c06afa202a6406d6",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/assets/branding/app-logo-v1.png",
+      "object_key": "iterprep/assets/v1/sha256/91df2f0e1f7a374bdbe3cb0359177de65fc5062e980c76c01065811f92ac2383/mobile/assets/branding/app-logo-v1.png",
+      "size_bytes": 1352008,
+      "sha256": "91df2f0e1f7a374bdbe3cb0359177de65fc5062e980c76c01065811f92ac2383",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/be9af5ea57dd188bae79766c698104a90cca7a0ebcd55ae49217a9d3decc1843/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
+      "size_bytes": 717113,
+      "sha256": "be9af5ea57dd188bae79766c698104a90cca7a0ebcd55ae49217a9d3decc1843",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/f7ed1325208e7dde502c30ea7d623698a842f73ce29e13f501db79648a02490d/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png",
+      "size_bytes": 813,
+      "sha256": "f7ed1325208e7dde502c30ea7d623698a842f73ce29e13f501db79648a02490d",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/f3ea5bc309704f455872a1e7b5dc4e13f9026f9076fdd62c030c54d958a20102/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png",
+      "size_bytes": 2182,
+      "sha256": "f3ea5bc309704f455872a1e7b5dc4e13f9026f9076fdd62c030c54d958a20102",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png",
+      "object_key": "iterprep/assets/v1/sha256/c1b3eaf3945be4b4073386d030d3e5603514d4ec2af4d69c11fb2c15a664577e/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png",
+      "size_bytes": 3940,
+      "sha256": "c1b3eaf3945be4b4073386d030d3e5603514d4ec2af4d69c11fb2c15a664577e",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/faa123789023d81ede2f9439b958ba280e76075fb3a28ceeedfeedb34b28e266/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png",
+      "size_bytes": 1364,
+      "sha256": "faa123789023d81ede2f9439b958ba280e76075fb3a28ceeedfeedb34b28e266",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/b3f36074dc7dd7c768b79023a7b2b95d713ed36f6c4a19fd861657407e47332b/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png",
+      "size_bytes": 3734,
+      "sha256": "b3f36074dc7dd7c768b79023a7b2b95d713ed36f6c4a19fd861657407e47332b",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png",
+      "object_key": "iterprep/assets/v1/sha256/952298bcb227f26e0d889c6c9936035f25cad2849e5422409afd6df117d4a8e3/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png",
+      "size_bytes": 6946,
+      "sha256": "952298bcb227f26e0d889c6c9936035f25cad2849e5422409afd6df117d4a8e3",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/f3ea5bc309704f455872a1e7b5dc4e13f9026f9076fdd62c030c54d958a20102/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png",
+      "size_bytes": 2182,
+      "sha256": "f3ea5bc309704f455872a1e7b5dc4e13f9026f9076fdd62c030c54d958a20102",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/ea4a5a45a60151fd1c2dd7fb10c16b7229af4761f543b0d9ebe6faea2dd34903/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png",
+      "size_bytes": 6068,
+      "sha256": "ea4a5a45a60151fd1c2dd7fb10c16b7229af4761f543b0d9ebe6faea2dd34903",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png",
+      "object_key": "iterprep/assets/v1/sha256/8a111bd8a47ca9eca2a5a25ea02968d410dcda50bfce98149caa776a1532a4b6/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png",
+      "size_bytes": 11666,
+      "sha256": "8a111bd8a47ca9eca2a5a25ea02968d410dcda50bfce98149caa776a1532a4b6",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-50x50@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/6aaf3816f40d5af8e6ef5e5bc8b7e76c267a3c647befcf010e8b1a0d2d87ec5f/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-50x50@1x.png",
+      "size_bytes": 2965,
+      "sha256": "6aaf3816f40d5af8e6ef5e5bc8b7e76c267a3c647befcf010e8b1a0d2d87ec5f",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-50x50@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/5733d50b5919f75f42b45d678db3fe3541cb3019ee21a56ac22c42945f0384a2/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-50x50@2x.png",
+      "size_bytes": 8602,
+      "sha256": "5733d50b5919f75f42b45d678db3fe3541cb3019ee21a56ac22c42945f0384a2",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-57x57@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/1416545248a683b4c6647a4ede5a2d7cfe82d61201b723de200d352dc4f7e20e/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-57x57@1x.png",
+      "size_bytes": 3640,
+      "sha256": "1416545248a683b4c6647a4ede5a2d7cfe82d61201b723de200d352dc4f7e20e",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-57x57@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/dda5cb0ee3db21810413ff6c9262a3e605ea2d6f4c59616212ca52ee16e8f4a3/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-57x57@2x.png",
+      "size_bytes": 10689,
+      "sha256": "dda5cb0ee3db21810413ff6c9262a3e605ea2d6f4c59616212ca52ee16e8f4a3",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/8a111bd8a47ca9eca2a5a25ea02968d410dcda50bfce98149caa776a1532a4b6/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png",
+      "size_bytes": 11666,
+      "sha256": "8a111bd8a47ca9eca2a5a25ea02968d410dcda50bfce98149caa776a1532a4b6",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png",
+      "object_key": "iterprep/assets/v1/sha256/76aa6a4bba9ddd8286769da11b82032227f9f849174f1c8898036f8e049626bc/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png",
+      "size_bytes": 23446,
+      "sha256": "76aa6a4bba9ddd8286769da11b82032227f9f849174f1c8898036f8e049626bc",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-72x72@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/446961c2fa722201bf356e83121e2cc800199d1bf2c0ad7baac075581b9e44db/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-72x72@1x.png",
+      "size_bytes": 5160,
+      "sha256": "446961c2fa722201bf356e83121e2cc800199d1bf2c0ad7baac075581b9e44db",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-72x72@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/60136cb9a2f2c8877be593b5b57d890d116697974b74632d88e73343c5e0fc5e/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-72x72@2x.png",
+      "size_bytes": 15835,
+      "sha256": "60136cb9a2f2c8877be593b5b57d890d116697974b74632d88e73343c5e0fc5e",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png",
+      "object_key": "iterprep/assets/v1/sha256/87b8da30db7e35eb775be290b3c3042219c9764a1d4f5610ed16c4d209c7caaa/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png",
+      "size_bytes": 5615,
+      "sha256": "87b8da30db7e35eb775be290b3c3042219c9764a1d4f5610ed16c4d209c7caaa",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/14679b44c126604150a5feef761da9f66e5cb27a5dc2a23ba91201ffe6acb177/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png",
+      "size_bytes": 17348,
+      "sha256": "14679b44c126604150a5feef761da9f66e5cb27a5dc2a23ba91201ffe6acb177",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/4501d5c16351686f07d74bceef7202f28a713c6b29ac0e56663d529c8d85a181/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png",
+      "size_bytes": 20556,
+      "sha256": "4501d5c16351686f07d74bceef7202f28a713c6b29ac0e56663d529c8d85a181",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png",
+      "object_key": "iterprep/assets/v1/sha256/93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png",
+      "size_bytes": 68,
+      "sha256": "93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@2x.png",
+      "object_key": "iterprep/assets/v1/sha256/93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@2x.png",
+      "size_bytes": 68,
+      "sha256": "93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png",
+      "object_key": "iterprep/assets/v1/sha256/93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png",
+      "size_bytes": 68,
+      "sha256": "93ae7d494fad0fb30cbf3ae746a39c4bc7a0f8bbf87fbb587a3f3c01f3c5ce20",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/web/favicon.png",
+      "object_key": "iterprep/assets/v1/sha256/7ab2525f4b86b65d3e4c70358a17e5a1aaf6f437f99cbcc046dad73d59bb9015/mobile/web/favicon.png",
+      "size_bytes": 917,
+      "sha256": "7ab2525f4b86b65d3e4c70358a17e5a1aaf6f437f99cbcc046dad73d59bb9015",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/web/icons/Icon-192.png",
+      "object_key": "iterprep/assets/v1/sha256/3dce99077602f70421c1c6b2a240bc9b83d64d86681d45f2154143310c980be3/mobile/web/icons/Icon-192.png",
+      "size_bytes": 5292,
+      "sha256": "3dce99077602f70421c1c6b2a240bc9b83d64d86681d45f2154143310c980be3",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/web/icons/Icon-512.png",
+      "object_key": "iterprep/assets/v1/sha256/baccb205ae45f0b421be1657259b4943ac40c95094ab877f3bcbe12cd544dcbe/mobile/web/icons/Icon-512.png",
+      "size_bytes": 8252,
+      "sha256": "baccb205ae45f0b421be1657259b4943ac40c95094ab877f3bcbe12cd544dcbe",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/web/icons/Icon-maskable-192.png",
+      "object_key": "iterprep/assets/v1/sha256/d2c842e22a9f4ec9d996b23373a905c88d9a203b220c5c151885ad621f974b5c/mobile/web/icons/Icon-maskable-192.png",
+      "size_bytes": 5594,
+      "sha256": "d2c842e22a9f4ec9d996b23373a905c88d9a203b220c5c151885ad621f974b5c",
+      "content_type": "image/png"
+    },
+    {
+      "local_path": "mobile/web/icons/Icon-maskable-512.png",
+      "object_key": "iterprep/assets/v1/sha256/6aee06cdcab6b2aef74b1734c4778f4421d2da100b0ff9e52b21b55240202929/mobile/web/icons/Icon-maskable-512.png",
+      "size_bytes": 20998,
+      "sha256": "6aee06cdcab6b2aef74b1734c4778f4421d2da100b0ff9e52b21b55240202929",
+      "content_type": "image/png"
+    }
+  ]
+}
