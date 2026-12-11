@@ -6,7 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     app_name: str = "IterPrep API"
     cors_origins: list[str] = ["http://localhost:8080", "http://localhost:8081"]
@@ -19,6 +21,10 @@ class Settings(BaseSettings):
     agents_database_url: SecretStr = SecretStr("")
     rag_database_url: SecretStr = SecretStr("")
     maintenance_database_url: SecretStr = SecretStr("")
+    operations_database_url: SecretStr = SecretStr("")
+    ai_configuration_environment: str = "unconfigured"
+    ai_keyring_directory: str = ""
+    ai_policy_trust_directory: str = ""
     r2_endpoint: str = ""
     r2_bucket: str = ""
     r2_access_key: SecretStr = SecretStr("")
@@ -33,6 +39,7 @@ class Settings(BaseSettings):
         "agents_database_url",
         "rag_database_url",
         "maintenance_database_url",
+        "operations_database_url",
     )
     @classmethod
     def validate_database_url(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
@@ -50,6 +57,7 @@ class Settings(BaseSettings):
             "agents_database_url": "tn_agents_api",
             "rag_database_url": "tn_rag_api",
             "maintenance_database_url": "tn_ai_maintenance_api",
+            "operations_database_url": "tn_operations_api",
         }[info.field_name]
         if not url.username or url.username.split(".")[0] != expected:
             raise ValueError("Database URL requires its dedicated module login")

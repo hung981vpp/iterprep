@@ -57,6 +57,8 @@ class ModuleDatabase:
             "tn_agents",
             "tn_rag",
             "tn_ai_maintenance",
+            "tn_operations",
+            "tn_ai_policy_operator",
         ):
             raise ValueError("Unsupported API capability")
         self.role = role
@@ -87,7 +89,7 @@ class ModuleDatabase:
         self.pool.close()
 
     @contextmanager
-    def transaction(self, user_id: UUID, *, read_only: bool = False) -> Iterator[Connection]:
+    def transaction(self, user_id: UUID | None, *, read_only: bool = False) -> Iterator[Connection]:
         try:
             with self.pool.connection() as connection, connection.transaction():
                 if read_only:
@@ -95,7 +97,8 @@ class ModuleDatabase:
                 # Both role and user context end on commit OR rollback; no pooled identity leakage.
                 connection.execute(f"SET LOCAL ROLE {self.role}")  # Fixed allowlisted capability.
                 connection.execute(
-                    "select set_config('request.jwt.claim.sub', %s, true)", (str(user_id),)
+                    "select set_config('request.jwt.claim.sub', %s, true)",
+                    (str(user_id) if user_id is not None else "",),
                 )
                 connection.execute("SET LOCAL statement_timeout = '5s'")
                 yield connection

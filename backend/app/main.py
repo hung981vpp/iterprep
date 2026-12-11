@@ -5,6 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.agents.provider import OpenAIProvider
+from app.agents.provider_configuration.crypto import Keyrings
+from app.agents.provider_configuration.policies import PolicyTrust
+from app.agents.provider_configuration.service import ConfigurationService
 from app.agents.service import AIService
 from app.api.v1.router import router as v1_router
 from app.assessment.repository import AssessmentRepository
@@ -57,6 +60,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if config.rag_database_url.get_secret_value()
         else None
     )
+    operations_database = (
+        ModuleDatabase(config.operations_database_url.get_secret_value(), role="tn_operations")
+        if config.operations_database_url.get_secret_value()
+        else None
+    )
     provider = (
         OpenAIProvider(config.openai_api_key.get_secret_value())
         if config.openai_api_key.get_secret_value()
@@ -78,6 +86,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
+        if operations_database is not None:
+            operations_database.open()
         if agents_database is not None:
             agents_database.open()
         if rag_database is not None:
@@ -93,6 +103,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            if operations_database is not None:
+                operations_database.close()
             if agents_database is not None:
                 agents_database.close()
             if rag_database is not None:
@@ -107,6 +119,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 content_database.close()
 
     application = FastAPI(title=config.app_name, version=__version__, lifespan=lifespan)
+    application.state.provider_configuration_service = ConfigurationService(
+        operations_database,
+        config.ai_configuration_environment,
+        Keyrings(config.ai_keyring_directory),
+        PolicyTrust(config.ai_policy_trust_directory, config.ai_configuration_environment),
+    )
     application.state.ai_service = AIService(agents_database, provider) if agents_database else None
     application.state.learning_service = (
         LearningService(learning_database, application.state.ai_service)
@@ -147,7 +165,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=config.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "If-Match"],
     )
     application.include_router(health_router)
     application.include_router(v1_router)
