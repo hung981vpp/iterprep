@@ -86,9 +86,9 @@ checks cannot prevent an administrator from changing it later.
 
 Local: YAML/actionlint, Ruff and isolated visibility-guard tests. Docker Desktop's Linux
 engine was unavailable locally, so real container build/health is verified by the PR's
-GitHub-hosted `Checks / backend-image` job. The existing full CI runs once per upstream
-Checks event; no separate publisher test suite runs. Existing push + pull_request triggers
-are retained, so GitHub can still create both event runs when a PR is opened/updated.
+GitHub-hosted `Checks / backend-image` job. The existing full CI runs once per PR update or main push; no separate publisher test
+suite runs. Push triggers are limited to main, with pull_request and workflow_dispatch
+retained, so feature branch pushes do not duplicate an open PR's complete test run.
 
 Actual GHCR publish/login/private visibility after creation remain pending until review,
 merge and a successful main Checks push. This PR does not publish from the feature branch
