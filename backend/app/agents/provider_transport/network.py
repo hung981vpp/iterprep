@@ -19,6 +19,7 @@ import httpcore
 from app.agents.provider import ProviderError
 
 from .contracts import Limits
+from .tls import validate_context
 from .urls import public_addresses
 
 
@@ -103,6 +104,8 @@ class PinnedStream(httpcore.NetworkStream):
             raise ProviderError("provider_peer_mismatch") from None
 
     def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        if self._tls:
+            validate_context(self.sock.context)
         self.verify_peer()
         try:
             self.sock.settimeout(self.deadline.left(min(timeout or 30, self.limits.read_seconds)))
@@ -139,6 +142,7 @@ class PinnedStream(httpcore.NetworkStream):
     def write(self, buffer: bytes, timeout: float | None = None) -> None:
         if not self._tls:
             raise ProviderError("provider_tls_required")
+        validate_context(self.sock.context)
         self.verify_peer()
         try:
             self.sock.settimeout(self.deadline.left(min(timeout or 30, self.limits.write_seconds)))
@@ -150,15 +154,13 @@ class PinnedStream(httpcore.NetworkStream):
         self.deadline.left(self.limits.write_seconds)
 
     def start_tls(self, ssl_context, server_hostname=None, timeout=None):
-        if (
-            self._tls
-            or server_hostname != self.host
-            or not ssl_context.check_hostname
-            or ssl_context.verify_mode != ssl.CERT_REQUIRED
-            or ssl_context.minimum_version < ssl.TLSVersion.TLSv1_2
-        ):
+        try:
+            validate_context(ssl_context)
+            if self._tls or server_hostname != self.host:
+                raise ProviderError("provider_tls_policy")
+        except ProviderError:
             self.close()
-            raise ProviderError("provider_tls_policy")
+            raise
         self.verify_peer()
         try:
             self.sock.settimeout(

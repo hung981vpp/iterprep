@@ -1,15 +1,23 @@
 """Independent generation/embedding adapters, no routing, retry or fallback decisions."""
 
 import time
+from collections.abc import Mapping
 from typing import Protocol
 
 from pydantic import ValidationError
 
 from app.agents.contracts import PlanDraft
 from app.agents.provider import Generated, ProviderError, ProviderQuestion
-from app.rag.pipeline import vector
 
-from .contracts import CallBudget, Credentials, Embedded, ProviderSpec, SecurityPolicy
+from .contracts import (
+    CallBudget,
+    Credentials,
+    Embedded,
+    ProviderSpec,
+    SecurityPolicy,
+    TransportResponse,
+)
+from .representation import float32_vector
 from .transport import decode_json, encode_json
 
 INSTRUCTIONS = (
@@ -31,7 +39,7 @@ class JsonTransport(Protocol):
         path: str,
         body: dict,
         budget: CallBudget,
-    ) -> dict: ...
+    ) -> TransportResponse: ...
 
 
 def _remaining(budget: CallBudget, started: float) -> CallBudget:
@@ -43,7 +51,7 @@ def _remaining(budget: CallBudget, started: float) -> CallBudget:
     )
 
 
-def _usage(result: dict, embedding=False) -> dict:
+def _usage(result: Mapping, embedding=False) -> dict:
     usage = result.get("usage")
     if usage is None:
         return {"usage_known": False}
@@ -77,7 +85,7 @@ class _Generation:
             raise ProviderError("provider_invalid_kind")
         return ProviderQuestion if kind == "GENERATE" else PlanDraft
 
-    def _parsed(self, text, schema, kind, usage, started, budget):
+    def _parsed(self, text, schema, kind, usage, started, budget, provider_request_id):
         if not isinstance(text, str):
             raise ProviderError("provider_invalid_structure", usage=usage)
         try:
@@ -93,7 +101,7 @@ class _Generation:
                 value[key] = {r["option_id"]: r[field] for r in rows}
         if time.monotonic() - started >= budget.timeout_seconds:
             raise ProviderError("provider_timeout", True, usage)
-        return Generated(value, usage)
+        return Generated(value, usage, provider_request_id)
 
     def _input(self, payload):
         if not isinstance(payload, dict):
@@ -165,7 +173,9 @@ class ResponsesAdapter(_Generation):
             or content[0].get("type") != "output_text"
         ):
             raise ProviderError("provider_invalid_structure", usage=usage)
-        return self._parsed(content[0].get("text"), schema, kind, usage, started, budget)
+        return self._parsed(
+            content[0].get("text"), schema, kind, usage, started, budget, result.provider_request_id
+        )
 
 
 class XingchiResponsesAdapter(ResponsesAdapter):
@@ -241,7 +251,9 @@ class ChatCompletionsAdapter(_Generation):
             raise ProviderError("provider_truncated", usage=usage)
         if choice.get("finish_reason") != "stop":
             raise ProviderError("provider_incomplete", usage=usage)
-        return self._parsed(message.get("content"), schema, kind, usage, started, budget)
+        return self._parsed(
+            message.get("content"), schema, kind, usage, started, budget, result.provider_request_id
+        )
 
 
 class OpenAIEmbeddingsAdapter:
@@ -282,10 +294,10 @@ class OpenAIEmbeddingsAdapter:
             raise ProviderError("embedding_indices", usage=usage)
         try:
             vectors = tuple(
-                tuple(vector(r.get("embedding"), self.spec.dimensions)) for r in ordered
+                float32_vector(r.get("embedding"), self.spec.dimensions) for r in ordered
             )
         except (ValueError, OverflowError):
             raise ProviderError("embedding_invalid_vector", usage=usage) from None
         if time.monotonic() - started >= budget.timeout_seconds:
             raise ProviderError("provider_timeout", True, usage)
-        return Embedded(vectors, usage)
+        return Embedded(vectors, usage, result.provider_request_id)

@@ -2,18 +2,28 @@
 
 import json
 import math
+import re
 import ssl
 import threading
 import time
 from urllib.parse import urlsplit
+from uuid import uuid4
 
-import certifi
 import httpcore
 
 from app.agents.provider import ProviderError
 
-from .contracts import CallBudget, Credentials, Limits, ProviderSpec, SecurityPolicy
+from .contracts import (
+    CallBudget,
+    Credentials,
+    Limits,
+    ProviderSpec,
+    SecurityPolicy,
+    TransportResponse,
+)
+from .diagnostics import diagnostic, protected_trace_scope
 from .network import SYSTEM_RESOLVER, Deadline, PinnedBackend, Resolver
+from .tls import client_context, validate_context
 
 
 def _pairs(rows):
@@ -112,6 +122,25 @@ def decode_json(data: bytes, limits: Limits):
         raise ProviderError("provider_invalid_structure") from None
 
 
+def _provider_request_id(headers, credentials: Credentials) -> str | None:
+    values = [value for name, value in headers if name.lower() in (b"x-request-id", b"request-id")]
+    if len(values) != 1 or not 1 <= len(values[0]) <= 128:
+        return None
+    try:
+        value = values[0].decode("ascii")
+    except UnicodeError:
+        return None
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", value) is None:
+        return None
+    # Even syntactically valid metadata must not reflect the credentials we sent.
+    if any(
+        secret and secret.get_secret_value() in value
+        for secret in (credentials.bearer, credentials.vendor)
+    ):
+        return None
+    return value
+
+
 class SecureTransport:
     def __init__(
         self,
@@ -123,13 +152,8 @@ class SecureTransport:
         # The caller is trusted composition, not an HTTP request. A2/A3 will resolve policies.
         self.policy = policy
         self.resolver = resolver
-        self.context = ssl_context or ssl.create_default_context(cafile=certifi.where())
-        if (
-            not self.context.check_hostname
-            or self.context.verify_mode != ssl.CERT_REQUIRED
-            or self.context.minimum_version < ssl.TLSVersion.TLSv1_2
-        ):
-            raise ProviderError("provider_tls_policy")
+        self.context = ssl_context if ssl_context is not None else client_context()
+        validate_context(self.context)
         self.slots = threading.BoundedSemaphore(policy.limits.max_concurrency)
 
     def post(
@@ -139,7 +163,28 @@ class SecureTransport:
         path: str,
         body: dict,
         budget: CallBudget,
-    ) -> dict:
+    ) -> TransportResponse:
+        # The internal ID is ours; it never fills a missing upstream request-ID field.
+        correlation_id = uuid4().hex
+        with protected_trace_scope():
+            diagnostic("started", correlation_id, spec.adapter)
+            try:
+                result = self._post(spec, credentials, path, body, budget)
+            except ProviderError as error:
+                diagnostic("failed", correlation_id, spec.adapter, error.code)
+                raise
+            diagnostic("completed", correlation_id, spec.adapter)
+            return result
+
+    def _post(
+        self,
+        spec: ProviderSpec,
+        credentials: Credentials,
+        path: str,
+        body: dict,
+        budget: CallBudget,
+    ) -> TransportResponse:
+        validate_context(self.context)
         limits = self.policy.limits
         deadline = Deadline(time.monotonic() + budget.timeout_seconds)
         if (
@@ -247,7 +292,9 @@ class SecureTransport:
                         self._error(response.status, value)
                     if not isinstance(value, dict):
                         raise ProviderError("provider_invalid_structure")
-                    return value
+                    return TransportResponse(
+                        value, _provider_request_id(response.headers, credentials)
+                    )
         except ProviderError:
             raise
         except (httpcore.TimeoutException, TimeoutError):

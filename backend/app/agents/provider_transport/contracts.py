@@ -1,5 +1,6 @@
 """Immutable, nonsecret transport contracts; no registry, reservation or activation logic."""
 
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 from uuid import UUID
@@ -191,10 +192,28 @@ class Credentials:
         return values
 
 
+@dataclass(frozen=True, eq=False)
+class TransportResponse(Mapping):
+    """Business JSON plus a safe optional provider ID; no raw header/trace surface."""
+
+    body: dict = field(repr=False)
+    provider_request_id: str | None = field(default=None, repr=False)
+
+    def __getitem__(self, key):
+        return self.body[key]
+
+    def __iter__(self) -> Iterator:
+        return iter(self.body)
+
+    def __len__(self) -> int:
+        return len(self.body)
+
+
 @dataclass(frozen=True)
 class Embedded:
     vectors: tuple[tuple[float, ...], ...]
     usage: dict
+    request_id: str | None = None
 
 
 class GenerationAdapter(Protocol):
