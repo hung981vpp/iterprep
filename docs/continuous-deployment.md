@@ -127,6 +127,7 @@ is no. The sudoers empty argument string is intentional: only the single executa
 ZERO args is allowed. Never permit sudo docker, sudo python, a shell, a wildcard command,
 SETENV or writable scripts/config. The Python entrypoint uses -I and a fixed environment;
 its only client input is bounded validated release JSON, not runtime paths or flags.
+It compiles the checked root-owned source directly instead of trusting a cached bytecode file.
 
 Before any future installation/reload, run visudo -cf on the proposed sudoers file, sshd -t,
 and inspect sshd -T -C user=iterprep-deploy,host=staging,addr=<CI-IP> effective Match settings.

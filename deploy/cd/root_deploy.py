@@ -1,13 +1,13 @@
 #!/usr/bin/python3 -I
 """Install as /usr/local/sbin/iterprep-deploy; sudoers permits NO arguments."""
 
-import importlib.util
 import json
 import os
 import re
 import signal
 import stat
 import sys
+import types
 from pathlib import Path
 
 CONFIG = Path("/etc/iterprep/deployment.json")
@@ -107,9 +107,10 @@ def main():
             }
         )
         os.chdir("/")
-        spec = importlib.util.spec_from_file_location("reviewed_deploy", TOOL)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        # Compile the checked root-owned source, never a possibly stale __pycache__ entry.
+        module = types.ModuleType("reviewed_deploy")
+        module.__file__ = str(TOOL)
+        exec(compile(TOOL.read_bytes(), str(TOOL), "exec"), module.__dict__)
         signal.signal(signal.SIGTERM, module.interrupted)
         signal.signal(signal.SIGHUP, module.interrupted)
         return execute(value, config, module.Deployment)
