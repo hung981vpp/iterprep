@@ -1,0 +1,84 @@
+name: Deploy staging backend
+
+on:
+  workflow_run:
+    workflows: [Publish backend image]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # Opt-in only. A missing/false repository variable prevents all CD activity.
+    if: >-
+      vars.ITERPREP_CD_ENABLED == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'workflow_run' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/publish-backend.yml'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.receipt.outputs.deploy }}
+      digest: ${{ steps.receipt.outputs.digest }}
+      image: ${{ steps.receipt.outputs.image }}
+      source_sha: ${{ steps.receipt.outputs.source_sha }}
+      sequence: ${{ steps.receipt.outputs.sequence }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - id: receipt
+        name: Verify exact published digest and upstream CI identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 deploy/cd/receipt.py resolve
+
+  deploy:
+    needs: release
+    if: needs.release.outputs.deploy == 'true' && vars.ITERPREP_CD_ENABLED == 'true'
+    environment: staging-cd
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: iterprep-staging-cd
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Recheck source is still current main before network access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.release.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE_SHA"
+      - name: Join tailnet with the dedicated ephemeral CI identity
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ secrets.TS_CD_CLIENT_ID }}
+          audience: ${{ secrets.TS_CD_AUDIENCE }}
+          tags: tag:iterprep-ci-deploy
+          version: '1.104.4'
+          use-cache: 'false'
+          log-mode: quiet
+      - name: Invoke the restricted deployment command over OpenSSH
+        env:
+          STAGING_TS_IP: ${{ vars.STAGING_TS_IP }}
+          STAGING_SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          STAGING_SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          RELEASE_DIGEST: ${{ needs.release.outputs.digest }}
+          RELEASE_SHA: ${{ needs.release.outputs.source_sha }}
+          RELEASE_SEQUENCE: ${{ needs.release.outputs.sequence }}
+        run: python3 deploy/cd/ssh_client.py

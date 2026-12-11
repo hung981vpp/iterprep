@@ -164,3 +164,12 @@ References:
 - https://docs.docker.com/reference/cli/docker/compose/up/
 - https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/
 - https://docs.python.org/3/library/fcntl.html
+
+
+## Optional CD integration
+
+The manual workflow remains available. The separately reviewed CD preparation adds fixed
+phase logs and a release identity argument used only by a root-owned restricted capability.
+Its ordering watermark does not permit old CI jobs to overwrite a newer accepted release,
+and does not reset on rollback. This preparation enables no live deployment or remote shell.
+See [CD permissions and activation guide](continuous-deployment.md).

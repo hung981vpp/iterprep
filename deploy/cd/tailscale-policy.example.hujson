@@ -1,0 +1,15 @@
+// Merge only after reviewing existing grants: Tailscale grants are additive.
+{
+  "tagOwners": {
+    "tag:iterprep-ci-deploy": ["autogroup:admin"],
+    "tag:iterprep-staging": ["autogroup:admin"],
+  },
+  "grants": [
+    {"src": ["tag:iterprep-ci-deploy"], "dst": ["tag:iterprep-staging"], "ip": ["tcp:22"]},
+  ],
+  "tests": [
+    {"src": "tag:iterprep-ci-deploy", "accept": ["tag:iterprep-staging:22"],
+     "deny": ["tag:iterprep-staging:8000", "tag:iterprep-staging:5432"]},
+  ],
+  // No Tailscale SSH grant to the CI tag. OpenSSH ForceCommand owns authorization.
+}

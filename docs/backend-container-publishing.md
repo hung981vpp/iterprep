@@ -118,3 +118,12 @@ References:
 - https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run
 - https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry
 - https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility
+
+
+## Optional CD digest handoff (disabled preparation)
+
+After push/private verification, the publisher uploads only published-image.json with the
+exact push manifest digest, checked source SHA and original Checks/publish run identities.
+No image binary or secret is uploaded. The optional Deploy staging backend consumer verifies
+these immutable bindings, not a mutable tag lookup; it stays disabled without explicit opt-in
+and protected Environment/server setup. See [CD guide](continuous-deployment.md).

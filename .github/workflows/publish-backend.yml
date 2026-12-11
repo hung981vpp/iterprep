@@ -60,6 +60,11 @@ jobs:
           REGISTRY_TOKEN: ${{ github.token }}
           REGISTRY_USER: ${{ github.actor }}
           IMAGE: ${{ steps.image.outputs.tag }}
+          ITERPREP_IMAGE_TAG: ${{ steps.image.outputs.tag }}
+          ITERPREP_SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+          ITERPREP_CHECKS_RUN_ID: ${{ github.event.workflow_run.id }}
+          ITERPREP_CHECKS_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          ITERPREP_CHECKS_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           DOCKER_CONFIG: ${{ runner.temp }}/iterprep-ghcr-auth
         run: |
           set -euo pipefail
@@ -67,13 +72,22 @@ jobs:
           mkdir -p "$DOCKER_CONFIG"
           trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
           printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$REGISTRY_USER" --password-stdin
-          docker push "$IMAGE"
+          docker push "$IMAGE" | tee "$RUNNER_TEMP/iterprep-push.log"
+          python3 deploy/cd/receipt.py create --push-log "$RUNNER_TEMP/iterprep-push.log" \
+            --output "$RUNNER_TEMP/iterprep-publication/published-image.json"
       - name: Verify the published package remains private
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const guard = require('./.github/scripts/ghcr-visibility.cjs');
             await guard({github, context});
+      - name: Upload digest receipt only after successful private publication
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: published-image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/iterprep-publication/published-image.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Record published SHA tag
         env:
           IMAGE: ${{ steps.image.outputs.tag }}

@@ -1,6 +1,18 @@
 # Trạng thái khung phát triển
 
 
+## Staging CD preparation — disabled, proposed 11/12/2026
+
+Adds fixed phase logs, a checksum-bound exact-push digest receipt, trusted upstream-run
+verification, opt-in Tailscale OIDC/OpenSSH workflow, zero-argv restricted sudo capability
+and a lock-protected highest-accepted release watermark. PR tests include isolated real
+Compose automatic rollback after candidate replacement with synthetic registry/DB faults.
+No repo opt-in variable, environment, secrets, tailnet/SSH/sudo/VPS/Supabase setting or
+business backend change is made. Live automated CD remains NOT_RUN/OFF. The operator reports
+PR #10 manual live rollouts/return-to-old successful; this is distinct from automatic fault
+rollback. See [Continuous Deployment review guide](continuous-deployment.md).
+
+
 ## Manual runtime digest deployment — proposed, 11/12/2026
 
 Review-only tooling under deploy/runtime adds private-digest pull, current image/config

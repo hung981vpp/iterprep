@@ -76,6 +76,7 @@ class FakeDocker:
                 [
                     {
                         "Id": OLD_ID if old else NEW_ID,
+                        "Config": {"User": "appuser"},
                         "RepoDigests": [OLD] if not old and self.bad_digest else [image],
                         "Os": "linux",
                         "Architecture": "amd64",

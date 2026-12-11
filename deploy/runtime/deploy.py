@@ -11,7 +11,9 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import wraps
 from pathlib import Path
 
 REPOSITORY = "ghcr.io/hung981vpp/iterprep-api-private"
@@ -25,6 +27,46 @@ with urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3) as respon
     assert value['status'] == 'ok' and value['service'] == 'iterprep-api'
     assert isinstance(value['version'], str) and value['version']
 """
+
+
+def safe_print(*args, **kwargs):
+    try:
+        print(*args, **kwargs)
+    except OSError:
+        pass  # Losing SSH/log transport must not break a verified deployment or rollback.
+
+
+def log_stage(name: str, status: str) -> None:
+    # No arbitrary fields/exception messages: Docker/config/driver output may contain secrets.
+    event = {"time": datetime.now(UTC).isoformat(), "stage": name, "status": status}
+    try:
+        safe_print(json.dumps(event, sort_keys=True), flush=True)
+    except OSError:
+        pass  # A disconnected log consumer must not prevent rollback.
+
+
+@contextmanager
+def stage(name: str):
+    log_stage(name, "start")
+    try:
+        yield
+    except BaseException:
+        log_stage(name, "fail")
+        raise
+    else:
+        log_stage(name, "pass")
+
+
+def staged(name: str):
+    def decorate(function):
+        @wraps(function)
+        def invoke(*args, **kwargs):
+            with stage(name):
+                return function(*args, **kwargs)
+
+        return invoke
+
+    return decorate
 
 
 class DeploymentError(Exception):
@@ -80,6 +122,7 @@ class DeploymentLock:
         try:
             fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            log_stage("lock", "busy")
             os.close(self.fd)
             self.fd = None
             raise Busy("Another deployment holds the runtime lock") from None
@@ -155,6 +198,8 @@ class Deployment:
             raise DeploymentError("Refusing a symlink state directory")
         self.state.mkdir(mode=0o700, exist_ok=True)
         self.pending = self.state / "pending.json"
+        self.watermark = self.state / "cd-watermark.json"
+        self.release = None
         self.probe = Path(__file__).with_name("check_modules.py").read_text(encoding="utf-8")
 
     def call(self, *arguments: str, input_text: str | None = None, timeout: int | None = None):
@@ -200,6 +245,7 @@ class Deployment:
             raise DeploymentError("Container belongs to a different Compose stack")
         return ids[0], value
 
+    @staged("container_verify")
     def verify(self, expected_id: str):
         cid, value = self.container()
         state = value["State"]
@@ -209,9 +255,12 @@ class Deployment:
             or state.get("Health", {}).get("Status") != "healthy"
         ):
             raise DeploymentError("Container image/state/health does not match the deployment")
-        self.call("exec", cid, "python", "-c", HEALTH)
-        self.call("exec", "-i", cid, "python", "-", input_text=self.probe)
+        with stage("http_health"):
+            self.call("exec", cid, "python", "-c", HEALTH)
+        with stage("database_modules"):
+            self.call("exec", "-i", cid, "python", "-", input_text=self.probe)
 
+    @staged("container_replace")
     def up(self):
         self.compose(
             "up",
@@ -230,6 +279,7 @@ class Deployment:
     def save(self, path: Path, value: dict):
         atomic_write(path, (json.dumps(value, indent=2, sort_keys=True) + "\n").encode())
 
+    @staged("rollback")
     def restore(self, record: dict):
         # Restore persistent image configuration BEFORE recreating the old container.
         if record["override_before"] is None:
@@ -255,8 +305,64 @@ class Deployment:
     def finish(self, record: dict, outcome: str):
         completed = {**record, "outcome": outcome, "finished_at": datetime.now(UTC).isoformat()}
         self.save(self.state / (record["deployment_id"] + ".json"), completed)
+        if record.get("release"):
+            current = self.read_watermark()
+            if (
+                current
+                and {k: current[k] for k in ("sequence", "source_sha", "image")}
+                == record["release"]
+            ):
+                self.save(self.watermark, {**record["release"], "status": outcome})
         self.pending.unlink()
         fsync_directory(self.state)
+
+    def read_watermark(self):
+        if self.watermark.is_symlink():
+            raise DeploymentError("Refusing a symlink CD watermark")
+        if not self.watermark.exists():
+            return None
+        value = json.loads(self.watermark.read_bytes())
+        if set(value) != {"sequence", "source_sha", "image", "status"}:
+            raise DeploymentError("Invalid CD watermark; operator recovery required")
+        self.validate_release(
+            {k: value[k] for k in ("sequence", "source_sha", "image")}, value["image"]
+        )
+        if value["status"] not in (
+            "ACCEPTED",
+            "SUCCEEDED",
+            "ROLLED_BACK",
+            "RECOVERED_AFTER_INTERRUPTION",
+        ):
+            raise DeploymentError("Invalid CD watermark status")
+        return value
+
+    @staticmethod
+    def validate_release(value: dict, target: str):
+        if (
+            set(value) != {"sequence", "source_sha", "image"}
+            or type(value["sequence"]) is not int
+            or not 0 < value["sequence"] < 2**53
+            or not re.fullmatch(r"[0-9a-f]{40}", value["source_sha"])
+            or value["image"] != target
+            or image_reference(target) != target
+        ):
+            raise DeploymentError("Invalid immutable CD release identity")
+
+    def accept_release(self, value: dict, target: str) -> bool:
+        self.validate_release(value, target)
+        current = self.read_watermark()
+        if current:
+            if value["sequence"] < current["sequence"]:
+                raise DeploymentError("Stale CD release is blocked")
+            if value["sequence"] == current["sequence"]:
+                if {k: current[k] for k in value} != value:
+                    raise DeploymentError("Conflicting CD release replay is blocked")
+                if current["status"] == "SUCCEEDED":
+                    return True
+        self.release = dict(value)
+        # Highest accepted sequence is durable even if rollout later fails and rolls back.
+        self.save(self.watermark, {**value, "status": "ACCEPTED"})
+        return False
 
     def validate_record(self, record: dict):
         if (
@@ -285,10 +391,19 @@ class Deployment:
         ):
             raise DeploymentError("Managed override must contain only this service's private image")
 
-    def run(self, target: str | None, recover_only: bool = False) -> int:
+    def run(
+        self, target: str | None, recover_only: bool = False, release: dict | None = None
+    ) -> int:
         if target is not None:
             target = image_reference(target)  # Reject tags/public refs before any Docker command.
+        self.release = None
+        log_stage("lock", "start")
         with DeploymentLock(self.state / "deployment.lock"):
+            log_stage("lock", "pass")
+            replay = False
+            if release is not None:
+                with stage("release_order"):
+                    replay = self.accept_release(release, target)
             host = os.getenv("DOCKER_HOST", "unix:///var/run/docker.sock")
             context = json.loads(self.call("context", "inspect"))[0]
             if not host.startswith("unix://") or not context["Endpoints"]["docker"][
@@ -303,19 +418,29 @@ class Deployment:
                 try:
                     self.restore(record)
                     self.finish(record, "RECOVERED_AFTER_INTERRUPTION")
-                    print(
+                    safe_print(
                         "Interrupted deployment rolled back; re-run explicitly for a new deployment"
                     )
                     return 3
                 except (Exception, KeyboardInterrupt):
-                    print(
+                    safe_print(
                         "ROLLBACK FAILED: inspect protected state/history; "
                         "manual recovery required",
                         file=sys.stderr,
                     )
+                    log_stage("deployment", "rollback_failed")
                     return 4
+            if replay:
+                with stage("replay_verify"):
+                    if self.config()["image"] != target:
+                        raise DeploymentError(
+                            "Successful CD release no longer active; operator review required"
+                        )
+                    cached = json.loads(self.call("image", "inspect", target))[0]
+                    self.verify(cached["Id"])
+                return 0
             if recover_only:
-                print("No interrupted deployment to recover")
+                safe_print("No interrupted deployment to recover")
                 return 0
             if target is None:
                 raise DeploymentError("An image digest is required")
@@ -324,6 +449,16 @@ class Deployment:
                 self.check_override(before)
             compose_hash = hashlib.sha256(self.base.read_bytes()).hexdigest()
             current = self.config()
+            if release is not None and (
+                current.get("privileged")
+                or current.get("volumes")
+                or current.get("devices")
+                or current.get("cap_add")
+                or current.get("pid") == "host"
+                or current.get("network_mode") == "host"
+                or current.get("user") not in (None, "appuser", "1000", "1000:1000")
+            ):
+                raise DeploymentError("CI deployment requires an isolated non-root API service")
             _, old_container = self.container()
             old_image = json.loads(self.call("image", "inspect", current["image"]))[0]
             if old_image["Id"] != old_container["Image"]:
@@ -333,7 +468,8 @@ class Deployment:
             self.verify(
                 old_image["Id"]
             )  # Establish a viable rollback baseline before pulling/replacing.
-            self.call("pull", target, timeout=600)
+            with stage("pull_image"):
+                self.call("pull", target, timeout=600)
             candidate = json.loads(self.call("image", "inspect", target))[0]
             if (
                 target not in candidate.get("RepoDigests", [])
@@ -346,6 +482,12 @@ class Deployment:
                 or self.config() != current
             ):
                 raise DeploymentError("Runtime configuration changed while preparing deployment")
+            if release is not None and candidate.get("Config", {}).get("User") not in (
+                "appuser",
+                "1000",
+                "1000:1000",
+            ):
+                raise DeploymentError("CI image must retain the reviewed non-root app user")
             record = {
                 "version": 1,
                 "compose_file": self.base.name,
@@ -355,6 +497,7 @@ class Deployment:
                 "service": self.service,
                 "previous_image": current["image"],
                 "previous_id": old_image["Id"],
+                "release": self.release,
                 "candidate_image": target,
                 "candidate_id": candidate["Id"],
                 "compose_sha256": compose_hash,
@@ -362,38 +505,42 @@ class Deployment:
                 if before is not None
                 else None,
             }
-            self.save(
-                self.pending, record
-            )  # Durable before touching effective image config/container.
+            with stage("snapshot"):
+                self.save(self.pending, record)  # Durable before configuration/container changes.
             try:
                 override = {"services": {self.service: {"image": target}}}
-                self.save(self.override, override)
+                with stage("image_config"):
+                    self.save(self.override, override)
                 if self.config()["image"] != target:
                     raise DeploymentError("Compose did not resolve the requested image")
                 self.up()
                 self.verify(candidate["Id"])
-                self.finish(record, "SUCCEEDED")
-                print(
+                with stage("commit"):
+                    self.finish(record, "SUCCEEDED")
+                safe_print(
                     "Deployment SUCCEEDED: digest, container health and "
                     "three read-only module checks PASS"
                 )
+                log_stage("deployment", "succeeded")
                 return 0
             except (Exception, KeyboardInterrupt):
                 # Covers partial Compose failures, timeouts, signals and post-switch failures.
                 try:
                     self.restore(record)
                     self.finish(record, "ROLLED_BACK")
-                    print(
+                    log_stage("deployment", "rolled_back")
+                    safe_print(
                         "Deployment FAILED; previous image config/container restored and verified",
                         file=sys.stderr,
                     )
                     return 3
                 except (Exception, KeyboardInterrupt):
-                    print(
+                    safe_print(
                         "ROLLBACK FAILED: image config restored where possible; "
                         "inspect state/history",
                         file=sys.stderr,
                     )
+                    log_stage("deployment", "rollback_failed")
                     return 4
 
 
@@ -437,10 +584,10 @@ def main() -> int:
             args.runtime_dir, args.compose_file, args.service, args.project_name, args.check_timeout
         ).run(args.digest, args.recover)
     except Busy:
-        print("Deployment blocked: another deployment is running", file=sys.stderr)
+        safe_print("Deployment blocked: another deployment is running", file=sys.stderr)
         return 75
     except (Exception, KeyboardInterrupt):
-        print(
+        safe_print(
             "Deployment stopped; inspect protected state/history; details suppressed",
             file=sys.stderr,
         )
