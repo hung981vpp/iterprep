@@ -1,6 +1,20 @@
 # Trạng thái khung phát triển
 
 
+## Phase 9B.0A-A1 provider transport - isolated implementation for review
+
+Design PR #14 accepted at 728c7f3 and merged at 1eeb246; main Checks 48782539547 PASS
+before A1 started. [A1 transport and acceptance](ai-provider-transport.md) adds strict
+provider/security/budget refs, independent generation/embedding ports, Responses/Chat/
+embedding adapters and the destination-bound Xingchi Responses profile. Bounded
+HTTPCore numeric-IP connections verify actual peers and TLS hostname/SNI. No runtime
+API/worker/RAG routing is changed; the existing adapter/graph/measurement engines remain.
+Windows A1 fixtures: 123 PASS, including real loopback TLS. CI adds an isolated Linux
+no-egress namespace for 11 real full-stack transport cases; actual regression/native/CI
+results are linked from the separate Draft PR. All fixtures are SYNTHETIC_CONTRACT.
+Live gateway/backend/auth/schema compatibility and semantic AI quality remain NOT_RUN.
+A2-A6, executable migrations, Admin UI and provider activation are not implemented.
+
 ## Phase 9B.0A provider management - design review only (11/12/2026)
 
 [Audit and architecture proposal](phase9b0a-provider-management.md) cover independent
@@ -10,7 +24,7 @@ gates, immutable job bindings, SSRF controls, controlled derived-vector reindexi
 [security](phase9b0a-provider-security.md) and
 [Admin/test plan](phase9b0a-provider-admin-tests.md).
 
-Status: PROPOSED / NOT IMPLEMENTED. The supplied Xingchi profile declares Responses; the latest operator instruction selects
+Status: DESIGN ACCEPTED at 728c7f3; full management remains NOT IMPLEMENTED. The supplied Xingchi profile declares Responses; the latest operator instruction selects
 gpt-6-luna as the sole generation-model candidate. Direct backend, strict-schema, auth and embeddings capabilities
 are not verified. No live key/header value is copied to documentation. No source adapter,
 UI, dependency, migration, Cloud/VPS or production configuration change is included.
@@ -20,7 +34,7 @@ budget registries and no-rebuild updates, circular-dependency-free bootstrap pro
 complete Admin read/impact contracts, separate retirement/replacement semantics,
 verified vector reuse and independent A1-A6 implementation review milestones. Synthetic
 contract evidence, live compatibility and semantic quality are distinct. All implementation
-and live acceptance remain NOT_IMPLEMENTED/NOT_RUN pending final design approval.
+and live acceptance beyond the isolated A1 module remain NOT_IMPLEMENTED/NOT_RUN; later milestones require their own review.
 
 
 
