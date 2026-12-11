@@ -108,8 +108,6 @@ jobs:
         with:
           image: iterprep-api:ci-${{ github.sha }}
           revision: ${{ github.sha }}
-      - name: Verify automatic rollback after real container replacement in an isolated fixture
-        run: python3 deploy/tests/real_compose_rollback.py
 
   ghcr-access:
     # Never give fork PR code a token that can read the private package.
@@ -134,7 +132,7 @@ jobs:
             core.info('Repository GITHUB_TOKEN can read iterprep-api-private metadata; private visibility verified.');
 
   deployment-scripts:
-    # Tests only: fake Docker/driver, local files and real POSIX process locks.
+    # Tests only: isolated fixtures/local files, real POSIX locks and local Compose rollback.
     # No SSH, Tailscale, registry credentials or remote deployment.
     runs-on: ubuntu-latest
     permissions:
@@ -147,3 +145,5 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m unittest discover -s deploy/tests -v
+      - name: Verify automatic rollback after real container replacement in an isolated fixture
+        run: python3 deploy/tests/real_compose_rollback.py

@@ -175,7 +175,7 @@ Unit/fault tests cover receipt source/run/attempt binding, old/fork/failed runs,
 path bounds, token-free artifact redirects, SSH injection/host-key flags, zero-argv sudo,
 root-owned capability, disabled latch, out-of-order/replayed/conflicting releases, phase-log
 secret canaries and automatic rollback after a simulated post-replacement module failure.
-Linux CI retains real process flock/SIGTERM tests. In addition, backend-image runs an isolated
+Linux CI retains real process flock/SIGTERM tests. In addition, deployment-scripts runs an isolated
 real Docker Compose fixture: the candidate container starts, its synthetic post-switch check
 fails, and the tool must restore the old real container image and exact image configuration.
 Registry digest lookup and database failures are synthetic in that fixture; actual container
