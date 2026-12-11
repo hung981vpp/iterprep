@@ -1,8 +1,22 @@
-.venv
-.env
-.env.*
-__pycache__
-.pytest_cache
-.ruff_cache
-tests
-*.egg-info
+# Allow only the backend build inputs; the repository root is never the context.
+**
+!Dockerfile
+!.dockerignore
+!pyproject.toml
+!requirements-ai.lock
+!app/
+!app/**
+
+# Exclude sensitive/local artifacts even if accidentally placed inside app/.
+**/.env
+**/.env.*
+**/.aws/**
+**/.git/**
+**/__pycache__/**
+**/*.py[cod]
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/credentials
+**/credentials.*

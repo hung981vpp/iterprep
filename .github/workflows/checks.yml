@@ -79,9 +79,29 @@ jobs:
       - run: python -m pip install -e '.[dev]' -c requirements-ai.lock
       - run: python -m ruff check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py
       - run: python -m ruff format --check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py
+      - run: node --test ../.github/scripts/ghcr-visibility.test.cjs
+      - run: python -m ruff check --config pyproject.toml ../.github/scripts/check_backend_image.py
+      - run: python -m ruff format --check --config pyproject.toml ../.github/scripts/check_backend_image.py
       - run: python -m pytest
       - run: python ../research/simulation/rasch_simulation.py --seed 247 --learners 10 --skills 2 --items 8 --output ../tmp/ci-simulation
       - run: python ../research/simulation/diagnosis_simulation.py --seed 247 --learners 10 --items 4 --sensitivity --output ../tmp/ci-diagnosis-simulation
       - run: python ../research/simulation/gacat_simulation.py --seeds 247 --learners 2 --per-skill 4 --budget 6 --suite smoke --output ../tmp/ci-gacat-simulation
       - run: python ../research/evaluation/ai_rag_evaluation.py --output ../tmp/ci-ai-rag-evaluation
       - run: python ../research/evaluation/learning_backend_scenario.py --output ../tmp/ci-learning-scenario
+
+  backend-image:
+    # Main is built once by Publish backend image, after this complete workflow passes.
+    if: github.ref != 'refs/heads/main'
+    needs: [flutter, database, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/backend-image
+        with:
+          image: iterprep-api:ci-${{ github.sha }}
+          revision: ${{ github.sha }}
