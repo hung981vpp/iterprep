@@ -1,6 +1,16 @@
 # Trạng thái khung phát triển
 
 
+## Manual runtime digest deployment — proposed, 11/12/2026
+
+Review-only tooling under deploy/runtime adds private-digest pull, current image/config
+snapshot, image-only Compose override, health/identity-learning-content read-only checks,
+automatic verified rollback, durable interruption journal and exclusive runtime flock.
+Isolated fault-injection tests and a test-only Linux CI job do not deploy or access Cloud.
+No backend business/SDK/DB change, SSH/Tailscale setup or Phase 9B work. Real VPS deploy/
+rollback remains NOT_RUN. See [runtime deployment](runtime-deployment.md).
+
+
 ## GHCR pre-created private package — proposed, 11/12/2026
 
 The registry target becomes `ghcr.io/hung981vpp/iterprep-api-private`. Pre/post publication

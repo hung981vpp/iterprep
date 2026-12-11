@@ -83,6 +83,8 @@ jobs:
       - run: node --test ../.github/scripts/ghcr-visibility.test.cjs
       - run: python -m ruff check --config pyproject.toml ../.github/scripts/check_backend_image.py
       - run: python -m ruff format --check --config pyproject.toml ../.github/scripts/check_backend_image.py
+      - run: python -m ruff check --config pyproject.toml ../deploy/runtime ../deploy/tests
+      - run: python -m ruff format --check --config pyproject.toml ../deploy/runtime ../deploy/tests
       - run: python -m pytest
       - run: python ../research/simulation/rasch_simulation.py --seed 247 --learners 10 --skills 2 --items 8 --output ../tmp/ci-simulation
       - run: python ../research/simulation/diagnosis_simulation.py --seed 247 --learners 10 --items 4 --sensitivity --output ../tmp/ci-diagnosis-simulation
@@ -128,3 +130,18 @@ jobs:
             const guard = require('./.github/scripts/ghcr-visibility.cjs');
             await guard({github, context});
             core.info('Repository GITHUB_TOKEN can read iterprep-api-private metadata; private visibility verified.');
+
+  deployment-scripts:
+    # Tests only: fake Docker/driver, local files and real POSIX process locks.
+    # No SSH, Tailscale, registry credentials or remote deployment.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s deploy/tests -v
