@@ -241,6 +241,10 @@ reflections are also discarded. Do not trim/reconstruct arbitrary values, take t
 body's response object ID or create an ID when none was supplied.
 
 Generated.request_id and Embedded.request_id retain this optional provider-reported ID.
+Known HTTP/body-read/parse or post-response validation errors retain it through the
+A1-only ProviderResponseError subclass; the legacy base ProviderError is unchanged.
+The error's string/args remain its sanitized code, never metadata. Before validated
+response headers (DNS/TLS/early protocol failures) the provider ID remains None.
 The independently generated internal_correlation_id is used only for safe operational
 logs and never fills these fields or becomes upstream evidence. Provider IDs are not
 logged and do not attest authentication, uniqueness, model identity or capability.
@@ -249,9 +253,9 @@ still fails the normal protocol guard. No raw response headers cross the transpo
 
 ### Follow-up acceptance evidence
 
-Windows A1 follow-up: 174 PASS, 0 FAIL, 0 SKIP. The additional 47 cases cover all four
+Windows A1 follow-up: 186 PASS, 0 FAIL, 0 SKIP. The additional 59 cases cover all four
 findings, preserve the prior 127 assertions, and use synthetic credentials/certificates.
-The namespace runner now executes 18 cases (original 11 plus 7), including actual TLS
+The namespace runner now executes 19 cases (original 11 plus 8), including actual TLS
 with SSLKEYLOGFILE set, late key-log mutation, reflected/malformed DEBUG data, float32
 boundary rejection/conversion and provider-ID propagation. Linux execution and full
 backend/native PostgreSQL/RLS counts are recorded against the exact final HEAD in

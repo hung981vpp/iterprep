@@ -17,6 +17,7 @@ from .contracts import (
     CallBudget,
     Credentials,
     Limits,
+    ProviderResponseError,
     ProviderSpec,
     SecurityPolicy,
     TransportResponse,
@@ -172,7 +173,9 @@ class SecureTransport:
                 result = self._post(spec, credentials, path, body, budget)
             except ProviderError as error:
                 diagnostic("failed", correlation_id, spec.adapter, error.code)
-                raise
+                if isinstance(error, ProviderResponseError):
+                    raise
+                raise ProviderResponseError(error.code, error.retryable, error.usage) from None
             diagnostic("completed", correlation_id, spec.adapter)
             return result
 
@@ -219,6 +222,7 @@ class SecureTransport:
             raise ProviderError("provider_headers_too_large")
         if not self.slots.acquire(timeout=deadline.left(limits.pool_seconds)):
             raise ProviderError("provider_busy", True)
+        provider_request_id = None
         try:
             backend = PinnedBackend(
                 urlsplit(spec.base_url).hostname,
@@ -259,6 +263,7 @@ class SecureTransport:
                         > limits.max_header_bytes
                     ):
                         raise ProviderError("provider_headers_too_large")
+                    provider_request_id = _provider_request_id(response.headers, credentials)
                     if 300 <= response.status < 400:
                         raise ProviderError("provider_redirect")
                     head = {}
@@ -292,17 +297,23 @@ class SecureTransport:
                         self._error(response.status, value)
                     if not isinstance(value, dict):
                         raise ProviderError("provider_invalid_structure")
-                    return TransportResponse(
-                        value, _provider_request_id(response.headers, credentials)
-                    )
-        except ProviderError:
-            raise
+                    return TransportResponse(value, provider_request_id)
+        except ProviderError as error:
+            raise ProviderResponseError(
+                error.code, error.retryable, error.usage, request_id=provider_request_id
+            ) from None
         except (httpcore.TimeoutException, TimeoutError):
-            raise ProviderError("provider_timeout", True) from None
+            raise ProviderResponseError(
+                "provider_timeout", True, request_id=provider_request_id
+            ) from None
         except (httpcore.RemoteProtocolError, httpcore.LocalProtocolError):
-            raise ProviderError("provider_protocol") from None
+            raise ProviderResponseError(
+                "provider_protocol", request_id=provider_request_id
+            ) from None
         except (httpcore.NetworkError, OSError):
-            raise ProviderError("provider_connection", True) from None
+            raise ProviderResponseError(
+                "provider_connection", True, request_id=provider_request_id
+            ) from None
         finally:
             self.slots.release()
 

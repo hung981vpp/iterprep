@@ -21,7 +21,7 @@ A2-A6, executable migrations, Admin UI and provider activation are not implement
 cover explicit no-key-log certifi TLS contexts (including injected-context checks),
 context-scoped suppression of raw HTTPCore trace records, float32 conversion for the
 new embedding adapter and safe optional provider request IDs distinct from internal
-correlation IDs. Windows A1: 174 PASS; 18 real namespace cases are exercised by CI.
+correlation IDs. Windows A1: 186 PASS; 19 real namespace cases are exercised by CI.
 Full regression/native/RLS results are recorded at the final PR #15 HEAD. Legacy vector
 behavior and all Phase 4-9A assertions remain unchanged. A2/runtime integration, live
 provider compatibility, Cloud/VPS/CD/R2 changes and PR merging remain outside scope.

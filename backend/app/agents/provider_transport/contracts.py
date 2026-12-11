@@ -192,6 +192,14 @@ class Credentials:
         return values
 
 
+class ProviderResponseError(ProviderError):
+    """Legacy-compatible error code/usage plus optional validated upstream correlation."""
+
+    def __init__(self, code, retryable=False, usage=None, *, request_id: str | None = None):
+        super().__init__(code, retryable, usage)
+        self.request_id = request_id
+
+
 @dataclass(frozen=True, eq=False)
 class TransportResponse(Mapping):
     """Business JSON plus a safe optional provider ID; no raw header/trace surface."""
@@ -207,6 +215,9 @@ class TransportResponse(Mapping):
 
     def __len__(self) -> int:
         return len(self.body)
+
+    def failure(self, code: str, retryable=False, usage=None) -> ProviderResponseError:
+        return ProviderResponseError(code, retryable, usage, request_id=self.provider_request_id)
 
 
 @dataclass(frozen=True)

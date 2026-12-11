@@ -273,3 +273,27 @@ def test_real_embedding_float32_and_request_id(tmp_path, values, expected):
             result = adapter.embed(("SYNTHETIC",), budget=budget())
             assert result.vectors == (expected,) and result.request_id == "req_embedding_native-3"
         assert len(server.requests) == 1
+
+
+def test_real_http_error_keeps_only_safe_optional_provider_id(tmp_path, caplog):
+    import logging
+
+    canary = "SYNTHETIC-canary-token"
+
+    def rejected(tls):
+        tls.sendall(
+            wire(
+                {"error": {"message": canary}},
+                status=429,
+                headers=[(b"X-Request-ID", b"req_native_error-4")],
+            )
+        )
+
+    with TLSServer(tmp_path, address=IP, port=443, handler=rejected) as server:
+        s, _, t = client(server)
+        with caplog.at_level(logging.DEBUG):
+            with pytest.raises(ProviderError, match="provider_rate_limit") as error:
+                t.post(s, credentials(s), "responses", {}, budget())
+        assert error.value.request_id == "req_native_error-4" and error.value.retryable
+        assert canary not in caplog.text and "req_native_error-4" not in caplog.text
+        assert error.value.args == ("provider_rate_limit",) and len(server.requests) == 1

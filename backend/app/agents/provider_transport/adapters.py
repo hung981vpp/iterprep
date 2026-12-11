@@ -13,6 +13,7 @@ from .contracts import (
     CallBudget,
     Credentials,
     Embedded,
+    ProviderResponseError,
     ProviderSpec,
     SecurityPolicy,
     TransportResponse,
@@ -52,11 +53,12 @@ def _remaining(budget: CallBudget, started: float) -> CallBudget:
 
 
 def _usage(result: Mapping, embedding=False) -> dict:
+    request_id = getattr(result, "provider_request_id", None)
     usage = result.get("usage")
     if usage is None:
         return {"usage_known": False}
     if not isinstance(usage, dict):
-        raise ProviderError("provider_invalid_usage")
+        raise ProviderResponseError("provider_invalid_usage", request_id=request_id)
     names = (
         {"embedding_tokens": "total_tokens"}
         if embedding
@@ -68,7 +70,7 @@ def _usage(result: Mapping, embedding=False) -> dict:
         if value is None:
             continue
         if type(value) is not int or not 0 <= value <= 2**63 - 1:
-            raise ProviderError("provider_invalid_usage")
+            raise ProviderResponseError("provider_invalid_usage", request_id=request_id)
         observed[target] = value
     return {"usage_known": len(observed) == len(names), **observed}
 
@@ -87,20 +89,30 @@ class _Generation:
 
     def _parsed(self, text, schema, kind, usage, started, budget, provider_request_id):
         if not isinstance(text, str):
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise ProviderResponseError(
+                "provider_invalid_structure", usage=usage, request_id=provider_request_id
+            )
         try:
             value = decode_json(text.encode("utf-8"), self.transport.policy.limits)
             value = schema.model_validate(value, strict=True).model_dump(mode="json")
         except (ValidationError, UnicodeError, ProviderError):
-            raise ProviderError("provider_invalid_structure", usage=usage) from None
+            raise ProviderResponseError(
+                "provider_invalid_structure", usage=usage, request_id=provider_request_id
+            ) from None
         if kind == "GENERATE":
             for key, field in (("distractor_explanations", "text"), ("distractor_tags", "tag")):
                 rows = value[key]
                 if len({r["option_id"] for r in rows}) != len(rows):
-                    raise ProviderError("provider_duplicate_annotations", usage=usage)
+                    raise ProviderResponseError(
+                        "provider_duplicate_annotations",
+                        usage=usage,
+                        request_id=provider_request_id,
+                    )
                 value[key] = {r["option_id"]: r[field] for r in rows}
         if time.monotonic() - started >= budget.timeout_seconds:
-            raise ProviderError("provider_timeout", True, usage)
+            raise ProviderResponseError(
+                "provider_timeout", True, usage, request_id=provider_request_id
+            )
         return Generated(value, usage, provider_request_id)
 
     def _input(self, payload):
@@ -143,36 +155,36 @@ class ResponsesAdapter(_Generation):
         )
         usage = _usage(result)
         if result.get("status") == "incomplete":
-            raise ProviderError("provider_truncated", usage=usage)
+            raise result.failure("provider_truncated", usage=usage)
         if result.get("status") != "completed":
-            raise ProviderError("provider_incomplete", usage=usage)
+            raise result.failure("provider_incomplete", usage=usage)
         output = result.get("output")
         if not isinstance(output, list):
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise result.failure("provider_invalid_structure", usage=usage)
         messages = []
         for item in output:
             if not isinstance(item, dict):
-                raise ProviderError("provider_invalid_structure", usage=usage)
+                raise result.failure("provider_invalid_structure", usage=usage)
             if item.get("type") == "reasoning":
                 continue
             if item.get("type") != "message":
-                raise ProviderError("provider_unexpected_tool", usage=usage)
+                raise result.failure("provider_unexpected_tool", usage=usage)
             messages.append(item)
         if len(messages) != 1 or messages[0].get("role") != "assistant":
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise result.failure("provider_invalid_structure", usage=usage)
         if messages[0].get("status") != "completed":
-            raise ProviderError("provider_incomplete", usage=usage)
+            raise result.failure("provider_incomplete", usage=usage)
         content = messages[0].get("content")
         if not isinstance(content, list) or not content:
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise result.failure("provider_invalid_structure", usage=usage)
         if any(isinstance(c, dict) and c.get("type") == "refusal" for c in content):
-            raise ProviderError("provider_refusal", usage=usage)
+            raise result.failure("provider_refusal", usage=usage)
         if (
             len(content) != 1
             or not isinstance(content[0], dict)
             or content[0].get("type") != "output_text"
         ):
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise result.failure("provider_invalid_structure", usage=usage)
         return self._parsed(
             content[0].get("text"), schema, kind, usage, started, budget, result.provider_request_id
         )
@@ -225,32 +237,35 @@ class ChatCompletionsAdapter(_Generation):
         chat_usage = result.get("usage")
         if isinstance(chat_usage, dict):
             usage = _usage(
-                {
-                    "usage": {
-                        "input_tokens": chat_usage.get("prompt_tokens"),
-                        "output_tokens": chat_usage.get("completion_tokens"),
-                    }
-                }
+                TransportResponse(
+                    {
+                        "usage": {
+                            "input_tokens": chat_usage.get("prompt_tokens"),
+                            "output_tokens": chat_usage.get("completion_tokens"),
+                        }
+                    },
+                    result.provider_request_id,
+                )
             )
         else:
             usage = _usage(result)
         choices = result.get("choices")
         if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise result.failure("provider_invalid_structure", usage=usage)
         choice = choices[0]
         if type(choice.get("index")) is not int or choice["index"] != 0:
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise result.failure("provider_invalid_structure", usage=usage)
         message = choice.get("message")
         if not isinstance(message, dict) or message.get("role") != "assistant":
-            raise ProviderError("provider_invalid_structure", usage=usage)
+            raise result.failure("provider_invalid_structure", usage=usage)
         if message.get("refusal"):
-            raise ProviderError("provider_refusal", usage=usage)
+            raise result.failure("provider_refusal", usage=usage)
         if message.get("tool_calls") or message.get("function_call"):
-            raise ProviderError("provider_unexpected_tool", usage=usage)
+            raise result.failure("provider_unexpected_tool", usage=usage)
         if choice.get("finish_reason") == "length":
-            raise ProviderError("provider_truncated", usage=usage)
+            raise result.failure("provider_truncated", usage=usage)
         if choice.get("finish_reason") != "stop":
-            raise ProviderError("provider_incomplete", usage=usage)
+            raise result.failure("provider_incomplete", usage=usage)
         return self._parsed(
             message.get("content"), schema, kind, usage, started, budget, result.provider_request_id
         )
@@ -286,18 +301,18 @@ class OpenAIEmbeddingsAdapter:
         usage = _usage(result, embedding=True)
         rows = result.get("data")
         if not isinstance(rows, list) or len(rows) != len(texts):
-            raise ProviderError("embedding_count", usage=usage)
+            raise result.failure("embedding_count", usage=usage)
         if any(not isinstance(r, dict) or type(r.get("index")) is not int for r in rows):
-            raise ProviderError("embedding_indices", usage=usage)
+            raise result.failure("embedding_indices", usage=usage)
         ordered = sorted(rows, key=lambda r: r["index"])
         if [r["index"] for r in ordered] != list(range(len(texts))):
-            raise ProviderError("embedding_indices", usage=usage)
+            raise result.failure("embedding_indices", usage=usage)
         try:
             vectors = tuple(
                 float32_vector(r.get("embedding"), self.spec.dimensions) for r in ordered
             )
         except (ValueError, OverflowError):
-            raise ProviderError("embedding_invalid_vector", usage=usage) from None
+            raise result.failure("embedding_invalid_vector", usage=usage) from None
         if time.monotonic() - started >= budget.timeout_seconds:
-            raise ProviderError("provider_timeout", True, usage)
+            raise result.failure("provider_timeout", True, usage)
         return Embedded(vectors, usage, result.provider_request_id)

@@ -352,3 +352,77 @@ def test_pinned_httpcore_source_loggers_match_the_guarded_audit():
             re.findall(r'logging\.getLogger\("([^"]+)"', file.read_text(encoding="utf-8"))
         )
     assert observed == set(CORE_LOGGERS)
+
+
+@pytest.mark.parametrize(
+    "status,raw,code,retryable",
+    [
+        (401, None, "provider_auth", False),
+        (429, None, "provider_rate_limit", True),
+        (500, None, "provider_server", True),
+        (200, b"not JSON", "provider_invalid_structure", False),
+    ],
+)
+def test_safe_request_id_survives_http_and_parse_failure(
+    monkeypatch, caplog, status, raw, code, retryable
+):
+    data = wire(
+        {"error": {"message": CANARY}},
+        status=status,
+        raw=raw,
+        headers=[(b"X-Request-ID", b"req_error_safe-9")],
+    )
+    _, _, call = post(monkeypatch, data)
+    with caplog.at_level(logging.DEBUG):
+        with pytest.raises(ProviderError, match=code) as error:
+            call()
+    assert error.value.request_id == "req_error_safe-9"
+    assert error.value.retryable is retryable and error.value.args == (code,)
+    assert not hasattr(error.value, "headers")
+    assert "req_error_safe-9" not in repr(error.value) and "req_error_safe-9" not in caplog.text
+    assert_no_canary_records(caplog)
+
+
+@pytest.mark.parametrize(
+    "headers", [[], [(b"X-Request-ID", b"bad id")], [(b"X-Request-ID", CANARY.encode())]]
+)
+def test_error_without_valid_provider_id_does_not_use_internal_id(monkeypatch, caplog, headers):
+    _, _, call = post(monkeypatch, wire(status=401, headers=headers))
+    with caplog.at_level(logging.DEBUG):
+        with pytest.raises(ProviderError, match="provider_auth") as error:
+            call()
+    assert error.value.request_id is None
+    assert_no_canary_records(caplog)
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["responses_refusal", "chat_truncated", "chat_invalid_usage", "bad_json", "embedding_overflow"],
+)
+def test_post_response_validation_errors_keep_the_validated_provider_id(case):
+    s = spec()
+    output = response()
+    cls = ResponsesAdapter
+    if case == "responses_refusal":
+        output["output"][0]["content"] = [{"type": "refusal", "refusal": "SYNTHETIC"}]
+    elif case.startswith("chat"):
+        s = spec("OPENAI_CHAT_COMPLETIONS_V1")
+        cls = ChatCompletionsAdapter
+        output = chat_response()
+        if case == "chat_truncated":
+            output["choices"][0]["finish_reason"] = "length"
+        else:
+            output["usage"]["prompt_tokens"] = -1
+    elif case == "bad_json":
+        output["output"][0]["content"][0]["text"] = "not JSON"
+    else:
+        s = spec("OPENAI_EMBEDDINGS_V1")
+        output = {"data": [{"index": 0, "embedding": [4e38, 0, 0]}]}
+    t = RecordingTransport(output, s, "req_validation-9")
+    with pytest.raises(ProviderError) as error:
+        if case == "embedding_overflow":
+            OpenAIEmbeddingsAdapter(s, credentials(s), t).embed(("SYNTHETIC",), budget=budget())
+        else:
+            cls(s, credentials(s), t).generate({}, kind="PLAN", budget=budget())
+    assert error.value.request_id == "req_validation-9"
+    assert "req_validation-9" not in repr(error.value)
