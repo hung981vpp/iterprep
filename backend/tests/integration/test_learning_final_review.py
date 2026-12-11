@@ -349,3 +349,32 @@ def test_http_learning_jobs_replay_creation_receipts_after_state_changes(env):
             post(path, {"assessment_id": str(uuid4())}, key, 409)["detail"]["code"]
             == "idempotency_conflict"
         )
+
+
+def test_replacement_does_not_queue_without_current_accepted_learning_policy(env):
+    e = env
+    plan = confirmed_plan(e)
+    cfg = e.db.execute(
+        "select * from app_private.operation_configs where id=%s", (e.operation_config,)
+    ).fetchone()
+    settings = cfg["settings"]
+    settings.pop("learning_service")
+    e.db.execute(
+        "update app_private.operation_configs set status='RETIRED' where id=%s", (cfg["id"],)
+    )
+    new = e.db.execute(
+        "insert into app_private.operation_configs(version,settings,created_by) "
+        "values(%s,%s,%s) returning id",
+        (cfg["version"] + 1, Jsonb(settings), e.expert),
+    ).fetchone()["id"]
+    e.db.execute("update app_private.operation_configs set status='ACTIVE' where id=%s", (new,))
+    before = e.db.scalar("select count(*) as id from app_private.ai_runs")
+    calls = len(e.provider.calls)
+    assert (
+        e.learning.recovery_readiness(e.user, plan["id"])["code"]
+        == "learning_policy_missing_or_invalid"
+    )
+    with pytest.raises(LearningError, match="learning_policy_missing_or_invalid"):
+        e.learning.request_replacement(e.user, plan["id"], e.assessment, uuid4())
+    assert e.db.scalar("select count(*) as id from app_private.ai_runs") == before
+    assert len(e.provider.calls) == calls

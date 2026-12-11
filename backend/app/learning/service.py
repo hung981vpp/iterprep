@@ -749,6 +749,7 @@ class LearningService:
                 raise LearningError("plan_not_active")
             if stale_reason(c, user, plan) is None:
                 raise LearningError("plan_recovery_not_required")
+            self.learning_policy(c)
             request = ScopedJobRequest(
                 goal_id=str(plan["goal_id"]),
                 assessment_id=str(assessment_id),
