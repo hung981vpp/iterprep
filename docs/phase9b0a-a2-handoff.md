@@ -19,14 +19,25 @@ Review pending. This is A2 only, dependent on accepted/merged A1 PR #15.
 
 ## Validation
 
-Results are updated after the final source regression/CI run. Synthetic fixtures use
-no real credentials, question bank, learner data, provider access or approval.
+Local A2 focused regression: 51 PASS / 0 FAIL / 0 SKIP. Database/invariants/RLS:
+63 PASS / 0 FAIL / 0 SKIP. Ruff check and format check pass over the backend and
+related scripts with backend/pyproject.toml. Full backend/native/socket regression
+results for the final immutable HEAD are supplied in the PR and handoff manifest;
+those external records avoid a self-referential source/commit hash.
+
+Synthetic fixtures use no real credentials, question bank, learner data, provider
+access or approval. Final acceptance uses CI's isolated native PostgreSQL service;
+local Windows does not claim native concurrency verification.
 Native concurrency is run by the existing isolated PostgreSQL CI service with real
 restricted connections; PGlite is separately labeled and cannot verify concurrency.
 
 Added controlled cases: same-receipt two-connection replay, policy CAS one winner,
 quota reservation one winner, both retirement/admission orders and consistent read
-snapshot. Existing Phase 4-9A and A1 assertions are preserved. Database table-count
+snapshot. Coordination observes the actual PostgreSQL advisory wait queue, not a
+cached pg_stat_activity backend listing. A dedicated PT429 SQLSTATE distinguishes
+known test-budget exhaustion from audit/invariant/database failures; audit failure
+rolls back and returns an unavailable error, never a false quota or success.
+Existing Phase 4-9A and A1 assertions are preserved. Database table-count
 assertions change from 35 to 41 with explicit new-table/RLS checks, not looser bounds.
 
 ## Rollback and remaining gates

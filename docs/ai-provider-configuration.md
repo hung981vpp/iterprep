@@ -168,7 +168,9 @@ All mutation receipts require UUID Idempotency-Key; secret-bearing request ident
 uses domain-separated HMAC-SHA256 and retained key version, never bare API-key SHA.
 Receipts/audit store IDs and safe outcomes only. Same key/different body or If-Match
 conflicts. Business change/audit/receipt are atomic. Known SQL errors normalize to
-fixed codes, never raw query/provider/exception text.
+fixed codes, never raw query/provider/exception text. PT429 identifies only the
+known reservation-limit rejection. Generic P0001/audit failures are not disguised as
+quota exhaustion; they roll back and normalize to database unavailable.
 
 ### Errors and evidence
 

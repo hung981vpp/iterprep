@@ -505,7 +505,7 @@ begin
             or subject_n+units>least((b.body->>'subject_units')::bigint,(g.body->>'subject_units')::bigint)
             or concurrent_n>=least((b.body->>'global_concurrent')::integer,(g.body->>'global_concurrent')::integer)
             or subject_c>=least((b.body->>'subject_concurrent')::integer,(g.body->>'subject_concurrent')::integer) then
-            raise exception 'Admin test quota exceeded' using errcode='P0001'; end if;
+            raise exception 'Admin test quota exceeded' using errcode='PT429'; end if;
         insert into app_private.ai_admin_jobs(id,kind,actor_id,environment,provider_id,credential_id,security_id,
             guard_security_id,budget_id,guard_budget_id,evidence_class,pins,request_hash,permit_id,reserved_units,
             unit_definition_id,deadline_at) values(rid,'PROVIDER_TEST',auth.uid(),e,v.id,c.id,v.security_id,

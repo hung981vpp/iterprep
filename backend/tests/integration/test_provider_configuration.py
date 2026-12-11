@@ -317,8 +317,10 @@ def test_sql_audit_failure_rolls_back_credential_provider_and_receipt(f):
     f.db.execute("""create trigger a2_fail_audit before insert on app_private.audit_events
         for each row execute function public.a2_fail_audit()""")
     try:
-        with pytest.raises(ControlError):
+        with pytest.raises(ControlError) as failure:
             create(f)
+        assert failure.value.status == 503
+        assert failure.value.code == "configuration_database_unavailable"
         for table, column in [
             ("ai_provider_credentials", "created_by"),
             ("ai_provider_versions", "created_by"),

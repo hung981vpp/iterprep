@@ -59,7 +59,7 @@ class ConfigurationService:
                 raise ControlError("configuration_not_eligible") from None
             if state == "42501":
                 raise ControlError("forbidden", 403) from None
-            if state == "P0001":
+            if state == "PT429":
                 raise ControlError("admin_test_quota_exceeded", 429) from None
             raise ControlError("configuration_database_unavailable", 503) from None
 
