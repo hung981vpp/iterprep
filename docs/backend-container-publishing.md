@@ -1,6 +1,6 @@
 # Backend image publication
 
-This change proposes CI/GHCR publication only. No automatic deployment, VPS SSH,
+The workflows provide CI/GHCR publication only. No automatic deployment, VPS SSH,
 Supabase operation, migration, credential provisioning or Phase 9B integration is added.
 
 ## Flow and trust boundary
@@ -14,13 +14,13 @@ backend and verifies the container. It cannot publish. For a successful **push t
 upstream event, branch, repository and workflow path. PR/fork runs, failed checks, and
 workflow_dispatch are not publish triggers. The exact upstream `head_sha` is checked out
 with persisted Git credentials disabled. There is no checkout of a moving main branch.
-The publisher workflow starts working only after this PR is reviewed and merged into main.
+Registry changes in this PR take effect only after review and merge into main.
 
 ```mermaid
 flowchart LR
     CI[Checks: existing tests] --> OK{success + same repo main push?}
     OK -->|yes| SHA[Checkout checked head_sha]
-    SHA --> PRIVATE[Existing GHCR package private or not created]
+    SHA --> PRIVATE[Existing iterprep-api-private package is private]
     PRIVATE --> BUILD[Build backend context]
     BUILD --> SMOKE[Non-root startup / HTTP 200 / image validation]
     SMOKE --> LOGIN[Ephemeral GITHUB_TOKEN registry login]
@@ -31,7 +31,7 @@ flowchart LR
 
 ## Image and dependencies
 
-- Image: `ghcr.io/hung981vpp/iterprep-api:sha-<full-40-character-commit-SHA>`.
+- Image: `ghcr.io/hung981vpp/iterprep-api-private:sha-<full-40-character-commit-SHA>`.
 - No `latest` tag, release tag, VPS update or multi-platform build is added. Hosted Ubuntu
   runners build Linux/amd64 for the current VPS target.
 - Docker uses **backend/** as its context. `.dockerignore` allows only Dockerfile,
@@ -64,12 +64,31 @@ end-to-end business test. VPS runtime credentials remain a separate staging prep
 
 ## Private GHCR package
 
-Only the publisher has `packages: write`; it uses the short-lived `GITHUB_TOKEN`. New GHCR
-packages default to private, independently of the public repository's visibility. Before
-publishing, the API guard refuses any existing public/internal package or package linked to
-another repository. Authentication/permission/network/server errors fail closed. A 404 is
-allowed only before first publication. After push, metadata must explicitly report private.
-The workflow does not change visibility or delete a package if verification fails.
+The only publication target is **ghcr.io/hung981vpp/iterprep-api-private**. The old
+public iterprep-api registry package is not a destination or fallback. The backend
+service/process name remains iterprep-api; this changes only the registry package.
+
+The package must already exist and the metadata must name iterprep-api-private with
+visibility=private, before build/login/push and again after push. A 404 is always an
+error, as are authentication, permission, network and server failures. The guard does
+not create packages, change visibility, alter permissions, delete anything or use a PAT.
+
+Only the gated publisher has `packages: write` and uses short-lived `GITHUB_TOKEN`.
+The additional `Checks / ghcr-access` job has only `contents: read` and `packages: read`;
+it performs GET metadata through the same guard, without registry login/push or image pull.
+It runs only for same-repository PRs, main pushes and manual checks. Fork PRs skip it,
+and their image/test jobs keep contents-only tokens. No pull_request_target trigger is used.
+The publisher still requires successful Checks from a same-repo main push; a PR (including
+a same-repo PR), fork, manual run or failed CI cannot publish.
+
+A public repository does not by itself grant its GITHUB_TOKEN access to this pre-created
+private package. In the package settings, Manage Actions access must separately grant
+hung981vpp/iterprep the appropriate role. Metadata preflight proves read access only.
+Publishing additionally requires Write (or Admin); actual write access is verified only
+when the approved main publisher pushes. No dummy version is pushed as a permission probe.
+If preflight returns 403/404, publication stays blocked: an operator must check the package
+name, private visibility and Actions grant, without changing it to public or using the old
+package. This task does not change package settings or grants.
 
 Registry authentication happens after image verification, using password-stdin and an
 isolated temporary Docker config, removed on shell exit. No PAT, registry token, OpenAI,
@@ -90,8 +109,9 @@ GitHub-hosted `Checks / backend-image` job. The existing full CI runs once per P
 suite runs. Push triggers are limited to main, with pull_request and workflow_dispatch
 retained, so feature branch pushes do not duplicate an open PR's complete test run.
 
-Actual GHCR publish/login/private visibility after creation remain pending until review,
-merge and a successful main Checks push. This PR does not publish from the feature branch
+Publication to the new private package awaits review, merge and a successful main Checks push.
+Read-only repository GITHUB_TOKEN access is checked independently in the PR; this does not
+prove Write permission until an approved main publish. No public-package push is used. This PR does not publish from the feature branch
 or change the VPS checkout, Compose configuration, Supabase data or application settings.
 
 References:

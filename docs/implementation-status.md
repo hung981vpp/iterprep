@@ -1,6 +1,17 @@
 # Trạng thái khung phát triển
 
 
+## GHCR pre-created private package — proposed, 11/12/2026
+
+The registry target becomes `ghcr.io/hung981vpp/iterprep-api-private`. Pre/post publication
+checks require the existing named package with private visibility; 404 is always blocked.
+A contents/packages-read-only preflight checks repository GITHUB_TOKEN metadata access on
+same-repo PR/main/manual Checks, while fork PRs are excluded. Publication retains successful
+same-repo main-push CI gating, exact checked SHA tags and GITHUB_TOKEN; no old public-package
+fallback, backend business changes, VPS or Supabase action. Write access awaits approved
+main publication; package grants are not modified by this change.
+
+
 ## Backend GHCR workflow — proposed, 11/12/2026
 
 Separate `ci/backend-ghcr` review adds backend-only image build and secret-free container

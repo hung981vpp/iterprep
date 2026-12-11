@@ -106,3 +106,25 @@ jobs:
         with:
           image: iterprep-api:ci-${{ github.sha }}
           revision: ${{ github.sha }}
+
+  ghcr-access:
+    # Never give fork PR code a token that can read the private package.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify repository GITHUB_TOKEN access to the existing private package
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const guard = require('./.github/scripts/ghcr-visibility.cjs');
+            await guard({github, context});
+            core.info('Repository GITHUB_TOKEN can read iterprep-api-private metadata; private visibility verified.');
