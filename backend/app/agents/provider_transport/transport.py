@@ -25,6 +25,16 @@ def _pairs(rows):
     return obj
 
 
+def _number(text, convert):
+    # V1 numeric wire profile bounds embedding-response estimates before a paid call.
+    if len(text) > 64:
+        raise ValueError("JSON number too long")
+    value = convert(text)
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("Nonfinite JSON")
+    return value
+
+
 def _constant(value):
     raise ValueError("Nonfinite JSON")
 
@@ -89,7 +99,13 @@ def decode_json(data: bytes, limits: Limits):
                     raise ValueError
             elif ch in "}]":
                 depth -= 1
-        value = json.loads(text, object_pairs_hook=_pairs, parse_constant=_constant)
+        value = json.loads(
+            text,
+            object_pairs_hook=_pairs,
+            parse_constant=_constant,
+            parse_int=lambda t: _number(t, int),
+            parse_float=lambda t: _number(t, float),
+        )
         _shape(value, limits)
         return value
     except (ValueError, TypeError, OverflowError, RecursionError, UnicodeError):

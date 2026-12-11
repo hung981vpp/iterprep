@@ -302,3 +302,8 @@ def test_operator_denied_public_network_cannot_be_used(monkeypatch):
     monkeypatch.setattr(network.socket, "socket", lambda *a: pytest.fail("No socket for denied IP"))
     with pytest.raises(ProviderError, match="provider_dns_rejected"):
         backend.connect_tcp("provider.example", 443)
+
+
+def test_numeric_wire_profile_is_bounded():
+    with pytest.raises(ProviderError, match="provider_invalid_structure"):
+        decode_json(b'{"number":0.' + b"0" * 100 + b"1}", limits())

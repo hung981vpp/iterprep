@@ -259,6 +259,12 @@ class OpenAIEmbeddingsAdapter:
             or any(type(t) is not str or not t.strip() for t in texts)
         ):
             raise ProviderError("embedding_input")
+        limits = self.transport.policy.limits
+        # Conservative V1 envelope (64-character JSON numbers), not an expected bill.
+        response_bound = len(texts) * (self.spec.dimensions * 65 + 1024) + 4096
+        node_bound = len(texts) * (self.spec.dimensions + 16) + 64
+        if response_bound > limits.max_response_bytes or node_bound > limits.max_json_items:
+            raise ProviderError("embedding_batch_budget")
         body = {"model": self.spec.model, "input": list(texts), "encoding_format": "float"}
         if self.spec.dimensions_mode == "EXPLICIT":
             body["dimensions"] = self.spec.dimensions

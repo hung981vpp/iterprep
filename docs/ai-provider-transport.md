@@ -58,7 +58,9 @@ resolve credentials per authorized job, without global secret-bearing client cac
 - OPENAI_EMBEDDINGS_V1 posts only /embeddings with float encoding. EXPLICIT sends
   dimensions; NATIVE omits it only when explicitly configured. Both require a pinned
   embedding-space ref/dimension, valid count/indices and finite nonzero vectors of
-  exactly that size. Model names and dimensions do not establish space equivalence.
+  exactly that size. Admission accounts for dimensions times batch size and the V1
+  64-character numeric wire profile against response/node ceilings before HTTP; an
+  over-budget batch fails without a provider call. Model names and dimensions do not establish space equivalence.
 - XINGCHI_RESPONSES_V1 is a Responses profile restricted to the exact
   https://api.xingchiapi.com/v1 origin/prefix. Bearer REQUIRED/OPTIONAL/PROHIBITED is
   explicit; the specifically named vendor header is required and destination-bound.
@@ -132,7 +134,7 @@ python -m ruff check .
 python -m ruff format --check .
 ```
 
-Windows A1 result at implementation handoff preparation: 123 PASS, 0 FAIL, 0 SKIP,
+Windows A1 result at implementation handoff preparation: 127 PASS, 0 FAIL, 0 SKIP,
 including real loopback TLS peer/SNI/certificate-negative tests. The loopback tests
 exercise the stream primitive directly; they do not relax public-address admission.
 The full backend regression and authoritative Linux counts are recorded in the PR/CI.

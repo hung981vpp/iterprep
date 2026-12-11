@@ -9,7 +9,7 @@ provider/security/budget refs, independent generation/embedding ports, Responses
 embedding adapters and the destination-bound Xingchi Responses profile. Bounded
 HTTPCore numeric-IP connections verify actual peers and TLS hostname/SNI. No runtime
 API/worker/RAG routing is changed; the existing adapter/graph/measurement engines remain.
-Windows A1 fixtures: 123 PASS, including real loopback TLS. CI adds an isolated Linux
+Windows A1 fixtures: 127 PASS, including real loopback TLS. CI adds an isolated Linux
 no-egress namespace for 11 real full-stack transport cases; actual regression/native/CI
 results are linked from the separate Draft PR. All fixtures are SYNTHETIC_CONTRACT.
 Live gateway/backend/auth/schema compatibility and semantic AI quality remain NOT_RUN.

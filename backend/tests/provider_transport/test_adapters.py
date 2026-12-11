@@ -286,3 +286,23 @@ def test_input_preparation_cannot_reset_deadline(monkeypatch):
     with pytest.raises(ProviderError, match="provider_timeout"):
         adapter.generate({}, kind="PLAN", budget=budget(timeout_seconds=0.01))
     assert not t.calls
+
+
+@pytest.mark.parametrize("caps", [{"max_response_bytes": 5000}, {"max_json_items": 100}])
+def test_embedding_dimension_batch_admission_before_any_request(caps):
+    from .fixtures import policy
+
+    s = spec("OPENAI_EMBEDDINGS_V1", dimensions=1000)
+    t = RecordingTransport({}, s)
+    t.policy = policy(s, **caps)
+    with pytest.raises(ProviderError, match="embedding_batch_budget"):
+        OpenAIEmbeddingsAdapter(s, credentials(s), t).embed(("SYNTHETIC",), budget=budget())
+    assert not t.calls
+
+
+def test_embedding_missing_usage_is_unknown_not_zero():
+    s = spec("OPENAI_EMBEDDINGS_V1")
+    t = RecordingTransport({"data": [{"index": 0, "embedding": [1, 2, 3]}]}, s)
+    result = OpenAIEmbeddingsAdapter(s, credentials(s), t).embed(("SYNTHETIC",), budget=budget())
+    assert result.usage == {"usage_known": False}
+    assert len(t.calls) == 1
