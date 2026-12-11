@@ -8,6 +8,7 @@ from app.content.authoring_schemas import Code, Level
 from app.identity.dependencies import CurrentUser
 from app.questions.repository import QuestionRepository
 from app.questions.schemas import (
+    PracticeReleaseRequest,
     QuestionCreate,
     QuestionPage,
     QuestionRecord,
@@ -105,3 +106,14 @@ def retire(
     identifier: UUID, payload: RevisionRequest, user: CurrentUser, questions: Questions, key: Key
 ) -> QuestionRecord:
     return call(questions.retire, user.user_id, identifier, payload.expected_revision, key)
+
+
+@router.post("/{identifier}/practice-release")
+def release_practice(
+    identifier: UUID,
+    payload: PracticeReleaseRequest,
+    user: CurrentUser,
+    questions: Questions,
+    key: Key,
+) -> QuestionRecord:
+    return call(questions.release_practice, user.user_id, identifier, payload, key)

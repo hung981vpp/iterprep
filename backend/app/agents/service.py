@@ -11,7 +11,7 @@ from app.agents.provider import ProviderError
 from app.agents.validation import content_hash, validate_output
 from app.assessment.repository import digest, timestamp
 from app.core.database import DatabaseUnavailable
-from app.learning.context import ContextError, build_context
+from app.learning.context import ContextError, build_job_context
 from app.rag.service import RAGError, Retrieval
 
 
@@ -71,7 +71,7 @@ class AIService:
             or cfg["settings"].get("ai_agent") != config["policy"]
         ):
             raise ContextError("configuration_changed")
-        current = build_context(c, user, row["goal_id"], data["request"]["assessment_id"])
+        current = build_job_context(c, user, data["request"])
         if (
             digest(current) != data["context_hash"]
             or digest(data["context"]) != data["context_hash"]
@@ -159,7 +159,14 @@ class AIService:
         )
 
     def create(self, user, request, key):
-        raw = request.model_dump(mode="json")
+        raw = request.model_dump(
+            mode="json",
+            exclude={
+                k
+                for k in ("parent_plan_id", "task_id", "replaces_plan_id")
+                if getattr(request, k, None) is None
+            },
+        )
         hashed = digest(raw)
         try:
             with self.db.transaction(user) as c:
@@ -180,7 +187,7 @@ class AIService:
                     raise AIError("ai_provider_unavailable", 503)
                 # Shared evidence fence protects context creation against evidence withdrawal.
                 self.fences(c)
-                context = build_context(c, user, raw["goal_id"], raw["assessment_id"])
+                context = build_job_context(c, user, raw)
                 if raw["kind"] == "GENERATE" and raw["skill_id"] not in context["skills"]:
                     raise AIError("unknown_skill", 422)
                 cfg, p = self.policy(c)

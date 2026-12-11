@@ -84,3 +84,4 @@ jobs:
       - run: python ../research/simulation/diagnosis_simulation.py --seed 247 --learners 10 --items 4 --sensitivity --output ../tmp/ci-diagnosis-simulation
       - run: python ../research/simulation/gacat_simulation.py --seeds 247 --learners 2 --per-skill 4 --budget 6 --suite smoke --output ../tmp/ci-gacat-simulation
       - run: python ../research/evaluation/ai_rag_evaluation.py --output ../tmp/ci-ai-rag-evaluation
+      - run: python ../research/evaluation/learning_backend_scenario.py --output ../tmp/ci-learning-scenario

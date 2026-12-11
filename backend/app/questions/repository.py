@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 
 from app.content.authoring_repository import ContentError, ContentRepository
 from app.questions.schemas import (
+    AuthoringMeta,
     QuestionBody,
     QuestionCreate,
     QuestionPage,
@@ -135,6 +136,7 @@ class QuestionRepository(ContentRepository):
     def _command(self, user, key, operation, payload, run, *, expert=False):
         fingerprint = digest(payload)
         with self.transaction(user, expert=expert) as c:
+            c.execute("select pg_advisory_xact_lock_shared(247,8)")
             # Fence BEFORE receipt/question/family/row locks (including FK key-share conflicts).
             c.execute("select pg_advisory_xact_lock(247,5)")
             c.execute(
@@ -259,7 +261,14 @@ class QuestionRepository(ContentRepository):
                 ai_run_id,
                 batch_id,
                 data_scope,
-                Jsonb(body.authoring_meta.model_dump(mode="json")),
+                Jsonb(
+                    body.authoring_meta.model_dump(mode="json")
+                    | (
+                        {"validation_scope": "STRUCTURAL_ONLY_SEMANTIC_UNKNOWN"}
+                        if origin == "AI"
+                        else {}
+                    )
+                ),
             ),
         ).fetchone()["id"]
         self._references(c, identifier, body.references)
@@ -277,7 +286,7 @@ class QuestionRepository(ContentRepository):
 
     def update(self, user, identifier, body: QuestionUpdate, key):
         def run(c):
-            self._question_lock(c, identifier, body.expected_revision, {"DRAFT", "REVISE"})
+            old = self._question_lock(c, identifier, body.expected_revision, {"DRAFT", "REVISE"})
             self._taxonomy(c, body)
             c.execute(
                 """update app_private.question_versions set skill_id=%s,level=%s,
@@ -295,7 +304,14 @@ class QuestionRepository(ContentRepository):
                     Jsonb(body.distractor_tags),
                     body.correct_option,
                     body.explanation,
-                    Jsonb(body.authoring_meta.model_dump(mode="json")),
+                    Jsonb(
+                        body.authoring_meta.model_dump(mode="json")
+                        | (
+                            {"validation_scope": "STRUCTURAL_ONLY_SEMANTIC_UNKNOWN"}
+                            if old["origin"] == "AI"
+                            else {}
+                        )
+                    ),
                     digest(body.model_dump(mode="json", exclude={"expected_revision"})),
                     identifier,
                 ),
@@ -316,6 +332,9 @@ class QuestionRepository(ContentRepository):
             row = self._question_lock(c, identifier, expected)
             original = self._question(c, identifier).model_dump(mode="json")
             values = {k: original[k] for k in QuestionBody.model_fields}
+            values["authoring_meta"] = {
+                k: v for k, v in values["authoring_meta"].items() if k in AuthoringMeta.model_fields
+            }
             values["references"] = [
                 {k: v for k, v in r.items() if k != "id"} for r in original["references"]
             ]
@@ -351,6 +370,11 @@ class QuestionRepository(ContentRepository):
                     {
                         **{k: v for k, v in row.items() if k in QuestionBody.model_fields},
                         "references": [],
+                        "authoring_meta": {
+                            k: v
+                            for k, v in row["authoring_meta"].items()
+                            if k in AuthoringMeta.model_fields
+                        },
                     }
                 ),
             )
@@ -402,4 +426,40 @@ class QuestionRepository(ContentRepository):
 
         return self._command(
             user, key, "question.retire", {"id": str(identifier), "revision": expected}, run
+        )
+
+    def release_practice(self, user, identifier, body, key):
+        def run(c):
+            row = self._question_lock(c, identifier, body.expected_revision, {"APPROVED"})
+            if (
+                row["origin"] != "AI"
+                or row["data_scope"] != "OPERATIONAL"
+                or row["content_hash"] != body.expected_content_hash
+            ):
+                raise ContentError("practice_release_content_mismatch", 409)
+            pins = c.execute(
+                "select app_private.practice_source_pins(%s) as pins", (identifier,)
+            ).fetchone()["pins"]
+            if not pins:
+                raise ContentError("practice_release_source_unavailable", 409)
+            rubric = body.rubric.model_dump(mode="json") | {
+                "type": "PRACTICE_RELEASE_V1",
+                "content_hash": row["content_hash"],
+                "sources": pins,
+            }
+            c.execute(
+                "insert into app_private.question_reviews(question_version_id,reviewer_id,"
+                "decision,reason,question_revision,rubric) "
+                "values(%s,%s,'APPROVE',%s,%s,%s)",
+                (identifier, user, body.reason, row["revision"], Jsonb(rubric)),
+            )
+            return self._question(c, identifier)
+
+        return self._command(
+            user,
+            key,
+            "question.release_practice",
+            {"id": str(identifier), "body": body.model_dump(mode="json")},
+            run,
+            expert=True,
         )

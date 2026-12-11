@@ -614,3 +614,27 @@ test đã PASS local sau source CI; HEAD cuối được kiểm full CI riêng t
 Không suy native verification từ PGlite. Two seven-case evaluation outputs byte-identical,
 SHA 77c581ba180fe99b7f93c9d743305da8da21b10279cbc08be8b9d5ef7fee7a50; case/metric mẫu số
 và failure history ở [phase8-handoff.md](phase8-handoff.md). Live OpenAI/R2 NOT_RUN.
+
+## Phase 9A — Learning and reassessment backend
+
+PR #6 was merged after exact accepted-HEAD/CI/workflow checks. The feature branch implements
+bounded scheduling/maintenance, independent ingestion quota, learner-confirmed plan lifecycle,
+expert-gated AI practice, safe progress/history, independent REASSESS, compatible comparison
+and DRAFT adjustment. Engines/Muse are unchanged. [Phase 9A handoff](phase9a-handoff.md) records
+synthetic backend/HTTP/native verification. No Cloud migration, VPS, live OpenAI/R2 or Phase 9B UI.
+
+
+Phase 9A verification boundary: database/RLS 56 PASS and focused preflight/Learning 28 PASS;
+Ruff check/format 127 files. Final full backend/native counts and exact-HEAD Actions are
+recorded in Draft [PR #7](https://github.com/hung981vpp/iterprep/pull/7) and its delivered
+SHA-256 evidence manifest. Native tests use PostgreSQL 17 CI, not PGlite concurrency claims.
+An initial scheduler maintenance-wait failure was fixed without relaxing claim assertions;
+see the handoff's failure history. Live OpenAI/R2 remain NOT_RUN.
+
+## Phase 9A final review
+
+Focused fixes bind learning milestones to exact post-learning reassessment evidence, add
+stale ACTIVE-plan replacement recovery without progress carry, and restore immutable Learning
+job replay after state changes. New local-only migration adds guarded evidence, no broad grants.
+[Review report](phase9a-final-review.md) and PR #7 contain contracts and final verification.
+No engine, Muse, Cloud/VPS or Phase 9B change.

@@ -1439,3 +1439,617 @@ def test_native_ai_duplicate_with_content_authoring_both_orders(
         )
         == 1
     )
+
+
+@pytest.fixture
+def learning_native(fresh_native):
+    from learning_fixture import setup_learning
+
+    e = fresh_native
+    e.db.execute(
+        "alter role tn_agents_api login; alter role tn_rag_api login; alter role "
+        "tn_learning_api login; alter role tn_ai_maintenance_api login"
+    )
+    result = setup_learning(
+        e.db, lambda db, role="tn_assessment": NativeCapability(db, role=role), base=e
+    )
+    result.maintenance = NativeCapability(e.db, role="tn_ai_maintenance")
+    try:
+        yield result
+    finally:
+        for sid in result.ai_source_ids:
+            result.db.execute(
+                "update app_private.source_versions set status='RETIRED' where id=%s and "
+                "status='ACTIVE'",
+                (sid,),
+            )
+        for database in (
+            result.learning_db,
+            result.content_db,
+            result.agents_db,
+            result.rag_db,
+            result.maintenance,
+        ):
+            database.close()
+
+
+def controlled_learning_commands(e, monkeypatch, first, second, action):
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    pids = []
+    audit, authorize = e.learning.audit, e.learning.authorize
+
+    def auth(c):
+        pids.append(c.info.backend_pid)
+        return authorize(c)
+
+    def held(c, user, operation, result, hashed):
+        audit(c, user, operation, result, hashed)
+        if operation == action and not reached.is_set():
+            point["holder"] = c.info.backend_pid
+            reached.set()
+            assert release.wait(10)
+
+    monkeypatch.setattr(e.learning, "authorize", auth)
+    monkeypatch.setattr(e.learning, "audit", held)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(first)
+        try:
+            assert reached.wait(10)
+            b = pool.submit(second)
+            deadline = time.monotonic() + 5
+            while len(pids) < 2 and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            assert len(pids) >= 2
+            wait_for_block(e.db, pids[-1], point["holder"])
+        finally:
+            release.set()
+        value = a.result(timeout=10)
+    assert len(e.learning_db.pids) >= 2
+    return value, b
+
+
+def test_native_learning_materialization_is_unique_under_race(learning_native, monkeypatch):
+    from learning_fixture import plan_output
+
+    e = learning_native
+    e.provider.outputs = [plan_output(e)]
+    job = e.learning.request_plan(e.user, e.goal, e.assessment, uuid4())
+    assert e.ai.work_once(e.user).status == "SUCCEEDED"
+    first, second = controlled_learning_commands(
+        e,
+        monkeypatch,
+        lambda: e.learning.materialize(e.user, job.id, uuid4()),
+        lambda: e.learning.materialize(e.user, job.id, uuid4()),
+        "learning.materialize",
+    )
+    assert first["id"] == second.result()["id"]
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.learning_plans where ai_run_id=%s", (job.id,)
+        )
+        == 1
+    )
+
+
+def test_native_learning_two_confirmations_leave_one_active(learning_native, monkeypatch):
+    from learning_fixture import make_plan
+
+    from app.learning.service import LearningError
+
+    e = learning_native
+    a = make_plan(e)
+    b = make_plan(e)
+    first, second = controlled_learning_commands(
+        e,
+        monkeypatch,
+        lambda: e.learning.transition(e.user, a["id"], "confirm", uuid4()),
+        lambda: e.learning.transition(e.user, b["id"], "confirm", uuid4()),
+        "learning.confirm",
+    )
+    assert first["status"] == "ACTIVE"
+    with pytest.raises(LearningError) as err:
+        second.result()
+    assert err.value.code in ("context_changed", "plan_parent_changed")
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.learning_plans where goal_id=%s and "
+            "status='ACTIVE'",
+            (e.goal,),
+        )
+        == 1
+    )
+
+
+@pytest.mark.parametrize("same_key", [True, False])
+def test_native_practice_answer_race_is_atomic_and_idempotent(
+    learning_native, monkeypatch, same_key
+):
+    from learning_fixture import confirmed_plan, generated_practice
+
+    from app.learning.service import LearningError
+
+    e = learning_native
+    plan = confirmed_plan(e)
+    e.learning.complete_task(e.user, plan["tasks"][0]["id"], uuid4())
+    _, task = generated_practice(e, plan)
+    item = e.learning.practice.issue(e.user, task["id"], uuid4())
+    key = uuid4()
+    before = e.db.execute(
+        "select * from app_private.assessment_skill_states where assessment_id=%s order "
+        "by skill_id",
+        (e.assessment,),
+    ).fetchall()
+    a, b = controlled_learning_commands(
+        e,
+        monkeypatch,
+        lambda: e.learning.practice.answer(e.user, item["id"], "A", key),
+        lambda: e.learning.practice.answer(e.user, item["id"], "A", key if same_key else uuid4()),
+        "practice.answer",
+    )
+    if same_key:
+        assert a == b.result()
+    else:
+        with pytest.raises(LearningError, match="practice_item_not_issued"):
+            b.result()
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.question_exposures where "
+            "context_id=%s and kind='SOLUTION'",
+            (item["id"],),
+        )
+        == 1
+    )
+    assert (
+        e.db.execute(
+            "select * from app_private.assessment_skill_states where assessment_id=%s "
+            "order by skill_id",
+            (e.assessment,),
+        ).fetchall()
+        == before
+    )
+    assert e.learning.get(e.user, plan["id"])["tasks"][1]["progress"]["answered"] == 1
+
+
+@pytest.mark.parametrize("withdraw_first", [True, False])
+def test_native_practice_answer_source_withdrawal_both_orders(
+    learning_native, monkeypatch, withdraw_first
+):
+    from learning_fixture import confirmed_plan, generated_practice
+
+    from app.learning.service import LearningError
+
+    e = learning_native
+    plan = confirmed_plan(e)
+    e.learning.complete_task(e.user, plan["tasks"][0]["id"], uuid4())
+    _, task = generated_practice(e, plan)
+    item = e.learning.practice.issue(e.user, task["id"], uuid4())
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original = e.learning.authorize
+
+    def retire():
+        with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c, c.transaction():
+            c.execute("set local role tn_content")
+            c.execute("select set_config('request.jwt.claim.sub',%s,true)", (str(e.expert),))
+            point["retire"] = c.info.backend_pid
+            c.execute(
+                "update app_private.source_versions set status='RETIRED' where id=%s",
+                (e.ai_source_ids[0],),
+            )
+            if withdraw_first:
+                reached.set()
+                assert release.wait(10)
+
+    def auth(c):
+        point["answer"] = c.info.backend_pid
+        if not withdraw_first:
+            c.execute("select pg_advisory_xact_lock_shared(247,8)")
+            reached.set()
+            assert release.wait(10)
+        return original(c)
+
+    monkeypatch.setattr(e.learning, "authorize", auth)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            a = pool.submit(
+                retire if withdraw_first else e.learning.practice.answer,
+                *(() if withdraw_first else (e.user, item["id"], "A", uuid4())),
+            )
+            assert reached.wait(10)
+            b = pool.submit(
+                e.learning.practice.answer if withdraw_first else retire,
+                *((e.user, item["id"], "A", uuid4()) if withdraw_first else ()),
+            )
+            waiter, holder = ("answer", "retire") if withdraw_first else ("retire", "answer")
+            deadline = time.monotonic() + 5
+            while waiter not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point[waiter], point[holder])
+        finally:
+            release.set()
+        if withdraw_first:
+            a.result(timeout=10)
+            with pytest.raises(LearningError, match="source_withdrawn"):
+                b.result(timeout=10)
+        else:
+            assert a.result(timeout=10)["feedback"]["is_correct"] is True
+            b.result(timeout=10)
+    monkeypatch.setattr(e.learning, "authorize", original)
+    assert e.db.scalar(
+        "select count(*) as id from app_private.question_exposures where context_id=%s "
+        "and kind='SOLUTION'",
+        (item["id"],),
+    ) == (0 if withdraw_first else 1)
+    if not withdraw_first:
+        assert e.learning.practice.get(e.user, item["id"])["evidence_current"] is False
+
+
+def test_native_scheduler_skips_claim_locked_by_another_scheduler(learning_native, monkeypatch):
+    from learning_fixture import plan_output
+
+    from app.agents.worker import Scheduler
+
+    e = learning_native
+    e.provider.outputs = [plan_output(e)]
+    job = e.learning.request_plan(e.user, e.goal, e.assessment, uuid4())
+    reached, release = threading.Event(), threading.Event()
+    original = e.ai.audit
+
+    def held(c, user, identifier, action, metadata):
+        original(c, user, identifier, action, metadata)
+        if action == "ai.claim":
+            reached.set()
+            assert release.wait(10)
+
+    monkeypatch.setattr(e.ai, "audit", held)
+    scheduler = Scheduler(e.maintenance, e.ai, batch_size=10, concurrency=1)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(scheduler.tick)
+        try:
+            assert reached.wait(10)
+            second = pool.submit(scheduler.tick).result(timeout=5)
+            assert second["outcomes"] == []
+        finally:
+            release.set()
+        assert first.result(timeout=10)["outcomes"] == ["SUCCEEDED"]
+    assert len([c for c in e.provider.calls if c["operation"] == "generate"]) == 1
+    assert (
+        e.db.execute(
+            "select attempt_count from app_private.ai_runs where id=%s", (job.id,)
+        ).fetchone()["attempt_count"]
+        == 1
+    )
+
+
+def test_native_ingestion_concurrency_quota_precedes_external_request(learning_native, monkeypatch):
+    from ai_fixture import source
+    from test_worker_ingestion import replace_ingestion_policy
+
+    e = learning_native
+    replace_ingestion_policy(e, global_concurrency=1)
+    reached, release = threading.Event(), threading.Event()
+    original = e.provider.embed
+
+    def held(*args, **kwargs):
+        reached.set()
+        assert release.wait(10)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(e.provider, "embed", held)
+    before = len(e.provider.calls)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(source, e)
+        try:
+            assert reached.wait(10)
+            with pytest.raises(DatabaseUnavailable) as err:
+                pool.submit(source, e).result(timeout=5)
+            assert "concurrent reservation" in str(err.value.__cause__).lower()
+        finally:
+            release.set()
+        assert first.result(timeout=10)[0]["status"] == "READY"
+    assert len(e.provider.calls) == before + 1
+
+
+def test_native_locked_owner_inflight_job_is_cleaned_without_context_access(
+    learning_native, monkeypatch
+):
+    from learning_fixture import plan_output
+
+    from app.agents.service import AIError
+    from app.agents.worker import SYSTEM_ACTOR
+
+    e = learning_native
+    e.provider.outputs = [plan_output(e)]
+    job = e.learning.request_plan(e.user, e.goal, e.assessment, uuid4())
+    reached, release = threading.Event(), threading.Event()
+    original = e.provider.generate
+
+    def held(*args, **kwargs):
+        reached.set()
+        assert release.wait(10)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(e.provider, "generate", held)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        worker = pool.submit(e.ai.work_once, e.user)
+        try:
+            assert reached.wait(10)
+            e.db.execute(
+                "update public.profiles set account_status='LOCKED' where id=%s", (e.user,)
+            )
+            with e.maintenance.transaction(SYSTEM_ACTOR) as c:
+                assert (
+                    c.execute("select app_private.maintain_ai_jobs(100) as n").fetchone()["n"] >= 1
+                )
+        finally:
+            release.set()
+        with pytest.raises(AIError, match="forbidden"):
+            worker.result(timeout=10)
+    row = e.db.execute(
+        "select status,result_ref,usage_data from app_private.ai_runs where id=%s", (job.id,)
+    ).fetchone()
+    assert (
+        row["status"] == "FAILED"
+        and row["result_ref"] is None
+        and row["usage_data"]["prior_claim_usage_unknown"] is True
+    )
+    for table in ("ai_runs", "learning_plans", "question_versions", "skill_results"):
+        assert not e.db.execute(
+            "select has_table_privilege('tn_ai_maintenance',%s,'SELECT') as ok",
+            ("app_private." + table,),
+        ).fetchone()["ok"]
+
+
+def test_native_reassessment_starts_after_practice_exposure(learning_native, monkeypatch):
+    from learning_fixture import confirmed_plan
+
+    e = learning_native
+    plan = confirmed_plan(e)
+    e.learning.complete_task(e.user, plan["tasks"][0]["id"], uuid4())
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    original_audit = e.learning.audit
+    original_auth = e.repository.authorize
+
+    def held(c, user, action, result, hashed):
+        original_audit(c, user, action, result, hashed)
+        if action == "practice.issue":
+            point["holder"] = c.info.backend_pid
+            reached.set()
+            assert release.wait(10)
+
+    def auth(c):
+        point["waiter"] = c.info.backend_pid
+        return original_auth(c)
+
+    monkeypatch.setattr(e.learning, "audit", held)
+    monkeypatch.setattr(e.repository, "authorize", auth)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        issue = pool.submit(e.learning.practice.issue, e.user, plan["tasks"][1]["id"], uuid4())
+        try:
+            assert reached.wait(10)
+            reassess = pool.submit(
+                e.service.start, e.user, e.goal, uuid4(), "REASSESS", e.assessment
+            )
+            deadline = time.monotonic() + 5
+            while "waiter" not in point and time.monotonic() < deadline:
+                threading.Event().wait(0.01)
+            wait_for_block(e.db, point["waiter"], point["holder"])
+        finally:
+            release.set()
+        item = issue.result(timeout=10)
+        session = reassess.result(timeout=10)
+    family = e.db.execute(
+        "select e.family_key from app_private.question_exposures e where e.context_id=%s",
+        (item["id"],),
+    ).fetchone()["family_key"]
+    assert not e.db.execute(
+        "select 1 from app_private.assessment_candidates where assessment_id=%s and family_key=%s",
+        (session.id, family),
+    ).fetchone()
+    e.service.transition(e.user, session.id, "cancel", uuid4())
+
+
+def test_native_full_learning_reassessment_adjustment_loop(learning_native):
+    from test_learning_service import (
+        test_full_backend_loop_adjustment_requires_confirmation_and_preserves_history,
+    )
+
+    # Same contract as isolated PGlite, now under actual production transaction/RLS implementation.
+    test_full_backend_loop_adjustment_requires_confirmation_and_preserves_history(learning_native)
+
+
+def test_native_ingestion_expired_lease_cleanup_fences_late_embedding(learning_native, monkeypatch):
+    from ai_fixture import source
+    from test_worker_ingestion import replace_ingestion_policy
+
+    from app.agents.worker import SYSTEM_ACTOR
+    from app.rag.service import RAGError
+
+    e = learning_native
+    replace_ingestion_policy(e, lease_seconds=1)
+    reached, release = threading.Event(), threading.Event()
+    original = e.provider.embed
+
+    def held(*args, **kwargs):
+        reached.set()
+        assert release.wait(10)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(e.provider, "embed", held)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        worker = pool.submit(source, e)
+        try:
+            assert reached.wait(10)
+            ledger = e.db.execute(
+                "select * from app_private.source_ingestion_reservations where "
+                "owner_id=%s and status='RUNNING' order by created_at desc limit 1",
+                (e.expert,),
+            ).fetchone()
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                if e.db.execute(
+                    "select clock_timestamp()>%s as expired", (ledger["lease_until"],)
+                ).fetchone()["expired"]:
+                    break
+                threading.Event().wait(0.02)
+            with e.maintenance.transaction(SYSTEM_ACTOR) as c:
+                assert (
+                    c.execute("select app_private.maintain_ingestion(100) as n").fetchone()["n"]
+                    >= 1
+                )
+        finally:
+            release.set()
+        with pytest.raises(RAGError, match="stale_source_lease"):
+            worker.result(timeout=10)
+    assert (
+        e.db.execute(
+            "select status from app_private.source_ingestion_reservations where id=%s",
+            (ledger["id"],),
+        ).fetchone()["status"]
+        == "EXPIRED"
+    )
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.source_chunks where source_version_id=%s",
+            (ledger["source_id"],),
+        )
+        == 0
+    )
+
+
+def test_native_ingestion_retry_serializes_cleanup_before_ledger_rows(learning_native, monkeypatch):
+    from ai_fixture import source
+    from test_worker_ingestion import replace_ingestion_policy
+
+    from app.agents.worker import SYSTEM_ACTOR
+    from app.rag import quota
+
+    e = learning_native
+    e.operation_config = replace_ingestion_policy(e, lease_seconds=1)
+    captured = {}
+    ingest, embed = e.rag.ingest, e.provider.embed
+
+    def record(user, body, key):
+        captured.update(user=user, body=body, key=key)
+        return ingest(user, body, key)
+
+    def crash(*args, **kwargs):
+        raise SystemExit("SYNTHETIC process loss")
+
+    monkeypatch.setattr(e.rag, "ingest", record)
+    monkeypatch.setattr(e.provider, "embed", crash)
+    with pytest.raises(SystemExit):
+        source(e, activate=False)
+    ledger = e.db.execute(
+        "select * from app_private.source_ingestion_reservations where owner_id=%s "
+        "and status='RUNNING' order by created_at desc limit 1",
+        (e.expert,),
+    ).fetchone()
+    deadline = time.monotonic() + 4
+    while time.monotonic() < deadline:
+        if e.db.execute(
+            "select clock_timestamp()>%s as expired", (ledger["lease_until"],)
+        ).fetchone()["expired"]:
+            break
+        threading.Event().wait(0.02)
+    monkeypatch.setattr(e.provider, "embed", embed)
+    # Use a longer new lease after expiry, preserving the old attempt and charge.
+    e.operation_config = replace_ingestion_policy(e, lease_seconds=120)
+    reached, release = threading.Event(), threading.Event()
+    point = {}
+    reserve = quota.reserve
+
+    def held(c, *args, **kwargs):
+        result = reserve(c, *args, **kwargs)
+        point["retry"] = c.info.backend_pid
+        reached.set()
+        assert release.wait(10)
+        return result
+
+    monkeypatch.setattr(quota, "reserve", held)
+
+    def cleanup():
+        with e.maintenance.transaction(SYSTEM_ACTOR) as c:
+            point["cleanup"] = c.info.backend_pid
+            return c.execute("select app_private.maintain_ingestion(100) as n").fetchone()["n"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(ingest, captured["user"], captured["body"], captured["key"])
+        try:
+            assert reached.wait(10)
+            second = pool.submit(cleanup)
+            # Cleanup uses a try-lock, not a wait behind the held retry transaction.
+            assert second.result(timeout=5) == 0
+            assert point["cleanup"] != point["retry"]
+        finally:
+            release.set()
+        assert first.result(timeout=10)["status"] == "READY"
+        second.result(timeout=10)
+    rows = e.db.execute(
+        "select status from app_private.source_ingestion_reservations where source_id=%s "
+        "order by created_at",
+        (ledger["source_id"],),
+    ).fetchall()
+    assert [r["status"] for r in rows] == ["EXPIRED", "SUCCEEDED"]
+    assert len([call for call in e.provider.calls if call["operation"] == "embed"]) == 2
+
+
+def test_native_learning_temporal_milestone_preserves_early_measurement(learning_native):
+    from test_learning_final_review import (
+        test_early_reassessment_never_completes_learning_milestone_or_adjusts,
+    )
+
+    test_early_reassessment_never_completes_learning_milestone_or_adjusts(learning_native)
+
+
+@pytest.mark.parametrize("withdrawal", ["source", "config", "evidence"])
+def test_native_stale_plan_recovery_uses_current_evidence(learning_native, withdrawal):
+    from test_learning_final_review import (
+        test_stale_active_plan_recovery_is_explicit_and_never_carries_progress,
+    )
+
+    test_stale_active_plan_recovery_is_explicit_and_never_carries_progress(
+        learning_native, withdrawal
+    )
+
+
+def test_native_recovery_confirmation_race_keeps_exact_parent_and_one_active(
+    learning_native, monkeypatch
+):
+    from learning_fixture import confirmed_plan, plan_output
+    from test_worker_ingestion import replace_ingestion_policy
+
+    from app.learning.service import LearningError
+
+    e = learning_native
+    parent = confirmed_plan(e)
+    replace_ingestion_policy(e)
+    drafts = []
+    for _ in range(2):
+        e.provider.outputs = [plan_output(e)]
+        job = e.learning.request_replacement(e.user, parent["id"], e.assessment, uuid4())
+        assert e.ai.work_once(e.user).status == "SUCCEEDED"
+        drafts.append(e.learning.materialize(e.user, job.id, uuid4()))
+    first, second = controlled_learning_commands(
+        e,
+        monkeypatch,
+        lambda: e.learning.transition(e.user, drafts[0]["id"], "confirm", uuid4()),
+        lambda: e.learning.transition(e.user, drafts[1]["id"], "confirm", uuid4()),
+        "learning.confirm",
+    )
+    assert first["id"] == drafts[0]["id"] and first["status"] == "ACTIVE"
+    with pytest.raises(LearningError, match="recovery_parent_unavailable"):
+        second.result()
+    assert e.learning.get(e.user, parent["id"])["status"] == "SUPERSEDED"
+    assert e.learning.get(e.user, drafts[1]["id"])["status"] == "DRAFT"
+    assert all(t["carried_from_id"] is None for t in first["tasks"])
+    assert (
+        e.db.scalar(
+            "select count(*) as id from app_private.learning_plans where "
+            "goal_id=%s and status='ACTIVE'",
+            (e.goal,),
+        )
+        == 1
+    )

@@ -56,6 +56,7 @@ class ModuleDatabase:
             "tn_assessment",
             "tn_agents",
             "tn_rag",
+            "tn_ai_maintenance",
         ):
             raise ValueError("Unsupported API capability")
         self.role = role

@@ -11,6 +11,13 @@ class StartRequest(BaseModel):
     mode: Literal["INITIAL"] = "INITIAL"
 
 
+class ReassessmentStartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    goal_id: UUID
+    mode: Literal["REASSESS"]
+    baseline_id: UUID
+
+
 class AnswerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     item_id: UUID

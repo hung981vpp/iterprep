@@ -8,7 +8,9 @@ from app.agents.contracts import PlanDraft, QuestionDraft
 
 def validate_output(raw, kind, context, request, sources):
     value = (
-        (PlanDraft if kind == "PLAN" else QuestionDraft).model_validate(raw).model_dump(mode="json")
+        (PlanDraft if kind in ("PLAN", "ADJUST") else QuestionDraft)
+        .model_validate(raw)
+        .model_dump(mode="json")
     )
     available = {}
     for source in sources:
@@ -20,7 +22,7 @@ def validate_output(raw, kind, context, request, sources):
         ):
             raise ValueError("Unknown or out-of-skill source references")
 
-    if kind == "PLAN":
+    if kind in ("PLAN", "ADJUST"):
         positions = {}
         for i, task in enumerate(value["tasks"]):
             key = task["skill_id"]

@@ -98,7 +98,7 @@ class OpenAIProvider:
     def generate(self, payload, *, kind, model, max_tokens, timeout):
         import json
 
-        schema = PlanDraft if kind == "PLAN" else ProviderQuestion
+        schema = PlanDraft if kind in ("PLAN", "ADJUST") else ProviderQuestion
         result = self._call(
             lambda: self.client.responses.parse(
                 model=model,

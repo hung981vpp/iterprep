@@ -1,4 +1,4 @@
-"""Transactional INITIAL assessment orchestration; the accepted psychometric engine is reused."""
+"""Transactional INITIAL/REASSESS orchestration; the accepted psychometric engine is reused."""
 
 import json
 from datetime import timedelta
@@ -6,6 +6,7 @@ from uuid import UUID
 
 from app.assessment import adaptive
 from app.assessment.boundary import diagnostics
+from app.assessment.comparison import compare, compatible, snapshot_valid
 from app.assessment.configuration import MeasurementPolicy, scale_binding, validate_settings
 from app.assessment.psychometrics import (
     ENGINE_VERSION,
@@ -69,7 +70,9 @@ class AssessmentService:
             )
         return bundle
 
-    def _prepare(self, c, user, goal_id):
+    def _prepare(self, c, user, goal_id, mode="INITIAL", baseline_id=None):
+        if mode not in ("INITIAL", "REASSESS") or (mode == "REASSESS") != (baseline_id is not None):
+            raise AssessmentError("invalid_assessment_mode_or_baseline")
         goal, skills = self.repo.goal(c, goal_id)
         if (
             goal["framework_status"] != "PUBLISHED"
@@ -135,6 +138,8 @@ class AssessmentService:
                 scope["knowledge_diagnosis"] = bundle.pin(scope)
         except (ValueError, TypeError, KeyError, OverflowError):
             raise AssessmentError("diagnosis_configuration_invalid") from None
+        if mode == "REASSESS":
+            self._baseline(c, scope, baseline_id, preparing=True)
         exposed = self.repo.exposed(c, user)
         now = self.repo.now(c)
         pool = [q for q in self.repo.questions(c) if self._eligible(q, scope, policy, now, exposed)]
@@ -172,17 +177,55 @@ class AssessmentService:
             }
             for q in pool
         }
+        if mode == "REASSESS":
+            baseline = self._baseline(c, scope, baseline_id)
+            scope["reassessment"] = {
+                "baseline_id": str(baseline_id),
+                "baseline_measurement_hash": baseline["scope_snapshot"]["measurement_hash"],
+                "independence_policy": "UNSEEN_EVER",
+                "prior_reset": True,
+            }
         scope = json_values(scope)
         scope["measurement_hash"] = digest(scope)
         return scope, policy, engine, pool, now
 
-    def readiness(self, user, goal_id):
+    def _baseline(self, c, scope, baseline_id, *, preparing=False):
+        baseline = self.repo.session(c, baseline_id)
+        if str(baseline["goal_id"]) != scope["goal_id"]:
+            raise AssessmentError("baseline_goal_mismatch")
+        if baseline["status"] != "COMPLETED" or not snapshot_valid(baseline["scope_snapshot"]):
+            raise AssessmentError("baseline_unavailable")
+        compatible(baseline["scope_snapshot"], scope, require_parameters=not preparing)
+        if not c.execute(
+            "select app_private.ai_assessment_usable(%s) as ok", (baseline_id,)
+        ).fetchone()["ok"]:
+            raise AssessmentError("baseline_evidence_unavailable")
+        return baseline
+
+    def comparison(self, user, identifier):
+        with self.repo.transaction(user, read_only=True) as c:
+            self.repo.authorize(c)
+            return compare(c, identifier)
+
+    def history(self, user, goal_id, limit=20, cursor=None):
+        with self.repo.transaction(user, read_only=True) as c:
+            self.repo.authorize(c)
+            self.repo.goal(c, goal_id)
+            rows = c.execute(
+                "select id,mode,baseline_id,status,created_at,finished_at,stop_reason from "
+                "app_private.assessments "
+                "where goal_id=%s and (%s::uuid is null or id<%s) order by id desc limit %s",
+                (goal_id, cursor, cursor, limit),
+            ).fetchall()
+            return [{k: str(v) if v is not None else None for k, v in r.items()} for r in rows]
+
+    def readiness(self, user, goal_id, mode="INITIAL", baseline_id=None):
         with self.repo.transaction(user) as c:
             self.repo.authorize(c)
             try:
                 if self.repo.open_for_goal(c, goal_id):
                     raise AssessmentError("assessment_already_open")
-                self._prepare(c, user, goal_id)
+                self._prepare(c, user, goal_id, mode, baseline_id)
                 return Readiness(ready=True, code="ready")
             except AssessmentError as error:
                 if error.status in (403, 404):
@@ -195,6 +238,16 @@ class AssessmentService:
             expected = digest({k: v for k, v in scope.items() if k != "measurement_hash"})
             if expected != scope["measurement_hash"]:
                 raise ValueError("Snapshot hash mismatch")
+            if row["mode"] == "REASSESS":
+                baseline = self._baseline(c, scope, row["baseline_id"])
+                pin = scope["reassessment"]
+                if pin != {
+                    "baseline_id": str(row["baseline_id"]),
+                    "baseline_measurement_hash": baseline["scope_snapshot"]["measurement_hash"],
+                    "independence_policy": "UNSEEN_EVER",
+                    "prior_reset": True,
+                }:
+                    raise ValueError("Reassessment baseline pin mismatch")
             cfg = self.repo.config_by_id(c, row["config_id"])
             if (
                 cfg is None
@@ -309,18 +362,21 @@ class AssessmentService:
             raise AssessmentError(result["_error"])
         return Session.model_validate(result)
 
-    def start(self, user, goal_id, key):
+    def start(self, user, goal_id, key, mode="INITIAL", baseline_id=None):
         def run(c, _, now):
             if self.repo.open_for_goal(c, goal_id):
                 raise AssessmentError("assessment_already_open")
-            scope, policy, engine, pool, now = self._prepare(c, user, goal_id)
-            row = self.repo.create(
+            scope, policy, engine, pool, now = self._prepare(c, user, goal_id, mode, baseline_id)
+            create = self.repo.create if mode == "INITIAL" else self.repo.create_reassessment
+            args = () if mode == "INITIAL" else (baseline_id,)
+            row = create(
                 c,
                 goal_id,
                 UUID(scope["config_id"]),
                 scope,
                 now,
                 now + timedelta(seconds=policy.session_seconds),
+                *args,
             )
             for q in pool:
                 self.repo.add_candidate(c, row["id"], q)
@@ -339,7 +395,12 @@ class AssessmentService:
             return self.repo.present(c, row["id"])
 
         return self._command(
-            user, key, "assessment.start", {"goal_id": str(goal_id), "mode": "INITIAL"}, run
+            user,
+            key,
+            "assessment.start",
+            {"goal_id": str(goal_id), "mode": mode}
+            | ({"baseline_id": str(baseline_id)} if mode == "REASSESS" else {}),
+            run,
         )
 
     def _pool(self, c, user, row, scope, policy, now):
