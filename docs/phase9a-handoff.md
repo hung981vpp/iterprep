@@ -113,3 +113,9 @@ fence and preserves charged old attempts. Source writes acquire their statement 
 row locks; reservation takes quota before expiring ledger rows. Pre-embedding validation
 rechecks account/exact policy/lease/registry and commits before external execution. Changed
 source/manifest hashes are expected; deterministic scenario and Phase-8 evaluation stay identical.
+
+## Final-review follow-up
+
+The accepted initial handoff above is historical. Current temporal eligibility, stale plan
+recovery and replay contracts are in [phase9a-final-review.md](phase9a-final-review.md).
+Its evidence is a new package; the original ZIP and numerical studies are preserved.

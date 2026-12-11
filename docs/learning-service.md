@@ -92,3 +92,10 @@ shortcut. A reverse migration must account for new rows and foreign keys. No Clo
 
 See [API](learning-api.md), [practice](practice-lifecycle.md), [reassessment](reassessment.md),
 [operations](worker-operations.md) and [verification](phase9a-handoff.md).
+
+## Final-review contracts
+
+Milestone completion now pins the exact post-learning reassessment; independent measurement
+validity is separate. Stale ACTIVE plans have explicit replacement readiness/jobs, no carry
+and learner-confirmed atomic replacement. Learning job replay precedes mutable status checks.
+See [final review](phase9a-final-review.md) for exact temporal, recovery and legacy behavior.

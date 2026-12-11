@@ -72,3 +72,18 @@ Reused AI/Assessment codes also apply. Flutter Phase 9B must render pending revi
 independent pool, stale draft and unavailable evidence explicitly, never fabricate content,
 auto-activate a plan or display feedback before accepted scoring. OpenAPI derives strict
 schemas; full HTTP integration tests exercise this contract on synthetic fixtures.
+
+## Phase 9A final-review additions
+
+GET plans/{id}/recovery-readiness returns ready/code/reason and current assessment_id when
+available. POST plans/{id}/replacements accepts {assessment_id}, requires Idempotency-Key
+and returns 202 JobDTO. It creates only a DRAFT child after ordinary AI validation.
+POST tasks/{id}/complete accepts optional {assessment_id} for REASSESS; empty body remains
+compatible. The safe task response adds reassessment_id. ADJUST requires that exact completed
+milestone pin. Same successful job key/body replays after task/plan status changes; different
+body conflicts, and current account/role authorization still applies. New codes include
+learning_reassessment_temporal_ineligible, learning_reassessment_milestone_required,
+learning_milestone_evidence_unbound, assessment_id_requires_reassessment_task,
+plan_recovery_not_required, recovery_parent_unavailable, current_knowledge_sources_required
+and new_assessment_required. No source match still follows normal AI fallback, not fake content.
+See [review](phase9a-final-review.md) for concurrency/provenance and compatibility.

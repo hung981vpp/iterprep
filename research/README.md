@@ -120,3 +120,8 @@ progress. Deterministic semantic JSON excludes random IDs/timing; actual UTF-8/L
 source/dependency/commit manifest are separate. New directories preserve prior experiments.
 This verifies behavior, not learner outcomes/AI quality/real expert validation. Live OpenAI/R2
 remain NOT_RUN. See [handoff](../docs/phase9a-handoff.md).
+
+Phase 9A final review reruns only the learning backend scenario in a new ignored evidence
+directory. Temporal milestone/recovery/replay fixes change source/migration/commit manifests;
+old artifacts are preserved. No full Rasch/Bayes/GACAT study or live provider call is required.
+See [final review](../docs/phase9a-final-review.md).

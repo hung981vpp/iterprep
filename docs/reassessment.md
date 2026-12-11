@@ -61,3 +61,11 @@ Synthetic tests cover invalid/withdrawn baseline, wrong scope/scale/targets, pro
 independent-pool exhaustion, GACAT restore, publication, practice exclusion and the full loop.
 Controlled native PostgreSQL tests complement existing concurrency regressions. Fixtures are not
 real calibration, validated production thresholds or evidence of actual learner improvement.
+
+## Learning milestone temporal contract
+
+An independent completed REASSESS can remain valid for measurement/history while not usable
+for a learning milestone. The learning-use assessment must start strictly after confirmation
+and all mandatory STUDY/PRACTICE completion times; the exact plan/baseline/assessment/evidence
+is pinned. ADJUST must use that completed pin. Assessment itself is unchanged.
+See [final review](phase9a-final-review.md).

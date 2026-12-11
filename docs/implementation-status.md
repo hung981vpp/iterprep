@@ -630,3 +630,11 @@ recorded in Draft [PR #7](https://github.com/hung981vpp/iterprep/pull/7) and its
 SHA-256 evidence manifest. Native tests use PostgreSQL 17 CI, not PGlite concurrency claims.
 An initial scheduler maintenance-wait failure was fixed without relaxing claim assertions;
 see the handoff's failure history. Live OpenAI/R2 remain NOT_RUN.
+
+## Phase 9A final review
+
+Focused fixes bind learning milestones to exact post-learning reassessment evidence, add
+stale ACTIVE-plan replacement recovery without progress carry, and restore immutable Learning
+job replay after state changes. New local-only migration adds guarded evidence, no broad grants.
+[Review report](phase9a-final-review.md) and PR #7 contain contracts and final verification.
+No engine, Muse, Cloud/VPS or Phase 9B change.
