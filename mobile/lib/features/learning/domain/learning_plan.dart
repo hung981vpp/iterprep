@@ -76,6 +76,17 @@ class LearningSource {
   final String chunkId, versionId, hash, locator;
 }
 
+class LearningPracticeCriteria {
+  const LearningPracticeCriteria(
+    this.minAnswers,
+    this.minAccuracy,
+    this.unassisted,
+  );
+  final int minAnswers;
+  final double minAccuracy;
+  final bool unassisted;
+}
+
 class LearningTask {
   const LearningTask({
     required this.id,
@@ -90,10 +101,12 @@ class LearningTask {
     required this.qualifying,
     required this.correct,
     required this.sources,
+    this.practiceCriteria,
   });
   final String id, skillId, type, title, content, reason, criteria, status;
   final int answered, qualifying, correct;
   final List<LearningSource> sources;
+  final LearningPracticeCriteria? practiceCriteria;
 }
 
 class LearningPlan {

@@ -299,8 +299,23 @@ class ApiLearningRepository implements LearningRepository {
           correct > answered) {
         throw const FormatException('Invalid progress');
       }
+      final criteria = t['practice_criteria'] as Map?;
+      LearningPracticeCriteria? practice;
+      if (criteria != null) {
+        final minimum = criteria['min_answers'] as int,
+            ratio = (criteria['min_accuracy'] as num).toDouble();
+        if (minimum < 1 || !ratio.isFinite || ratio < 0 || ratio > 1) {
+          throw const FormatException('Invalid practice criteria');
+        }
+        practice = LearningPracticeCriteria(
+          minimum,
+          ratio,
+          criteria['require_unassisted'] as bool,
+        );
+      }
       tasks.add(
         LearningTask(
+          practiceCriteria: practice,
           id: id,
           skillId: t['skill_id'] as String,
           type: t['task_type'] as String,

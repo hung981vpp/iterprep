@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/storage/scoped_journal.dart';
 import '../domain/learning_plan.dart';
 
 /// Identity/replay metadata only. Server reads remain authoritative.
@@ -10,50 +10,15 @@ class LearningJournal {
   LearningJournal(this.preferences, this.userId);
   final SharedPreferences preferences;
   final String userId;
-  static final _updates = <String, Future<void>>{};
-  static final _flights =
-      <String, ({LearningMutation operation, Future<void> future})>{};
-
-  Future<T> _serialized<T>(String goal, Future<T> Function() action) async {
-    final key = _key(goal), previous = _updates[_key(goal)];
-    final done = Completer<void>();
-    _updates[key] = done.future;
-    try {
-      if (previous != null) await previous;
-      return await action();
-    } finally {
-      done.complete();
-      if (identical(_updates[key], done.future)) _updates.remove(key);
-    }
-  }
-
-  /// Controllers/repositories rebuilt in this isolate share the same in-flight call.
+  ScopedJournal _scope(String goal) => ScopedJournal(_key(goal));
   Future<void> singleFlight(
     String goal,
-    LearningMutation operation,
+    LearningMutation op,
     Future<void> Function() action,
-  ) {
-    final key = _key(goal), previous = _flights[_key(goal)];
-    if (previous != null) {
-      if (previous.operation.sameAs(operation)) return previous.future;
-      return previous.future
-          .then<void>((_) {}, onError: (Object _, StackTrace _) {})
-          .then((_) => singleFlight(goal, operation, action));
-    }
-    final future = Future<void>.sync(action);
-    _flights[key] = (operation: operation, future: future);
-    void remove() {
-      if (identical(_flights[key]?.future, future)) _flights.remove(key);
-    }
-
-    unawaited(
-      future.then<void>(
-        (_) => remove(),
-        onError: (Object _, StackTrace _) => remove(),
-      ),
-    );
-    return future;
-  }
+  ) => _scope(goal).singleFlight<void>(
+    jsonEncode([op.command.name, op.target, op.key, op.assessmentId]),
+    action,
+  );
 
   String _key(String goal) => 'iterprep.learning.v1.$userId.$goal';
   static String id(dynamic value) {
@@ -67,7 +32,7 @@ class LearningJournal {
   }
 
   Future<LearningCheckpoint> read(String goal) =>
-      _serialized(goal, () => _read(goal));
+      _scope(goal).serialized(() => _read(goal));
 
   Future<LearningCheckpoint> _read(String goal) async {
     await preferences.reload();
@@ -122,7 +87,7 @@ class LearningJournal {
     String goal,
     LearningCheckpoint expected,
     LearningCheckpoint value,
-  ) => _serialized(goal, () async {
+  ) => _scope(goal).serialized(() async {
     final current = await _read(goal);
     if (!expected.sameAs(current)) return false;
     await _write(goal, value.atRevision(current.revision + 1));

@@ -9,6 +9,7 @@ import '../features/learning/presentation/learning_routes.dart';
 import '../features/assistant/presentation/assistant_routes.dart';
 import '../features/profile/presentation/profile_routes.dart';
 import '../features/competency/presentation/competency_routes.dart';
+import '../features/practice/presentation/practice_routes.dart';
 import '../features/history/presentation/history_routes.dart';
 import '../features/auth/presentation/auth_routes.dart';
 import '../features/auth/auth_providers.dart';
@@ -34,6 +35,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       ...careerRoutes(),
       ...competencyRoutes(),
+      ...practiceRoutes(),
       ...historyRoutes(),
       ...authRoutes(),
     ],

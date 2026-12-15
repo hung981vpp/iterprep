@@ -415,12 +415,12 @@ class LearningScreen extends ConsumerWidget {
   }
 }
 
-class _PlanCard extends StatelessWidget {
+class _PlanCard extends ConsumerWidget {
   const _PlanCard({required this.plan, required this.names});
   final LearningPlan plan;
   final Map<String, String> names;
   @override
-  Widget build(BuildContext context) => PaperCard(
+  Widget build(BuildContext context, WidgetRef ref) => PaperCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -466,6 +466,26 @@ class _PlanCard extends StatelessWidget {
             const SizedBox(height: 8),
             MutedText(
               'Server ghi nhận: ${task.answered} lượt luyện tập · ${task.qualifying} lượt đủ tiêu chí · ${task.correct} lượt đúng',
+            ),
+          ],
+          if ({'ACTIVE', 'COMPLETED', 'SUPERSEDED'}.contains(plan.status)) ...[
+            const SizedBox(height: 12),
+            ActionButton(
+              plan.status != 'ACTIVE'
+                  ? 'Xem lịch sử nhiệm vụ'
+                  : task.type == 'REASSESS'
+                  ? 'Xem bước đánh giá lại'
+                  : 'Mở nhiệm vụ học',
+              secondary: true,
+              onPressed: () async {
+                await context.push(
+                  Uri(
+                    path: '/practice/${plan.id}/${task.id}',
+                    queryParameters: {'goal': plan.goalId},
+                  ).toString(),
+                );
+                if (context.mounted) ref.invalidate(learningControllerProvider);
+              },
             ),
           ],
           const SizedBox(height: 12),
