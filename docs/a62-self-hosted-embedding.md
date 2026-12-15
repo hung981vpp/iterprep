@@ -122,3 +122,9 @@ and IPv4/IPv6 denied ranges. Assertions verify zero preflight calls/decryptions,
 in-flight invocation, rejection before a second decryption, preserved usage/pins and
 no successful compatibility evidence. Historical config/lineage readers are unchanged;
 this execution-time fence does not convert auth withdrawal into historical deletion.
+
+The final AI business-result pinned-context check also repeats the private grant fence
+against provider-pinned, job-admission and current SECURITY policies after individual
+calls have settled. No credential is needed for this check. The historical read path
+explicitly skips this execution-only test; existing integrity/source/evidence and
+operation-replacement checks still apply.
