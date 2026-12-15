@@ -301,10 +301,3 @@ def rollback(
 def verify(identity: UUID, user: CurrentUser, s: Service):
     s.read(user.user_id, "provider", identity)
     raise ControlError("live_verification_unavailable_until_A6", 503)
-
-
-@router.get("/indexes", response_model=Read, response_model_exclude_unset=True)
-@router.get("/indexes/{identity}", response_model=Read, response_model_exclude_unset=True)
-def indexes(user: CurrentUser, s: Service, identity: UUID | None = None):
-    s.read(user.user_id, "readiness")
-    raise ControlError("derived_indexes_unavailable_until_A4", 503)

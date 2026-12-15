@@ -8,6 +8,7 @@ from app.content.router import router as career_router
 from app.identity.router import router as identity_router
 from app.learning.router import router as learning_router
 from app.questions.router import router as question_router
+from app.rag.indexes.router import router as index_router
 from app.rag.router import router as rag_router
 
 # No placeholder business endpoint returns a successful measurement or AI result.
@@ -26,3 +27,5 @@ router.include_router(rag_router)
 router.include_router(learning_router)
 
 router.include_router(provider_configuration_router)
+
+router.include_router(index_router)

@@ -55,6 +55,17 @@ class ReportRequest(Input):
 
 def validate_source_pins(c, pins):
     for pin in pins:
+        if pin.get("index_id"):
+            from psycopg.types.json import Jsonb
+
+            if (
+                not pin.get("ai_run_id")
+                or not c.execute(
+                    "select app_private.rag_pin_valid(%s,%s) as ok",
+                    (pin["ai_run_id"], Jsonb(pin)),
+                ).fetchone()["ok"]
+            ):
+                raise ContextError("source_withdrawn")
         row = c.execute(
             "select c.text_hash,c.locator,c.source_version_id from app_private.source_chunks c "
             "join app_private.source_versions s on s.id=c.source_version_id where c.id=%s "

@@ -23,6 +23,8 @@ from app.learning.practice import PracticeService
 from app.learning.service import LearningService
 from app.operations.router import router as health_router
 from app.questions.repository import QuestionRepository
+from app.rag.indexes.runtime import ManagedAdmission
+from app.rag.indexes.service import IndexService
 from app.rag.service import RAGService
 from app.rag.storage import R2Storage
 
@@ -136,6 +138,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if agents_database
         else None
     )
+    application.state.rag_index_service = IndexService(
+        operations_database, config.ai_configuration_environment
+    )
+    application.state.rag_index_storage = storage
+    application.state.rag_index_ingestion = IndexService(
+        rag_database, config.ai_configuration_environment
+    )
+    if application.state.ai_service:
+        application.state.provider_resolver.admission = ManagedAdmission(
+            agents_database, application.state.provider_resolver, application.state.ai_service
+        )
     application.state.learning_service = (
         LearningService(learning_database, application.state.ai_service)
         if learning_database

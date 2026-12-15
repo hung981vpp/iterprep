@@ -16,6 +16,7 @@ from app.agents.service import AIService  # noqa: E402
 from app.agents.worker import SYSTEM_ACTOR, Scheduler  # noqa: E402
 from app.core.database import ModuleDatabase  # noqa: E402
 from app.core.settings import Settings  # noqa: E402
+from app.rag.indexes.runtime import ManagedAdmission  # noqa: E402
 
 
 def main():
@@ -69,6 +70,7 @@ def main():
             legacy=legacy,
         )
         service = AIService(db, legacy, resolver=resolver)
+        resolver.admission = ManagedAdmission(db, resolver, service)
         if args.owner:
             result = service.work_once(args.owner)
             print("NO_JOB" if result is None else result.status)
