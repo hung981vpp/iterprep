@@ -61,6 +61,7 @@ class Configuration(Safe):
     created_at: str
     fingerprint: str
     ai_contract: Literal["ai-v1", "ai-v2"] | None
+    source_config_id: str | None = None
     provider_refs: dict[str, PinnedProvider]
     execution_budget: Budget | None
     usable_for_v2: Literal[False]
@@ -138,6 +139,7 @@ class Read(Safe):
 
 class Mutation(Safe):
     id: str
+    source_config_id: str | None = None
     version: int | None = None
     state: Literal["DRAFT", "RETIRED", "REVOKED"] | None = None
     status: Literal["DRAFT", "QUEUED", "CANCELLED"] | None = None

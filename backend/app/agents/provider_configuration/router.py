@@ -1,5 +1,6 @@
 """Secret-safe, bounded Admin control plane. GET never writes or calls a provider."""
 
+import logging
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
@@ -17,9 +18,23 @@ from .service import ConfigurationService
 
 
 def failure(code, status):
+    correlation_id = str(uuid4())
+    # Ingress owns denied-request telemetry. Domain audit is transaction-bound and
+    # requires current admin authority; never broaden DB grants for rejected actors.
+    reason = (
+        "AUTHORIZATION_DENIED"
+        if status in (401, 403)
+        else "DESTINATION_DENIED"
+        if code == "provider_destination_not_allowed"
+        else None
+    )
+    if reason:
+        logging.getLogger("iterprep.ai_configuration.security").warning(
+            "ai_configuration_denied reason_code=%s correlation_id=%s", reason, correlation_id
+        )
     return JSONResponse(
         status_code=status,
-        content={"detail": {"code": code, "correlation_id": str(uuid4())}},
+        content={"detail": {"code": code, "correlation_id": correlation_id}},
         headers={"Cache-Control": "no-store"},
     )
 

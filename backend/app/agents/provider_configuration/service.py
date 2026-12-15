@@ -12,7 +12,7 @@ from app.core.database import DatabaseUnavailable
 
 from .contracts import NewCredential
 from .crypto import ControlError, Keyrings, canonical, sha
-from .policies import PolicyTrust, permits_provider
+from .policies import PolicyTrust, permits_provider, validate_test_policy
 
 
 def stamp(value):
@@ -82,13 +82,13 @@ class ConfigurationService:
             (self.environment,),
         ).fetchone()
 
-    def policy(self, c, identity, kind):
+    def policy(self, c, identity, kind, *, require_current=True):
         table = {"SECURITY": "ai_security_policies", "BUDGET": "ai_budget_policies"}[kind]
         row = c.execute(
             f"select * from app_private.{table} where id=%s and environment=%s",
             (identity, self.environment),
         ).fetchone()
-        return value(row), self.trust.check_row(row)
+        return value(row), self.trust.check_row(row, require_current=require_current)
 
     def provider(self, c, identity):
         return value(
@@ -158,6 +158,9 @@ class ConfigurationService:
             "created_at": stamp(row["created_at"]),
             "fingerprint": sha(row["settings"]),
             "ai_contract": ai.get("version") if ai.get("version") in ("ai-v1", "ai-v2") else None,
+            "source_config_id": str(row["ai_source_config_id"])
+            if row.get("ai_source_config_id")
+            else None,
             "provider_refs": providers,
             "execution_budget": budget,
             "usable_for_v2": False,
@@ -444,6 +447,33 @@ class ConfigurationService:
             )
             return result
 
+    def proposed_deadline(self, c, seconds):
+        row = c.execute(
+            """select clock_timestamp() as admitted_at,
+            clock_timestamp()+make_interval(secs=>%s) as deadline_at""",
+            (seconds,),
+        ).fetchone()
+
+        def aware(v):
+            return (
+                v if isinstance(v, datetime) else datetime.fromisoformat(v.replace("Z", "+00:00"))
+            )
+
+        return aware(row["admitted_at"]), aware(row["deadline_at"])
+
+    def validate_rollback(self, c, identity):
+        refs = c.execute(
+            "select app_private.ai_validate_rollback_source(%s,%s) as refs",
+            (identity, self.environment),
+        ).fetchone()["refs"]
+        # SQL checks mutable availability/validity against server time. Independently
+        # verify signatures against operator trust; no caller-provided verified flags.
+        for item in refs["policies"]:
+            row, _ = self.policy(c, UUID(item["id"]), item["kind"], require_current=False)
+            if ref(row) != {k: item[k] for k in ("id", "version", "sha256", "environment")}:
+                raise ControlError("policy_reference_mismatch")
+        return refs
+
     def mutate(self, user, operation, key, body, *, identity=None, if_match=None):
         data = body.model_dump(mode="json") if body is not None else {}
         if operation == "CREATE_PROVIDER" and isinstance(body.credential, NewCredential):
@@ -570,6 +600,7 @@ class ConfigurationService:
                     acknowledged_maximum=body.acknowledged_maximum,
                 )
                 if operation == "ROLLBACK_CONFIG":
+                    self.validate_rollback(c, identity)
                     payload["id"] = str(uuid4())
             elif operation == "CREATE_CONFIG":
                 providers = {}
@@ -606,6 +637,7 @@ class ConfigurationService:
                 heads = self.heads(c)
                 if not heads or not heads["security_id"] or not heads["test_budget_id"]:
                     raise ControlError("policy_bootstrap_required", 503)
+                admitted_at, deadline_at = self.proposed_deadline(c, body.deadline_seconds)
                 pins = {}
                 for name, pid, kind in [
                     ("security", provider["security_id"], "SECURITY"),
@@ -613,7 +645,16 @@ class ConfigurationService:
                     ("budget", body.budget_policy_id, "BUDGET"),
                     ("budget_guard", heads["test_budget_id"], "BUDGET"),
                 ]:
-                    row, doc = self.policy(c, pid, kind)
+                    row, doc = self.policy(c, pid, kind, require_current=False)
+                    validate_test_policy(
+                        doc,
+                        provider,
+                        user,
+                        body.permit_id,
+                        body.reservation_units,
+                        admitted_at,
+                        deadline_at,
+                    )
                     pins[name] = ref(row)
                     if kind == "SECURITY":
                         from types import SimpleNamespace
@@ -639,6 +680,7 @@ class ConfigurationService:
                     permit_id=str(body.permit_id),
                     reserved_units=body.reservation_units,
                     deadline_seconds=body.deadline_seconds,
+                    deadline_at=stamp(deadline_at),
                     pins=pins,
                     request_hash=digest,
                 )

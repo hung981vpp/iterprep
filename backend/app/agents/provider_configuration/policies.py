@@ -3,6 +3,7 @@
 import hashlib
 import json
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
@@ -16,12 +17,33 @@ from app.agents.provider_transport.urls import canonical_url
 from .crypto import ControlError, canonical, decode
 
 
+class ActorScope(Frozen):
+    kind: Literal["ADMIN_ALLOWLIST_V1"]
+    actor_ids: tuple[UUID, ...] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def canonical_actors(self):
+        if len(set(self.actor_ids)) != len(self.actor_ids) or list(self.actor_ids) != sorted(
+            self.actor_ids, key=str
+        ):
+            raise ValueError("Unique sorted actor IDs required")
+        return self
+
+
 class Permit(Frozen):
     id: UUID
     provider_id: UUID
+    candidate_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    environment: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$")
+    actor_scope: ActorScope
+    evidence_class: Literal["LIVE_COMPATIBILITY"]
+    valid_from: int = Field(gt=0)
+    max_calls: int = Field(ge=1, le=1000000)
+    unit_definition_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
     purpose: Literal["GENERATION", "EMBEDDING"]
     expires_at: int = Field(gt=0)
-    max_units: int = Field(ge=1, le=1000000)
+    max_units: int = Field(ge=1, le=1000000000)
     # Provenance is an operator attestation, not inferred from a synthetic test.
     authorization_ref: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$")
     backend_access_approved: Literal[True]
@@ -66,6 +88,8 @@ class SecurityDocument(Common):
 
 
 class BudgetDocument(Common):
+    # V1 unscoped permits remain historical data; they cannot authorize admission.
+    schema_version: Literal[2]
     kind: Literal["BUDGET"]
     budget_class: Literal["PROVIDER_TEST", "AI_EXECUTION", "INGESTION"]
     accounting_scope: Literal["ENVIRONMENT_CLASS_V1"]
@@ -87,8 +111,17 @@ class BudgetDocument(Common):
             or self.max_reservation_units > self.subject_units
         ):
             raise ValueError("Invalid budget bounds")
-        if len({p.id for p in self.permits}) != len(self.permits):
-            raise ValueError("Duplicate permit")
+        if len({p.id for p in self.permits}) != len(self.permits) or len(
+            {p.authorization_ref for p in self.permits}
+        ) != len(self.permits):
+            raise ValueError("Duplicate permit authorization")
+        if any(
+            p.environment != self.environment
+            or p.expires_at <= p.valid_from
+            or p.unit_definition_id != self.unit_definition_id
+            for p in self.permits
+        ):
+            raise ValueError("Invalid permit scope or interval")
         return self
 
 
@@ -133,13 +166,14 @@ class PolicyTrust:
         except Exception:
             raise ControlError("operator_policy_unavailable", 503) from None
 
-    def check_row(self, row):
+    def check_row(self, row, *, require_current=True):
         if not row or row["state"] != "AVAILABLE":
             raise ControlError("operator_policy_unavailable", 503)
         return self.verify(
             SignedPolicy.model_validate(
                 {key: row[key] for key in ("document", "sha256", "signing_key_id", "signature")}
-            )
+            ),
+            require_current=require_current,
         )
 
 
@@ -152,3 +186,32 @@ def permits_provider(security: SecurityDocument, draft):
     limits = draft.limits.model_dump()
     if any(value > security.limits.model_dump()[key] for key, value in limits.items()):
         raise ControlError("provider_limits_exceed_policy", 422)
+
+
+def validate_test_policy(
+    policy, provider, actor, permit_id, units: int, admitted_at: datetime, deadline: datetime
+):
+    """Pure validation using one proposed database deadline, not the host wall clock."""
+    start, end = admitted_at.timestamp(), deadline.timestamp()
+    if end <= start or not policy.valid_from <= start or policy.valid_until < end:
+        raise ControlError("policy_deadline_not_covered")
+    if isinstance(policy, SecurityDocument):
+        return
+    if policy.budget_class != "PROVIDER_TEST":
+        raise ControlError("budget_class_mismatch")
+    permit = next((p for p in policy.permits if p.id == permit_id), None)
+    if permit is None:
+        raise ControlError("live_permit_unavailable")
+    if (
+        str(permit.provider_id) != str(provider["id"])
+        or permit.candidate_sha256 != provider["config_sha256"]
+        or permit.environment != provider["environment"]
+        or permit.purpose != provider["purpose"]
+        or permit.model != provider["config"]["model"]
+        or actor not in permit.actor_scope.actor_ids
+        or permit.evidence_class != "LIVE_COMPATIBILITY"
+        or units > permit.max_units
+    ):
+        raise ControlError("live_permit_scope_mismatch")
+    if not permit.valid_from <= start or permit.expires_at < end:
+        raise ControlError("permit_deadline_not_covered")
