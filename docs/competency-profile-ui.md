@@ -102,8 +102,8 @@ Local validation at the 9B.2 handoff:
 
 | Check | Actual result |
 | --- | --- |
-| Full Mobile suite | 151 PASS / 0 FAIL / 0 SKIP (baseline 99; 52 new cases) |
-| Focused competency suite | 52 PASS / 0 FAIL / 0 SKIP |
+| Full Mobile suite | 156 PASS / 0 FAIL / 0 SKIP (baseline 99; 57 new cases) |
+| Focused competency suite | 57 PASS / 0 FAIL / 0 SKIP |
 | Flutter analyze | No issues |
 | Dart format check | PASS |
 | Relevant backend/unit/security/learning integration suite | 31 PASS / 0 FAIL / 0 SKIP |
@@ -113,3 +113,10 @@ Local validation at the 9B.2 handoff:
 The local backend run emitted one pytest cache-write permission warning; assertions
 completed successfully. CI status is reported on the Draft PR, separately from
 these local results. No historical research study was rerun or modified.
+
+Final presentation-review regression: the all-skills-met message requires a
+nonempty list containing only MET. Any INSUFFICIENT skill gets an explicit
+insufficient-evidence notice, including mixed BELOW/INSUFFICIENT results.
+Widget regressions cover all-MET, all-INSUFFICIENT, MET/INSUFFICIENT,
+BELOW/INSUFFICIENT and an empty list. This is a display condition only; backend
+publication/measurement rules are unchanged.

@@ -111,10 +111,18 @@ class CompetencyScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                 ],
-              ] else
+              ],
+              if (data.skills.any((s) => s.status == 'INSUFFICIENT'))
+                const Notice(
+                  'Một số kỹ năng chưa đủ bằng chứng để kết luận đạt hay chưa đạt mục tiêu. Các kỹ năng đã đạt không thay thế bằng chứng còn thiếu.',
+                )
+              else if (data.skills.isNotEmpty &&
+                  data.skills.every((s) => s.status == 'MET'))
                 const Notice(
                   'Các kỹ năng trong kết quả này đã đạt mục tiêu công bố.',
-                ),
+                )
+              else if (data.skills.isEmpty)
+                const Notice('Chưa có kết quả kỹ năng để kết luận.'),
               const SizedBox(height: 14),
               const MutedText(
                 'Hồ sơ hiện cho biết kỹ năng cần củng cố, chưa có nhận định cụ thể về kiến thức bạn có thể hiểu sai.',

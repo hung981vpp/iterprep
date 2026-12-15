@@ -403,6 +403,66 @@ void main() {
       expect(find.textContaining('Độ bất định (SD):'), findsNothing);
     },
   );
+  for (final scenario
+      in <({List<String> statuses, bool met, bool insufficient})>[
+        (statuses: ['MET', 'MET'], met: true, insufficient: false),
+        (
+          statuses: ['INSUFFICIENT', 'INSUFFICIENT'],
+          met: false,
+          insufficient: true,
+        ),
+        (statuses: ['MET', 'INSUFFICIENT'], met: false, insufficient: true),
+        (statuses: ['BELOW', 'INSUFFICIENT'], met: false, insufficient: true),
+        (statuses: [], met: false, insufficient: false),
+      ]) {
+    final statuses = scenario.statuses;
+    testWidgets('summary conclusion respects exact evidence states $statuses', (
+      t,
+    ) async {
+      final repo = ProfileFixture()
+        ..value = CompetencyProfile(
+          availability: CompetencyAvailability.published,
+          assessmentId: 'presentation-fixture',
+          skills: [
+            for (var i = 0; i < statuses.length; i++)
+              CompetencySkill(
+                id: 'skill-$i',
+                name: 'Kỹ năng $i',
+                status: statuses[i],
+                evidenceCount: statuses[i] == 'INSUFFICIENT' ? 0 : 5,
+                target: 0,
+                theta: statuses[i] == 'INSUFFICIENT' ? null : 0.3,
+                sd: statuses[i] == 'INSUFFICIENT' ? null : 0.4,
+              ),
+          ],
+        );
+      await mount(t, repo);
+      await t.pumpAndSettle();
+      expect(
+        find.text('Các kỹ năng trong kết quả này đã đạt mục tiêu công bố.'),
+        scenario.met ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text(
+          'Một số kỹ năng chưa đủ bằng chứng để kết luận đạt hay chưa đạt mục tiêu. Các kỹ năng đã đạt không thay thế bằng chứng còn thiếu.',
+        ),
+        scenario.insufficient ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Chưa có kết quả kỹ năng để kết luận.'),
+        statuses.isEmpty ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text('Đạt mục tiêu'),
+        findsNWidgets(statuses.where((s) => s == 'MET').length),
+      );
+      expect(
+        find.text('Chưa đủ bằng chứng'),
+        findsNWidgets(statuses.where((s) => s == 'INSUFFICIENT').length),
+      );
+      expect(t.takeException(), isNull);
+    });
+  }
   for (final size in [
     const Size(320, 740),
     const Size(844, 390),
