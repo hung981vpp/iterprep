@@ -85,12 +85,16 @@ class ProviderTestWorker:
             resolved = self.resolver.resolve_probe(context)
         return resolved
 
-    def finish(self, actor, claimed, result):
+    def finish(self, actor, claimed, result, *, call_id=None):
         with self.transaction(actor) as c:
             # Trust-mount updates are independent of SQL state; recheck before success.
             if result["outcome"] in ("probe_succeeded", "synthetic_contract_only"):
                 try:
-                    context = self.command(c, "INSPECT", self.identity(claimed))
+                    context = self.command(
+                        c,
+                        "INSPECT",
+                        self.identity(claimed) | {"call_id": str(call_id) if call_id else None},
+                    )
                     self.resolver.resolve_probe(context)
                 except ControlError:
                     # Do not catch SQL failure inside an aborted PostgreSQL transaction.
@@ -120,8 +124,10 @@ class ProviderTestWorker:
             "request_id": None,
         }
         started = time.monotonic()
+        call_id = None
         try:
             resolved = self.authorize(actor, claimed)
+            call_id = resolved.call_id
             adapter = self.resolver.factory.create(resolved)
             left = resolved.budget.timeout_seconds - (time.monotonic() - started)
             if left <= 0:
@@ -160,7 +166,7 @@ class ProviderTestWorker:
             result["request_id"] = getattr(e, "request_id", None)
             result["usage"] = e.usage if e.usage else {"usage_known": False}
         try:
-            return self.finish(actor, claimed, result)
+            return self.finish(actor, claimed, result, call_id=call_id)
         except ControlError as e:
             if e.code in ("stale_provider_lease", "provider_worker_unavailable"):
                 raise

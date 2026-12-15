@@ -190,3 +190,27 @@ history, re-run unknown invocations or restore a stale database. A2-only clients
 interpret new RUNNING/SUCCEEDED job states; hide that management surface on rollback.
 Reindexing, operational v2 admission/activation, provider promotion and Admin UI remain
 A4/A6/A5 gates, not implemented features. No Cloud/VPS/R2/CD mutation occurred.
+
+
+## A3 review follow-up: budget duration and inspection authority
+
+Runtime rejects a job if its immutable deadline exceeds `created_at + deadline_seconds`
+of **any** original pinned, admission-time or current budget guard. This conservative
+compatibility check uses persisted DB timestamps and the signed duration, not elapsed
+host time. A stricter head does not rewrite pins, shorten/extend historical permission,
+reset reservations or silently authorize a fresh duration from execution time. SQL
+claim/authorization, maintenance and finalization use the same guard; the resolver
+independently verifies it before credential decryption. A1 transport stays bounded by
+the original job/lease remainder. A compatible tightening can proceed within those
+original bounds; incompatible tightening before execution makes zero provider calls.
+Tightening during an already-sent request blocks successful finalization, preserving
+known/unknown usage and immutable historical terminal results.
+
+INSPECT now requires the explicit call ID returned by AUTHORIZE and a still-AUTHORIZED
+ledger row matching exact job, actor, environment, lease, provider and original policy
+references, with the same unexpired effective deadline. It rejects missing/foreign
+calls, expired/stale leases and terminal history before returning encrypted credential
+context. The worker passes that ID through its finalization trust check; the resolver
+also validates the returned call identity before decrypting. No new credential-reading
+grant, policy change, table or activation bypass is added. Direct SQL and worker tests
+exercise denial before authorization, mismatched identities and immutable finalization.

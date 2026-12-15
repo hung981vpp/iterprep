@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import SecretStr
@@ -138,6 +138,27 @@ class ProviderResolver:
             raise ControlError("provider_budget_unit_unsupported")
         actor = UUID(str(job["actor_id"]))
         now, deadline = instant(context["now"]), instant(job["deadline_at"])
+        call = context.get("call")
+        if (
+            not call
+            or any(
+                str(call[k]) != str(job[v])
+                for k, v in (
+                    ("admin_job_id", "id"),
+                    ("actor_id", "actor_id"),
+                    ("environment", "environment"),
+                    ("lease_token", "lease_token"),
+                    ("provider_id", "provider_id"),
+                    ("security_id", "security_id"),
+                    ("budget_id", "budget_id"),
+                )
+            )
+            or call["status"] != "AUTHORIZED"
+            or call["finished_at"] is not None
+            or instant(call["deadline_at"]) != min(instant(job["lease_until"]), deadline)
+            or instant(call["deadline_at"]) <= now
+        ):
+            raise ControlError("provider_call_mismatch")
         policies = []
         for policy_row in context["security"] + context["budgets"]:
             policy = self.trust.check_row(policy_row, require_current=False)
@@ -150,6 +171,10 @@ class ProviderResolver:
                 now,
                 deadline,
             )
+            if policy.kind == "BUDGET" and deadline > instant(job["created_at"]) + timedelta(
+                seconds=policy.deadline_seconds
+            ):
+                raise ControlError("provider_budget_deadline_incompatible")
             if policy.kind == "SECURITY":
                 from types import SimpleNamespace
 
@@ -271,7 +296,5 @@ class ProviderResolver:
             policy,
             budget,
             tuple(sorted((str(r["id"]), r["sha256"]) for r, _ in policies)),
-            UUID(str(context["call"]["id"]))
-            if context.get("call") and context["call"].get("id")
-            else None,
+            UUID(str(call["id"])),
         )

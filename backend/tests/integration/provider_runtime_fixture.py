@@ -182,7 +182,7 @@ def candidate(f, protocol="XINGCHI_RESPONSES_V1"):
     )
 
 
-def queued(f, protocol="XINGCHI_RESPONSES_V1", probe_kind=None, **budget_kwargs):
+def queued(f, protocol="XINGCHI_RESPONSES_V1", probe_kind=None, *, seconds=30, **budget_kwargs):
     pid = candidate(f, protocol)
     budget, permit = allow_probe(
         f,
@@ -191,7 +191,7 @@ def queued(f, protocol="XINGCHI_RESPONSES_V1", probe_kind=None, **budget_kwargs)
         permit_overrides={"unit_definition_id": PROBE_UNIT},
         **budget_kwargs,
     )
-    body = request(budget, permit, seconds=30)
+    body = request(budget, permit, seconds=seconds)
     if probe_kind:
         body = body.model_copy(update={"probe_kind": probe_kind})
     job = f.service.mutate(f.admin, "QUEUE_TEST", uuid4(), body, identity=pid)

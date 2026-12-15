@@ -167,6 +167,8 @@ begin
             b.body->>'budget_class' is distinct from 'PROVIDER_TEST' or b.body->>'unit_definition_id' is distinct from j.unit_definition_id or
             (b.body->>'valid_from')::numeric>extract(epoch from now_at) or
             (b.body->>'valid_until')::numeric<extract(epoch from j.deadline_at) or
+            (b.body->>'deadline_seconds')::integer is null or (b.body->>'deadline_seconds')::integer<1 or
+            j.deadline_at>j.created_at+make_interval(secs=>(b.body->>'deadline_seconds')::integer) or
             (b.body->>'max_reservation_units')::numeric<j.reserved_units then return 'budget_unavailable';end if;
         select value into permit from jsonb_array_elements(b.body->'permits') where value->>'id'=j.permit_id::text;
         if permit is null or permit->>'provider_id' is distinct from v.id::text or
@@ -277,7 +279,6 @@ begin
         if command='AUTHORIZE' and j.provider_calls<>0 then raise exception 'Call already authorized' using errcode='23505';end if;
         select * into h from app_private.ai_operator_policy_heads where environment=j.environment;
         select * into v from app_private.ai_provider_versions where id=j.provider_id;
-        select * into c from app_private.ai_provider_credentials where id=j.credential_id;
         if command='AUTHORIZE' then
         -- One global per-environment security ceiling spans all managed job classes.
         select min((body->'limits'->>'max_concurrency')::integer) into limit_n
@@ -307,7 +308,18 @@ begin
         update app_private.ai_admin_jobs set provider_calls=1,usage_known=false where id=j.id;
         perform app_private.ai_provider_runtime_audit(j.id,j.actor_id,'provider.authorize',jsonb_build_object('call_id',call_row.id,
             'provider_hash',v.config_sha256,'policy_epoch',h.policy_epoch,'security_id',h.security_id,'budget_id',h.test_budget_id));
+        else
+            -- Inspection is credential-context access, not an alternate authorization path.
+            select * into call_row from app_private.ai_runtime_calls rc where rc.id=(p->>'call_id')::uuid
+                and rc.admin_job_id=j.id and rc.ai_run_id is null and rc.budget_class='PROVIDER_TEST'
+                and rc.actor_id=j.actor_id and rc.environment=j.environment and rc.lease_token=j.lease_token
+                and rc.provider_id=j.provider_id and rc.security_id=j.security_id and rc.budget_id=j.budget_id
+                and rc.status='AUTHORIZED' and rc.finished_at is null and rc.deadline_at>now_at
+                and rc.deadline_at=least(j.lease_until,j.deadline_at);
+            if j.provider_calls<>1 or call_row.id is null then
+                raise exception 'Authorized provider call required' using errcode='PT409';end if;
         end if;
+        select * into c from app_private.ai_provider_credentials where id=j.credential_id;
         return jsonb_build_object('job',to_jsonb(j),'provider',to_jsonb(v),'credential',to_jsonb(c),'call',to_jsonb(call_row),
             'embedding_registry',(select to_jsonb(m) from app_private.embedding_models m where m.id=v.embedding_space_id),
             'now',now_at,'security',(select jsonb_agg(to_jsonb(s)) from app_private.ai_security_policies s where id in(j.security_id,j.guard_security_id,h.security_id)),

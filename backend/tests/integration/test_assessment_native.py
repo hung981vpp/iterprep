@@ -2762,8 +2762,12 @@ def test_a3_native_terminal_probe_finalization_is_once_only(provider_runtime_nat
     f.db.execute("begin")
     f.db.execute("select pg_advisory_xact_lock(247,9)")
     with ThreadPoolExecutor(max_workers=2) as pool:
-        a = pool.submit(_a2_capture, lambda: w.finish(f.admin, claimed, result))
-        b = pool.submit(_a2_capture, lambda: w.finish(f.admin, claimed, result))
+        a = pool.submit(
+            _a2_capture, lambda: w.finish(f.admin, claimed, result, call_id=resolved.call_id)
+        )
+        b = pool.submit(
+            _a2_capture, lambda: w.finish(f.admin, claimed, result, call_id=resolved.call_id)
+        )
         try:
             _a2_wait_for_blocked(f.db, 2)
         finally:

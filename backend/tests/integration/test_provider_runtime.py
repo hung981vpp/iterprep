@@ -150,7 +150,8 @@ def test_recovery_before_authorization_and_no_retry_after_unknown_call(f):
     w, factory = worker(f, lambda db, role: Database(db, role))
     old = w.claim(f.admin)
     f.db.execute(
-        "update app_private.ai_admin_jobs set lease_until=clock_timestamp()-interval '1 second' "
+        "update app_private.ai_admin_jobs "
+        "set lease_until=clock_timestamp()-interval '1 second' "
         "where id=%s",
         (identity,),
     )
@@ -160,7 +161,8 @@ def test_recovery_before_authorization_and_no_retry_after_unknown_call(f):
         w.authorize(f.admin, old)
     w.authorize(f.admin, current)  # Crash after committed authorization; actual invocation unknown.
     f.db.execute(
-        "update app_private.ai_admin_jobs set lease_until=clock_timestamp()-interval '1 second' "
+        "update app_private.ai_admin_jobs "
+        "set lease_until=clock_timestamp()-interval '1 second' "
         "where id=%s",
         (identity,),
     )
@@ -411,3 +413,241 @@ def test_bounded_cleanup_skips_healthy_prefix_without_starving_invalid_job(f):
         == "pins_mismatch"
     )
     assert factory.calls == []
+
+
+@pytest.mark.parametrize("stage", ["before_claim", "before_authorize", "before_finalize"])
+def test_tighter_budget_head_rejects_original_deadline_without_repinning(f, stage):
+    from provider_review_fixture import replace_budget
+    from provider_runtime_fixture import SyntheticFactory
+
+    from app.agents.provider_configuration.crypto import ControlError
+
+    _, budget, _, identity = queued(f)
+    original = f.db.execute(
+        "select pins,deadline_at from app_private.ai_admin_jobs where id=%s", (identity,)
+    ).fetchone()
+
+    def tighten():
+        replace_budget(f, budget, deadline_seconds=1)
+
+    w, factory = worker(
+        f,
+        lambda db, role: Database(db, role),
+        factory=SyntheticFactory(hook=tighten if stage == "before_finalize" else None),
+    )
+    if stage == "before_claim":
+        tighten()
+        assert w.work_once(f.admin) is None
+    elif stage == "before_authorize":
+        claimed = w.claim(f.admin)
+        tighten()
+        with pytest.raises(ControlError, match="provider_execution_unavailable"):
+            w.authorize(f.admin, claimed)
+        assert w.maintain() == 1
+    else:
+        assert w.work_once(f.admin)["result_code"] == "budget_unavailable"
+    row = f.db.execute(
+        "select * from app_private.ai_admin_jobs where id=%s", (identity,)
+    ).fetchone()
+    assert row["status"] == "FAILED" and row["result_code"] == "budget_unavailable"
+    assert row["pins"] == original["pins"] and row["deadline_at"] == original["deadline_at"]
+    assert len(factory.calls) == row["provider_calls"] == (1 if stage == "before_finalize" else 0)
+    assert (
+        f.db.execute(
+            "select count(*) as n from app_private.ai_runtime_calls where admin_job_id=%s",
+            (identity,),
+        ).fetchone()["n"]
+        == row["provider_calls"]
+    )
+
+
+@pytest.mark.parametrize("guard", ["pinned", "admission", "current"])
+def test_resolver_independently_rejects_tightened_signed_budget_context(f, guard):
+    from provider_review_fixture import replace_budget
+
+    from app.agents.provider_configuration.crypto import ControlError
+
+    _, budget, _, _ = queued(f)
+    w, factory = worker(f, lambda db, role: Database(db, role))
+    claimed = w.claim(f.admin)
+    resolved = w.authorize(f.admin, claimed)
+    with w.transaction(f.admin) as c:
+        context = w.command(c, "INSPECT", w.identity(claimed) | {"call_id": str(resolved.call_id)})
+    tighter = replace_budget(f, budget, deadline_seconds=1)
+    # Frozen DB time/context: no sleeps or dependency on remaining wall-clock duration.
+    row = f.db.execute(
+        "select * from app_private.ai_budget_policies where id=%s", (tighter["id"],)
+    ).fetchone()
+    context["budgets"].append(row)
+    # Pure resolver snapshots exercise each applicable position without changing DB history.
+    if guard != "current":
+        from app.agents.provider_runtime.resolver import reference
+
+        key, pin = (
+            ("budget_id", "budget") if guard == "pinned" else ("guard_budget_id", "budget_guard")
+        )
+        context["job"][key] = row["id"]
+        context["job"]["pins"][pin] = reference(row)
+        if guard == "pinned":
+            context["call"]["budget_id"] = row["id"]
+    with pytest.raises(ControlError, match="provider_budget_deadline_incompatible"):
+        w.resolver.resolve_probe(context)
+    assert factory.calls == []
+
+
+def probe_result(claimed):
+    return {
+        "outcome": "synthetic_contract_only",
+        "evidence_class": "SYNTHETIC_CONTRACT",
+        "contract": "iterprep-provider-probe-v1:" + claimed["probe_kind"],
+        "schema_sha256": claimed["probe_schema_sha256"],
+        "usage": {"usage_known": False},
+        "request_id": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "before_authorize",
+        "missing_call",
+        "wrong_call",
+        "wrong_actor",
+        "wrong_environment",
+        "wrong_job",
+        "stale_lease",
+        "expired_lease",
+        "terminal",
+    ],
+)
+def test_direct_inspect_requires_exact_authorized_call(f, case):
+    from app.agents.provider_configuration.crypto import ControlError
+
+    _, _, _, identity = queued(f)
+    w, factory = worker(f, lambda db, role: Database(db, role))
+    claimed = w.claim(f.admin)
+    actor = f.admin
+    payload = w.identity(claimed) | {"call_id": str(uuid4())}
+    if case != "before_authorize":
+        resolved = w.authorize(f.admin, claimed)
+        payload["call_id"] = str(resolved.call_id)
+        if case == "missing_call":
+            payload.pop("call_id")
+        elif case == "wrong_call":
+            payload["call_id"] = str(uuid4())
+        elif case == "wrong_actor":
+            actor = uuid4()
+        elif case == "wrong_environment":
+            payload["environment"] = "another-isolated-environment"
+        elif case == "wrong_job":
+            payload["id"] = str(uuid4())
+        elif case == "stale_lease":
+            payload["lease_token"] = str(uuid4())
+        elif case == "expired_lease":
+            f.db.execute(
+                "update app_private.ai_admin_jobs "
+                "set lease_until=clock_timestamp()-interval '1 second' "
+                "where id=%s",
+                (identity,),
+            )
+        elif case == "terminal":
+            w.finish(f.admin, claimed, probe_result(claimed), call_id=resolved.call_id)
+    before = f.db.execute(
+        "select * from app_private.ai_admin_jobs where id=%s", (identity,)
+    ).fetchone()
+    with pytest.raises(ControlError, match="stale_provider_lease"):
+        with w.transaction(actor) as c:
+            w.command(c, "INSPECT", payload)
+    assert (
+        f.db.execute("select * from app_private.ai_admin_jobs where id=%s", (identity,)).fetchone()
+        == before
+    )
+    assert factory.calls == []
+
+
+def test_worker_cannot_inspect_or_finish_success_before_authorization(f, monkeypatch):
+    from app.agents.provider_configuration.crypto import ControlError
+
+    _, _, _, identity = queued(f)
+    w, factory = worker(f, lambda db, role: Database(db, role))
+    claimed = w.claim(f.admin)
+    decrypt_calls = []
+    monkeypatch.setattr(f.keys, "decrypt", lambda *args: decrypt_calls.append(args))
+    with pytest.raises(ControlError, match="stale_provider_lease"):
+        w.finish(f.admin, claimed, probe_result(claimed), call_id=uuid4())
+    assert decrypt_calls == [] and factory.calls == []
+    row = f.db.execute(
+        "select status,provider_calls,result_report from app_private.ai_admin_jobs where id=%s",
+        (identity,),
+    ).fetchone()
+    assert row == {"status": "RUNNING", "provider_calls": 0, "result_report": None}
+
+
+def test_inspect_returns_only_exact_authorized_call_and_finalization_remains_immutable(f):
+    from app.agents.provider_configuration.crypto import ControlError
+
+    _, _, _, identity = queued(f)
+    w, factory = worker(f, lambda db, role: Database(db, role))
+    claimed = w.claim(f.admin)
+    resolved = w.authorize(f.admin, claimed)
+    with w.transaction(f.admin) as c:
+        context = w.command(c, "INSPECT", w.identity(claimed) | {"call_id": str(resolved.call_id)})
+    assert context["call"]["id"] == str(resolved.call_id)
+    assert context["call"]["admin_job_id"] == str(identity)
+    assert w.resolver.resolve_probe(context).call_id == resolved.call_id
+    result = probe_result(claimed)
+    assert w.finish(f.admin, claimed, result, call_id=resolved.call_id)["status"] == "FAILED"
+    with pytest.raises(ControlError, match="stale_provider_lease"):
+        w.finish(f.admin, claimed, result, call_id=resolved.call_id)
+    assert factory.calls == []
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "admin_job_id",
+        "actor_id",
+        "environment",
+        "lease_token",
+        "provider_id",
+        "security_id",
+        "budget_id",
+        "missing",
+    ],
+)
+def test_resolver_rejects_missing_or_mismatched_authorized_call_context(f, field):
+    from app.agents.provider_configuration.crypto import ControlError
+
+    queued(f)
+    w, factory = worker(f, lambda db, role: Database(db, role))
+    claimed = w.claim(f.admin)
+    resolved = w.authorize(f.admin, claimed)
+    with w.transaction(f.admin) as c:
+        context = w.command(c, "INSPECT", w.identity(claimed) | {"call_id": str(resolved.call_id)})
+    if field == "missing":
+        context["call"] = None
+    else:
+        context["call"][field] = str(uuid4())
+    with pytest.raises(ControlError, match="provider_call_mismatch"):
+        w.resolver.resolve_probe(context)
+    assert factory.calls == []
+
+
+def test_tighter_compatible_budget_never_extends_original_execution_permission(f):
+    from provider_review_fixture import replace_budget
+
+    _, budget, _, identity = queued(f, seconds=10)
+    before = f.db.execute(
+        "select pins,deadline_at from app_private.ai_admin_jobs where id=%s", (identity,)
+    ).fetchone()
+    replace_budget(f, budget, deadline_seconds=20)
+    w, factory = worker(f, lambda db, role: Database(db, role))
+    assert w.work_once(f.admin)["result_code"] == "synthetic_contract_only"
+    assert len(factory.calls) == 1
+    assert all(0 < r.budget.timeout_seconds <= 10 for r in factory.resolved)
+    assert (
+        f.db.execute(
+            "select pins,deadline_at from app_private.ai_admin_jobs where id=%s", (identity,)
+        ).fetchone()
+        == before
+    )
