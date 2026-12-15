@@ -70,7 +70,7 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,42); // 35 existing + six A2 control-plane + one A3 runtime-call ledger
+  assert.equal(tables.length,46); // 42 accepted tables + four A4 derived-index/provenance tables
   for (const name of ['ai_provider_versions','ai_provider_credentials','ai_admin_jobs',
     'ai_security_policies','ai_budget_policies','ai_operator_policy_heads','ai_runtime_calls']) {
     assert.ok(tables.some(t=>t.tablename===name && t.rowsecurity));
@@ -261,7 +261,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,42);
+  assert.equal(result.tables.length,46);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);
@@ -507,13 +507,6 @@ test('A2 guarded commands have narrow non-login owners and fixed search paths',a
   for(const r of rows){assert.equal(r.prosecdef,true);assert.ok(['tn_ai_config_owner','tn_ai_registry_owner'].includes(r.rolname));assert.ok(r.proconfig.includes('search_path=""'));}
 });
 
-test('A2 adds no placeholder derived RAG tables and keeps operation activation authority',async()=>{
-  for(const name of ['rag_indexes','rag_index_sources','rag_chunk_embeddings','embedding_space_equivalences']) {
-    assert.equal((await db.query('select to_regclass($1) as t',['app_private.'+name])).rows[0].t,null);
-  }
-  assert.equal((await db.query("select count(*)::int as n from pg_trigger where tgname='ai_v2_activation'")).rows[0].n,1);
-  assert.equal((await db.query("select count(*)::int as n from pg_indexes where indexname='one_active_operation_config'")).rows[0].n,1);
-});
 
 test('A2 receipt integrity metadata is additive with legacy compatibility',async()=>{
   const r=(await db.query("select is_nullable,column_default from information_schema.columns where table_schema='app_private' and table_name='request_receipts' and column_name='integrity_key_version'")).rows[0];
@@ -548,10 +541,30 @@ test('A3 guarded worker commands do not leak execution authority to Admin or cli
   });
 });
 
-test('A3 adds only an RLS call ledger and nullable immutable legacy-compatible execution refs',async()=>{
-  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private'")).rows[0].n,42);
-  assert.equal((await db.query("select rowsecurity from pg_tables where schemaname='app_private' and tablename='ai_runtime_calls'")).rows[0].rowsecurity,true);
-  const legacy=(await db.query('select count(*)::int as n from app_private.ai_runs where provider_execution_pins is not null')).rows[0].n;
-  assert.equal(legacy,0);
-  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private' and tablename like '%derived%'")).rows[0].n,0);
+
+
+test('A4 derived corpus and lineage tables have RLS and no direct client or worker access',async()=>{
+ for(const name of ['rag_indexes','rag_index_sources','rag_chunk_embeddings','embedding_space_equivalences']) {
+  assert.equal((await db.query('select relrowsecurity as ok from pg_class where oid=$1::regclass',['app_private.'+name])).rows[0].ok,true);
+  for(const role of ['anon','authenticated','service_role','tn_provider_admin_worker','tn_agents','tn_operations']) {
+   assert.equal((await db.query("select has_table_privilege($1,$2,'UPDATE') as ok",[role,'app_private.'+name])).rows[0].ok,false);
+   assert.equal((await db.query("select has_table_privilege($1,$2,'SELECT') as ok",[role,'app_private.'+name])).rows[0].ok,false);
+  }
+ }
+});
+
+test('A4 narrow commands retain separate operator, admin, learner and worker capabilities',async()=>{
+ const permissions={
+  'app_private.rag_operator(text,jsonb)':['tn_ai_policy_operator'],
+  'app_private.rag_catalog(text,jsonb)':['tn_operations','tn_rag'],
+  'app_private.rag_worker(text,jsonb)':['tn_provider_admin_worker'],
+  'app_private.rag_ai(text,jsonb)':['tn_agents'],
+ };
+ for(const [fn,allowed] of Object.entries(permissions)) {
+  for(const role of ['anon','authenticated','service_role','tn_operations','tn_agents','tn_rag','tn_learning','tn_provider_admin_worker','tn_ai_policy_operator']) {
+   assert.equal((await db.query("select has_function_privilege($1,$2,'EXECUTE') as ok",[role,fn])).rows[0].ok,allowed.includes(role));
+  }
+ }
+ const r=(await db.query("select rolcanlogin,rolbypassrls,rolsuper,rolinherit from pg_roles where rolname='tn_rag_index_owner'")).rows[0];
+ assert.deepEqual(r,{rolcanlogin:false,rolbypassrls:false,rolsuper:false,rolinherit:false});
 });

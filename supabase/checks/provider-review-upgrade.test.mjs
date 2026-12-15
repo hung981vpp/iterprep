@@ -67,6 +67,15 @@ test('Guarded operator registration rejects new unscoped v1 budgets after upgrad
 });
 
 
+test('A2 adds no placeholder derived RAG tables and keeps operation activation authority',async()=>{
+  for(const name of ['rag_indexes','rag_index_sources','rag_chunk_embeddings','embedding_space_equivalences']) {
+    assert.equal((await db.query('select to_regclass($1) as t',['app_private.'+name])).rows[0].t,null);
+  }
+  assert.equal((await db.query("select count(*)::int as n from pg_trigger where tgname='ai_v2_activation'")).rows[0].n,1);
+  assert.equal((await db.query("select count(*)::int as n from pg_indexes where indexname='one_active_operation_config'")).rows[0].n,1);
+});
+
+
 test('A3 additive upgrade preserves signed legacy history and cannot authorize unscoped grants',async()=>{
   const files=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>x.endsWith('_ai_provider_runtime.sql'));
   assert.equal(files.length,1);
@@ -76,4 +85,12 @@ test('A3 additive upgrade preserves signed legacy history and cannot authorize u
   assert.equal((await db.query('select count(*)::int as n from app_private.ai_runtime_calls')).rows[0].n,0);
   assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private'")).rows[0].n,42);
   assert.equal((await db.query("select has_function_privilege('authenticated','app_private.ai_provider_worker(text,jsonb)','EXECUTE') as ok")).rows[0].ok,false);
+});
+
+test('A3 adds only an RLS call ledger and nullable immutable legacy-compatible execution refs',async()=>{
+  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private'")).rows[0].n,42);
+  assert.equal((await db.query("select rowsecurity from pg_tables where schemaname='app_private' and tablename='ai_runtime_calls'")).rows[0].rowsecurity,true);
+  const legacy=(await db.query('select count(*)::int as n from app_private.ai_runs where provider_execution_pins is not null')).rows[0].n;
+  assert.equal(legacy,0);
+  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private' and tablename like '%derived%'")).rows[0].n,0);
 });

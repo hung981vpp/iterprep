@@ -2790,3 +2790,189 @@ def test_a3_native_terminal_probe_finalization_is_once_only(provider_runtime_nat
         ).fetchone()["status"]
         == "FINISHED"
     )
+
+
+# A4 controlled interleavings; isolated synthetic corpus and no activation bypass.
+@pytest.fixture
+def provider_index_native(provider_control):
+    from rag_index_fixture import fixture
+
+    f = provider_control
+    f.db.execute("alter role tn_provider_admin_worker_api login")
+    pools = []
+
+    def database(db, role):
+        pool = NativeCapability(db, role=role)
+        pools.append(pool)
+        return pool
+
+    try:
+        yield fixture(f, database)
+    finally:
+        for pool in pools:
+            pool.close()
+
+
+def test_a4_native_duplicate_claim_is_exclusive(provider_index_native):
+    from rag_index_fixture import create
+
+    e = provider_index_native
+    create(e)
+    e.db.execute("begin")
+    e.db.execute("select pg_advisory_xact_lock(247,10)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(e.worker.claim, e.f.admin)
+        b = pool.submit(e.worker.claim, e.f.admin)
+        try:
+            _a3_wait_for_quota(e.db, 2)
+        finally:
+            e.db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sum(r is not None for r in results) == 1
+    assert len(e.worker.service.db.pids) >= 2
+    assert e.factory.calls == []
+
+
+@pytest.mark.parametrize("withdraw_first", [True, False])
+def test_a4_native_source_withdrawal_authorization_and_finalization(
+    provider_index_native, withdraw_first
+):
+    from rag_index_fixture import create
+
+    e = provider_index_native
+    job, _ = create(e)
+    if withdraw_first:
+        e.db.execute("begin")
+        e.db.execute("select pg_advisory_xact_lock(247,8)")
+        e.db.execute(
+            "update app_private.source_versions set status='RETIRED' where id=%s", (e.sid,)
+        )
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(e.worker.work_once, e.f.admin)
+            try:
+                end = time.monotonic() + 10
+                while time.monotonic() < end:
+                    if e.db.execute(
+                        "select count(*) as n from pg_locks where locktype='advisory' "
+                        "and classid=247 and objid=8 and not granted"
+                    ).fetchone()["n"]:
+                        break
+                    time.sleep(0.01)
+                else:
+                    pytest.fail("Expected controlled source fence wait")
+            finally:
+                e.db.execute("commit")
+            assert future.result(15) is None
+        assert e.factory.calls == []
+    else:
+        entered, release = threading.Event(), threading.Event()
+
+        def http():
+            entered.set()
+            assert release.wait(10)
+
+        e.factory.hook = http
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(e.worker.work_once, e.f.admin)
+            assert entered.wait(10)
+            try:
+                e.db.execute("begin")
+                e.db.execute("set local statement_timeout='3s'")
+                e.db.execute("select pg_advisory_xact_lock(247,8)")
+                e.db.execute(
+                    "update app_private.source_versions set status='RETIRED' where id=%s", (e.sid,)
+                )
+                e.db.execute("commit")
+            finally:
+                release.set()
+            assert future.result(15)["status"] == "FAILED"
+        assert len(e.factory.calls) == 1
+    assert (
+        e.db.execute(
+            "select count(*) as n from app_private.rag_chunk_embeddings where index_id=%s",
+            (job["index_id"],),
+        ).fetchone()["n"]
+        == 0
+    )
+
+
+def test_a4_native_quota_admission_serializes_two_jobs(provider_index_native):
+    from uuid import uuid4
+
+    from provider_review_fixture import replace_budget
+
+    e = provider_index_native
+    preview = e.service.preview(e.f.admin, e.scope)
+    import json
+
+    from app.rag.indexes.contracts import BuildRequest
+
+    body = BuildRequest.model_validate_json(
+        json.dumps(
+            e.scope.model_dump(mode="json") | {"expected_corpus_sha256": preview["corpus_sha256"]}
+        )
+    )
+    replace_budget(e.f, e.budget, global_units=1, subject_units=1, max_reservation_units=1)
+    e.db.execute("begin")
+    e.db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(_a2_capture, lambda: e.service.create(e.f.admin, body, uuid4()))
+        b = pool.submit(_a2_capture, lambda: e.service.create(e.f.admin, body, uuid4()))
+        try:
+            _a2_wait_for_blocked(e.db, 2)
+        finally:
+            e.db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sorted(x[0] for x in results) == ["error", "ok"]
+    assert next(x[1] for x in results if x[0] == "error").code == "index_quota_exceeded"
+    assert (
+        e.db.execute(
+            "select count(*) as n from app_private.ai_admin_jobs "
+            "where kind='REINDEX' and environment=%s",
+            (e.f.environment,),
+        ).fetchone()["n"]
+        == 1
+    )
+
+
+def test_a4_native_audit_failure_rolls_back_batch_authorization(provider_index_native):
+    from rag_index_fixture import create
+
+    from app.agents.provider_configuration.crypto import ControlError
+
+    e = provider_index_native
+    job, _ = create(e)
+    claim = e.worker.claim(e.f.admin)
+    e.db.execute("""create function public.a4_fail_audit() returns trigger language plpgsql as $$
+        begin if new.action='rag.authorize' then raise exception 'SYNTHETIC audit failure';
+        end if;return new;end $$;
+        create trigger a4_fail_audit before insert on app_private.audit_events
+        for each row execute function public.a4_fail_audit();""")
+    try:
+        with pytest.raises(ControlError, match="index_database_unavailable"):
+            with e.worker.service.transaction(e.f.admin) as c:
+                e.worker.command(
+                    c,
+                    "AUTHORIZE",
+                    e.worker.identity(claim)
+                    | {"ordinal": 0, "evidence_class": "SYNTHETIC_CONTRACT"},
+                )
+        assert (
+            e.db.execute(
+                "select provider_calls from app_private.ai_admin_jobs where id=%s", (job["id"],)
+            ).fetchone()["provider_calls"]
+            == 0
+        )
+        assert (
+            e.db.execute(
+                "select count(*) as n from app_private.ai_runtime_calls where admin_job_id=%s",
+                (job["id"],),
+            ).fetchone()["n"]
+            == 0
+        )
+        assert e.factory.calls == []
+    finally:
+        e.db.execute(
+            "drop trigger a4_fail_audit on app_private.audit_events;"
+            "drop function public.a4_fail_audit()"
+        )
