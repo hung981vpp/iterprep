@@ -828,3 +828,17 @@ security proofs from that interface; no runtime authorization, generic policy lo
 credential/table access or call-ledger DML is granted to Learning. Native restricted-login
 boundary tests and unchanged activation-trigger rejection are recorded in PR #19.
 Full positive ACTIVE ai-v2 integration remains NOT_RUN; no A5/A6 or hosted mutation.
+
+
+### A5 Admin Web provider management (review pending)
+
+A4 merged at f55da62 after approved exact HEAD and successful Checks; main CI
+49493396092 PASS. Separate A5 branch adds Vietnamese Admin-only provider/credential
+revision forms, test submission/status lookup, policy/readiness views, operation
+DRAFT/history/impact/rollback, derived index/reindex/quality/draft-binding views,
+light/dark responsive design and API/widget contract tests. See
+[Admin provider management](ai-provider-admin.md) for exact routes and contract limits.
+Unsupported test-history listing, detailed capability/usage and quota-remaining reads
+are explicitly unavailable; no backend endpoints are invented. A6 activation stays
+blocked. No production fake-provider switch, runtime/algorithm change, Cloud migration,
+R2/VPS/CD mutation or live provider request. Exact test/CI evidence is in the A5 Draft PR.
