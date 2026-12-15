@@ -22,8 +22,9 @@ class AIError(Exception):
 
 
 class AIService:
-    def __init__(self, database, provider, *, allow_test=False, retrieval=None):
+    def __init__(self, database, provider, *, allow_test=False, retrieval=None, resolver=None):
         self.db, self.provider, self.allow_test = database, provider, allow_test
+        self.resolver = resolver
         self.retrieval = retrieval or Retrieval(database, provider)
 
     @staticmethod
@@ -37,6 +38,8 @@ class AIService:
         ).fetchone()
         if not row:
             raise AIError("ai_configuration_missing")
+        if row["settings"].get("ai_agent", {}).get("version") == "ai-v2":
+            raise AIError("ai_v2_index_unavailable")
         try:
             p = AIPolicy.model_validate(row["settings"]["ai_agent"])
         except (ValueError, KeyError, TypeError):
@@ -497,7 +500,12 @@ class AIService:
             - datetime.now(UTC)
         ).total_seconds()
         try:
-            result = AgentGraph(self.provider, self.retrieval, p).run(
+            provider = (
+                self.resolver.for_job(claimed, actor=user)
+                if self.resolver is not None
+                else self.provider
+            )
+            result = AgentGraph(provider, self.retrieval, p).run(
                 user,
                 claimed["request_data"]["context"],
                 claimed["request_data"]["request"],
