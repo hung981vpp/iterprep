@@ -159,11 +159,27 @@ def fixture(db, path, database_factory, operator_database=None):
     )
 
 
-def allow_probe(f, provider, *, units=100, concurrent=2, version=1, policy_key=None):
+def allow_probe(
+    f,
+    provider,
+    *,
+    units=100,
+    concurrent=2,
+    version=1,
+    policy_key=None,
+    max_calls=100,
+    permit_id=None,
+    authorization_ref=None,
+    permit_overrides=None,
+    budget_overrides=None,
+):
     now = int(time.time())
-    permit = uuid4()
+    permit = permit_id or uuid4()
+    candidate = f.db.execute(
+        "select * from app_private.ai_provider_versions where id=%s", (provider,)
+    ).fetchone()
     budget = dict(
-        schema_version=1,
+        schema_version=2,
         id=str(uuid4()),
         policy_key=policy_key or str(uuid4()),
         version=version,
@@ -187,15 +203,25 @@ def allow_probe(f, provider, *, units=100, concurrent=2, version=1, policy_key=N
             dict(
                 id=str(permit),
                 provider_id=str(provider),
-                purpose="GENERATION",
+                candidate_sha256=candidate["config_sha256"],
+                environment=f.environment,
+                model=candidate["config"]["model"],
+                purpose=candidate["purpose"],
+                actor_scope={"kind": "ADMIN_ALLOWLIST_V1", "actor_ids": [str(f.admin)]},
+                evidence_class="LIVE_COMPATIBILITY",
+                valid_from=now - 10,
+                max_calls=max_calls,
+                unit_definition_id="synthetic-test-unit",
                 expires_at=now + 1000,
                 max_units=units,
-                authorization_ref="SYNTHETIC_NOT_LIVE_APPROVAL",
+                authorization_ref=authorization_ref or "SYNTHETIC_" + str(permit),
                 backend_access_approved=True,
                 data_use_approved=True,
             )
         ],
     )
+    budget["permits"][0].update(permit_overrides or {})
+    budget.update(budget_overrides or {})
     f.command("REGISTER_BUDGET", f.signed(budget))
     f.command("HEAD_BUDGET", {"id": budget["id"]})
     return budget, permit
