@@ -1,0 +1,121 @@
+{
+  "databaseId": 49452827288,
+  "headSha": "b91846a94a4cb44b0c0bb20b4df643f8eed820bf",
+  "url": "https://github.com/hung981vpp/iterprep/actions/runs/49452827288",
+  "createdAt": "2026-12-15T03:10:25Z",
+  "updatedAt": "2026-12-15T03:21:42Z",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "name": "database",
+      "startedAt": "2026-12-15T03:10:29Z",
+      "completedAt": "2026-12-15T03:10:44Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "backend",
+      "startedAt": "2026-12-15T03:10:29Z",
+      "completedAt": "2026-12-15T03:20:56Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "ghcr-access",
+      "startedAt": "2026-12-15T03:10:28Z",
+      "completedAt": "2026-12-15T03:10:34Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "flutter (mobile)",
+      "startedAt": "2026-12-15T03:10:29Z",
+      "completedAt": "2026-12-15T03:12:47Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "asset-tools (windows-latest)",
+      "startedAt": "2026-12-15T03:10:28Z",
+      "completedAt": "2026-12-15T03:10:49Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "asset-tools (ubuntu-latest)",
+      "startedAt": "2026-12-15T03:10:28Z",
+      "completedAt": "2026-12-15T03:10:51Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "flutter (admin_web)",
+      "startedAt": "2026-12-15T03:10:28Z",
+      "completedAt": "2026-12-15T03:12:27Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "deployment-scripts",
+      "startedAt": "2026-12-15T03:10:29Z",
+      "completedAt": "2026-12-15T03:11:28Z",
+      "conclusion": "success"
+    },
+    {
+      "name": "backend-image",
+      "startedAt": "2026-12-15T03:20:59Z",
+      "completedAt": "2026-12-15T03:21:41Z",
+      "conclusion": "success"
+    }
+  ],
+  "backend_pytest_seconds": 547.63,
+  "backend_test_count": 1005,
+  "native_postgresql_count": 91,
+  "offline_tls_count": 19,
+  "method": "GitHub job timestamps for wall-clock; pytest elapsed from log; module estimates from terminal progress timestamps, not exact per-test timings.",
+  "module_estimates_seconds": {
+    "tests/integration/test_adaptive_assessment.py": 39.427,
+    "tests/integration/test_ai_rag.py": 83.97,
+    "tests/integration/test_assessment_final_review.py": 62.988,
+    "tests/integration/test_assessment_guards.py": 31.126,
+    "tests/integration/test_assessment_native.py": 83.237,
+    "tests/integration/test_assessment_service.py": 14.1,
+    "tests/integration/test_career_postgres.py": 1.891,
+    "tests/integration/test_content_postgres.py": 2.155,
+    "tests/integration/test_diagnosis_assessment.py": 40.921,
+    "tests/integration/test_diagnosis_content_scope.py": 50.38,
+    "tests/integration/test_import_manifest.py": 0.028,
+    "tests/integration/test_import_replay_contract.py": 2.193,
+    "tests/integration/test_learning_final_review.py": 24.188,
+    "tests/integration/test_learning_service.py": 41.301,
+    "tests/integration/test_provider_configuration.py": 3.13,
+    "tests/integration/test_provider_review.py": 3.754,
+    "tests/integration/test_question_import.py": 9.39,
+    "tests/integration/test_questions_postgres.py": 2.296,
+    "tests/integration/test_worker_ingestion.py": 25.555,
+    "tests/provider_transport/test_adapters.py": 0.058,
+    "tests/provider_transport/test_contracts.py": 0.026,
+    "tests/provider_transport/test_review_followup.py": 0.319,
+    "tests/provider_transport/test_tls.py": 0.415,
+    "tests/provider_transport/test_transport.py": 0.268,
+    "tests/security/test_ai_contract.py": 0.27,
+    "tests/security/test_assessment_contract.py": 0.583,
+    "tests/security/test_auth.py": 1.817,
+    "tests/security/test_import_local_boundary.py": 0.007,
+    "tests/security/test_learning_contract.py": 0.554,
+    "tests/security/test_provider_configuration_api.py": 0.506,
+    "tests/security/test_question_contract.py": 0.241,
+    "tests/unit/test_adaptive_selection.py": 0.139,
+    "tests/unit/test_ai_contracts.py": 0.367,
+    "tests/unit/test_ai_evaluation.py": 5.286,
+    "tests/unit/test_assessment_domain.py": 0.043,
+    "tests/unit/test_content_input.py": 0.008,
+    "tests/unit/test_database.py": 0.004,
+    "tests/unit/test_diagnosis_engine.py": 7.779,
+    "tests/unit/test_diagnosis_simulation.py": 0.119,
+    "tests/unit/test_gacat_simulation.py": 1.137,
+    "tests/unit/test_health.py": 0.08,
+    "tests/unit/test_jd_statistics.py": 0.002,
+    "tests/unit/test_learning_scenario.py": 6.151,
+    "tests/unit/test_learning_worker.py": 0.008,
+    "tests/unit/test_provider_configuration_crypto.py": 0.015,
+    "tests/unit/test_psychometric_research.py": 0.464,
+    "tests/unit/test_psychometrics.py": 1.75,
+    "tests/unit/test_question_input.py": 0.006,
+    "tests/unit/test_settings.py": 0.229
+  }
+}
