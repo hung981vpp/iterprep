@@ -17,6 +17,12 @@ def test_learning_practice_history_and_adjustment_routes_require_identity():
     identifier = str(uuid4())
     paths = [
         ("get", f"/v1/goals/{identifier}/plans"),
+        ("get", f"/v1/goals/{identifier}/learning-readiness"),
+        ("get", f"/v1/goals/{identifier}/active-plan"),
+        ("get", f"/v1/plans/{identifier}"),
+        ("get", f"/v1/ai/runs/{identifier}"),
+        ("post", f"/v1/goals/{identifier}/learning-plan-jobs"),
+        ("post", f"/v1/plans/{identifier}/reject"),
         ("get", f"/v1/goals/{identifier}/skill-summary"),
         ("get", f"/v1/goals/{identifier}/assessments"),
         ("post", "/v1/plans"),
