@@ -22,7 +22,7 @@ class ApiAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-ResponseBody jsonResponse(Object value, {int status = 200}) =>
+ResponseBody jsonResponse(Object? value, {int status = 200}) =>
     ResponseBody.fromString(
       jsonEncode(value),
       status,
