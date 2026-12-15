@@ -3176,3 +3176,199 @@ def test_a4_native_historical_read_grant_does_not_bypass_a6_activation(provider_
         (e.f.environment,),
     ).fetchone()
     assert e.factory.calls == []
+
+
+@pytest.fixture
+def activation_native(provider_control):
+    from provider_activation_fixture import setup
+
+    f = provider_control
+    f.db.execute("alter role tn_provider_admin_worker_api login;alter role tn_agents_api login")
+    databases = []
+
+    def make(db, role):
+        result = NativeCapability(db, role=role)
+        databases.append(result)
+        return result
+
+    try:
+        yield setup(f, make)
+    finally:
+        for database in databases:
+            database.close()
+
+
+def test_a61_native_legitimate_test_activation_and_role_boundaries(activation_native):
+    from provider_activation_fixture import activate, draft
+
+    from app.agents.service import AIError, AIService
+
+    e = activation_native
+    cfg = draft(e)
+    assert activate(e, cfg)["status"] == "ACTIVE"
+    ai = AIService(
+        e.database_factory(e.db, "tn_agents"), None, resolver=cfg.resolver, allow_test=True
+    )
+    with ai.db.transaction(e.f.admin, read_only=True) as c:
+        row, policy = ai.policy(c)
+    assert str(row["id"]) == str(cfg.id) and policy.purpose == "TEST"
+    ai.allow_test = False
+    with pytest.raises(AIError, match="test_configuration"):
+        with ai.db.transaction(e.f.admin, read_only=True) as c:
+            ai.policy(c)
+    for role in ("tn_learning", "tn_agents", "tn_provider_admin_worker"):
+        assert not e.db.execute(
+            (
+                "select "
+                "has_function_privilege(%s,'app_private.ai_activate_operation(jso"
+                "nb)','EXECUTE') as ok"
+            ),
+            (role,),
+        ).fetchone()["ok"]
+        assert not e.db.execute(
+            "select has_table_privilege(%s,'app_private.ai_provider_verifications','INSERT') as ok",
+            (role,),
+        ).fetchone()["ok"]
+    assert (
+        e.db.execute(
+            (
+                "select count(*) as n from app_private.ai_admin_jobs where "
+                "environment=%s and kind='PROVIDER_TEST' and status='SUCCEEDED'"
+            ),
+            (e.f.environment,),
+        ).fetchone()["n"]
+        == 0
+    )
+
+
+def test_a61_native_controlled_concurrent_activation_one_winner(activation_native):
+    from provider_activation_fixture import activate, draft
+
+    e = activation_native
+    cfg = draft(e)
+    preview = e.f.service.impact(e.f.admin, "ACTIVATE", cfg.id)
+    e.db.execute("begin")
+    e.db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            a = pool.submit(_a2_capture, lambda: activate(e, cfg, uuid4(), preview))
+            _a2_wait_for_blocked(e.db, 1)
+            b = pool.submit(_a2_capture, lambda: activate(e, cfg, uuid4(), preview))
+            _a2_wait_for_blocked(e.db, 2)
+        finally:
+            e.db.execute("commit")
+        outcomes = [a.result(timeout=30), b.result(timeout=30)]
+    assert sum(status == "ok" for status, _ in outcomes) == 1
+    assert [error.code for status, error in outcomes if status == "error"] == ["impact_changed"]
+    assert (
+        e.db.execute(
+            "select count(*) as n from app_private.operation_configs where status='ACTIVE'"
+        ).fetchone()["n"]
+        == 1
+    )
+    assert (
+        e.db.execute(
+            (
+                "select count(*) as n from app_private.audit_events where "
+                "action='operation.activated' and entity_id=%s"
+            ),
+            (cfg.id,),
+        ).fetchone()["n"]
+        == 1
+    )
+
+
+@pytest.mark.parametrize("withdraw_first", [True, False])
+def test_a61_native_activation_withdrawal_order(activation_native, withdraw_first):
+    from provider_activation_fixture import activate, draft
+
+    e = activation_native
+    cfg = draft(e)
+    preview = e.f.service.impact(e.f.admin, "ACTIVATE", cfg.id)
+
+    def do_activate():
+        return activate(e, cfg, uuid4(), preview)
+
+    def do_withdraw():
+        return e.f.command("REVOKE_SECURITY", {"id": e.security["id"]})
+
+    first, second = (do_withdraw, do_activate) if withdraw_first else (do_activate, do_withdraw)
+    e.db.execute("begin")
+    e.db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            a = pool.submit(_a2_capture, first)
+            _a2_wait_for_blocked(e.db, 1)
+            b = pool.submit(_a2_capture, second)
+            _a2_wait_for_blocked(e.db, 2)
+        finally:
+            e.db.execute("commit")
+        results = [a.result(timeout=30), b.result(timeout=30)]
+    if withdraw_first:
+        assert results[0][0] == "ok" and results[1][0] == "error"
+        assert (
+            e.db.execute(
+                "select status from app_private.operation_configs where id=%s", (cfg.id,)
+            ).fetchone()["status"]
+            == "DRAFT"
+        )
+    else:
+        assert all(status == "ok" for status, _ in results)
+        assert (
+            e.db.execute(
+                "select status from app_private.operation_configs where id=%s", (cfg.id,)
+            ).fetchone()["status"]
+            == "ACTIVE"
+        )
+        assert not e.f.service.read(e.f.admin, "config_readiness", cfg.id)["ready_for_new_work"]
+
+
+def test_a61_native_activation_audit_failure_is_atomic(activation_native):
+    from provider_activation_fixture import activate, draft
+
+    from app.agents.provider_configuration.crypto import ControlError
+
+    e = activation_native
+    cfg = draft(e)
+    before = e.db.execute(
+        "select id from app_private.operation_configs where status='ACTIVE'"
+    ).fetchone()
+    e.db.execute(
+        "create function public.a61_fail_activate() returns trigger "
+        "language plpgsql as $$ begin if "
+        "new.action='operation.activated' then raise exception "
+        "'Synthetic audit failure' using errcode='23514';end if;return "
+        "new;end $$;create trigger a61_fail_activate before insert on "
+        "app_private.audit_events for each row execute function "
+        "public.a61_fail_activate()"
+    )
+    try:
+        with pytest.raises(ControlError):
+            activate(e, cfg)
+        assert (
+            e.db.execute(
+                "select status from app_private.operation_configs where id=%s", (cfg.id,)
+            ).fetchone()["status"]
+            == "DRAFT"
+        )
+        assert (
+            e.db.execute(
+                "select id from app_private.operation_configs where status='ACTIVE'"
+            ).fetchone()
+            == before
+        )
+        assert (
+            e.db.execute(
+                (
+                    "select count(*) as n from app_private.request_receipts where "
+                    "user_id=%s and operation='ai_config:ACTIVATE_CONFIG'"
+                ),
+                (e.f.admin,),
+            ).fetchone()["n"]
+            == 0
+        )
+    finally:
+        e.db.execute(
+            "drop trigger a61_fail_activate on app_private.audit_events;drop "
+            "function public.a61_fail_activate()"
+        )

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from app.agents.contracts import AIPolicy
 from app.agents.provider_runtime.contracts import RAGIndexRef
-from app.agents.provider_transport.contracts import Frozen
+from app.agents.provider_transport.contracts import Frozen, VersionRef
 
 
 class Pair(Frozen):
@@ -14,10 +14,16 @@ class Pair(Frozen):
     embedding: UUID
 
 
+class VerificationPair(Frozen):
+    generation: VersionRef
+    embedding: VersionRef
+
+
 class ManagedConfig(Frozen):
     version: Literal["ai-v2"]
     environment: str
-    runtime_status: Literal["A6_REQUIRED"]
+    runtime_status: Literal["A6_REQUIRED", "VERIFIED_V1"]
+    verifications: VerificationPair | None = None
     providers: Pair
     checks: Pair
     permits: Pair

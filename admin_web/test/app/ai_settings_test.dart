@@ -95,6 +95,63 @@ void main() {
       isEmpty,
     );
   });
+  for (final choice in ['confirm', 'cancel', 'new-session']) {
+    testWidgets(
+      'Guarded TEST activation requires fresh impact and session: $choice',
+      (tester) async {
+        final auth = FakeAuth()..login();
+        final api = AiFixtureApi();
+        final adapter = Adapter((r) {
+          if (r.method == 'GET' &&
+              r.path == 'admin/ai/operation-configs/$cId') {
+            return jsonResponse(
+              envelope({
+                'configuration': {
+                  ...configJson,
+                  'usable_for_v2': true,
+                  'data_scope': 'TEST',
+                  'blockers': [],
+                },
+              }),
+            );
+          }
+          if (r.method == 'POST' && r.path.endsWith('/activate')) {
+            return jsonResponse({'id': cId, 'status': 'ACTIVE'});
+          }
+          return api.aiRespond(r);
+        });
+        final c = await mountAdmin(tester, auth: auth, adapter: adapter);
+        c.read(routerProvider).go('/settings/ai/configs/$cId');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Kích hoạt theo guards'));
+        await tester.tap(find.text('Kích hoạt theo guards'));
+        await tester.pumpAndSettle();
+        expect(find.text('Kích hoạt cấu hình theo guards'), findsOneWidget);
+        expect(adapter.requests.any((r) => r.method == 'POST'), isFalse);
+        if (choice == 'new-session') {
+          auth.login();
+          await tester.pumpAndSettle();
+        }
+        final button = find.text(choice == 'cancel' ? 'Hủy' : 'Xác nhận');
+        if (button.evaluate().isNotEmpty) await tester.tap(button);
+        await tester.pumpAndSettle();
+        final writes = adapter.requests
+            .where((r) => r.method == 'POST')
+            .toList();
+        if (choice == 'confirm') {
+          expect(writes, hasLength(1));
+          expect(
+            writes.single.path,
+            'admin/ai/operation-configs/$cId/activate',
+          );
+          expect(writes.single.headers['If-Match'], 'operation-head:2');
+        } else {
+          expect(writes, isEmpty);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   for (final size in [
     const Size(375, 812),
     const Size(768, 1024),

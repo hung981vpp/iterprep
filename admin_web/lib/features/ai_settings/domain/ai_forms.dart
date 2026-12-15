@@ -40,6 +40,15 @@ const limitFields = [
 ];
 List<AiField> aiFormFields(String mode, String purpose) => switch (mode) {
   'create-provider' => [
+    const AiField(
+      'data_scope',
+      'Phạm vi dữ liệu',
+      optional: true,
+      choices: {
+        'TEST': 'TEST — chỉ fixture cô lập',
+        'OPERATIONAL': 'Vận hành — bắt buộc live evidence',
+      },
+    ),
     const AiField('base_url', 'Base URL HTTPS'),
     const AiField('model', 'Model chính xác'),
     AiField(
@@ -141,6 +150,21 @@ List<AiField> aiFormFields(String mode, String purpose) => switch (mode) {
     AiField('reservation_units', 'Reservation units tối đa', type: 'int'),
     AiField('deadline_seconds', 'Deadline (1–300 giây)', type: 'int'),
   ],
+  'verify' => const [
+    AiField(
+      'security_id',
+      'Signed acceptance security policy ID',
+      type: 'uuid',
+    ),
+    AiField('security_version', 'Phiên bản policy', type: 'int'),
+    AiField('security_sha256', 'Policy SHA-256', type: 'hash'),
+    AiField('environment', 'Environment đã được operator cấp quyền'),
+    AiField(
+      'acceptance_id',
+      'Acceptance grant ID trong signed policy',
+      type: 'uuid',
+    ),
+  ],
   'create-config' => const [
     AiField('source_id', 'Operation config nguồn', type: 'uuid'),
     AiField(
@@ -207,6 +231,36 @@ List<AiField> aiFormFields(String mode, String purpose) => switch (mode) {
     ),
   ],
   'bind-index' => const [
+    AiField(
+      'generation_verification_id',
+      'Generation verification ID',
+      type: 'uuid',
+    ),
+    AiField(
+      'generation_verification_version',
+      'Generation verification version',
+      type: 'int',
+    ),
+    AiField(
+      'generation_verification_sha256',
+      'Generation verification SHA-256',
+      type: 'hash',
+    ),
+    AiField(
+      'embedding_verification_id',
+      'Embedding verification ID',
+      type: 'uuid',
+    ),
+    AiField(
+      'embedding_verification_version',
+      'Embedding verification version',
+      type: 'int',
+    ),
+    AiField(
+      'embedding_verification_sha256',
+      'Embedding verification SHA-256',
+      type: 'hash',
+    ),
     AiField('source_config_id', 'Operation config nguồn', type: 'uuid'),
     AiField('generation_provider_id', 'Generation revision ID', type: 'uuid'),
     AiField('generation_check_id', 'Generation check ID', type: 'uuid'),

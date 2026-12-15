@@ -21,6 +21,7 @@ class RequestModel(Frozen):
         "generation_provider_id",
         "embedding_provider_id",
         "execution_budget_id",
+        "acceptance_id",
         mode="before",
         check_fields=False,
     )
@@ -67,6 +68,7 @@ class ReuseCredential(RequestModel):
 
 
 class ProviderDraft(RequestModel):
+    data_scope: Literal["TEST", "OPERATIONAL"] = "OPERATIONAL"
     provider_key: UUID
     parent_id: UUID | None = None
     purpose: Literal["GENERATION", "EMBEDDING"]
@@ -163,4 +165,10 @@ class ConfigDraft(RequestModel):
 
 
 class Reason(RequestModel):
+    reason: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.,:-]{0,199}$")
+
+
+class VerificationRequest(RequestModel):
+    security_policy_ref: SecurityPolicyRef
+    acceptance_id: UUID
     reason: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.,:-]{0,199}$")

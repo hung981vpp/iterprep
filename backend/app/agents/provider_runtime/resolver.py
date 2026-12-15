@@ -203,6 +203,8 @@ class ProviderResolver:
         """Shared exact binding construction AFTER purpose-specific admission/verification."""
         job, row, encrypted = context["job"], context["provider"], context["credential"]
         cfg = json.loads(row["canonical_config"])
+        if cfg.get("data_scope") == "TEST" and self.factory.evidence_class != "SYNTHETIC_CONTRACT":
+            raise ControlError("test_provider_requires_isolated_factory")
         now, deadline = instant(context["now"]), instant(job["deadline_at"])
         call = context["call"]
         securities = [p for _, p in policies if p.kind == "SECURITY"]

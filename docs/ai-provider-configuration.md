@@ -2,7 +2,8 @@
 
 A2 adds management and persistence only. A1 transport stays independent; legacy
 `AIService`, LangGraph, RAG, assessment and workers retain their existing routing.
-No live compatibility evidence is created. A3/A4/A6 remain unavailable.
+No live compatibility evidence is created. This section records the A2 baseline;
+subsequent A3-A6.1 contracts are documented separately.
 
 ## Authority and immutable revisions
 
@@ -136,7 +137,7 @@ remain operator responsibilities. Only explicit allowlisted auth fields are acce
 | GET /provider-versions/{id} | Safe exact revision, UNKNOWN capabilities/blockers |
 | GET /provider-versions/{id}/test-readiness | Consistent target/readiness, no network |
 | POST /provider-versions/{id}/tests | Independent queued intent/reservation; no execution |
-| POST /provider-versions/{id}/verify | 503 until A3/A6; cannot submit fake evidence |
+| POST /provider-versions/{id}/verify | A6.1 exact signed acceptance + persisted evidence; cannot submit fake evidence |
 | GET /jobs/{id} | Current admin and owning actor only, safe status; no raw pins/context |
 | POST /jobs/{id}/cancel | Terminal cancellation; reservation remains in window |
 | GET /provider-versions/{id}/impact?action=RETIRE | Safe counts and signed preview |
@@ -327,3 +328,14 @@ ports in a separate private leased provider-test worker and injects the exact re
 into API/legacy worker composition. See [A3 runtime contract](ai-provider-runtime.md).
 Queued intent is not live acceptance; ai-v2 index admission/promotion remain unavailable
 until their A4/A6 gates. No historical keys, capability evidence or jobs are backfilled.
+
+
+## A6.1 current activation contract
+
+[A6.1](ai-verification-activation.md) supersedes the historical unconditional activation
+refusals above only for complete VERIFIED_V1 bindings. A6_REQUIRED drafts remain blocked.
+Signed SECURITY documents optionally contain exact per-purpose provider_acceptances;
+Admin verify consumes persisted worker evidence and creates immutable revision-bound
+proofs. A fresh impact/CAS/If-Match transaction can then replace ACTIVE after full policy,
+permit, index, scope and evidence validation. TEST has a separate explicit scope and cannot
+verify an operational provider. Real live compatibility/activation remain NOT_RUN.

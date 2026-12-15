@@ -10,6 +10,7 @@ from app.agents.provider_configuration.contracts import (
     ImpactMutation,
     ProviderDraft,
     Reason,
+    VerificationRequest,
 )
 from app.agents.provider_configuration.contracts import TestRequest as ProbeRequest
 from app.core.settings import Settings
@@ -21,6 +22,8 @@ CASES = json.loads((ROOT / "admin_web/test/fixtures/ai_contracts.json").read_tex
 MODELS = {
     "create-provider": ProviderDraft,
     "test": ProbeRequest,
+    "verify": VerificationRequest,
+    "activate": ImpactMutation,
     "cancel-test": Reason,
     "retire": ImpactMutation,
     "revoke": ImpactMutation,

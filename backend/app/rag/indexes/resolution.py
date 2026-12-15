@@ -36,6 +36,10 @@ class ManagedResolution:
         start = instant(job["created_at"])
         actor, permit_id = str(context["actor"]), str(context["permit_id"])
         policies = []
+        for proof in guards.get("verification_policies", []):
+            self.resolver.trust.check_row(proof)
+        for proof in guards.get("lineage_policies", []):
+            self.resolver.trust.check_row(proof, require_current=False)
         for r in guards["security"] + guards["budgets"]:
             policy = self.resolver.trust.check_row(r, require_current=False)
             if not policy.valid_from <= now or policy.valid_until < end.timestamp():

@@ -126,6 +126,8 @@ class ApiAiSettingsRepository implements AiSettingsRepository {
       'create-provider' => 'provider-versions',
       'create-config' => 'operation-configs',
       'test' => 'provider-versions/${_id(id!)}/tests',
+      'verify' => 'provider-versions/${_id(id!)}/verify',
+      'activate' => 'operation-configs/${_id(id!)}/activate',
       'cancel-test' => 'jobs/${_id(id!)}/cancel',
       'retire' => 'provider-versions/${_id(id!)}/retire',
       'revoke' => 'credentials/${_id(id!)}/revoke',
@@ -137,7 +139,7 @@ class ApiAiSettingsRepository implements AiSettingsRepository {
         'Thao tác chưa được hỗ trợ. Activation chờ nghiệm thu A6.',
       ),
     };
-    if (['retire', 'revoke', 'rollback'].contains(command)) {
+    if (['retire', 'revoke', 'rollback', 'activate'].contains(command)) {
       if (impact == null ||
           impact.target != id ||
           impact.action.toLowerCase() != command ||

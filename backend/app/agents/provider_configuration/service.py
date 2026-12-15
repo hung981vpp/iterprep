@@ -106,8 +106,49 @@ class ConfigurationService:
             raise ControlError("resource_not_found", 404)
         return row
 
+    def validate_signatures(self, result, *, historical=False):
+        if result.get("available") is False or not result.get("policies"):
+            raise ControlError("configuration_not_eligible")
+        for row in result["policies"]:
+            self.trust.check_row(row, require_current=not historical)
+        for row in result.get("lineage_policies", []):
+            self.trust.check_row(row, require_current=False)
+
+    def activation(self, c, identity):
+        from app.rag.indexes.config import ManagedConfig
+
+        result = c.execute(
+            "select app_private.ai_activation_read(%s) as r", (identity,)
+        ).fetchone()["r"]
+        self.validate_signatures(result)
+        row = c.execute(
+            "select settings from app_private.operation_configs where id=%s", (identity,)
+        ).fetchone()
+        ManagedConfig.model_validate_json(__import__("json").dumps(row["settings"]["ai_agent"]))
+        return result
+
+    def verification(self, c, provider):
+        row = c.execute(
+            "select id from app_private.ai_provider_verifications where provider_id=%s "
+            "order by created_at desc,id desc limit 1",
+            (provider,),
+        ).fetchone()
+        if not row:
+            raise ControlError("provider_verification_missing")
+        result = c.execute(
+            "select app_private.ai_verification_read(%s) as r", (row["id"],)
+        ).fetchone()["r"]
+        self.validate_signatures(result)
+        return result
+
     def provider_projection(self, c, row):
         cred = self.credential(c, row["credential_id"])
+        proof = None
+        try:
+            if row["state"] == "VERIFIED":
+                proof = self.verification(c, row["id"])
+        except ControlError:
+            pass
         return {
             "id": str(row["id"]),
             "provider_key": str(row["provider_key"]),
@@ -124,8 +165,18 @@ class ConfigurationService:
             "credential_configured": True,
             "credential_display": "********",
             "credential_state": cred["state"],
-            "capabilities": "UNKNOWN",
-            "activation_blockers": ["A6_LIVE_ACCEPTANCE_REQUIRED", "LIVE_CHECK_REQUIRED"],
+            "data_scope": row["config"].get("data_scope", "OPERATIONAL"),
+            "verification_ref": proof["ref"] if proof else None,
+            "capabilities": (
+                "VERIFIED_TEST"
+                if row["config"].get("data_scope") == "TEST"
+                else "LIVE_COMPATIBILITY"
+            )
+            if proof
+            else "UNKNOWN",
+            "activation_blockers": []
+            if proof
+            else ["A6_LIVE_ACCEPTANCE_REQUIRED", "LIVE_CHECK_REQUIRED"],
         }
 
     def config_projection(self, c, row):
@@ -151,6 +202,13 @@ class ConfigurationService:
                 (row["ai_execution_budget_id"],),
             ).fetchone()
             budget = {"ref": ref(b), "state": b["state"]} if b else None
+        ready = False
+        if ai.get("runtime_status") == "VERIFIED_V1":
+            try:
+                self.activation(c, row["id"])
+                ready = True
+            except ControlError:
+                pass
         return {
             "id": str(row["id"]),
             "version": row["version"],
@@ -158,13 +216,18 @@ class ConfigurationService:
             "created_at": stamp(row["created_at"]),
             "fingerprint": sha(row["settings"]),
             "ai_contract": ai.get("version") if ai.get("version") in ("ai-v1", "ai-v2") else None,
+            "data_scope": ai.get("policy", ai).get("purpose")
+            if ai.get("policy", ai).get("purpose") in ("TEST", "OPERATIONAL")
+            else None,
             "source_config_id": str(row["ai_source_config_id"])
             if row.get("ai_source_config_id")
             else None,
             "provider_refs": providers,
             "execution_budget": budget,
-            "usable_for_v2": False,
-            "blockers": ["A6_LIVE_ACCEPTANCE_REQUIRED", "LIVE_VERIFICATION_REQUIRED"],
+            "usable_for_v2": ready,
+            "blockers": []
+            if ready
+            else ["A6_LIVE_ACCEPTANCE_REQUIRED", "LIVE_VERIFICATION_REQUIRED"],
         }
 
     def read(self, user, resource, identity=None, *, limit=25, cursor=None, filters=None):
@@ -344,6 +407,53 @@ class ConfigurationService:
                         "reason": "EXACT_INDEX_AND_LIVE_ACCEPTANCE_REQUIRED",
                     },
                 )
+            if resource == "readiness":
+                current = c.execute(
+                    (
+                        "select id from app_private.operation_configs where "
+                        "status='ACTIVE' and ai_environment=%s"
+                    ),
+                    (self.environment,),
+                ).fetchone()
+                identity = current["id"] if current else None
+            if resource in ("config_readiness", "readiness") and identity is not None:
+                try:
+                    self.activation(c, identity)
+                    status = c.execute(
+                        "select status from app_private.operation_configs where id=%s", (identity,)
+                    ).fetchone()["status"]
+                    result.update(
+                        can_activate_ai=status == "DRAFT",
+                        ready_for_activation=status == "DRAFT",
+                        ready_for_new_work=status == "ACTIVE",
+                        blockers=[],
+                        gates=[
+                            {
+                                "name": "guarded_activation",
+                                "status": "PASS",
+                                "reason": "EXACT_VERIFICATIONS_AND_INDEX_ELIGIBLE",
+                            }
+                        ],
+                    )
+                except ControlError:
+                    pass
+            elif resource == "provider_readiness":
+                try:
+                    proof = self.verification(c, identity)
+                    result.update(
+                        blockers=[],
+                        gates=[
+                            {
+                                "name": "provider_verification",
+                                "status": "PASS",
+                                "reason": "VERIFIED_TEST"
+                                if proof["body"]["data_scope"] == "TEST"
+                                else "LIVE_COMPATIBILITY",
+                            }
+                        ],
+                    )
+                except ControlError:
+                    pass
             return result
 
     def page(self, c, resource, limit, cursor, filters):
@@ -478,10 +588,17 @@ class ConfigurationService:
             row, _ = self.policy(c, UUID(item["id"]), item["kind"], require_current=False)
             if ref(row) != {k: item[k] for k in ("id", "version", "sha256", "environment")}:
                 raise ControlError("policy_reference_mismatch")
+        source = c.execute(
+            "select settings from app_private.operation_configs where id=%s", (identity,)
+        ).fetchone()
+        if source["settings"].get("ai_agent", {}).get("runtime_status") == "VERIFIED_V1":
+            self.activation(c, identity)
         return refs
 
     def mutate(self, user, operation, key, body, *, identity=None, if_match=None):
         data = body.model_dump(mode="json") if body is not None else {}
+        if operation == "CREATE_PROVIDER" and "data_scope" not in body.model_fields_set:
+            data.pop("data_scope", None)  # Preserve legacy receipt/config canonical bytes.
         if operation == "QUEUE_TEST" and data.get("probe_kind") is None:
             data.pop("probe_kind", None)  # Preserve existing request/receipt identity exactly.
         if operation == "CREATE_PROVIDER" and isinstance(body.credential, NewCredential):
@@ -531,6 +648,8 @@ class ConfigurationService:
                     else uuid4()
                 )
                 config = body.model_dump(mode="json", exclude={"credential", "reason"})
+                if "data_scope" not in body.model_fields_set:
+                    config.pop("data_scope", None)
                 next_version = c.execute(
                     "select coalesce(max(version),0)+1 as v from app_private.ai_provider_versions "
                     "where provider_key=%s",
@@ -600,7 +719,7 @@ class ConfigurationService:
                 ):
                     raise ControlError("impact_changed")
                 if operation == "ACTIVATE_CONFIG":
-                    raise ControlError("ai_v2_runtime_unavailable", 503)
+                    self.activation(c, identity)
                 payload.update(
                     id=str(identity),
                     source_id=str(identity),
@@ -703,6 +822,19 @@ class ConfigurationService:
                 )
             elif operation == "CANCEL_TEST":
                 payload["id"] = str(identity)
+            elif operation == "VERIFY_PROVIDER":
+                policy_row, _ = self.policy(c, body.security_policy_ref.id, "SECURITY")
+                if ref(policy_row) != body.security_policy_ref.model_dump(mode="json"):
+                    raise ControlError("policy_reference_mismatch")
+                payload.update(
+                    provider_id=str(identity),
+                    security_id=str(body.security_policy_ref.id),
+                    acceptance_id=str(body.acceptance_id),
+                )
+                evidence = c.execute(
+                    "select app_private.ai_acceptance_read(%s) as r", (Jsonb(payload),)
+                ).fetchone()["r"]
+                self.validate_signatures(evidence)
             else:
                 raise ControlError("feature_unavailable", 503)
             if operation in ("QUEUE_TEST", "CANCEL_TEST"):
@@ -710,6 +842,15 @@ class ConfigurationService:
                     "ai_queue_provider_test"
                     if operation == "QUEUE_TEST"
                     else "ai_cancel_provider_test"
+                )
+                result = c.execute(
+                    f"select app_private.{function}(%s) as result", (Jsonb(payload),)
+                ).fetchone()["result"]
+            elif operation in ("VERIFY_PROVIDER", "ACTIVATE_CONFIG"):
+                function = (
+                    "ai_verify_provider"
+                    if operation == "VERIFY_PROVIDER"
+                    else "ai_activate_operation"
                 )
                 result = c.execute(
                     f"select app_private.{function}(%s) as result", (Jsonb(payload),)

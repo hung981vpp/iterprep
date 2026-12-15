@@ -11,7 +11,7 @@ from uuid import UUID
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import Field, model_validator
 
-from app.agents.provider_transport.contracts import Frozen, Limits
+from app.agents.provider_transport.contracts import Frozen, Limits, ProviderRef
 from app.agents.provider_transport.urls import canonical_url
 
 from .crypto import ControlError, canonical, decode
@@ -67,6 +67,48 @@ class Common(Frozen):
         return self
 
 
+class ProviderAcceptance(Frozen):
+    """Operator-signed eligibility grant; never a caller's claimed test outcome."""
+
+    id: UUID
+    provider: ProviderRef
+    credential_id: UUID
+    purpose: Literal["GENERATION", "EMBEDDING"]
+    data_scope: Literal["TEST", "OPERATIONAL"]
+    actor_scope: ActorScope
+    checks: dict[str, UUID]
+    valid_from: int = Field(gt=0)
+    valid_until: int = Field(gt=0)
+    authorization_ref: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$")
+    backend_access_approved: Literal[True]
+    data_use_approved: Literal[True]
+    capability_review_ref: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$")
+    strict_schema_approved: Literal[True] | None = None
+    embedding_contract_approved: Literal[True] | None = None
+
+    @model_validator(mode="after")
+    def coverage(self):
+        expected = (
+            {"PLAN", "GENERATE"}
+            if self.purpose == "GENERATION"
+            else {"EMBEDDING_SINGLE", "EMBEDDING_BATCH"}
+        )
+        if (
+            set(self.checks) != expected
+            or len(set(self.checks.values())) != len(expected)
+            or self.valid_until <= self.valid_from
+            or self.actor_scope.kind != "ADMIN_ALLOWLIST_V1"
+            or self.purpose == "GENERATION"
+            and self.strict_schema_approved is not True
+            or self.purpose == "EMBEDDING"
+            and self.embedding_contract_approved is not True
+            or self.data_scope == "TEST"
+            and not self.provider.environment.startswith("test_")
+        ):
+            raise ValueError("Explicit independent capability coverage required")
+        return self
+
+
 class SecurityDocument(Common):
     kind: Literal["SECURITY"]
     allowed_base_urls: tuple[str, ...] = Field(min_length=1, max_length=32)
@@ -75,6 +117,7 @@ class SecurityDocument(Common):
     )
     limits: Limits
     denied_networks: tuple[str, ...] = Field(max_length=64)
+    provider_acceptances: tuple[ProviderAcceptance, ...] = Field(default=(), max_length=100)
 
     @model_validator(mode="after")
     def endpoints(self):
@@ -84,6 +127,13 @@ class SecurityDocument(Common):
             raise ValueError("Canonical endpoints required")
         for network in self.denied_networks:
             ip_network(network, strict=True)
+        if len({a.id for a in self.provider_acceptances}) != len(self.provider_acceptances) or any(
+            a.provider.environment != self.environment
+            or a.valid_from < self.valid_from
+            or a.valid_until > self.valid_until
+            for a in self.provider_acceptances
+        ):
+            raise ValueError("Acceptance scope or validity mismatch")
         return self
 
 

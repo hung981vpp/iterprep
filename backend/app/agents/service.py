@@ -52,8 +52,16 @@ class AIService:
                 if managed.policy.purpose == "TEST" and not self.allow_test:
                     raise AIError("test_configuration")
                 scope = self.managed_scope(c, row["id"], historical=historical)
-                if not historical and managed.policy.purpose != "TEST":
+                if (
+                    managed.runtime_status != "VERIFIED_V1"
+                    and not historical
+                    and managed.policy.purpose != "TEST"
+                ):
                     raise AIError("ai_v2_live_acceptance_required")
+                for proof in scope.get("verification_policies", []):
+                    self.resolver.trust.check_row(proof, require_current=not historical)
+                for proof in scope.get("lineage_policies", []):
+                    self.resolver.trust.check_row(proof, require_current=False)
                 # Verify signed policy/trust refs independently of the SQL registry.
                 heads = None if historical else scope["heads"]
                 refs = (
@@ -285,8 +293,8 @@ class AIService:
                     """insert into app_private.ai_runs(id,goal_id,kind,request_data,
                     model_config,reserved_budget,deadline_at,provider_execution_pins,generation_provider_id,
                     embedding_provider_id,provider_budget_id,generation_check_id,embedding_check_id,
-                    rag_index_id,embedding_equivalence_id,provider_reservation)
-                    values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning *""",
+                    rag_index_id,embedding_equivalence_id,provider_reservation,created_at)
+                    values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning *""",
                     (
                         identifier,
                         raw["goal_id"],
@@ -314,6 +322,7 @@ class AIService:
                         if pins and pins["embedding_equivalence"]
                         else None,
                         Jsonb(reservation) if reservation else None,
+                        now,
                     ),
                 ).fetchone()
                 dto = self.dto(row)

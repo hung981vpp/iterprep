@@ -11,7 +11,14 @@ from fastapi.routing import APIRoute
 
 from app.identity.dependencies import CurrentUser
 
-from .contracts import ConfigDraft, ImpactMutation, ProviderDraft, Reason, TestRequest
+from .contracts import (
+    ConfigDraft,
+    ImpactMutation,
+    ProviderDraft,
+    Reason,
+    TestRequest,
+    VerificationRequest,
+)
 from .crypto import ControlError
 from .responses import Mutation, Read
 from .service import ConfigurationService
@@ -298,6 +305,5 @@ def rollback(
     response_model=Mutation,
     response_model_exclude_unset=True,
 )
-def verify(identity: UUID, user: CurrentUser, s: Service):
-    s.read(user.user_id, "provider", identity)
-    raise ControlError("live_verification_unavailable_until_A6", 503)
+def verify(identity: UUID, body: VerificationRequest, user: CurrentUser, s: Service, key: Key):
+    return s.mutate(user.user_id, "VERIFY_PROVIDER", key, body, identity=identity)

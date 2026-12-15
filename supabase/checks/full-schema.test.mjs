@@ -10,6 +10,22 @@ const expert='00000000-0000-4000-8000-000000000003';
 let db, skill, framework, goal, config, question, parameter, source, chunk, assessment, item;
 const options=[{id:'A',text:'One'},{id:'B',text:'Two'}];
 const hash='a'.repeat(64);
+
+test('A6.1 proofs are RLS protected and guarded commands do not grant runtime/learner promotion', async()=>{
+  const table=(await db.query("select relrowsecurity from pg_class where oid='app_private.ai_provider_verifications'::regclass")).rows[0];
+  assert.equal(table.relrowsecurity,true);
+  for(const capability of ['anon','authenticated','service_role','tn_learning','tn_agents','tn_provider_admin_worker','tn_operations']) {
+    assert.equal((await db.query("select has_table_privilege($1,'app_private.ai_provider_verifications','INSERT') as allowed",[capability])).rows[0].allowed,false);
+  }
+  for(const capability of ['anon','authenticated','service_role','tn_learning','tn_agents','tn_provider_admin_worker']) {
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.ai_verify_provider(jsonb)','EXECUTE') as allowed",[capability])).rows[0].allowed,false);
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.ai_activate_operation(jsonb)','EXECUTE') as allowed",[capability])).rows[0].allowed,false);
+  }
+  await role('tn_operations',alice,async()=>{
+    await fails("select app_private.ai_verify_provider('{}')",[],'42501');
+    await fails("select app_private.ai_activate_operation('{}')",[],'42501');
+  });
+});
 const settings={method:'fixture-only',grid:[-1,0,1],prior:[0.25,0.5,0.25],thresholds:{},weights:{info:1},
   exclusions:{},policy_version:'fixture-only',min_items:1,max_items:3,approved_by:expert};
 async function scalar(sql,params=[]) { return (await db.query(sql,params)).rows[0].id; }
@@ -70,7 +86,7 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,46); // 42 accepted tables + four A4 derived-index/provenance tables
+  assert.equal(tables.length,47); // 46 accepted tables + immutable A6.1 provider verification proofs
   for (const name of ['ai_provider_versions','ai_provider_credentials','ai_admin_jobs',
     'ai_security_policies','ai_budget_policies','ai_operator_policy_heads','ai_runtime_calls']) {
     assert.ok(tables.some(t=>t.tablename===name && t.rowsecurity));
@@ -261,7 +277,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,46);
+  assert.equal(result.tables.length,47);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);

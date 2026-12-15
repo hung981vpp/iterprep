@@ -31,7 +31,9 @@ class Provider(Safe):
     credential_configured: bool
     credential_display: Literal["********"]
     credential_state: Literal["STAGED", "USABLE", "REVOKED"]
-    capabilities: Literal["UNKNOWN"]
+    capabilities: Literal["UNKNOWN", "VERIFIED_TEST", "LIVE_COMPATIBILITY"]
+    data_scope: Literal["TEST", "OPERATIONAL"] | None = None
+    verification_ref: dict | None = None
     activation_blockers: list[str]
 
 
@@ -61,10 +63,11 @@ class Configuration(Safe):
     created_at: str
     fingerprint: str
     ai_contract: Literal["ai-v1", "ai-v2"] | None
+    data_scope: Literal["TEST", "OPERATIONAL"] | None = None
     source_config_id: str | None = None
     provider_refs: dict[str, PinnedProvider]
     execution_budget: Budget | None
-    usable_for_v2: Literal[False]
+    usable_for_v2: bool
     blockers: list[str]
 
 
@@ -142,9 +145,9 @@ class Read(Safe):
     can_create_provider_draft: bool | None = None
     can_queue_live_test: Literal[False] | None = None
     test_admission_configured: bool | None = None
-    can_activate_ai: Literal[False] | None = None
-    ready_for_activation: Literal[False] | None = None
-    ready_for_new_work: Literal[False] | None = None
+    can_activate_ai: bool | None = None
+    ready_for_activation: bool | None = None
+    ready_for_new_work: bool | None = None
     blockers: list[str] | None = None
     gates: list[Gate] | None = None
     pinned_refs: dict[str, Ref] | None = None
@@ -160,8 +163,10 @@ class Mutation(Safe):
     id: str
     source_config_id: str | None = None
     version: int | None = None
-    state: Literal["DRAFT", "RETIRED", "REVOKED"] | None = None
-    status: Literal["DRAFT", "QUEUED", "CANCELLED"] | None = None
+    state: Literal["DRAFT", "RETIRED", "REVOKED", "VERIFIED"] | None = None
+    status: Literal["DRAFT", "QUEUED", "CANCELLED", "ACTIVE"] | None = None
+    verification_ref: dict | None = None
+    data_scope: Literal["TEST", "OPERATIONAL"] | None = None
     config_fingerprint: str | None = None
     credential_id: str | None = None
     credential_configured: bool | None = None
