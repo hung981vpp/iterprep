@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "backend_ci.py"
@@ -66,7 +67,8 @@ class BackendCITests(unittest.TestCase):
             ci.write_json(
                 root / i / "report.json",
                 {
-                    "version": 1,
+                    "version": 2,
+                    "identity_scheme": "PYTEST_PARAMETER_INDICES_V1",
                     "shard": i,
                     "source_sha": "SYNTHETIC_SHA",
                     "inventory": nodes,
@@ -82,6 +84,45 @@ class BackendCITests(unittest.TestCase):
                 '<testsuites><testsuite><testcase name="synthetic"/></testsuite></testsuites>'
             )
 
+    def test_parameter_indices_preserve_cases_without_random_display_ids(self):
+        def item(label, index):
+            return SimpleNamespace(
+                nodeid="tests/test_dynamic.py::test_endpoint[" + label + "]",
+                callspec=SimpleNamespace(indices={"path": index}),
+            )
+
+        first, second = item("SYNTHETIC_UUID_A", 0), item("SYNTHETIC_UUID_B", 0)
+        self.assertEqual(ci.stable_node_id(first), ci.stable_node_id(second))
+        self.assertNotEqual(
+            ci.stable_node_id(first), ci.stable_node_id(item("SYNTHETIC_UUID_A", 1))
+        )
+        self.assertEqual(first.nodeid, "tests/test_dynamic.py::test_endpoint[SYNTHETIC_UUID_A]")
+        plain = SimpleNamespace(nodeid="tests/test_dynamic.py::test_plain")
+        self.assertEqual(ci.stable_node_id(plain), plain.nodeid)
+
+    def test_real_pytest_plugin_retains_random_runtime_labels_and_both_cases(self):
+        import pytest
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "tests").mkdir()
+            file = root / "tests/test_dynamic.py"
+            file.write_text(
+                "from uuid import uuid4\nimport pytest\n"
+                "@pytest.mark.parametrize('path',[str(uuid4()),str(uuid4())])\n"
+                "def test_endpoint(path):\n    assert path\n"
+            )
+            assignment = {"groups": {"1": ["tests/test_dynamic.py"]}}
+            plugin = ci.ShardPlugin(root, "1", root / "report", assignment)
+            result = pytest.main([str(file), "-q", "-p", "no:cacheprovider"], plugins=[plugin])
+            self.assertEqual(int(result), 0)
+            report = json.loads((root / "report/report.json").read_text())
+            self.assertTrue(report["complete"])
+            self.assertEqual(len(report["selected"]), 2)
+            self.assertEqual(report["selected"], report["passed"])
+            self.assertTrue(all('"path":' in n for n in report["selected"]))
+            self.assertTrue(all('"path":' not in n for n in report["selected_runtime_nodeids"]))
+
     def test_aggregation_accepts_all_once_only_evidence(self):
         with tempfile.TemporaryDirectory() as folder:
             self.evidence(Path(folder))
@@ -92,6 +133,8 @@ class BackendCITests(unittest.TestCase):
 
     def test_aggregation_rejects_invalid_incomplete_or_mismatched_reports(self):
         changes = [
+            {"version": 1},
+            {"identity_scheme": "DISPLAY_NODE_ID"},
             {"complete": False},
             {"source_sha": "OTHER"},
             {"skipped": ["x"]},

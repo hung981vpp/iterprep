@@ -46,6 +46,16 @@ without skips and with a passed call for every selected node. Per-shard JSON and
 artifacts include the full inventory, selected IDs, exact checkout SHA and timings.
 Artifacts are scoped to run attempt and expire after 14 days.
 
+Collection identities use source-pinned module/function plus every pytest parameter
+index (PYTEST_PARAMETER_INDICES_V1). One accepted security test constructs a random
+UUID endpoint at collection time: its human-readable node label differs across
+processes. The first optimization run correctly failed the aggregate rather than
+silently accepting different inventories. Report schema 2 compares parameter indices,
+retains original runtime node labels separately and never changes pytest item.nodeid,
+test inputs/assertions or execution order. All distinct parameter cases remain unique;
+source SHA and exhaustive collection stay mandatory. Older display-label report schema
+is rejected. Unit tests exercise a real synthetic pytest collection with random labels.
+
 `backend-quality` retains every existing Ruff/GHCR tooling check and adds CI tool tests.
 `backend-smoke` retains the 19 offline TLS/socket checks plus all five existing research /
 evaluation smoke commands. Nothing is replaced with mocks or reduced sample sizes.

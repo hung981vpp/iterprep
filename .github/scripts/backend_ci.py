@@ -45,15 +45,28 @@ def plan(backend, weights):
     return {"groups": {i: sorted(v) for i, v in groups.items()}, "estimated_seconds": loads}
 
 
+def stable_node_id(item):
+    """Source-pinned test identity; random parameter labels are display data only."""
+    callspec = getattr(item, "callspec", None)
+    if callspec is None:
+        return item.nodeid
+    base = item.nodeid.split("[", 1)[0]
+    indices = json.dumps(callspec.indices, sort_keys=True, separators=(",", ":"))
+    return base + "[" + indices + "]"
+
+
 class ShardPlugin:
     def __init__(self, backend, shard, output, assignment):
         self.backend, self.shard, self.output, self.assignment = backend, shard, output, assignment
         self.all_nodes, self.selected, self.calls, self.skips = [], [], [], []
+        self.identities = {}
+        self.runtime_nodes = []
         self.started = time.monotonic()
 
     def pytest_collection_modifyitems(self, session, config, items):
-        self.all_nodes = sorted(item.nodeid for item in items)
-        if len(set(self.all_nodes)) != len(self.all_nodes):
+        self.identities = {item.nodeid: stable_node_id(item) for item in items}
+        self.all_nodes = sorted(self.identities.values())
+        if len(self.identities) != len(items) or len(set(self.all_nodes)) != len(self.all_nodes):
             raise ValueError("Duplicate collected node IDs")
         assigned = set(self.assignment["groups"][self.shard])
         known = {p for paths in self.assignment["groups"].values() for p in paths}
@@ -63,7 +76,8 @@ class ShardPlugin:
             if file not in known:
                 raise ValueError("Unassigned collected test module: " + file)
             (selected if file in assigned else deselected).append(item)
-        self.selected = sorted(item.nodeid for item in selected)
+        self.runtime_nodes = sorted(item.nodeid for item in selected)
+        self.selected = sorted(self.identities[node] for node in self.runtime_nodes)
         if not self.selected:
             raise ValueError("Empty shard")
         config.hook.pytest_deselected(items=deselected)
@@ -71,9 +85,9 @@ class ShardPlugin:
 
     def pytest_runtest_logreport(self, report):
         if report.skipped:
-            self.skips.append(report.nodeid)
+            self.skips.append(self.identities[report.nodeid])
         if report.when == "call" and report.passed:
-            self.calls.append(report.nodeid)
+            self.calls.append(self.identities[report.nodeid])
 
     def pytest_sessionfinish(self, session, exitstatus):
         complete = (
@@ -87,7 +101,9 @@ class ShardPlugin:
         write_json(
             self.output / "report.json",
             {
-                "version": 1,
+                "version": 2,
+                "identity_scheme": "PYTEST_PARAMETER_INDICES_V1",
+                "selected_runtime_nodeids": self.runtime_nodes,
                 "shard": self.shard,
                 "source_sha": os.environ.get("GITHUB_SHA", "LOCAL"),
                 "inventory": self.all_nodes,
@@ -135,7 +151,9 @@ def verify(directory, source_sha):
         raise ValueError("Invalid complete inventory")
     for r in reports:
         if (
-            r["source_sha"] != source_sha
+            r["version"] != 2
+            or r["identity_scheme"] != "PYTEST_PARAMETER_INDICES_V1"
+            or r["source_sha"] != source_sha
             or r["inventory"] != reference
             or r["inventory_sha256"] != inventory_hash(reference)
             or r["passed"] != r["selected"]
