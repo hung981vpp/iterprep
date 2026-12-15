@@ -778,3 +778,15 @@ and provider execution remain blocked. See [review map](phase9b0a-a2-review.md).
 
 No Cloud migration, live/provider request, deployment or A3 implementation is included.
 Final exact-head CI evidence and test counts are recorded with PR #16/handoff manifest.
+
+
+### A3 runtime resolver and provider-test worker (pending review)
+
+Implemented [exact runtime resolution/contracts/facade and private provider-test worker](ai-provider-runtime.md),
+immutable suite/schema/lease pins, bounded scheduler/recovery, shared managed-call
+concurrency ledger, dedicated restricted capability and additive local migration.
+API/existing AI worker inject the resolver; ai-v1 graph/business gates retain behavior.
+Full learner-v2/index admission stays fail-closed until A4; provider promotion/live
+acceptance stay A6. No A4/A5/A6 implementation or Cloud/VPS/CD change. Synthetic tests
+cannot verify an operational provider. Final-head test and CI evidence is in the A3
+Draft PR; native validation is distinguished from local PGlite/Windows.

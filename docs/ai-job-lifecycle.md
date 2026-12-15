@@ -238,3 +238,13 @@ Bounded scheduling/fixed maintenance now clean expired/revoked jobs and ingestio
 without reading private context. Independent ingestion quota precedes external embeddings;
 each retry remains charged. [Worker operations](worker-operations.md) documents privileges,
 locks, unknown usage, shutdown and enablement. No production worker/provider was started.
+
+
+## A3 provider-test lifecycle
+
+Provider tests use their own admin-scoped leased queue and exact resolver; learner
+ai_runs are not reused as fake bootstrap jobs. See [A3 runtime lifecycle](ai-provider-runtime.md).
+The per-call ledger and quota fence retain unknown authorization after crash; no
+upstream exactly-once guarantee or invisible retry. Legacy ai-v1 scheduling/evidence/
+source invalidation remains unchanged. A4 is required before managed learner-v2 jobs
+can be admitted; no placeholder indexes or synthetic operational approvals exist.

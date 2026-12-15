@@ -318,3 +318,12 @@ exposure, disable the new management entry points while retaining encrypted hist
 policy revisions and receipts. Do not downgrade guards to re-enable legacy permits,
 drop populated lineage/history or restore a stale DB backup. Any destructive schema
 reversal requires a separate reviewed data-retention/backup plan.
+
+
+## A3 integration note
+
+The original milestone above is preserved as review history. A3 now consumes the A1
+ports in a separate private leased provider-test worker and injects the exact resolver
+into API/legacy worker composition. See [A3 runtime contract](ai-provider-runtime.md).
+Queued intent is not live acceptance; ai-v2 index admission/promotion remain unavailable
+until their A4/A6 gates. No historical keys, capability evidence or jobs are backfilled.
