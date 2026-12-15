@@ -12,7 +12,7 @@ class AdminApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => CupertinoApp.router(
     title: 'IterPrep · Quản trị',
-    theme: adminTheme,
+    theme: adminTheme.copyWith(brightness: ref.watch(adminBrightnessProvider)),
     debugShowCheckedModeBanner: false,
     locale: const Locale('vi'),
     supportedLocales: const [Locale('vi'), Locale('en')],

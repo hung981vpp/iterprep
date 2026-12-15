@@ -69,8 +69,10 @@ class Paper extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 16),
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
-      color: AdminColors.paper,
-      border: Border.all(color: AdminColors.line),
+      color: CupertinoDynamicColor.resolve(AdminColors.paper, context),
+      border: Border.all(
+        color: CupertinoDynamicColor.resolve(AdminColors.line, context),
+      ),
       borderRadius: BorderRadius.circular(14),
     ),
     child: child,

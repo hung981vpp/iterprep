@@ -1,0 +1,198 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iterprep_admin/core/network/admin_api.dart';
+import 'package:iterprep_admin/features/ai_settings/data/api_ai_settings_repository.dart';
+import 'package:iterprep_admin/features/ai_settings/domain/ai_models.dart';
+import 'package:iterprep_admin/features/ai_settings/domain/ai_forms.dart';
+
+import '../support/ai_fixtures.dart';
+import '../support/fixtures.dart';
+
+void main() {
+  final contracts = jsonDecode(
+    File('test/fixtures/ai_contracts.json').readAsStringSync(),
+  ) as List;
+  for (final row in contracts) {
+    test(
+      'Exact backend wire contract ${row['command']}, no browser-provider call',
+      () async {
+        final auth = FakeAuth()..login();
+        addTearDown(auth.close);
+        final adapter = Adapter(
+          (r) => jsonResponse({
+            'id': pId,
+            'status': 'DRAFT',
+            'credential_display': '********',
+            'ciphertext': 'SYNTHETIC_STORED_MUST_DROP',
+          }),
+        );
+        final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+          ..httpClientAdapter = adapter;
+        addTearDown(dio.close);
+        final repo = ApiAiSettingsRepository(AdminApi(dio, auth, 'user-1'));
+        final impact = row['action'] == null
+            ? null
+            : AiImpact({
+                'target_id': row['id'],
+                'action': row['action'],
+                'etag': 'operation-head:2',
+                'counts': {
+                  'learner_jobs': 1,
+                  'plans': 2,
+                  'admin_jobs': 0,
+                  'total': 3,
+                },
+                'expires_at': 4102444800,
+                'confirmation_token': 'SYNTHETIC_impact_token',
+              });
+        final body = Map<String, dynamic>.from(row['body'] as Map);
+        final result = await repo.command(
+          row['command'],
+          body,
+          key: jId,
+          id: row['id'],
+          impact: impact,
+        );
+        final r = adapter.requests.single;
+        expect(
+          r.uri.toString(),
+          'https://api.example.test/v1/admin/ai/${row['path']}',
+        );
+        expect(r.method, 'POST');
+        expect(r.data, body);
+        expect(r.headers['Idempotency-Key'], jId);
+        expect(r.headers['If-Match'], impact?.etag);
+        expect(result.fields.containsKey('ciphertext'), isFalse);
+        expect(result.fields.containsKey('credential_display'), isFalse);
+      },
+    );
+  }
+  test('Provider/operation pagination and index after cursor follow distinct contracts', () async {
+    final auth = FakeAuth()..login();
+    addTearDown(auth.close);
+    final adapter = Adapter(
+      (r) => jsonResponse({'items': [], 'next_cursor': 'SYNTHETIC_CURSOR'}),
+    );
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+      ..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    final repo = ApiAiSettingsRepository(AdminApi(dio, auth, 'user-1'));
+    expect(
+      (await repo.page(
+        'providers',
+        purpose: 'EMBEDDING',
+        status: 'DRAFT',
+        cursor: 'SAFE_CURSOR',
+      )).cursor,
+      'SYNTHETIC_CURSOR',
+    );
+    expect(adapter.requests.last.queryParameters, {
+      'limit': 25,
+      'cursor': 'SAFE_CURSOR',
+      'purpose': 'EMBEDDING',
+      'state': 'DRAFT',
+    });
+    await repo.page('indexes', cursor: iId);
+    expect(adapter.requests.last.queryParameters, {'limit': 25, 'after': iId});
+  });
+  test(
+    'Same explicit mutation key remains stable; no hidden retries',
+    () async {
+      final auth = FakeAuth()..login();
+      addTearDown(auth.close);
+      var calls = 0;
+      final adapter = Adapter((r) {
+        if (++calls == 1) {
+          throw DioException(
+            requestOptions: r,
+            type: DioExceptionType.connectionTimeout,
+          );
+        }
+        return jsonResponse({'id': cId, 'status': 'DRAFT'});
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final repo = ApiAiSettingsRepository(AdminApi(dio, auth, 'user-1'));
+      final body = Map<String, dynamic>.from(
+        (contracts.firstWhere((e) => e['command'] == 'create-config')['body'])
+            as Map,
+      );
+      await expectLater(
+        repo.command('create-config', body, key: jId),
+        throwsA(isA<ApiFailure>()),
+      );
+      expect(calls, 1);
+      await repo.command('create-config', body, key: jId);
+      expect(adapter.requests.map((r) => r.headers['Idempotency-Key']), [
+        jId,
+        jId,
+      ]);
+    },
+  );
+  test('Activation and malformed IDs are blocked before network', () async {
+    final auth = FakeAuth()..login();
+    addTearDown(auth.close);
+    final adapter = Adapter((r) => jsonResponse({}));
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+      ..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    final repo = ApiAiSettingsRepository(AdminApi(dio, auth, 'user-1'));
+    await expectLater(
+      repo.command('activate', {}, key: jId, id: cId),
+      throwsA(isA<ApiFailure>()),
+    );
+    await expectLater(
+      repo.detail('providers', 'https://evil.invalid'),
+      throwsA(isA<ApiFailure>()),
+    );
+    expect(adapter.requests, isEmpty);
+  });
+  test(
+    'Late response after account switch is rejected without exposing raw body',
+    () async {
+      final auth = FakeAuth()..login();
+      addTearDown(auth.close);
+      final pending = Completer<ResponseBody>();
+      final started = Completer<void>();
+      final adapter = Adapter((r) {
+        started.complete();
+        return pending.future;
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final repo = ApiAiSettingsRepository(AdminApi(dio, auth, 'user-1'));
+      final future = repo.detail('providers', pId);
+      final checked = expectLater(future, throwsA(isA<ApiFailure>()));
+      await started.future;
+      auth.login('other-user');
+      pending.complete(jsonResponse({'provider': providerJson}));
+      await checked;
+    },
+  );
+  test('Field validation rejects nonfinite numbers, duplicate sources and incomplete bounds', () {
+    for (final v in ['NaN', 'Infinity', '0', '-1', '1.5']) {
+      expect(
+        () => validateAiFields(
+          const [AiField('count', 'Số lượng', type: 'int')],
+          {'count': v},
+        ),
+        throwsFormatException,
+      );
+    }
+    expect(
+      () => validateAiFields(
+        const [AiField('source_ids', 'Nguồn', type: 'uuids')],
+        {'source_ids': '$sId,$sId'},
+      ),
+      throwsFormatException,
+    );
+    expect(() => validateAiFields(limitFields, {}), throwsFormatException);
+    expect(aiUuid(), matches(RegExp(r'^[0-9a-f-]{36}$')));
+  });
+}
