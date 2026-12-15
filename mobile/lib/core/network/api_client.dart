@@ -6,9 +6,16 @@ import '../../features/auth/domain/auth_repository.dart';
 import '../config/app_config.dart';
 
 class ApiFailure implements Exception {
-  const ApiFailure(this.message, {this.code});
+  const ApiFailure(this.message, {this.code, this.statusCode});
   final String message;
   final String? code;
+  final int? statusCode;
+  bool get isDefinitiveRejection =>
+      statusCode != null &&
+      statusCode! >= 400 &&
+      statusCode! < 500 &&
+      statusCode != 408 &&
+      statusCode != 499;
 }
 
 final apiUserIdProvider = Provider<String?>((ref) {
@@ -94,7 +101,11 @@ class ApiClient {
         422 => 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.',
         _ => 'Chưa kết nối được máy chủ. Vui lòng thử lại.',
       };
-      throw ApiFailure(message, code: code);
+      throw ApiFailure(
+        message,
+        code: code,
+        statusCode: error.response?.statusCode,
+      );
     } on ApiFailure {
       rethrow;
     } catch (_) {

@@ -11,4 +11,4 @@ final readinessProvider = FutureProvider.autoDispose<AssessmentReadiness?>((
   return goal == null
       ? null
       : ref.watch(assessmentRepositoryProvider).readiness(goal);
-});
+}, retry: (count, error) => null);
