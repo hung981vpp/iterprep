@@ -68,6 +68,7 @@ class AdminApi {
     Object? data,
     Map<String, dynamic>? query,
     String? key,
+    String? ifMatch,
   }) async {
     _identity();
     try {
@@ -82,7 +83,11 @@ class AdminApi {
         queryParameters: query,
         options: Options(
           method: method,
-          headers: {'Authorization': 'Bearer $token', 'Idempotency-Key': ?key},
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Idempotency-Key': ?key,
+            'If-Match': ?ifMatch,
+          },
         ),
       );
       _identity();

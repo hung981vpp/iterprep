@@ -51,7 +51,7 @@ class AdminShell extends ConsumerWidget {
                     ],
                   ),
                 ),
-                _SessionBar(),
+                const _SessionBar(),
                 Expanded(child: child),
               ],
             );
@@ -60,9 +60,19 @@ class AdminShell extends ConsumerWidget {
             children: [
               Container(
                 width: 264,
-                decoration: const BoxDecoration(
-                  color: AdminColors.paper,
-                  border: Border(right: BorderSide(color: AdminColors.line)),
+                decoration: BoxDecoration(
+                  color: CupertinoDynamicColor.resolve(
+                    AdminColors.paper,
+                    context,
+                  ),
+                  border: Border(
+                    right: BorderSide(
+                      color: CupertinoDynamicColor.resolve(
+                        AdminColors.line,
+                        context,
+                      ),
+                    ),
+                  ),
                 ),
                 child: ListView(
                   padding: const EdgeInsets.all(24),
@@ -86,10 +96,13 @@ class AdminShell extends ConsumerWidget {
                       const SizedBox(height: 28),
                       Text(
                         group.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1,
-                          color: AdminColors.muted,
+                          color: CupertinoDynamicColor.resolve(
+                            AdminColors.muted,
+                            context,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -107,7 +120,10 @@ class AdminShell extends ConsumerWidget {
                             color:
                                 (location == section.path ||
                                     location.startsWith('${section.path}/'))
-                                ? AdminColors.background
+                                ? CupertinoDynamicColor.resolve(
+                                    AdminColors.background,
+                                    context,
+                                  )
                                 : null,
                             onPressed: () => context.go(section.path),
                             child: Text(
@@ -117,8 +133,14 @@ class AdminShell extends ConsumerWidget {
                                 color:
                                     (location == section.path ||
                                         location.startsWith('${section.path}/'))
-                                    ? AdminColors.primary
-                                    : AdminColors.ink,
+                                    ? CupertinoDynamicColor.resolve(
+                                        AdminColors.primary,
+                                        context,
+                                      )
+                                    : CupertinoDynamicColor.resolve(
+                                        AdminColors.ink,
+                                        context,
+                                      ),
                               ),
                             ),
                           ),
@@ -178,7 +200,10 @@ class _SessionBar extends ConsumerWidget {
             account?.canPublish == true
                 ? 'Chuyên gia nội dung'
                 : 'Quản trị viên',
-            style: const TextStyle(color: AdminColors.muted, fontSize: 12),
+            style: TextStyle(
+              color: CupertinoDynamicColor.resolve(AdminColors.muted, context),
+              fontSize: 12,
+            ),
           ),
           Wrap(
             spacing: 8,
