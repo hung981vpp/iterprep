@@ -6,7 +6,13 @@ import 'learning_screen.dart';
 List<RouteBase> learningRoutes() => [
   GoRoute(
     path: '/learning',
-    pageBuilder: (context, state) =>
-        appPage(context, state, const LearningScreen()),
+    pageBuilder: (context, state) => appPage(
+      context,
+      state,
+      LearningScreen(
+        sourceGoal: state.uri.queryParameters['goal'],
+        sourceAssessment: state.uri.queryParameters['assessment'],
+      ),
+    ),
   ),
 ];

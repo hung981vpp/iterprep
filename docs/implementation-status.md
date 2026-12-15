@@ -931,3 +931,22 @@ separate Draft PR; .vscode and optimized CI are preserved.
 - No backend business/schema/algorithm change. A6.2 live acceptance remains pending;
   no provider/Cloud/VPS/R2/CD action. Read consistency and verification limits are
   documented in [competency-profile-ui.md](competency-profile-ui.md).
+
+
+### Phase 9B.3 — AI Learning Plan UI (Draft review)
+
+- Learning and AI tabs now use existing authenticated readiness/job/plan/recovery
+  contracts; explicit generation, materialization and learner confirm/reject.
+- Per-user/goal ID-only journal restores acknowledged jobs, plans and uncertain
+  requests; stable replay key/body, three-attempt bound, current GET after receipt,
+  account/goal/confirmation guards. Server active/history restoration needs no AI
+  output cache; no learner job-list endpoint is invented.
+- Skill-linked task objectives/criteria/source references, server progress, stale
+  ACTIVE replacement readiness and explicit replacement drafts. No automatic plan
+  activation, carry, generic chatbot, fabricated content or ability calculations.
+- Responsive Vietnamese Warm Editorial/Cupertino/Be Vietnam Pro and inherited Liquid
+  Glass; light/dark synthetic draft/active screenshots and offline contract/widget
+  coverage. See [learning-plan-ui.md](learning-plan-ui.md) for actual tests and limits.
+- A6.2 live/operational provider acceptance remains pending. No Cloud/VPS/R2/CD,
+  algorithm, schema or backend business change. Practice/task-completion/reassessment
+  UI and physical-device/live end-to-end acceptance are not claimed here.
