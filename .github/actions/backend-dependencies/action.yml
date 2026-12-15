@@ -1,0 +1,23 @@
+name: Backend test dependencies
+description: Locked Python dependencies and npm download caches; never database/test-state caches.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: supabase/checks/package-lock.json
+    - shell: bash
+      working-directory: ${{ github.workspace }}
+      run: npm ci --ignore-scripts --prefix supabase/checks
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+        cache: pip
+        cache-dependency-path: |
+          backend/requirements-ai.lock
+          backend/pyproject.toml
+    - shell: bash
+      working-directory: ${{ github.workspace }}/backend
+      run: python -m pip install -e '.[dev]' -c requirements-ai.lock
