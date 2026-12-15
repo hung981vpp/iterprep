@@ -127,3 +127,8 @@ Live provider/API/R2 integration, real credential rotation, real admin account b
 workflow and positive operational ACTIVE ai-v2 acceptance are NOT_RUN. A6 is a separate
 authorized milestone. No Cloud/VPS/CD setting is changed. Rollback is reverting the
 client feature/theme/API-header changes; there is no A5 database migration to reverse.
+
+A6 preparation additionally binds job-cancellation confirmation to the captured session,
+account, current Admin permission and repository. A new session for the same account
+also invalidates the dialog; an old confirmation cannot cancel through the new session.
+See [A6 preparation](provider-live-acceptance.md) for the separate live/activation gates.
