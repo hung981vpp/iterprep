@@ -1,0 +1,51 @@
+{
+  "label": "SYNTHETIC_CLIENT_CONTRACT_ONLY",
+  "readiness": {
+    "ready": true,
+    "code": "ready",
+    "missing_skills": []
+  },
+  "active": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "goal_id": "00000000-0000-4000-8000-000000000002",
+    "status": "ACTIVE",
+    "answered_count": 0,
+    "measurement_mode": "CALIBRATED",
+    "current_item": {
+      "item_id": "00000000-0000-4000-8000-000000000003",
+      "number": 1,
+      "stem": "SYNTHETIC: Chọn phương án minh họa.",
+      "code_snippet": "print(\"synthetic\")",
+      "options": [
+        {
+          "id": "option-x",
+          "text": "Phương án thứ nhất"
+        },
+        {
+          "id": "option-y",
+          "text": "Phương án thứ hai"
+        }
+      ],
+      "skill_id": "00000000-0000-4000-8000-000000000004",
+      "expires_at": "2030-01-01T00:00:00Z"
+    },
+    "result_available": false,
+    "expires_at": "2030-01-01T01:00:00Z",
+    "stop_reason": null,
+    "accepted_item_id": null,
+    "results": []
+  },
+  "completed_unpublished": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "goal_id": "00000000-0000-4000-8000-000000000002",
+    "status": "COMPLETED",
+    "answered_count": 1,
+    "measurement_mode": "CALIBRATED",
+    "current_item": null,
+    "result_available": false,
+    "expires_at": "2030-01-01T01:00:00Z",
+    "stop_reason": "maximum_items",
+    "accepted_item_id": null,
+    "results": []
+  }
+}

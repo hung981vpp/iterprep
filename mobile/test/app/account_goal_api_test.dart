@@ -98,6 +98,16 @@ void main() {
     (tester) async {
       String? saved;
       final adapter = ApiAdapter((request) {
+        if (request.uri.path.endsWith('/assessments/current')) {
+          return jsonResponse(null);
+        }
+        if (request.uri.path.endsWith('/assessment-readiness')) {
+          return jsonResponse({
+            'ready': false,
+            'code': 'candidate_pool_insufficient',
+            'missing_skills': [],
+          });
+        }
         if (request.uri.path.endsWith('/catalog/frameworks')) {
           return jsonResponse({
             'items': [framework('f1', 'INTERN'), framework('f2', 'JUNIOR')],

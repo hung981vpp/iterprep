@@ -886,3 +886,17 @@ activation/withdrawal, two-caller CAS, rollback and real restricted-role tests. 
 Web uses exact proof refs and session-bound confirmations. PR evidence records actual
 local/CI counts. Operational live acceptance, real credentials, semantic quality, Cloud
 migration and VPS/R2/CD actions remain NOT_RUN. Stop for A6.1 review.
+
+
+### Phase 9B.1 Learner Assessment UI (review pending)
+
+[UI contract](learner-assessment-ui.md) replaces the closed preview adapter with the
+existing authenticated readiness/session/INITIAL/answer/lifecycle API contracts.
+Single-flight stable-key retry, current GET after immutable receipt, safe result gates,
+Warm Editorial/Cupertino and light/dark responsive fixtures are implemented. Backend
+measurement/diagnosis/selection and database assertions are unchanged. Synthetic HTTP/
+repository fixtures are test-only; no app fake-provider mode or production publication.
+Self-hosted Embedding remains live NOT_RUN behind external prerequisites in PR #23.
+This slice does not claim physical-device, real-learner end-to-end, full learning/
+reassessment/history UI or operational AI activation. Actual test/CI evidence is in its
+separate Draft PR; .vscode and optimized CI are preserved.
