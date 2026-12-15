@@ -1,0 +1,544 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iterprep_admin/app/router.dart';
+import 'package:iterprep_admin/core/theme/admin_theme.dart';
+import 'package:iterprep_admin/features/ai_settings/presentation/ai_editor_screen.dart';
+
+import '../support/ai_fixtures.dart';
+import '../support/fixtures.dart';
+
+void main() {
+  setUpAll(() async {
+    final loader = FontLoader('BeVietnamPro')
+      ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'));
+    await loader.load();
+    final icons = FontLoader('packages/cupertino_icons/CupertinoIcons')
+      ..addFont(
+        rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
+      );
+    await icons.load();
+  });
+  testWidgets('Expert is denied before any AI API read', (tester) async {
+    final api = AiFixtureApi()..roles = ['expert'];
+    final adapter = Adapter(api.aiRespond);
+    final c = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: adapter,
+    );
+    c.read(routerProvider).go('/settings/ai');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Chỉ quản trị viên'), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.startsWith('admin/ai')),
+      isEmpty,
+    );
+  });
+  for (final size in [
+    const Size(375, 812),
+    const Size(768, 1024),
+    const Size(1440, 1000),
+  ]) {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      testWidgets(
+        'AI routes fit $size $brightness at text scale 1.5 without fake readiness',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final api = AiFixtureApi();
+          final adapter = Adapter(api.aiRespond);
+          final c = await mountAdmin(
+            tester,
+            auth: FakeAuth()..login(),
+            adapter: adapter,
+          );
+          c.read(adminBrightnessProvider.notifier).set(brightness);
+          for (final route in [
+            '/settings/ai',
+            '/settings/ai/providers',
+            '/settings/ai/providers/$pId',
+            '/settings/ai/configs',
+            '/settings/ai/configs/$cId',
+            '/settings/ai/indexes',
+            '/settings/ai/indexes/$iId',
+            '/settings/ai/jobs',
+            '/settings/ai/jobs/$jId',
+            '/settings/ai/builds/$jId',
+            '/settings/ai/reindex',
+          ]) {
+            c.read(routerProvider).go(route);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: route);
+            expect(find.textContaining('Activation đang khóa'), findsOneWidget);
+          }
+          expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+          expect(
+            adapter.requests.every((r) => r.uri.host == 'api.example.test'),
+            isTrue,
+          );
+        },
+      );
+    }
+  }
+  testWidgets(
+    'Stored keys stay masked, synthetic results never show verified live',
+    (tester) async {
+      final api = AiFixtureApi();
+      final adapter = Adapter(api.aiRespond);
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers/$pId');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('********'), findsOneWidget);
+      expect(find.text('Chưa xác định'), findsOneWidget);
+      c.read(routerProvider).go('/settings/ai/jobs/$jId');
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'Chỉ kiểm tra hợp đồng tổng hợp; không xác minh live',
+        ),
+        findsOneWidget,
+      );
+      expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+    },
+  );
+  testWidgets(
+    'Loading, unavailable and retry are distinct from an empty list',
+    (tester) async {
+      final api = AiFixtureApi()..pending = Completer<void>();
+      final adapter = Adapter(api.aiRespond);
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Đang tải cấu hình…'), findsOneWidget);
+      api.aiStatus = 503;
+      api.pending!.complete();
+      api.pending = null;
+      await tester.pumpAndSettle();
+      expect(find.text('Dịch vụ cấu hình chưa khả dụng.'), findsOneWidget);
+      expect(find.textContaining('SYNTHETIC_SECRET_REFLECTION'), findsNothing);
+      api.aiStatus = null;
+      api.empty = true;
+      await tester.ensureVisible(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thử lại'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Chưa có bản ghi phù hợp'), findsOneWidget);
+    },
+  );
+  testWidgets('Secrets are obscured and cleared when identity changes', (
+    tester,
+  ) async {
+    final auth = FakeAuth()..login();
+    final api = AiFixtureApi();
+    final c = await mountAdmin(
+      tester,
+      auth: auth,
+      adapter: Adapter(api.aiRespond),
+    );
+    c.read(routerProvider).go('/settings/ai/providers/new');
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('ai-field-bearer'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'SYNTHETIC_CANARY_ONLY');
+    expect(tester.widget<CupertinoTextField>(field).obscureText, isTrue);
+    final controller = tester.widget<CupertinoTextField>(field).controller!;
+    await auth.signOut();
+    await tester.pumpAndSettle();
+    // Disposal or identity listener clears the existing controller before dropping it.
+    expect(controller.text, isEmpty);
+    expect(find.byType(AiEditorScreen), findsNothing);
+  });
+  testWidgets(
+    'Sensitive retirement requires impact and explicit confirmation',
+    (tester) async {
+      final api = AiFixtureApi();
+      final adapter = Adapter(api.aiRespond);
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers/$pId');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Ngừng dùng provider'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ngừng dùng provider'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      await tester.tap(find.text('Hủy'));
+      await tester.pumpAndSettle();
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    },
+  );
+  testWidgets('Operation draft form submits exact source and never activates', (
+    tester,
+  ) async {
+    final api = AiFixtureApi();
+    final writes = <Map<String, dynamic>>[];
+    final adapter = Adapter((r) {
+      if (r.method == 'POST') {
+        writes.add(jsonDecode(jsonEncode(r.data)) as Map<String, dynamic>);
+      }
+      return api.aiRespond(r);
+    });
+    final c = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: adapter,
+    );
+    c.read(routerProvider).go('/settings/ai/configs/new');
+    await tester.pumpAndSettle();
+    final source = find.byKey(const ValueKey('ai-field-source_id'));
+    await tester.ensureVisible(source);
+    await tester.pumpAndSettle();
+    await tester.enterText(source, cId);
+    await tester.ensureVisible(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Xác nhận').last);
+    await tester.pumpAndSettle();
+    expect(writes, [
+      {'source_id': cId, 'reason': 'ADMIN_CONFIG_DRAFT'},
+    ]);
+    expect(
+      adapter.requests.where((r) => r.path.endsWith('/activate')),
+      isEmpty,
+    );
+    expect(find.text('Phiên bản vận hành'), findsWidgets);
+  });
+  testWidgets(
+    'Provider test requires exact permit and an explicit cost-aware confirmation',
+    (tester) async {
+      final api = AiFixtureApi();
+      final writes = <Map<String, dynamic>>[];
+      final adapter = Adapter((r) {
+        if (r.method == 'POST') {
+          writes.add(jsonDecode(jsonEncode(r.data)) as Map<String, dynamic>);
+        }
+        return api.aiRespond(r);
+      });
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers/$pId');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Yêu cầu kiểm tra'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Yêu cầu kiểm tra'));
+      await tester.pumpAndSettle();
+      final choice = find.byKey(const ValueKey('ai-choice-probe_kind'));
+      await tester.ensureVisible(choice);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: choice, matching: find.byType(Text)).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lộ trình PLAN'));
+      await tester.pumpAndSettle();
+      for (final e in {
+        'budget_policy_id': cId,
+        'permit_id': jId,
+        'reservation_units': '1',
+        'deadline_seconds': '30',
+      }.entries) {
+        final field = find.byKey(ValueKey('ai-field-${e.key}'));
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        await tester.enterText(field, e.value);
+      }
+      await tester.ensureVisible(find.text('Gửi yêu cầu kiểm tra'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gửi yêu cầu kiểm tra'));
+      await tester.pumpAndSettle();
+      expect(writes, isEmpty);
+      expect(find.textContaining('reservation và deadline'), findsOneWidget);
+      await tester.tap(find.text('Xác nhận').last);
+      await tester.pumpAndSettle();
+      expect(writes.single, {
+        'probe_kind': 'PLAN',
+        'budget_policy_id': cId,
+        'permit_id': jId,
+        'reservation_units': 1,
+        'deadline_seconds': 30,
+        'reason': 'ADMIN_EXPLICIT_PROVIDER_TEST',
+      });
+      expect(
+        find.textContaining(
+          'Chỉ kiểm tra hợp đồng tổng hợp; không xác minh live',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        adapter.requests.every((r) => r.uri.host == 'api.example.test'),
+        isTrue,
+      );
+    },
+  );
+  testWidgets(
+    'COPY_ONLY preview binds corpus hash and must be recomputed after edits',
+    (tester) async {
+      final api = AiFixtureApi();
+      final writes = <Map<String, dynamic>>[];
+      final adapter = Adapter((r) {
+        if (r.method == 'POST') {
+          writes.add(jsonDecode(jsonEncode(r.data)) as Map<String, dynamic>);
+        }
+        return api.aiRespond(r);
+      });
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/reindex');
+      await tester.pumpAndSettle();
+      for (final e in {
+        'source_ids': sId,
+        'provider_id': pId,
+        'check_id': jId,
+        'budget_id': cId,
+        'permit_id': jId,
+        'deadline_seconds': '30',
+        'reuse_index_id': iId,
+      }.entries) {
+        final field = find.byKey(ValueKey('ai-field-${e.key}'));
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        await tester.enterText(field, e.value);
+      }
+      final choice = find.byKey(const ValueKey('ai-choice-mode'));
+      await tester.ensureVisible(choice);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: choice, matching: find.byType(Text)).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chỉ copy đã xác minh (0 provider calls)'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Xem trước corpus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem trước corpus'));
+      await tester.pumpAndSettle();
+      expect(find.text('Corpus đã xem trước'), findsOneWidget);
+      expect(writes.single.containsKey('expected_corpus_sha256'), isFalse);
+      final deadline = find.byKey(const ValueKey('ai-field-deadline_seconds'));
+      await tester.ensureVisible(deadline);
+      await tester.pumpAndSettle();
+      await tester.enterText(deadline, '29');
+      await tester.pump();
+      expect(find.text('Corpus đã xem trước'), findsNothing);
+      await tester.ensureVisible(find.text('Xem trước corpus'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem trước corpus'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Xác nhận'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xác nhận'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xác nhận').last);
+      await tester.pumpAndSettle();
+      expect(writes.last['expected_corpus_sha256'], hash);
+      expect(writes.last['mode'], 'COPY_ONLY');
+      expect(writes.last['source_ids'], [sId]);
+      expect(writes.last['deadline_seconds'], 29);
+      expect(
+        adapter.requests.any((r) => r.uri.host != 'api.example.test'),
+        isFalse,
+      );
+    },
+  );
+  for (final logoutDuringWrite in [false, true]) {
+    testWidgets(
+      'Provider creation clears secrets after failure or late logout: $logoutDuringWrite',
+      (tester) async {
+        final api = AiFixtureApi();
+        final auth = FakeAuth()..login();
+        final pending = Completer<ResponseBody>();
+        final writes = <Map<String, dynamic>>[];
+        final adapter = Adapter((r) {
+          if (r.method == 'POST') {
+            writes.add(jsonDecode(jsonEncode(r.data)) as Map<String, dynamic>);
+            if (logoutDuringWrite) return pending.future;
+            return jsonResponse({
+              'detail': {
+                'code': 'invalid_configuration_request',
+                'raw': 'SYNTHETIC_SECRET_REFLECTION',
+              },
+            }, status: 422);
+          }
+          return api.aiRespond(r);
+        });
+        final c = await mountAdmin(tester, auth: auth, adapter: adapter);
+        c.read(routerProvider).go('/settings/ai/providers/new');
+        await tester.pumpAndSettle();
+        for (final e in {
+          'base_url': 'https://synthetic-provider.example/v1',
+          'model': 'SYNTHETIC-generation',
+          'bearer': 'SYNTHETIC_WRITE_ONLY',
+          'security_id': sId,
+          'security_version': '1',
+          'security_sha256': hash,
+          'environment': 'test_ui',
+          'connect_seconds': '1',
+          'read_seconds': '1',
+          'write_seconds': '1',
+          'pool_seconds': '1',
+          'dns_seconds': '1',
+          'max_request_bytes': '4096',
+          'max_response_bytes': '8192',
+          'max_header_bytes': '1024',
+          'max_json_depth': '16',
+          'max_json_items': '1000',
+          'max_concurrency': '1',
+          'max_dns_addresses': '4',
+          'max_embedding_batch': '8',
+        }.entries) {
+          final f = find.byKey(ValueKey('ai-field-${e.key}'));
+          await tester.ensureVisible(f);
+          await tester.pumpAndSettle();
+          await tester.enterText(f, e.value);
+        }
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        for (final e in {
+          'adapter': 'Responses API',
+          'profile': 'Chuẩn OpenAI-compatible',
+          'bearer_mode': 'Bắt buộc',
+          'credential_mode': 'Nhập khóa mới / rotation',
+        }.entries) {
+          final f = find.byKey(ValueKey('ai-choice-${e.key}'));
+          await tester.ensureVisible(f);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(of: f, matching: find.byType(Text)).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(e.value));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(find.text('Xác nhận'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Xác nhận'));
+        await tester.pumpAndSettle();
+        expect(writes, isEmpty);
+        final secretController = tester
+            .widget<CupertinoTextField>(
+              find.byKey(const ValueKey('ai-field-bearer')),
+            )
+            .controller!;
+        await tester.tap(find.text('Xác nhận').last);
+        if (logoutDuringWrite) {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(writes.length, 1);
+          await auth.signOut();
+          pending.complete(
+            jsonResponse({
+              'detail': {'code': 'invalid_configuration_request'},
+            }, status: 422),
+          );
+        }
+        await tester.pumpAndSettle();
+        expect(writes.single['credential'], {
+          'mode': 'replace',
+          'bearer': 'SYNTHETIC_WRITE_ONLY',
+          'vendor': null,
+        });
+        expect(writes.single['limits']['connect_seconds'], isA<double>());
+        expect(writes.single['security_policy_ref'], {
+          'id': sId,
+          'version': 1,
+          'sha256': hash,
+          'environment': 'test_ui',
+        });
+        expect(writes.single['purpose'], 'GENERATION');
+        expect(writes.single.containsKey('chat_token_parameter'), isFalse);
+        final field = find.byKey(const ValueKey('ai-field-bearer'));
+        expect(secretController.text, isEmpty);
+        if (logoutDuringWrite) {
+          expect(field, findsNothing);
+        }
+        expect(tester.takeException(), isNull);
+        expect(
+          find.textContaining('SYNTHETIC_SECRET_REFLECTION'),
+          findsNothing,
+        );
+        expect(
+          adapter.requests.where((r) => r.uri.host != 'api.example.test'),
+          isEmpty,
+        );
+      },
+    );
+  }
+  testWidgets('Review screenshots use isolated synthetic API fixtures only', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = AiFixtureApi();
+    final c = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: Adapter(api.aiRespond),
+      captureKey: const ValueKey('a5-capture'),
+    );
+    final output = Directory('../tmp/a5-screenshots');
+    await tester.runAsync(() => output.create(recursive: true));
+    for (final theme in [Brightness.light, Brightness.dark]) {
+      c.read(adminBrightnessProvider.notifier).set(theme);
+      for (final route in {
+        'overview': '/settings/ai',
+        'providers': '/settings/ai/providers',
+        'index': '/settings/ai/indexes/$iId',
+      }.entries) {
+        c.read(routerProvider).go(route.value);
+        await tester.pumpAndSettle();
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('a5-capture')),
+        );
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 1);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          expect(bytes!.lengthInBytes, greaterThan(1000));
+          await File('${output.path}/${route.key}-${theme.name}.png')
+              .writeAsBytes(bytes.buffer.asUint8List());
+          image.dispose();
+        });
+        await tester.pumpAndSettle();
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

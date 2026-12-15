@@ -35,6 +35,7 @@ void main() {
           '/technologies',
           '/questions',
           '/reviews',
+          '/settings',
         ].contains(section.path)) {
           expect(find.text('Chưa triển khai chức năng'), findsOneWidget);
         }

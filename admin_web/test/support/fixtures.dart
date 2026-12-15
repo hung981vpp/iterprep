@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/app.dart';
@@ -241,6 +242,7 @@ Future<ProviderContainer> mountAdmin(
   WidgetTester tester, {
   required FakeAuth auth,
   required Adapter adapter,
+  Key? captureKey,
 }) async {
   final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
     ..httpClientAdapter = adapter;
@@ -265,7 +267,13 @@ Future<ProviderContainer> mountAdmin(
     await auth.close();
   });
   await tester.pumpWidget(
-    UncontrolledProviderScope(container: container, child: const AdminApp()),
+    RepaintBoundary(
+      key: captureKey,
+      child: UncontrolledProviderScope(
+        container: container,
+        child: const AdminApp(),
+      ),
+    ),
   );
   await tester.pumpAndSettle();
   return container;
