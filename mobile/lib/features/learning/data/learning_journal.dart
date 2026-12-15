@@ -67,6 +67,7 @@ class LearningJournal {
         {
           LearningCommand.generate,
           LearningCommand.replace,
+          LearningCommand.adjust,
         }.contains(pending.command) &&
         pending.assessmentId == null) {
       throw const FormatException('Missing saved evidence');

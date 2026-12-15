@@ -215,6 +215,10 @@ class ApiLearningRepository implements LearningRepository {
         'plans/$id/replacements',
         <String, dynamic>{'assessment_id': request.assessmentId},
       ),
+      LearningCommand.adjust => (
+        'plans/$id/adjustments',
+        <String, dynamic>{'assessment_id': request.assessmentId},
+      ),
       LearningCommand.materialize => (
         'plans',
         <String, dynamic>{'ai_run_id': id},
@@ -229,8 +233,14 @@ class ApiLearningRepository implements LearningRepository {
       idempotencyKey: request.key,
     );
     if (request.command == LearningCommand.generate ||
-        request.command == LearningCommand.replace) {
-      return LearningReceipt(job: parseJob(raw));
+        request.command == LearningCommand.replace ||
+        request.command == LearningCommand.adjust) {
+      final job = parseJob(raw);
+      if (job.kind !=
+          (request.command == LearningCommand.adjust ? 'ADJUST' : 'PLAN')) {
+        throw const FormatException('Job kind mismatch');
+      }
+      return LearningReceipt(job: job);
     }
     final p = parsePlan(raw);
     if (request.command == LearningCommand.materialize
@@ -316,6 +326,8 @@ class ApiLearningRepository implements LearningRepository {
       tasks.add(
         LearningTask(
           practiceCriteria: practice,
+          reassessmentId: t['reassessment_id'] as String?,
+          carriedFromId: t['carried_from_id'] as String?,
           id: id,
           skillId: t['skill_id'] as String,
           type: t['task_type'] as String,

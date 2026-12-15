@@ -1,0 +1,196 @@
+{
+  "label": "SYNTHETIC_CLIENT_CONTRACT_ONLY",
+  "plan": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "goal_id": "00000000-0000-4000-8000-000000000002",
+    "version": 1,
+    "status": "ACTIVE",
+    "parent_plan_id": null,
+    "assessment_id": "00000000-0000-4000-8000-000000000001",
+    "ai_run_id": "00000000-0000-4000-8000-000000000011",
+    "summary": "Tập trung củng cố nền tảng Python và SQL qua tài liệu có nguồn và thực hành phù hợp.",
+    "usable": true,
+    "unavailable_reason": null,
+    "tasks": [
+      {
+        "id": "00000000-0000-4000-8000-000000000020",
+        "skill_id": "00000000-0000-4000-8000-000000000004",
+        "position": 1,
+        "task_type": "STUDY",
+        "title": "Hiểu phạm vi biến Python",
+        "reason": "Củng cố kỹ năng theo bằng chứng tổng hợp đủ điều kiện.",
+        "status": "COMPLETED",
+        "content": "Đọc mục phạm vi biến và tự giải thích bằng một ví dụ.",
+        "completion_criteria": "Đọc tài liệu và tự giải thích phạm vi biến.",
+        "practice_criteria": null,
+        "sources": [
+          {
+            "chunk_id": "00000000-0000-4000-8000-000000000030",
+            "source_version_id": "00000000-0000-4000-8000-000000000031",
+            "text_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "locator": "Tài liệu tổng hợp được phép dùng · mục 2.1"
+          }
+        ],
+        "carried_from_id": null,
+        "reassessment_id": null,
+        "progress": {
+          "answered": 0,
+          "qualifying_answers": 0,
+          "correct": 0,
+          "accuracy": null
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "skill_id": "00000000-0000-4000-8000-000000000005",
+        "position": 2,
+        "task_type": "PRACTICE",
+        "title": "Luyện truy vấn và điều kiện lọc",
+        "reason": "Củng cố kỹ năng theo bằng chứng tổng hợp đủ điều kiện.",
+        "status": "COMPLETED",
+        "content": "Luyện tập các câu đã được kiểm duyệt, sau đó đọc lời giải.",
+        "completion_criteria": "Hoàn thành tiêu chí luyện tập do server xác định.",
+        "practice_criteria": {
+          "min_answers": 3,
+          "min_accuracy": 0.7,
+          "require_unassisted": true
+        },
+        "sources": [
+          {
+            "chunk_id": "00000000-0000-4000-8000-000000000030",
+            "source_version_id": "00000000-0000-4000-8000-000000000031",
+            "text_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "locator": "Tài liệu tổng hợp được phép dùng · mục 2.1"
+          }
+        ],
+        "carried_from_id": null,
+        "reassessment_id": null,
+        "progress": {
+          "answered": 0,
+          "qualifying_answers": 0,
+          "correct": 0,
+          "accuracy": null
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "skill_id": "00000000-0000-4000-8000-000000000005",
+        "position": 3,
+        "task_type": "REASSESS",
+        "title": "Đánh giá lại sau khi học",
+        "reason": "Củng cố kỹ năng theo bằng chứng tổng hợp đủ điều kiện.",
+        "status": "PENDING",
+        "content": "Thực hiện bài đánh giá độc lập sau các nhiệm vụ học bắt buộc.",
+        "completion_criteria": "Máy chủ xác nhận đúng bài và thời điểm đủ điều kiện.",
+        "practice_criteria": null,
+        "sources": [],
+        "carried_from_id": null,
+        "reassessment_id": null,
+        "progress": {
+          "answered": 0,
+          "qualifying_answers": 0,
+          "correct": 0,
+          "accuracy": null
+        }
+      }
+    ]
+  },
+  "active": {
+    "id": "00000000-0000-4000-8000-000000000070",
+    "goal_id": "00000000-0000-4000-8000-000000000002",
+    "status": "ACTIVE",
+    "answered_count": 0,
+    "measurement_mode": "CALIBRATED",
+    "current_item": {
+      "item_id": "00000000-0000-4000-8000-000000000003",
+      "number": 1,
+      "stem": "SYNTHETIC: Chọn phương án minh họa.",
+      "code_snippet": "print(\"synthetic\")",
+      "options": [
+        {
+          "id": "option-x",
+          "text": "Phương án thứ nhất"
+        },
+        {
+          "id": "option-y",
+          "text": "Phương án thứ hai"
+        }
+      ],
+      "skill_id": "00000000-0000-4000-8000-000000000004",
+      "expires_at": "2030-01-01T00:00:00Z"
+    },
+    "result_available": false,
+    "expires_at": "2030-01-01T01:00:00Z",
+    "stop_reason": null,
+    "accepted_item_id": null,
+    "results": []
+  },
+  "completed": {
+    "id": "00000000-0000-4000-8000-000000000070",
+    "goal_id": "00000000-0000-4000-8000-000000000002",
+    "status": "COMPLETED",
+    "answered_count": 12,
+    "measurement_mode": "CALIBRATED",
+    "current_item": null,
+    "result_available": true,
+    "expires_at": "2030-01-01T01:00:00Z",
+    "stop_reason": "maximum_items",
+    "accepted_item_id": null,
+    "results": [
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000004",
+        "theta_hat": 0.25,
+        "posterior_sd": 0.39,
+        "evidence_count": 6,
+        "status": "MET"
+      },
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000005",
+        "theta_hat": -0.1,
+        "posterior_sd": 0.39,
+        "evidence_count": 6,
+        "status": "BELOW"
+      }
+    ]
+  },
+  "comparison": {
+    "baseline_id": "00000000-0000-4000-8000-000000000001",
+    "assessment_id": "00000000-0000-4000-8000-000000000070",
+    "comparable": true,
+    "scale_key": "SYNTHETIC_SAME_SCALE",
+    "statistical_significance_claimed": false,
+    "skills": [
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000004",
+        "theta_before": -0.6,
+        "theta_after": 0.25,
+        "sd_before": 0.48,
+        "sd_after": 0.39,
+        "delta_theta": 0.85,
+        "target_theta": 0.0,
+        "remaining_gap": 0.0,
+        "status_before": "BELOW",
+        "status_after": "MET",
+        "evidence_before": 5,
+        "evidence_after": 6
+      },
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000005",
+        "theta_before": -0.6,
+        "theta_after": -0.1,
+        "sd_before": 0.48,
+        "sd_after": 0.39,
+        "delta_theta": 0.5,
+        "target_theta": 0.0,
+        "remaining_gap": 0.1,
+        "status_before": "BELOW",
+        "status_after": "BELOW",
+        "evidence_before": 5,
+        "evidence_after": 6
+      }
+    ],
+    "limitations": [
+      "Synthetic contract fixture; not evidence of learning effectiveness."
+    ]
+  }
+}

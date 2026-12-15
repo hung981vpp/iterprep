@@ -372,7 +372,7 @@ void main() {
     final h = await harness();
     h.plan['tasks'][1]['task_type'] = 'REASSESS';
     await mount(t, h);
-    expect(find.textContaining('Tính năng này chưa khả dụng'), findsOneWidget);
+    expect(find.text('Mở đánh giá lại'), findsOneWidget);
     expect(find.text('Nhận câu luyện tập'), findsNothing);
     expect(find.text('Yêu cầu kiểm tra hoàn thành'), findsNothing);
     expect(h.posts, isEmpty);
