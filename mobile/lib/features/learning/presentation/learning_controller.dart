@@ -274,7 +274,10 @@ class LearningController extends Notifier<LearningView> {
     );
     state = LearningView(bundle: old.bundle, checkpoint: cp, busy: true);
     try {
-      await repo.remember(goal.id!, cp);
+      if (!await repo.remember(goal.id!, old.checkpoint, cp)) {
+        if (_valid(epoch)) await _load(epoch, repo, goal);
+        return;
+      }
     } catch (e) {
       if (_valid(epoch)) {
         state = LearningView(error: _message(e), needsSync: true);
@@ -302,66 +305,14 @@ class LearningController extends Notifier<LearningView> {
     CareerGoal goal,
     LearningCheckpoint cp,
   ) async {
-    if (cp.attempts >= 3) return;
-    state = LearningView(bundle: state.bundle, checkpoint: cp, busy: true);
     final op = cp.pending!;
-    cp = LearningCheckpoint(
-      jobId: cp.jobId,
-      assessmentId: cp.assessmentId,
-      planId: cp.planId,
-      pending: op,
-      attempts: cp.attempts + 1,
-    );
-    try {
-      await repo.remember(goal.id!, cp);
-    } catch (e) {
-      if (_valid(epoch)) {
-        state = LearningView(error: _message(e), needsSync: true);
-      }
-      return;
-    }
-    if (!_valid(epoch)) return;
     state = LearningView(bundle: state.bundle, checkpoint: cp, busy: true);
     try {
-      final receipt = await repo.execute(op);
-      final p = receipt.plan;
-      if (p != null &&
-          (p.goalId != goal.id ||
-              (op.command == LearningCommand.materialize &&
-                  p.assessmentId != cp.assessmentId))) {
-        throw const FormatException('Plan scope mismatch');
-      }
-      final next = LearningCheckpoint(
-        jobId: receipt.job?.id ?? cp.jobId,
-        assessmentId: receipt.job != null ? op.assessmentId : cp.assessmentId,
-        planId: p?.id ?? cp.planId,
-      );
-      await repo.remember(goal.id!, next);
-      if (!_valid(epoch)) return;
-      state = LearningView(loading: true, checkpoint: next);
-      await _load(epoch, repo, goal);
+      await repo.dispatch(goal.id!, op);
+      if (_valid(epoch)) await _load(epoch, repo, goal);
     } catch (e) {
       if (!_valid(epoch)) return;
-      if (e is ApiFailure && e.isDefinitiveRejection) {
-        final clean = LearningCheckpoint(
-          jobId: cp.jobId,
-          assessmentId: cp.assessmentId,
-          planId: cp.planId,
-        );
-        try {
-          await repo.remember(goal.id!, clean);
-        } catch (_) {
-          state = LearningView(error: _message(e), needsSync: true);
-          return;
-        }
-        if (_valid(epoch)) await _load(epoch, repo, goal, error: _message(e));
-      } else {
-        state = LearningView(
-          bundle: state.bundle,
-          checkpoint: cp,
-          error: _message(e),
-        );
-      }
+      await _load(epoch, repo, goal, error: _message(e));
     }
   }
 
@@ -372,10 +323,13 @@ class LearningController extends Notifier<LearningView> {
       assessmentId: state.checkpoint.assessmentId,
       planId: id,
     );
-    final epoch = _epoch, repo = _repo, goal = _goal!;
+    final epoch = _epoch,
+        repo = _repo,
+        goal = _goal!,
+        expected = state.checkpoint;
     state = LearningView(loading: true, checkpoint: cp);
     try {
-      await repo.remember(goal.id!, cp);
+      await repo.remember(goal.id!, expected, cp);
       if (_valid(epoch)) await _load(epoch, repo, goal);
     } catch (e) {
       if (_valid(epoch)) {

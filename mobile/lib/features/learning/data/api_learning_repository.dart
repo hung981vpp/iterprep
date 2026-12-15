@@ -11,8 +11,67 @@ class ApiLearningRepository implements LearningRepository {
   @override
   Future<LearningCheckpoint> checkpoint(String goalId) => journal.read(goalId);
   @override
-  Future<void> remember(String goalId, LearningCheckpoint value) =>
-      journal.write(goalId, value);
+  Future<bool> remember(
+    String goalId,
+    LearningCheckpoint expected,
+    LearningCheckpoint value,
+  ) => journal.compareAndSet(goalId, expected, value);
+
+  @override
+  Future<void> dispatch(String goalId, LearningMutation request) =>
+      journal.singleFlight(goalId, request, () async {
+        final current = await checkpoint(goalId);
+        if (!request.sameAs(current.pending) || current.attempts >= 3) return;
+        final reserved = LearningCheckpoint(
+          jobId: current.jobId,
+          assessmentId: current.assessmentId,
+          planId: current.planId,
+          pending: request,
+          attempts: current.attempts + 1,
+        );
+        if (!await remember(goalId, current, reserved)) return;
+        LearningReceipt receipt;
+        try {
+          receipt = await execute(request);
+        } on ApiFailure catch (e) {
+          if (e.isDefinitiveRejection) {
+            final latest = await checkpoint(goalId);
+            if (request.sameAs(latest.pending) &&
+                latest.attempts == reserved.attempts) {
+              await remember(
+                goalId,
+                latest,
+                LearningCheckpoint(
+                  jobId: latest.jobId,
+                  assessmentId: latest.assessmentId,
+                  planId: latest.planId,
+                ),
+              );
+            }
+          }
+          rethrow;
+        }
+        final latest = await checkpoint(goalId);
+        if (!request.sameAs(latest.pending)) return;
+        final plan = receipt.plan;
+        if (plan != null &&
+            (plan.goalId != goalId ||
+                (request.command == LearningCommand.materialize &&
+                    plan.assessmentId != latest.assessmentId))) {
+          throw const FormatException('Plan scope mismatch');
+        }
+        await remember(
+          goalId,
+          latest,
+          LearningCheckpoint(
+            jobId: receipt.job?.id ?? latest.jobId,
+            assessmentId: receipt.job != null
+                ? request.assessmentId
+                : latest.assessmentId,
+            planId: plan?.id ?? latest.planId,
+          ),
+        );
+      });
   @override
   Future<LearningReadiness> readiness(
     String goalId, {

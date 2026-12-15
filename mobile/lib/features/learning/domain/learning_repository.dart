@@ -3,7 +3,12 @@ import 'learning_plan.dart';
 
 abstract interface class LearningRepository {
   Future<LearningCheckpoint> checkpoint(String goalId);
-  Future<void> remember(String goalId, LearningCheckpoint value);
+  Future<bool> remember(
+    String goalId,
+    LearningCheckpoint expected,
+    LearningCheckpoint value,
+  );
+  Future<void> dispatch(String goalId, LearningMutation request);
   Future<LearningBundle> load(CareerGoal goal, LearningCheckpoint checkpoint);
   Future<LearningReadiness> readiness(String goalId, {String? recoveryPlanId});
   Future<LearningPlan> plan(String id);

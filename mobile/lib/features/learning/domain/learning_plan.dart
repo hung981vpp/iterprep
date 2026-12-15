@@ -10,6 +10,12 @@ class LearningMutation {
   final LearningCommand command;
   final String target, key;
   final String? assessmentId;
+  bool sameAs(LearningMutation? other) =>
+      other != null &&
+      command == other.command &&
+      target == other.target &&
+      key == other.key &&
+      assessmentId == other.assessmentId;
 }
 
 class LearningCheckpoint {
@@ -19,10 +25,28 @@ class LearningCheckpoint {
     this.planId,
     this.pending,
     this.attempts = 0,
+    this.revision = 0,
   });
   final String? jobId, assessmentId, planId;
   final LearningMutation? pending;
-  final int attempts;
+  final int attempts, revision;
+  bool sameAs(LearningCheckpoint other) =>
+      revision == other.revision &&
+      jobId == other.jobId &&
+      assessmentId == other.assessmentId &&
+      planId == other.planId &&
+      attempts == other.attempts &&
+      (pending == null
+          ? other.pending == null
+          : pending!.sameAs(other.pending));
+  LearningCheckpoint atRevision(int value) => LearningCheckpoint(
+    jobId: jobId,
+    assessmentId: assessmentId,
+    planId: planId,
+    pending: pending,
+    attempts: attempts,
+    revision: value,
+  );
 }
 
 class LearningReadiness {

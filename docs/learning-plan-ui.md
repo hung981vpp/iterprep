@@ -60,7 +60,7 @@ when changes occur after a client read. Separate GETs are not an atomic snapshot
 continuous revocation subscription.
 
 A per-user/per-goal preferences journal stores **only** job/assessment/plan UUIDs and
-pending command, target, body reference, UUID idempotency key and attempt count. It
+pending command, target, body reference, UUID idempotency key, attempt count and journal revision. It
 stores no AI prose, task output, provider configuration, token or source content.
 Metadata is not trusted as authorization: every restore/mutation uses authenticated
 server ownership/readiness checks. Corrupt metadata fails closed rather than silently
@@ -134,3 +134,48 @@ CI, was marked ready and merged at `89a75b382762f3d057966cd6e3f9997eaa8fd4fe`.
 Main Checks also passed. This implementation starts from that main on
 `feat/ai-learning-plan-ui`. No backend business code/migration, assessment algorithm,
 policy threshold, Cloud/VPS/R2/CD configuration or `.vscode/` changes.
+
+
+## Final review F01 — journal concurrency
+
+Checkpoint reads and compare-and-set updates are serialized per account/goal across
+journal/repository instances in the app's Dart isolate. Each successful write advances
+an additive revision; legacy v1 records without it restore at revision zero without
+resetting the pending key/body or consumed attempts. Staging and history-selection
+writes compare the exact prior checkpoint, including revision, so an old clean
+snapshot cannot replace a newer state even after another operation has been resolved.
+
+Dispatch coordination survives controller/repository rebuilds. Same-operation retry
+joins the existing flight, reserving no extra attempt or request. A different operation
+waits for the scope's current flight, then revalidates its persisted identity before
+any reservation or HTTP call. Local storage updates are short; no journal-update lock
+is held while awaiting HTTP. No new dependency, endpoint or backend behavior is added.
+
+Attempt reservation checks persisted command, target, key and assessment/body reference,
+then increments the current count using CAS. Successful receipts may persist after
+navigation only while that exact operation remains pending. Receipt persistence uses
+the latest checkpoint, not captured controller data. A definitive rejection clears
+only that operation's current reserved attempt. Any changed revision during those
+writes fails CAS; an old ACK or failure cannot erase operation B or reset its count.
+Controllers reload the journal/server after dispatch rather than writing old snapshots.
+
+This is same-isolate controller coordination and restart-persistent replay metadata,
+not an interprocess/browser-tab lock or crash-proof storage claim. Existing backend
+idempotency/ownership remains authoritative. No automatic restart dispatch, key reset
+or extra provider invocation is introduced.
+
+F01 offline regressions use actual ApiLearningRepository, journal and preferences with
+controlled HTTP/storage futures: rebuild/retry plus delayed ACK; repository recreation;
+cumulative three attempts; A ACK/rejection after B staging; newer reserved attempt;
+different-operation flight ordering; exact identity mismatch; navigation disposal;
+restart/account-goal isolation; legacy v1 compatibility. Earlier API/widget assertions
+are preserved. F01 verification is reported separately from the original handoff above;
+backend and physical/live acceptance are not rerun or reclassified by this UI-only fix.
+
+
+F01 final local verification: full Mobile **239 PASS / 0 FAIL / 0 SKIP**;
+controlled concurrency suite **16 PASS / 0 FAIL / 0 SKIP**; Flutter analyze and
+Dart format check PASS. Logs: ignored `tmp/9b3-f01-{mobile-full,concurrency,analyze}.log`.
+No backend code changed, so prior backend results above are historical rather than
+new F01 runs. Full unchanged CI remains the final merge gate. Live provider/device
+acceptance remains NOT_RUN; Phase 9B.4 has not started.

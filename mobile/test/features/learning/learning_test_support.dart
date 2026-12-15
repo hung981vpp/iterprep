@@ -63,10 +63,67 @@ class LearningFake implements LearningRepository {
   Future<LearningCheckpoint> checkpoint(String goalId) async =>
       checkpoints[goalId] ?? const LearningCheckpoint();
   @override
-  Future<void> remember(String goalId, LearningCheckpoint value) async {
+  Future<bool> remember(
+    String goalId,
+    LearningCheckpoint expected,
+    LearningCheckpoint value,
+  ) async {
     if (failSave) throw StateError('Synthetic write failure');
-    checkpoints[goalId] = value;
+    final current = await checkpoint(goalId);
+    if (!current.sameAs(expected)) return false;
+    checkpoints[goalId] = value.atRevision(current.revision + 1);
     writes.add(value);
+    return true;
+  }
+
+  @override
+  Future<void> dispatch(String goalId, LearningMutation request) async {
+    final cp = await checkpoint(goalId);
+    if (!request.sameAs(cp.pending) || cp.attempts >= 3) return;
+    await remember(
+      goalId,
+      cp,
+      LearningCheckpoint(
+        jobId: cp.jobId,
+        assessmentId: cp.assessmentId,
+        planId: cp.planId,
+        pending: request,
+        attempts: cp.attempts + 1,
+      ),
+    );
+    LearningReceipt receipt;
+    try {
+      receipt = await execute(request);
+    } on ApiFailure catch (e) {
+      if (e.isDefinitiveRejection) {
+        final current = await checkpoint(goalId);
+        if (request.sameAs(current.pending)) {
+          await remember(
+            goalId,
+            current,
+            LearningCheckpoint(
+              jobId: current.jobId,
+              assessmentId: current.assessmentId,
+              planId: current.planId,
+            ),
+          );
+        }
+      }
+      rethrow;
+    }
+    final current = await checkpoint(goalId), plan = receipt.plan;
+    if (!request.sameAs(current.pending)) return;
+    await remember(
+      goalId,
+      current,
+      LearningCheckpoint(
+        jobId: receipt.job?.id ?? current.jobId,
+        assessmentId: receipt.job != null
+            ? request.assessmentId
+            : current.assessmentId,
+        planId: plan?.id ?? current.planId,
+      ),
+    );
   }
 
   @override

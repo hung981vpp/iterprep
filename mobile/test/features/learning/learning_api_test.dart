@@ -259,7 +259,7 @@ void main() {
         ),
         attempts: 1,
       );
-      await h.repo.remember(goal.id!, cp);
+      await h.repo.remember(goal.id!, const LearningCheckpoint(), cp);
       final restored = await ApiLearningRepository(
         h.repo.api,
         LearningJournal(h.prefs, 'learner-1'),

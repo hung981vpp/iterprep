@@ -950,3 +950,11 @@ separate Draft PR; .vscode and optimized CI are preserved.
 - A6.2 live/operational provider acceptance remains pending. No Cloud/VPS/R2/CD,
   algorithm, schema or backend business change. Practice/task-completion/reassessment
   UI and physical-device/live end-to-end acceptance are not claimed here.
+
+
+Phase 9B.3 F01 review fix: account/goal-scoped serialized journal CAS with additive
+revision and exact operation identity, shared single-flight dispatch across controller
+rebuilds, and current persisted attempt reservation. Late ACK/rejection cannot replace
+newer checkpoints; valid late navigation receipts remain recoverable. Legacy v1 keys/
+body/attempts are retained. Controlled offline concurrency regressions extend existing
+Learning tests. No backend, dependency, infrastructure or Practice UI change.
