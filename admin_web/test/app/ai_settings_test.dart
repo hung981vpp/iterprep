@@ -27,6 +27,58 @@ void main() {
       );
     await icons.load();
   });
+  for (final change in [
+    'none',
+    'cancel',
+    'account',
+    'logout',
+    'same-user-session',
+  ]) {
+    testWidgets('Job cancel confirmation is bound to session: $change', (
+      tester,
+    ) async {
+      final auth = FakeAuth()..login();
+      final api = AiFixtureApi();
+      final adapter = Adapter((r) {
+        if (r.method == 'GET' && r.path == 'admin/ai/jobs/$jId') {
+          return jsonResponse(
+            envelope({
+              'job': {'id': jId, 'status': 'QUEUED'},
+            }),
+          );
+        }
+        return api.aiRespond(r);
+      });
+      final c = await mountAdmin(tester, auth: auth, adapter: adapter);
+      c.read(routerProvider).go('/settings/ai/jobs/$jId');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Hủy tác vụ'));
+      await tester.tap(find.text('Hủy tác vụ'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hủy tác vụ?'), findsOneWidget);
+      if (change == 'account') auth.login('user-2');
+      if (change == 'logout') await auth.signOut();
+      if (change == 'same-user-session') auth.login('user-1');
+      await tester.pumpAndSettle();
+      // Some auth transitions remove the route/dialog entirely. If it survives,
+      // confirming it must never authorize a write in the new session.
+      final confirm = find.text(change == 'cancel' ? 'Hủy' : 'Xác nhận');
+      if (confirm.evaluate().isNotEmpty) {
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+      }
+      final writes = adapter.requests.where((r) => r.method != 'GET').toList();
+      if (change == 'none') {
+        expect(writes, hasLength(1));
+        expect(writes.single.path, 'admin/ai/jobs/$jId/cancel');
+        expect(writes.single.data, {'reason': 'ADMIN_CANCEL_TEST'});
+        expect(writes.single.headers['Idempotency-Key'], isNotEmpty);
+      } else {
+        expect(writes, isEmpty);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('Expert is denied before any AI API read', (tester) async {
     final api = AiFixtureApi()..roles = ['expert'];
     final adapter = Adapter(api.aiRespond);

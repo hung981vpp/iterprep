@@ -830,7 +830,7 @@ boundary tests and unchanged activation-trigger rejection are recorded in PR #19
 Full positive ACTIVE ai-v2 integration remains NOT_RUN; no A5/A6 or hosted mutation.
 
 
-### A5 Admin Web provider management (review pending)
+### A5 Admin Web provider management (accepted and merged)
 
 A4 merged at f55da62 after approved exact HEAD and successful Checks; main CI
 49493396092 PASS. Separate A5 branch adds Vietnamese Admin-only provider/credential
@@ -842,3 +842,24 @@ Unsupported test-history listing, detailed capability/usage and quota-remaining 
 are explicitly unavailable; no backend endpoints are invented. A6 activation stays
 blocked. No production fake-provider switch, runtime/algorithm change, Cloud migration,
 R2/VPS/CD mutation or live provider request. Exact test/CI evidence is in the A5 Draft PR.
+
+A5 was approved at b72a729 and merged by merge commit 40f56cd (PR #20).
+Main Checks 49501145121 has all required jobs successful; the PR-only image job is
+intentionally skipped on main pushes. A5's review/CI evidence remains in PR #20.
+
+### A6 authorized-live acceptance preparation (review pending)
+
+See [A6 runbook](provider-live-acceptance.md) and [handoff](phase9b0a-a6-handoff.md).
+The offline exporter derives exact production schema/input hashes, keeps Generation
+and Embedding independent and writes immutable UTF-8/LF requirements with a verified
+SHA-256 manifest. It cannot authorize or execute calls, access secrets or promote a
+provider. Admin job cancellation now rechecks the captured session, account, permission
+and repository after confirmation, including a new session for the same account.
+
+Live provider compatibility, semantic AI quality and positive ACTIVE ai-v2 integration
+remain NOT_RUN. The last is BLOCKED by the current verification endpoint, service
+activation refusal and unconditional SQL activation guard; no fixture, trigger bypass
+or historical VERIFIED insert is used to claim acceptance. Owner approvals for exact
+credential/data scope/spend and an independent Embedding selection are still missing.
+No production/Cloud/VPS/R2/CD changes, signed operational policy import or live call
+occurred. This is preparation and blocker evidence, not completed A6 activation.

@@ -561,3 +561,46 @@ def test_sql_admin_command_cannot_skip_impact_cas(f):
                 (Jsonb({"id": result["id"], "environment": f.environment}),),
             )
     assert f.service.read(f.admin, "provider", UUID(result["id"]))["provider"]["state"] == "DRAFT"
+
+
+def test_a6_preparation_legitimate_admin_verification_is_unavailable_without_promotion(f):
+    """Real API/service/SQL, not a seeded VERIFIED row or a fabricated live result."""
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+
+    from app.core.settings import Settings
+    from app.identity.principal import Principal
+    from app.main import create_app
+
+    result = create(f)
+    pid = UUID(result["id"])
+    app = create_app(Settings(_env_file=None))
+    app.state.provider_configuration_service = f.service
+    app.state.token_verifier = SimpleNamespace(
+        verify=lambda token: Principal(f.admin, uuid4(), None, None, None)
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            f"/v1/admin/ai/provider-versions/{pid}/verify",
+            headers={"Authorization": "Bearer synthetic"},
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "live_verification_unavailable_until_A6"
+    assert response.headers["cache-control"] == "no-store"
+    assert CANARY not in response.text
+    assert f.service.read(f.admin, "provider", pid)["provider"]["state"] == "DRAFT"
+    assert (
+        f.db.execute(
+            "select state from app_private.ai_provider_credentials where id=%s",
+            (result["credential_id"],),
+        ).fetchone()["state"]
+        == "STAGED"
+    )
+    assert (
+        f.db.execute(
+            "select count(*) as n from app_private.ai_admin_jobs where environment=%s",
+            (f.environment,),
+        ).fetchone()["n"]
+        == 0
+    )

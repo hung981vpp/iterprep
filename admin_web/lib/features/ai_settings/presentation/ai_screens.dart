@@ -775,22 +775,45 @@ class AiDetailScreen extends ConsumerWidget {
                             onPressed: command.busy
                                 ? null
                                 : () async {
-                                    if (await confirmAction(
+                                    final actor = ref.read(adminUserIdProvider);
+                                    final session = ref.read(
+                                      adminSessionProvider,
+                                    );
+                                    final repository = ref.read(
+                                      aiSettingsRepositoryProvider,
+                                    );
+                                    final confirmed = await confirmAction(
                                       context,
                                       'Hủy tác vụ?',
                                       'Reservation lịch sử không được hoàn lại. External request đã gửi không thể bảo đảm thu hồi.',
-                                    )) {
-                                      ref
-                                          .read(aiCommandsProvider.notifier)
-                                          .run(
-                                            (r) => r.command(
-                                              'cancel-test',
-                                              {'reason': 'ADMIN_CANCEL_TEST'},
-                                              key: aiUuid(),
-                                              id: id,
-                                            ),
-                                          );
+                                    );
+                                    if (!confirmed ||
+                                        !context.mounted ||
+                                        !ref.read(aiAdminProvider) ||
+                                        actor !=
+                                            ref.read(adminUserIdProvider) ||
+                                        !identical(
+                                          session,
+                                          ref.read(adminSessionProvider),
+                                        ) ||
+                                        !identical(
+                                          repository,
+                                          ref.read(
+                                            aiSettingsRepositoryProvider,
+                                          ),
+                                        )) {
+                                      return;
                                     }
+                                    await ref
+                                        .read(aiCommandsProvider.notifier)
+                                        .run(
+                                          (r) => r.command(
+                                            'cancel-test',
+                                            {'reason': 'ADMIN_CANCEL_TEST'},
+                                            key: aiUuid(),
+                                            id: id,
+                                          ),
+                                        );
                                   },
                           ),
                       ],
