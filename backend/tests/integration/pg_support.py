@@ -34,7 +34,13 @@ class Bridge:
         self.process.stdin.flush()
         result = json.loads(self.process.stdout.readline())
         if "error" in result:
-            raise psycopg.errors.lookup(result.get("code") or "XX000")(result["error"])
+            code = result.get("code") or "XX000"
+            try:
+                error_type = psycopg.errors.lookup(code)
+            except KeyError:
+                # Preserve application-defined SQLSTATEs just as native libpq does.
+                error_type = type("ApplicationDatabaseError", (psycopg.Error,), {"sqlstate": code})
+            raise error_type(result["error"])
         return result["rows"]
 
     def execute(self, sql, params=()):

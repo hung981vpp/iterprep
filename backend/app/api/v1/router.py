@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.agents.provider_configuration.router import router as provider_configuration_router
 from app.agents.router import router as ai_router
 from app.assessment.router import router as assessment_router
 from app.content.authoring_router import router as content_router
@@ -23,3 +24,5 @@ router.include_router(ai_router)
 router.include_router(rag_router)
 
 router.include_router(learning_router)
+
+router.include_router(provider_configuration_router)

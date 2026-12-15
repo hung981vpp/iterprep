@@ -70,7 +70,11 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,35); // 34 existing tables + separate per-attempt ingestion ledger
+  assert.equal(tables.length,41); // 35 existing + six A2 control-plane tables
+  for (const name of ['ai_provider_versions','ai_provider_credentials','ai_admin_jobs',
+    'ai_security_policies','ai_budget_policies','ai_operator_policy_heads']) {
+    assert.ok(tables.some(t=>t.tablename===name && t.rowsecurity));
+  }
   assert.ok(tables.some(t=>t.tablename==='source_ingestion_reservations'));
   assert.ok(tables.every(t=>t.rowsecurity));
   for(const r of ['tn_identity','tn_content','tn_assessment','tn_learning','tn_agents','tn_rag','tn_operations']) {
@@ -257,7 +261,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,35);
+  assert.equal(result.tables.length,41);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);
@@ -470,4 +474,51 @@ test('Phase 9A review milestone evidence remains private and guarded',async()=>{
   assert.equal(column.data_type,'jsonb');assert.equal(column.is_nullable,'NO');
   const rows=(await db.query("select tgname,tgtype from pg_trigger where tgname in ('a0_learning_task_write_fence','a1_learning_review_evidence')")).rows;
   assert.equal(rows.length,2);assert.equal(rows.find(r=>r.tgname==='a0_learning_task_write_fence').tgtype & 1,0);
+});
+
+
+test('A2 dedicated identities remain passwordless NOLOGIN and non-bypass',async()=>{
+  for (const name of ['tn_operations_api','tn_ai_policy_operator_api','tn_ai_policy_operator',
+    'tn_ai_config_owner','tn_ai_registry_owner']) {
+    const r=(await db.query('select rolcanlogin,rolsuper,rolbypassrls,rolinherit,rolcreaterole,rolcreatedb from pg_roles where rolname=$1',[name])).rows[0];
+    assert.deepEqual(r,{rolcanlogin:false,rolsuper:false,rolbypassrls:false,rolinherit:false,rolcreaterole:false,rolcreatedb:false});
+  }
+});
+
+test('A2 secret store is not readable by admin, clients or legacy workers',async()=>{
+  for (const role of ['anon','authenticated','service_role','tn_operations','tn_agents','tn_rag','tn_learning','tn_ai_policy_operator','tn_ai_registry_owner']) {
+    assert.equal((await db.query("select has_column_privilege($1,'app_private.ai_provider_credentials','ciphertext','SELECT') as allowed",[role])).rows[0].allowed,false);
+  }
+  assert.equal((await db.query("select has_column_privilege('tn_ai_registry_owner','app_private.ai_provider_credentials','wrapped_dek','SELECT') as allowed")).rows[0].allowed,true);
+});
+
+test('A2 policy mutation authority is not granted to Admin JWT or other modules',async()=>{
+  for(const role of ['anon','authenticated','service_role','tn_operations','tn_agents','tn_learning','tn_rag']) {
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.ai_operator_command(text,text,bigint,uuid,text,jsonb)','EXECUTE') as allowed",[role])).rows[0].allowed,false);
+  }
+  assert.equal((await db.query("select has_function_privilege('tn_ai_policy_operator','app_private.ai_operator_command(text,text,bigint,uuid,text,jsonb)','EXECUTE') as allowed")).rows[0].allowed,true);
+});
+
+test('A2 guarded commands have narrow non-login owners and fixed search paths',async()=>{
+  const rows=(await db.query(`select p.proname,r.rolname,p.prosecdef,p.proconfig from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace join pg_roles r on r.oid=p.proowner
+    where n.nspname='app_private' and p.proname in ('ai_configuration_command','ai_operator_command','ai_credential_metadata','ai_operator_read','ai_configuration_impact','ai_expire_admin_jobs')`)).rows;
+  assert.equal(rows.length,6);
+  for(const r of rows){assert.equal(r.prosecdef,true);assert.ok(['tn_ai_config_owner','tn_ai_registry_owner'].includes(r.rolname));assert.ok(r.proconfig.includes('search_path=""'));}
+});
+
+test('A2 adds no placeholder derived RAG tables and keeps operation activation authority',async()=>{
+  for(const name of ['rag_indexes','rag_index_sources','rag_chunk_embeddings','embedding_space_equivalences']) {
+    assert.equal((await db.query('select to_regclass($1) as t',['app_private.'+name])).rows[0].t,null);
+  }
+  assert.equal((await db.query("select count(*)::int as n from pg_trigger where tgname='ai_v2_activation'")).rows[0].n,1);
+  assert.equal((await db.query("select count(*)::int as n from pg_indexes where indexname='one_active_operation_config'")).rows[0].n,1);
+});
+
+test('A2 receipt integrity metadata is additive with legacy compatibility',async()=>{
+  const r=(await db.query("select is_nullable,column_default from information_schema.columns where table_schema='app_private' and table_name='request_receipts' and column_name='integrity_key_version'")).rows[0];
+  assert.equal(r.is_nullable,'YES');assert.equal(r.column_default,null);
+  for(const permission of ['UPDATE','DELETE']) {
+    assert.equal((await db.query("select has_table_privilege('tn_operations','app_private.request_receipts',$1) as allowed",[permission])).rows[0].allowed,false);
+  }
 });

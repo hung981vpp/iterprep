@@ -83,8 +83,8 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[dev]' -c requirements-ai.lock
-      - run: python -m ruff check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py
-      - run: python -m ruff format --check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py
+      - run: python -m ruff check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py ../scripts/ai_policy_operator.py
+      - run: python -m ruff format --check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py ../scripts/ai_policy_operator.py
       - run: node --test ../.github/scripts/ghcr-visibility.test.cjs
       - run: python -m ruff check --config pyproject.toml ../.github/scripts/check_backend_image.py
       - run: python -m ruff format --check --config pyproject.toml ../.github/scripts/check_backend_image.py

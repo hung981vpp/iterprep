@@ -2053,3 +2053,456 @@ def test_native_recovery_confirmation_race_keeps_exact_parent_and_one_active(
         )
         == 1
     )
+
+
+# A2 control-plane native regressions. Existing Phase 4-9A assertions remain above unchanged.
+@pytest.fixture
+def provider_control(native, tmp_path):
+    from provider_configuration_fixture import fixture
+
+    native.db.execute(
+        "alter role tn_operations_api login;alter role tn_ai_policy_operator_api login"
+    )
+    operator = NativeCapability(native.db, role="tn_ai_policy_operator")
+    f = fixture(
+        native.db,
+        tmp_path,
+        lambda db, role: NativeCapability(db, role=role),
+        operator_database=operator,
+    )
+    try:
+        yield f
+    finally:
+        operator.close()
+        f.service.database.close()
+
+
+def _a2_wait_for_blocked(db, minimum):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        # pg_stat_activity can cache the backend list for this coordinator transaction
+        # before fresh pool connections exist. pg_locks reports the live lock queue.
+        n = db.execute("""select count(*) as n from pg_locks where locktype='advisory'
+            and classid=247 and objid=9 and objsubid=2 and not granted""").fetchone()["n"]
+        if n >= minimum:
+            return
+        time.sleep(0.01)
+    pytest.fail("Expected actual PostgreSQL advisory lock wait was not observed")
+
+
+def _a2_capture(fn):
+    try:
+        return ("ok", fn())
+    except Exception as e:
+        return ("error", e)
+
+
+def test_a2_native_same_receipt_two_connections(provider_control):
+    f = provider_control
+    key = uuid4()
+    db = f.db
+    db.execute("begin")
+    db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(f.service.mutate, f.admin, "CREATE_PROVIDER", key, f.draft)
+        b = pool.submit(f.service.mutate, f.admin, "CREATE_PROVIDER", key, f.draft)
+        try:
+            _a2_wait_for_blocked(db, 2)
+        finally:
+            db.execute("commit")
+        assert a.result(15) == b.result(15)
+    assert (
+        db.execute(
+            "select count(*) as n from app_private.ai_provider_versions where created_by=%s",
+            (f.admin,),
+        ).fetchone()["n"]
+        == 1
+    )
+    assert len(f.service.database.pids) >= 2
+
+
+def test_a2_native_operator_cas_one_winner(provider_control):
+    f = provider_control
+    db = f.db
+    signed = f.signed({**f.security, "id": str(uuid4()), "version": 2})
+    epoch = f.epoch()
+    db.execute("begin")
+    db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(
+            _a2_capture, lambda: f.operator.run("REGISTER_SECURITY", epoch, uuid4(), signed)
+        )
+        b = pool.submit(
+            _a2_capture, lambda: f.operator.run("REGISTER_SECURITY", epoch, uuid4(), signed)
+        )
+        try:
+            _a2_wait_for_blocked(db, 2)
+        finally:
+            db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sorted(r[0] for r in results) == ["error", "ok"]
+    assert (
+        getattr(results[0 if results[0][0] == "error" else 1][1].__cause__, "sqlstate", None)
+        == "23505"
+    )
+
+
+def test_a2_native_budget_claim_one_reservation(provider_control):
+    from uuid import UUID
+
+    from provider_configuration_fixture import allow_probe
+
+    from app.agents.provider_configuration.contracts import TestRequest as ProbeRequest
+
+    f = provider_control
+    db = f.db
+    result = f.service.mutate(f.admin, "CREATE_PROVIDER", uuid4(), f.draft)
+    pid = UUID(result["id"])
+    budget, permit = allow_probe(f, pid, units=1, concurrent=1)
+    body = ProbeRequest(
+        budget_policy_id=UUID(budget["id"]),
+        permit_id=permit,
+        reservation_units=1,
+        deadline_seconds=10,
+        reason="Synthetic",
+    )
+    db.execute("begin")
+    db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(
+            _a2_capture,
+            lambda: f.service.mutate(f.admin, "QUEUE_TEST", uuid4(), body, identity=pid),
+        )
+        b = pool.submit(
+            _a2_capture,
+            lambda: f.service.mutate(f.admin, "QUEUE_TEST", uuid4(), body, identity=pid),
+        )
+        try:
+            _a2_wait_for_blocked(db, 2)
+        finally:
+            db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sorted(r[0] for r in results) == ["error", "ok"]
+    error = next(r[1] for r in results if r[0] == "error")
+    assert error.code == "admin_test_quota_exceeded"
+    assert (
+        db.execute(
+            "select count(*) as n from app_private.ai_admin_jobs where actor_id=%s", (f.admin,)
+        ).fetchone()["n"]
+        == 1
+    )
+
+
+@pytest.mark.parametrize("withdraw_first", [True, False])
+def test_a2_native_retirement_vs_admission_both_orders(provider_control, withdraw_first):
+    from uuid import UUID
+
+    from provider_configuration_fixture import allow_probe
+
+    from app.agents.provider_configuration.contracts import ImpactMutation
+    from app.agents.provider_configuration.contracts import TestRequest as ProbeRequest
+
+    f = provider_control
+    db = f.db
+    result = f.service.mutate(f.admin, "CREATE_PROVIDER", uuid4(), f.draft)
+    pid = UUID(result["id"])
+    budget, permit = allow_probe(f, pid)
+    body = ProbeRequest(
+        budget_policy_id=UUID(budget["id"]),
+        permit_id=permit,
+        reservation_units=1,
+        deadline_seconds=10,
+        reason="Synthetic",
+    )
+    preview = f.service.impact(f.admin, "RETIRE", pid)
+    retire_body = ImpactMutation(
+        confirmation_token=preview["confirmation_token"], acknowledged_maximum=0, reason="Synthetic"
+    )
+    original = f.service.database
+    committed = threading.Event()
+    release = threading.Event()
+
+    class Hold:
+        @contextmanager
+        def transaction(self, user, *, read_only=False):
+            with original.transaction(user, read_only=read_only) as c:
+                yield c
+                if threading.current_thread().name.startswith("a2-winner"):
+                    committed.set()
+                    assert release.wait(10)
+
+    f.service.database = Hold()
+
+    def retire():
+        return f.service.mutate(
+            f.admin, "RETIRE_PROVIDER", uuid4(), retire_body, identity=pid, if_match=preview["etag"]
+        )
+
+    def queue():
+        return f.service.mutate(f.admin, "QUEUE_TEST", uuid4(), body, identity=pid)
+
+    first, second = (retire, queue) if withdraw_first else (queue, retire)
+    try:
+        with (
+            ThreadPoolExecutor(max_workers=1, thread_name_prefix="a2-winner") as one,
+            ThreadPoolExecutor(max_workers=1) as two,
+        ):
+            a = one.submit(_a2_capture, first)
+            assert committed.wait(10)
+            b = two.submit(_a2_capture, second)
+            try:
+                _a2_wait_for_blocked(db, 1)
+            finally:
+                release.set()
+            assert a.result(15)[0] == "ok"
+            outcome = b.result(15)
+            if withdraw_first:
+                assert outcome[0] == "error" and outcome[1].code == "configuration_not_eligible"
+            else:
+                # Admission changed the impact preview. Retirement must ask for reconfirmation.
+                assert outcome[0] == "error" and outcome[1].code == "impact_changed"
+    finally:
+        f.service.database = original
+        release.set()
+
+
+def test_a2_native_consistent_read_snapshot(provider_control):
+    from uuid import UUID
+
+    f = provider_control
+    result = f.service.mutate(f.admin, "CREATE_PROVIDER", uuid4(), f.draft)
+    pid = UUID(result["id"])
+    with f.service.transaction(f.admin) as c:
+        before = f.service.epochs(c)
+        assert f.service.provider(c, pid)["state"] == "DRAFT"
+        preview = f.service.impact(f.admin, "RETIRE", pid)
+        from app.agents.provider_configuration.contracts import ImpactMutation
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(
+                f.service.mutate,
+                f.admin,
+                "RETIRE_PROVIDER",
+                uuid4(),
+                ImpactMutation(
+                    confirmation_token=preview["confirmation_token"],
+                    acknowledged_maximum=0,
+                    reason="Synthetic",
+                ),
+                identity=pid,
+                if_match=preview["etag"],
+            ).result(15)
+        assert f.service.provider(c, pid)["state"] == "DRAFT" and f.service.epochs(c) == before
+    assert f.service.read(f.admin, "provider", pid)["provider"]["state"] == "RETIRED"
+
+
+# F01-F04 follow-up: isolated PostgreSQL connections, no live providers.
+def _review_budget_wait(db):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        locks = db.execute("""select objid,count(distinct pid) as n from pg_locks where
+            locktype='advisory' and classid=247 and objsubid=2 and not granted
+            and objid in (9,10) group by objid""").fetchall()
+        seen = {row["objid"]: row["n"] for row in locks}
+        if seen.get(9, 0) >= 1 and seen.get(10, 0) >= 1:
+            return
+        time.sleep(0.01)
+    pytest.fail("Expected one request waiting on quota and another on policy fence")
+
+
+@pytest.mark.parametrize("limit_kind", ["calls", "units"])
+def test_a2_review_native_cumulative_permit_across_policy_versions(provider_control, limit_kind):
+    from uuid import UUID
+
+    from provider_configuration_fixture import allow_probe
+    from provider_review_fixture import create, replace_budget, request
+
+    f = provider_control
+    db = f.db
+    pid = UUID(create(f)["id"])
+    other_actor = f.admin
+    if limit_kind == "calls":
+        from psycopg.types.json import Jsonb
+
+        other_actor = uuid4()
+        db.execute(
+            "insert into auth.users(id,raw_user_meta_data) values(%s,%s)",
+            (other_actor, Jsonb({"name": "SYNTHETIC PERMIT ACTOR"})),
+        )
+        db.execute(
+            "insert into app_private.user_roles(user_id,role_code) values(%s,'admin')",
+            (other_actor,),
+        )
+        kwargs = {
+            "max_calls": 1,
+            "permit_overrides": {
+                "actor_scope": {
+                    "kind": "ADMIN_ALLOWLIST_V1",
+                    "actor_ids": sorted([str(f.admin), str(other_actor)]),
+                }
+            },
+        }
+    else:
+        kwargs = {"permit_overrides": {"max_units": 1}}
+    budget, permit = allow_probe(f, pid, units=1000, concurrent=10, **kwargs)
+    updated = replace_budget(f, budget)
+    db.execute("begin")
+    db.execute("select pg_advisory_xact_lock(247,10)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(
+            _a2_capture,
+            lambda: f.service.mutate(
+                f.admin, "QUEUE_TEST", uuid4(), request(budget, permit), identity=pid
+            ),
+        )
+        b = pool.submit(
+            _a2_capture,
+            lambda: f.service.mutate(
+                other_actor, "QUEUE_TEST", uuid4(), request(updated, permit), identity=pid
+            ),
+        )
+        try:
+            _review_budget_wait(db)
+        finally:
+            db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sorted(r[0] for r in results) == ["error", "ok"]
+    assert next(r[1] for r in results if r[0] == "error").code == "admin_test_quota_exceeded"
+    row = db.execute(
+        "select count(*) as n,sum(reserved_units) as units,sum(provider_calls) as calls "
+        "from app_private.ai_admin_jobs where permit_id=%s",
+        (permit,),
+    ).fetchone()
+    assert row["n"] == 1 and row["units"] == 1 and row["calls"] == 0
+    assert len(f.service.database.pids) >= 2
+
+
+def test_a2_review_native_direct_sql_permit_cannot_double_reserve(provider_control):
+    from uuid import UUID
+
+    from provider_configuration_fixture import allow_probe
+    from provider_review_fixture import create, queue_payload, sql_queue
+
+    f = provider_control
+    db = f.db
+    pid = UUID(create(f)["id"])
+    budget, permit = allow_probe(f, pid, max_calls=1, concurrent=10)
+    first = queue_payload(f, pid, budget, permit)
+    second = queue_payload(f, pid, budget, permit)
+    db.execute("begin")
+    db.execute("select pg_advisory_xact_lock(247,10)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(_a2_capture, lambda: sql_queue(f, first))
+        b = pool.submit(_a2_capture, lambda: sql_queue(f, second))
+        try:
+            _review_budget_wait(db)
+        finally:
+            db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sorted(r[0] for r in results) == ["error", "ok"]
+    assert next(r[1] for r in results if r[0] == "error").code == "admin_test_quota_exceeded"
+    assert (
+        db.execute(
+            "select count(*) as n from app_private.ai_admin_jobs where permit_id=%s", (permit,)
+        ).fetchone()["n"]
+        == 1
+    )
+
+
+@pytest.mark.parametrize(
+    "target", ["pinned_security", "current_security", "pinned_budget", "current_budget", "permit"]
+)
+def test_a2_review_native_deadline_coverage(provider_control, target, monkeypatch):
+    from test_provider_review import test_exact_deadline_boundary_service_and_database as check
+
+    check(provider_control, target, monkeypatch)
+
+
+@pytest.mark.parametrize("withdraw_first", [True, False])
+def test_a2_review_native_rollback_credential_revocation_order(provider_control, withdraw_first):
+    from provider_review_fixture import draft_config, historical_provider, rollback
+
+    f = provider_control
+    db = f.db
+    pid, cid = historical_provider(f)
+    source = draft_config(f, pid)
+    initial = db.execute("select count(*) as n from app_private.operation_configs").fetchone()["n"]
+    if withdraw_first:
+        db.execute("begin")
+        db.execute("select pg_advisory_xact_lock(247,9)")
+        db.execute(
+            "update app_private.ai_provider_credentials set state='REVOKED' where id=%s", (cid,)
+        )
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(_a2_capture, lambda: rollback(f, source))
+            # The preview itself is READ ONLY; mutation then waits behind withdrawal.
+            try:
+                _a2_wait_for_blocked(db, 1)
+            finally:
+                db.execute("commit")
+            outcome = future.result(15)
+        assert outcome[0] == "error"
+        assert (
+            db.execute("select count(*) as n from app_private.operation_configs").fetchone()["n"]
+            == initial
+        )
+    else:
+        original = f.service.database
+        at_commit = threading.Event()
+        release = threading.Event()
+
+        class Hold:
+            @contextmanager
+            def transaction(self, user, *, read_only=False):
+                with original.transaction(user, read_only=read_only) as c:
+                    yield c
+                    if not read_only:
+                        at_commit.set()
+                        assert release.wait(10)
+
+        f.service.database = Hold()
+
+        def withdraw():
+            connection = NativeBridge(db.dsn)
+            try:
+                connection.execute("begin")
+                connection.execute("select pg_advisory_xact_lock(247,9)")
+                connection.execute(
+                    "update app_private.ai_provider_credentials set state='REVOKED' where id=%s",
+                    (cid,),
+                )
+                connection.execute("commit")
+            finally:
+                connection.close()
+
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                one = pool.submit(rollback, f, source)
+                assert at_commit.wait(10)
+                two = pool.submit(withdraw)
+                try:
+                    _a2_wait_for_blocked(db, 1)
+                finally:
+                    release.set()
+                result = one.result(15)
+                two.result(15)
+            assert result["source_config_id"] == str(source) and result["id"] != str(source)
+            assert (
+                db.execute("select count(*) as n from app_private.operation_configs").fetchone()[
+                    "n"
+                ]
+                == initial + 1
+            )
+        finally:
+            f.service.database = original
+            release.set()
+        from app.agents.provider_configuration.crypto import ControlError
+
+        with pytest.raises(ControlError):
+            rollback(f, source)
+    assert (
+        db.execute(
+            "select state from app_private.ai_provider_credentials where id=%s", (cid,)
+        ).fetchone()["state"]
+        == "REVOKED"
+    )
