@@ -790,3 +790,13 @@ Full learner-v2/index admission stays fail-closed until A4; provider promotion/l
 acceptance stay A6. No A4/A5/A6 implementation or Cloud/VPS/CD change. Synthetic tests
 cannot verify an operational provider. Final-head test and CI evidence is in the A3
 Draft PR; native validation is distinguished from local PGlite/Windows.
+
+
+### A4 derived indexes (review pending)
+
+Separate corpus/space/vector lineage tables, explicit equivalence, copy-only/mixed builds,
+independent ingestion quota/worker, runtime pins and derived retrieval are implemented.
+See [A4 contracts and verification limits](rag-derived-indexes.md). Legacy ai-v1 is
+preserved. Operational activation remains A6-gated; full positive ACTIVE ai-v2 DB flow
+is NOT_RUN, while pure synthetic graph composition and DB build tests are distinct.
+No A5 UI, live request, Cloud reindex/migration or VPS/CD mutation.

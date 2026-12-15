@@ -214,3 +214,13 @@ context. The worker passes that ID through its finalization trust check; the res
 also validates the returned call identity before decrypting. No new credential-reading
 grant, policy change, table or activation bypass is added. Direct SQL and worker tests
 exercise denial before authorization, mismatched identities and immutable finalization.
+
+
+## A4 additive integration
+
+[A4](rag-derived-indexes.md) supplies real index/corpus/equivalence refs, independent
+ingestion-class builds and managed per-call admission over the A3 ledger. Provider
+tests keep their separate one-call/unit contract and explicitly exclude REINDEX jobs.
+API/AI worker inject managed admission; live provider promotion and operational
+activation remain blocked until A6. A3 deadlines, authorized INSPECT and A1 transport
+security remain enforced.
