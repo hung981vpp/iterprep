@@ -106,3 +106,22 @@ read contracts. Real learner/database end-to-end, native iOS/Android device test
 provider acceptance, plan/practice UI, reassessment/comparison/history navigation and
 production deployment are not claimed by this review slice. Do not bypass readiness
 to make the real app show synthetic assessment questions.
+
+
+## Focused review: rejection reconciliation and terminal exit
+
+ApiFailure retains only the sanitized HTTP status alongside its existing safe message/
+code. Received 4xx rejections are definitive, except timeout/closed-request statuses
+408 and 499; absent response status, 5xx and transport failures remain uncertain.
+Repository translation preserves that status. A business code alone on an uncertain
+503 does not authorize discarding the request key. Definitive start/lifecycle/answer
+rejection clears the pending intent and GETs current session plus refreshed readiness,
+including assessment_already_open and assessment_not_paused. It does not repeat a POST.
+Genuinely uncertain retries retain the same key/body and stay single-flight.
+
+Terminal results now have an explicit "Về phiên hiện tại" action. It clears only the
+local result view, reads GET current (rather than the old terminal ID), and refreshes
+readiness for the current goal. It never starts a session or changes historical results.
+COMPLETED and CANCELLED old-goal regressions save a different current goal before the
+old session terminates, then verify the exit returns to that goal without another start.
+Existing receipt/current snapshot and uncertainty assertions remain unchanged.

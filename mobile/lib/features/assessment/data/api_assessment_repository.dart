@@ -17,6 +17,7 @@ String assessmentMessage(String? code) => switch (code) {
   'framework_unavailable' => 'Khung năng lực chưa sẵn sàng cho đánh giá.',
   'item_not_current' ||
   'assessment_not_active' ||
+  'assessment_not_paused' ||
   'assessment_terminal' => 'Phiên đã thay đổi. Tải lại trước khi tiếp tục.',
   'session_changed' => 'Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.',
   _ => 'Chưa thể thực hiện đánh giá. Vui lòng thử lại sau.',
@@ -43,6 +44,7 @@ class ApiAssessmentRepository implements AssessmentRepository {
       throw ApiFailure(
         e.code == null ? e.message : assessmentMessage(e.code),
         code: e.code,
+        statusCode: e.statusCode,
       );
     }
   }

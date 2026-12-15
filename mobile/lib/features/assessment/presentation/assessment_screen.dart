@@ -139,6 +139,12 @@ class AssessmentScreen extends ConsumerWidget {
             ),
           ] else ...[
             _Results(session: session, names: names),
+            const SizedBox(height: 16),
+            ActionButton(
+              'Về phiên hiện tại',
+              secondary: true,
+              onPressed: disabled ? null : controller.returnToCurrent,
+            ),
           ],
         ] else if (goal == null) ...[
           const Notice(

@@ -7,6 +7,7 @@ import '../../career/career.dart';
 import '../assessment_providers.dart';
 import '../domain/assessment_repository.dart';
 import '../domain/assessment_session.dart';
+import 'readiness_controller.dart';
 
 class AssessmentView {
   const AssessmentView({
@@ -80,6 +81,19 @@ class AssessmentSessionController extends Notifier<AssessmentView> {
     await _load(_epoch);
   }
 
+  Future<void> returnToCurrent() async {
+    if (state.session?.terminal != true ||
+        state.loading ||
+        state.busy ||
+        _pending != null) {
+      return;
+    }
+    _syncId = null;
+    state = const AssessmentView(loading: true);
+    ref.invalidate(readinessProvider);
+    await _load(_epoch);
+  }
+
   static String _key() {
     final random = Random.secure();
     final bytes = List<int>.generate(16, (_) => random.nextInt(256));
@@ -139,19 +153,10 @@ class AssessmentSessionController extends Notifier<AssessmentView> {
       await _load(epoch);
     } catch (e) {
       if (!_valid(epoch)) return;
-      if (e is ApiFailure &&
-          {
-            'item_expired',
-            'assessment_expired',
-            'item_withdrawn',
-            'item_not_current',
-            'assessment_not_active',
-            'assessment_terminal',
-            'invalid_option',
-            'stop_condition_not_met',
-          }.contains(e.code)) {
+      if (e is ApiFailure && e.isDefinitiveRejection) {
         _pending = null;
-        _syncId = state.session?.id;
+        _syncId = null;
+        ref.invalidate(readinessProvider);
         await _load(epoch);
         if (!_valid(epoch)) return;
         state = AssessmentView(

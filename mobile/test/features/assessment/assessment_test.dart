@@ -36,20 +36,26 @@ const goal = CareerGoal(
 class FixtureRepository implements AssessmentRepository {
   AssessmentSession? value;
   bool ready = true, failCurrent = false, failAnswer = false;
-  String? rejection;
+  String? rejection, startRejection, transitionRejection;
+  int? answerFailureStatus;
+  int currentReads = 0, readinessReads = 0;
   int starts = 0, answers = 0;
   Completer<AssessmentSession>? wait;
   final keys = <String>[], options = <String>[];
   @override
-  Future<AssessmentReadiness> readiness(CareerGoal g) async =>
-      AssessmentReadiness(
-        ready: ready,
-        reason: ready ? 'Sẵn sàng' : 'Chưa đủ câu hỏi độc lập.',
-      );
+  Future<AssessmentReadiness> readiness(CareerGoal g) async {
+    readinessReads++;
+    return AssessmentReadiness(
+      ready: ready,
+      reason: ready ? 'Sẵn sàng' : 'Chưa đủ câu hỏi độc lập.',
+    );
+  }
+
   @override
   Future<Map<String, String>> skillNames(String id) async => {};
   @override
   Future<AssessmentSession?> current() async {
+    currentReads++;
     if (failCurrent) throw const ApiFailure('Chưa kết nối được máy chủ.');
     return value;
   }
@@ -59,6 +65,18 @@ class FixtureRepository implements AssessmentRepository {
   @override
   Future<AssessmentSession> start(String goalId, String key) async {
     starts++;
+    if (startRejection != null) {
+      if (startRejection == 'assessment_already_open') {
+        value = ApiAssessmentRepository.parse(contract()['active']);
+      } else {
+        ready = false;
+      }
+      throw ApiFailure(
+        'Yêu cầu bị từ chối.',
+        code: startRejection,
+        statusCode: 409,
+      );
+    }
     value = ApiAssessmentRepository.parse(contract()['active']);
     return value!;
   }
@@ -78,9 +96,11 @@ class FixtureRepository implements AssessmentRepository {
       value = ApiAssessmentRepository.parse(
         contract()["completed_unpublished"],
       );
-      throw ApiFailure("Đã hết hạn.", code: rejection);
+      throw ApiFailure("Đã hết hạn.", code: rejection, statusCode: 409);
     }
-    if (failAnswer) throw const ApiFailure('Mất kết nối.');
+    if (failAnswer) {
+      throw ApiFailure('Mất kết nối.', statusCode: answerFailureStatus);
+    }
     final ack = value!;
     value = ApiAssessmentRepository.parse(contract()['completed_unpublished']);
     return ack; // Deliberately old immutable receipt; GET must supply current state.
@@ -93,6 +113,14 @@ class FixtureRepository implements AssessmentRepository {
     String key,
   ) async {
     final raw = Map<String, dynamic>.from(contract()['active'] as Map);
+    if (transitionRejection != null) {
+      value = ApiAssessmentRepository.parse(raw);
+      throw ApiFailure(
+        'Phiên đã thay đổi.',
+        code: transitionRejection,
+        statusCode: 409,
+      );
+    }
     raw['status'] = switch (action) {
       'pause' => 'PAUSED',
       'resume' => 'ACTIVE',
@@ -423,4 +451,139 @@ void main() {
       await t.pumpAndSettle();
     }
   });
+  for (final code in [
+    'assessment_already_open',
+    'goal_not_current',
+    'candidate_pool_insufficient',
+    'measurement_state_invalid',
+  ]) {
+    testWidgets(
+      'definite start rejection $code reconciles current and readiness',
+      (t) async {
+        final repo = FixtureRepository()..startRejection = code;
+        final c = await mount(t, repo);
+        final reads = repo.currentReads;
+        await c.read(assessmentSessionProvider.notifier).start(goal.id!);
+        await t.pumpAndSettle();
+        final state = c.read(assessmentSessionProvider);
+        expect(state.retryPending, isFalse);
+        expect(state.needsSync, isFalse);
+        expect(repo.currentReads, reads + 1);
+        expect(repo.readinessReads, greaterThan(1));
+        expect(repo.starts, 1);
+        expect(find.text('Thử lại yêu cầu'), findsNothing);
+        if (code == 'assessment_already_open') {
+          expect(state.session!.status, 'ACTIVE');
+        } else {
+          expect(state.session, isNull);
+          expect(repo.ready, isFalse);
+        }
+      },
+    );
+  }
+  for (final code in [
+    'assessment_not_paused',
+    'assessment_not_active',
+    'assessment_terminal',
+  ]) {
+    testWidgets('definite lifecycle rejection $code restores actual state', (
+      t,
+    ) async {
+      final raw = Map<String, dynamic>.from(contract()['active'] as Map)
+        ..['status'] = 'PAUSED';
+      final repo = FixtureRepository()
+        ..value = ApiAssessmentRepository.parse(raw)
+        ..transitionRejection = code;
+      final c = await mount(t, repo);
+      await tap(t, 'Tiếp tục đánh giá');
+      expect(c.read(assessmentSessionProvider).session!.status, 'ACTIVE');
+      expect(c.read(assessmentSessionProvider).retryPending, isFalse);
+      expect(find.text('Thử lại yêu cầu'), findsNothing);
+      expect(repo.starts, 0);
+    });
+  }
+  for (final status in [408, 499, 503]) {
+    testWidgets('uncertain status $status preserves exact retry key/body', (
+      t,
+    ) async {
+      final repo = FixtureRepository()
+        ..value = ApiAssessmentRepository.parse(contract()['active'])
+        ..failAnswer = true
+        ..answerFailureStatus = status;
+      await mount(t, repo);
+      await tap(t, 'Phương án thứ hai');
+      await tap(t, 'Gửi câu trả lời');
+      expect(find.text('Thử lại yêu cầu'), findsOneWidget);
+      repo.failAnswer = false;
+      await tap(t, 'Thử lại yêu cầu');
+      expect(repo.keys.length, 2);
+      expect(repo.keys[0], repo.keys[1]);
+      expect(repo.options, ['option-y', 'option-y']);
+    });
+  }
+  for (final status in [409, 422, 408, 499, 503]) {
+    test('HTTP status $status survives repository normalization', () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      final adapter = ApiAdapter(
+        (r) => jsonResponse({
+          'detail': {'code': 'assessment_not_paused'},
+        }, status: status),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'https://synthetic.example/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final repo = ApiAssessmentRepository(
+        ApiClient(dio, auth, auth.sessionUserId),
+      );
+      await expectLater(
+        repo.transition('session', 'resume', 'key'),
+        throwsA(
+          isA<ApiFailure>()
+              .having((e) => e.statusCode, 'status', status)
+              .having(
+                (e) => e.isDefinitiveRejection,
+                'definite',
+                status == 409 || status == 422,
+              ),
+        ),
+      );
+    });
+  }
+  for (final terminal in ['COMPLETED', 'CANCELLED']) {
+    testWidgets('old goal $terminal exits to current goal without auto start', (
+      t,
+    ) async {
+      final repo = FixtureRepository()
+        ..value = ApiAssessmentRepository.parse(contract()['active']);
+      final c = await mount(t, repo);
+      const nextGoal = CareerGoal(
+        id: '00000000-0000-4000-8000-000000000009',
+        role: 'Mobile Developer',
+        level: 'Fresher',
+        technology: 'Flutter',
+      );
+      await c.read(goalProvider.notifier).save(nextGoal);
+      await t.pumpAndSettle();
+      expect(find.textContaining('mục tiêu trước'), findsOneWidget);
+      if (terminal == 'COMPLETED') {
+        await tap(t, 'Phương án thứ nhất');
+        await tap(t, 'Gửi câu trả lời');
+      } else {
+        await tap(t, 'Hủy phiên');
+        await tap(t, 'Xác nhận');
+      }
+      expect(c.read(assessmentSessionProvider).session!.status, terminal);
+      final reads = repo.currentReads;
+      repo.value = null; // GET current returns no ACTIVE/PAUSED session after completion.
+      await tap(t, 'Về phiên hiện tại');
+      expect(repo.currentReads, reads + 1);
+      expect(repo.starts, 0);
+      expect(c.read(assessmentSessionProvider).session, isNull);
+      expect(c.read(goalProvider)!.id, nextGoal.id);
+      expect(find.text('Mobile Developer'), findsOneWidget);
+      expect(find.text('Bắt đầu đánh giá'), findsOneWidget);
+      expect(find.text('Về phiên hiện tại'), findsNothing);
+    });
+  }
 }
