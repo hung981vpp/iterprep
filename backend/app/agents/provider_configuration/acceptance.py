@@ -93,8 +93,14 @@ def preparation(
                 "id": "ADJUST_SCHEMA_AND_STRICT_SCHEMA_ENFORCEMENT",
                 "status": "MANUAL_REVIEW_REQUIRED",
             },
-            {"id": "PROVIDER_VERIFICATION_COMMAND", "status": "BLOCKED_CONTRACT_UNAVAILABLE"},
-            {"id": "ACTIVE_AI_V2_POSITIVE_INTEGRATION", "status": "BLOCKED_CONTRACT_UNAVAILABLE"},
+            {
+                "id": "PROVIDER_VERIFICATION_COMMAND",
+                "status": "SCOPED_GUARDS_REQUIRE_EXACT_EVIDENCE",
+            },
+            {
+                "id": "ACTIVE_AI_V2_POSITIVE_INTEGRATION",
+                "status": "OPERATIONAL_LIVE_EVIDENCE_REQUIRED",
+            },
             {"id": "SEMANTIC_QUALITY", "status": "NOT_RUN_SEPARATE_EVALUATION"},
         ],
         "report_allowlist": [

@@ -59,7 +59,7 @@ def test_matrix_pins_production_schemas_and_keeps_live_and_quality_unverified():
             assert probe["input_sha256"] == sha(PROBE_TEXTS[: probe["embedding_text_count"]])
     assert {g["id"]: g["status"] for g in report["additional_gates"]}[
         "ACTIVE_AI_V2_POSITIVE_INTEGRATION"
-    ] == "BLOCKED_CONTRACT_UNAVAILABLE"
+    ] == "OPERATIONAL_LIVE_EVIDENCE_REQUIRED"
 
 
 def test_embedding_selection_is_independent_and_exact_registry_changes_schema_hash():

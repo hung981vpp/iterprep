@@ -1,6 +1,6 @@
 # A6 — Chuẩn bị nghiệm thu provider thực tế
 
-Trạng thái: **PREPARATION ONLY / live NOT_RUN**. A5 được merge tại
+Trạng thái: **A6.1 gates implemented for review / operational live NOT_RUN**. A5 được merge tại
 `40f56cdc16d2b2561e480da8a373fa83b1804d0f` từ HEAD được duyệt
 `b72a7297abeba593073f8f2c1049e661f04a726b`. Không có quyền chi tiêu, đăng ký
 policy thực, tạo credential thực, activate production hoặc triển khai trong PR này.
@@ -17,34 +17,16 @@ Các tài liệu A0 và code A1–A5 tiếp tục là hợp đồng bảo mật/
 Exporter của PR này tạo **NO_EXECUTION_EVIDENCE**, không tạo bất kỳ lớp evidence
 thực thi nào ở trên. Synthetic model/transport không thể promote provider operational.
 
-## Blocker activation cần giải quyết trước positive integration
+## Gate đã triển khai trong A6.1
 
-Đây là khoảng trống code thực tế, không chỉ thiếu key hoặc permit:
+[A6.1 verification/activation](ai-verification-activation.md) thay các refusal vô điều
+kiện của preparation bằng guarded commands fail-closed. Positive managed **TEST** đi
+qua signed policies, probe jobs/calls thực trong fixture, immutable proofs và activation
+transaction; không seed LIVE_COMPATIBILITY thành công hoặc disable trigger.
 
-1. `provider_configuration/router.py:verify()` luôn trả 503
-   `live_verification_unavailable_until_A6` sau kiểm tra Admin/provider.
-2. `ConfigurationService.mutate(ACTIVATE_CONFIG)` luôn trả 503
-   `ai_v2_runtime_unavailable`, kể cả impact/If-Match hợp lệ.
-3. `ai_v2_activation_guard()` ở migration `20261215053458_rag_derived_indexes.sql`
-   luôn chặn `ACTIVE ai-v2` bằng SQLSTATE 23514. `DerivedPolicy.runtime_status`
-   chỉ nhận `A6_REQUIRED`. Không có guarded promotion command hoàn chỉnh.
-
-**Positive managed ai-v2 integration qua legitimate activation: BLOCKED / NOT_RUN.**
-Không seed VERIFIED/USABLE/LIVE_COMPATIBILITY thành công, không sửa lịch sử, không
-disable trigger hoặc gọi graph thuần rồi gọi đó là positive activation. Các fixture
-historical A4 có insert root không phải bằng chứng nghiệm thu A6 này.
-
-Một đợt triển khai gate tiếp theo phải được review: promotion phải tham chiếu exact
-persisted real call/job/schema/credential/policy evidence, suite coverage, expiry,
-backend/data-use approval và provenance; không nhận caller `verified=true`. Activation
-phải kiểm tra exact independent generation/embedding checks, index/corpus/equivalence,
-policy signatures/current heads, quota/permit, readiness/impact/epochs/If-Match dưới
-fences hiện có; mutation/audit/receipt nguyên tử. UI không bật activation trước đó.
-Đây là yêu cầu còn thiếu, **không phải endpoint hoặc migration mới đã triển khai**.
-Sau khi gate được triển khai hợp lệ, positive test cô lập phải đi từ DRAFT qua guarded
-verification/activation; giữ phân biệt TEST và operational evidence, không có fake
-provider switch trong production. Không thể tuyên bố positive operational acceptance
-trước khi có real evidence được owner cấp quyền.
+Positive **OPERATIONAL** acceptance vẫn **NOT_RUN**: chỉ exact persisted LIVE evidence
+và owner/operator authorization hợp lệ mới đủ điều kiện. A4 historical fixtures không
+phải bằng chứng live. Giữ nguyên ma trận và quyền chi tiêu riêng bên dưới.
 
 ## Ma trận live — Generation độc lập
 
@@ -174,13 +156,27 @@ Claim/authorize kiểm tra scope, policy/key trust, ledger, owner và lease; ext
 ngoài transaction. Deadline hiệu dụng không vượt original deadline, worker lease và
 mọi budget guard. Job RUNNING không cho phép INSPECT trước AUTHORIZE matching call.
 
-Sau probe thành công: thu safe job/call evidence, owner/operator review G0–G4/E0–E4.
-`POST /provider-versions/{id}/verify` hiện trả 503; **không có lệnh promotion khả dụng**.
-`/operation-configs/{id}/impact?action=ACTIVATE` chỉ GET, không phải activation authority.
-`POST /operation-configs/{id}/activate` vẫn blocked dù có If-Match/impact token. Không có
-SQL workaround được phép. Không cung cấp lệnh bypass để positive integration giả PASS.
+Sau probe thành công, operator review G0–G4/E0–E4 và ký SECURITY revision có
+`provider_acceptances`: exact provider/version/hash/credential/environment/purpose,
+Admin actor scope, valid window, hai named check IDs, authorization_ref, backend/data-use
+approval, capability_review_ref và strict-schema hoặc embedding-contract approval riêng.
+REGISTER_SECURITY + CAS HEAD_SECURITY qua operator CLI như trên; không sửa probe result.
 
-## Positive integration sẽ nghiệm thu thế nào khi gate hợp lệ tồn tại
+```text
+POST /v1/admin/ai/provider-versions/{id}/verify
+  Idempotency-Key: <fresh UUID>
+  body: {security_policy_ref:{id,version,sha256,environment},acceptance_id,reason}
+# Build/review exact index, bind complete DRAFT với hai verification refs.
+GET /v1/admin/ai/operation-configs/{id}/impact?action=ACTIVATE
+POST /v1/admin/ai/operation-configs/{id}/activate
+  Idempotency-Key: <fresh UUID>; If-Match: <impact ETag>
+  body: {confirmation_token,acknowledged_maximum,reason}
+```
+
+Mọi bước kiểm lại policy/trust/validity/permit/deadline và exact evidence. Token không
+phải quyền bỏ qua eligibility. Hiện chưa có quyền chạy các bước operational này.
+
+## Positive integration qua gate hợp lệ
 
 ```mermaid
 sequenceDiagram
@@ -195,9 +191,9 @@ sequenceDiagram
   W->>D: Claim + authorize exact call/lease/pins
   W->>P: Synthetic input outside DB transaction (only after approval)
   W->>D: Guarded terminal safe evidence / usage
-  Note over A,D: Current verification/activation contracts unavailable: stop here
-  A->>D: Future reviewed verification from eligible persisted evidence
-  A->>D: Future impact/CAS activation with exact AVAILABLE index
+  Note over A,D: Operational steps require actual eligible live evidence
+  A->>D: Guarded verification from signed grant and exact persisted evidence
+  A->>D: Impact/CAS activation with exact AVAILABLE index
   W->>D: Admit PLAN/GENERATE with immutable ai-v2 pins
   W->>P: Exact query embedding + generation, separate budgets
   W->>D: Recheck source/evidence/policy/lease and finalize DRAFT
@@ -221,7 +217,7 @@ attestation hoặc bỏ evidence để tới green path. Semantic expert validat
   và operation replacement vẫn kích hoạt recovery Phase 9A khi cần.
 - Rollback config dùng impact/If-Match/receipt tạo DRAFT mới từ source đủ điều kiện; không
   tái kích hoạt key revoked, sửa historical row hoặc tự confirm learner plan. Activation của
-  draft rollback vẫn blocked như trên. Không tự restore database hoặc bật CD.
+  draft rollback phải qua toàn bộ activation guards như trên. Không tự restore database hoặc bật CD.
 - Report allowlist: exact nonsecret refs/hashes/job/call/permit IDs, evidence class,
   fixed result code, bounded usage + usage_known, safe provider request ID riêng internal
   correlation ID, timestamps. Không lưu raw headers/bodies/output/context/DSN/key/exception.

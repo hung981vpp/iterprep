@@ -274,7 +274,7 @@ class AiPageFrame extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               const AiNotice(
-                'Activation đang khóa đến nghiệm thu A6. Kiểm thử tổng hợp không chứng minh tương thích live hoặc chất lượng ngữ nghĩa AI.',
+                'Activation đang khóa khi thiếu signed grants, exact evidence hoặc index đủ điều kiện. TEST chỉ dùng fixture cô lập, không chứng minh tương thích live hoặc chất lượng ngữ nghĩa AI.',
               ),
               if (actions.isNotEmpty) ...[
                 Wrap(spacing: 10, runSpacing: 10, children: actions),

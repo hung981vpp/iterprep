@@ -442,6 +442,7 @@ class AiDetailScreen extends ConsumerWidget {
     String action,
   ) async {
     final actor = ref.read(adminUserIdProvider);
+    final session = ref.read(adminSessionProvider);
     final repository = ref.read(aiSettingsRepositoryProvider);
     final group = action == 'revoke' ? 'credentials' : resource;
     final target = action == 'revoke' ? record.text('credential_id') : id;
@@ -453,21 +454,26 @@ class AiDetailScreen extends ConsumerWidget {
         ? 'Ngừng dùng provider'
         : action == 'revoke'
         ? 'Thu hồi credential'
+        : action == 'activate'
+        ? 'Kích hoạt cấu hình theo guards'
         : 'Tạo draft rollback';
     final confirmed = await confirmAction(
       context,
       label,
-      'Tác động mới: ${impact.counts['total']} bản ghi; ${impact.counts['learner_jobs']} learner jobs, ${impact.counts['admin_jobs']} admin jobs, ${impact.counts['plans']} plans. '
+      'Phạm vi: ${record.text('data_scope').isEmpty ? 'Chưa xác định' : record.text('data_scope')}. Tác động mới: ${impact.counts['total']} bản ghi; ${impact.counts['learner_jobs']} learner jobs, ${impact.counts['admin_jobs']} admin jobs, ${impact.counts['plans']} plans. '
       '${action == 'retire'
           ? 'Chặn request mới; không tự thu hồi mọi nội dung lịch sử.'
           : action == 'revoke'
           ? 'Thu hồi khóa là không thể đảo ngược; provenance có thể không còn đủ điều kiện.'
+          : action == 'activate'
+          ? 'Thay thế ACTIVE config; jobs và learning plans cũ có thể cần recovery. TEST không phải live compatibility.'
           : 'Tạo phiên bản DRAFT mới từ config nguồn. Không phục hồi khóa đã thu hồi hoặc tự activate.'} '
       'Snapshot có thời hạn, server sẽ kiểm tra lại impact khi ghi.',
     );
     if (!confirmed ||
         !context.mounted ||
         actor != ref.read(adminUserIdProvider) ||
+        !identical(session, ref.read(adminSessionProvider)) ||
         !identical(repository, ref.read(aiSettingsRepositoryProvider))) {
       return;
     }
@@ -697,6 +703,12 @@ class AiDetailScreen extends ConsumerWidget {
                       children: [
                         if (resource == 'providers') ...[
                           AiButton(
+                            'Xác minh bằng signed grant',
+                            onPressed: command.busy || item.status != 'DRAFT'
+                                ? null
+                                : () => editor(context, 'verify', item),
+                          ),
+                          AiButton(
                             'Revision mới / rotation',
                             onPressed: command.busy
                                 ? null
@@ -733,6 +745,16 @@ class AiDetailScreen extends ConsumerWidget {
                           ),
                         ],
                         if (resource == 'configs') ...[
+                          AiButton(
+                            'Kích hoạt theo guards',
+                            onPressed:
+                                item.status == 'DRAFT' &&
+                                    item.flag('usable_for_v2') &&
+                                    !command.busy
+                                ? () =>
+                                      sensitive(context, ref, item, 'activate')
+                                : null,
+                          ),
                           AiButton(
                             'Tạo draft từ phiên bản này',
                             onPressed: command.busy

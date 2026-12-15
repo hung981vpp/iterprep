@@ -1,5 +1,8 @@
 # Trạng thái khung phát triển
 
+Các mục theo phase bên dưới ghi lại snapshot của từng lần bàn giao; xem mục A6.1
+cuối file cho trạng thái gate hiện tại, không suy live PASS từ fixture TEST.
+
 
 ## Phase 9B.0A-A1 provider transport - isolated implementation for review
 
@@ -863,3 +866,23 @@ or historical VERIFIED insert is used to claim acceptance. Owner approvals for e
 credential/data scope/spend and an independent Embedding selection are still missing.
 No production/Cloud/VPS/R2/CD changes, signed operational policy import or live call
 occurred. This is preparation and blocker evidence, not completed A6 activation.
+
+
+### A6.1 verification and activation gates (review pending)
+
+PR #21 accepted at ec5d5ce and merged with exact-head guard at
+73b80654002d5818e0dae7d40ff5235866c76905; main Checks 49505675170 PASS before handoff.
+[A6.1 contract](ai-verification-activation.md) implements signed per-purpose acceptance
+in the existing SECURITY registry, immutable provider verification proofs and complete
+VERIFIED_V1 operation bindings. Activation replaces only the reviewed unconditional
+refusal with full Admin/impact/CAS/trust/evidence/permit/index gates and atomic audit/
+receipt. Existing legacy drafts, algorithms, source withdrawal, lineage and learning
+recovery remain guarded. Quota/lease guards unwrap ai-v2 only after snapshot checks.
+
+Isolated positive TEST verification, derived index and managed PLAN_DRAFT job exercise
+the actual guarded path without successful LIVE_COMPATIBILITY rows, OPERATIONAL
+promotion, trigger bypass or runtime fake-provider switches. Native CI adds ordered
+activation/withdrawal, two-caller CAS, rollback and real restricted-role tests. Admin
+Web uses exact proof refs and session-bound confirmations. PR evidence records actual
+local/CI counts. Operational live acceptance, real credentials, semantic quality, Cloud
+migration and VPS/R2/CD actions remain NOT_RUN. Stop for A6.1 review.

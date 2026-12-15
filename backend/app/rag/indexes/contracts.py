@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import Field, model_validator
 
 from app.agents.provider_runtime.contracts import RAGIndexRef as IndexRef
-from app.agents.provider_transport.contracts import Frozen
+from app.agents.provider_transport.contracts import Frozen, VersionRef
 
 
 class SpaceContract(Frozen):
@@ -76,6 +76,8 @@ class Acceptance(Frozen):
 
 
 class DraftBinding(Frozen):
+    generation_verification: VersionRef | None = None
+    embedding_verification: VersionRef | None = None
     source_config_id: UUID
     generation_provider_id: UUID
     generation_check_id: UUID

@@ -1,3 +1,6 @@
+> Historical preparation handoff from PR #21. Its unavailable-gate findings were the
+> input to [A6.1](ai-verification-activation.md); operational live tests are still NOT_RUN.
+
 # A6 preparation handoff
 
 Review boundary: preparation only; no live budget has been authorized. Branch

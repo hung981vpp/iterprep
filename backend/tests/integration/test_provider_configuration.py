@@ -563,7 +563,7 @@ def test_sql_admin_command_cannot_skip_impact_cas(f):
     assert f.service.read(f.admin, "provider", UUID(result["id"]))["provider"]["state"] == "DRAFT"
 
 
-def test_a6_preparation_legitimate_admin_verification_is_unavailable_without_promotion(f):
+def test_a6_verification_requires_explicit_scoped_contract_without_promotion(f):
     """Real API/service/SQL, not a seeded VERIFIED row or a fabricated live result."""
     from types import SimpleNamespace
 
@@ -585,8 +585,8 @@ def test_a6_preparation_legitimate_admin_verification_is_unavailable_without_pro
             f"/v1/admin/ai/provider-versions/{pid}/verify",
             headers={"Authorization": "Bearer synthetic"},
         )
-    assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "live_verification_unavailable_until_A6"
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "invalid_configuration_request"
     assert response.headers["cache-control"] == "no-store"
     assert CANARY not in response.text
     assert f.service.read(f.admin, "provider", pid)["provider"]["state"] == "DRAFT"

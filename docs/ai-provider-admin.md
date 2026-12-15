@@ -25,7 +25,7 @@ HTTP, provider SDK, browser-to-gateway call or local secret persistence is added
 | /settings/ai/providers/new | Explicit purpose, HTTPS URL, adapter/profile/model, write-only new credential or same-destination credential reuse, exact signed policy ref and all bounded limits |
 | /settings/ai/providers/:id | Immutable/masked metadata, current readiness, new revision/rotation, explicit test, impact-confirmed retirement and irreversible credential revocation |
 | /settings/ai/configs | Current/history pagination, new DRAFT from a source config |
-| /settings/ai/configs/:id | Safe refs/fingerprints, observed current comparison, read-only activation impact, rollback impact and new DRAFT; activation disabled |
+| /settings/ai/configs/:id | Safe refs/fingerprints, observed current comparison, read-only activation impact, rollback impact and new DRAFT; guarded activation after exact eligibility |
 | /settings/ai/indexes | Derived index identity/space/coverage/evidence list, cursor by exact after ID |
 | /settings/ai/indexes/:id | Immutable source memberships/hashes, usability, explicit quality acceptance and exact index/provider/check/permit draft binding |
 | /settings/ai/reindex | Exact source scope; COPY_ONLY/MIXED/EMBED_ALL; explicit preview, counts and provider-call reservation; corpus hash pinned on submission; edits discard preview |
@@ -51,8 +51,8 @@ expires at the server deadline, and submits the token, acknowledged maximum and
 If-Match operation-head ETag. The backend recomputes eligibility/epochs/impact. A
 successful receipt does not imply current activation: data/readiness is refreshed.
 
-The fixed-purpose repository has no activate/verify command. The A6-disabled control
-has no callback; activation impact is GET only. Synthetic-contract results are labeled
+A6.1 adds exact signed-acceptance verification and guarded activation commands.
+Activation requires server readiness, fresh impact/If-Match and session-bound confirmation. Synthetic-contract results are labeled
 as synthetic even if the original job requested LIVE_COMPATIBILITY. Compatibility,
 semantic quality, expert review and operational activation remain distinct.
 
@@ -132,3 +132,14 @@ A6 preparation additionally binds job-cancellation confirmation to the captured 
 account, current Admin permission and repository. A new session for the same account
 also invalidates the dialog; an old confirmation cannot cancel through the new session.
 See [A6 preparation](provider-live-acceptance.md) for the separate live/activation gates.
+
+
+## A6.1 guarded eligibility
+
+See [verification/activation](ai-verification-activation.md). Provider details distinguish
+UNKNOWN, VERIFIED_TEST and LIVE_COMPATIBILITY; the exact proof reference is masked-safe
+metadata. Verification submits an existing signed SECURITY grant ID/ref, never a browser
+PASS. Both verification refs are explicit in complete index/config binding. The activate
+control is available only on server-eligible DRAFT, with scope visible and affected-count
+confirmation. A new session invalidates a pending dialog even for the same account.
+Operational live compatibility and activation remain NOT_RUN; isolated TEST is not live.

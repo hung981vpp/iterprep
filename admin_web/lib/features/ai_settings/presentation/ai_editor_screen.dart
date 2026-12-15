@@ -43,6 +43,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         'adapter',
         'profile',
         'credential_id',
+        'data_scope',
       ]) {
         if (controllers.containsKey(k)) controllers[k]!.text = previous.text(k);
       }
@@ -130,6 +131,18 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       }
       return {...input, 'reason': 'ADMIN_EXPLICIT_PROVIDER_TEST'};
     }
+    if (widget.mode == 'verify') {
+      return {
+        'security_policy_ref': {
+          'id': input.remove('security_id'),
+          'version': input.remove('security_version'),
+          'sha256': input.remove('security_sha256'),
+          'environment': input.remove('environment'),
+        },
+        ...input,
+        'reason': 'ADMIN_SCOPED_PROVIDER_VERIFICATION',
+      };
+    }
     if (widget.mode == 'create-config') {
       return {...input, 'reason': 'ADMIN_CONFIG_DRAFT'};
     }
@@ -144,8 +157,18 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     }
     if (widget.mode == 'bind-index') {
       final t = widget.target!;
+      final proofs = {
+        for (final purpose in ['generation', 'embedding'])
+          '${purpose}_verification': {
+            'id': input.remove('${purpose}_verification_id'),
+            'version': input.remove('${purpose}_verification_version'),
+            'sha256': input.remove('${purpose}_verification_sha256'),
+            'environment': t.text('environment'),
+          },
+      };
       return {
         ...input,
+        ...proofs,
         'index': {
           'id': t.id,
           'version': t.number('version'),
@@ -162,6 +185,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
 
   Future<void> submit({bool previewOnly = false}) async {
     final actor = ref.read(adminUserIdProvider);
+    final session = ref.read(adminSessionProvider);
     final repository = ref.read(aiSettingsRepositoryProvider);
     Map<String, dynamic> data;
     try {
@@ -194,6 +218,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     }
     if (!mounted ||
         actor != ref.read(adminUserIdProvider) ||
+        !identical(session, ref.read(adminSessionProvider)) ||
         !identical(repository, ref.read(aiSettingsRepositoryProvider))) {
       data.clear();
       return;
@@ -214,6 +239,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     if (result is AiRecord) {
       final path = switch (widget.mode) {
         'create-provider' => 'providers',
+        'verify' => 'providers',
         'test' => 'jobs',
         'build' => 'builds',
         'validate-index' => 'indexes',
@@ -238,6 +264,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     });
     final command = ref.watch(aiCommandsProvider);
     final title = switch (widget.mode) {
+      'verify' => 'Xác minh exact evidence bằng signed grant',
       'create-provider' =>
         widget.parent == null
             ? 'Provider ${aiLabel(widget.purpose)} mới'
