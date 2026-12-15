@@ -227,6 +227,30 @@ ai_provider_unavailable before context/job creation when its provider is absent,
 even if an unrelated managed resolver exists. New PLAN/GENERATE/ADJUST calls always
 use execution admission, including when reading a still-usable historical plan.
 
+### Learning capability boundary (F04 final follow-up)
+
+Historical consumers use the dedicated STABLE `rag_history_config(config_id)` read
+interface under tn_agents or tn_learning and a current, unlocked learner identity.
+It validates the exact currently ACTIVE config through the private historical validator
+and returns only immutable pin metadata plus the signed security proofs for that
+config's generation/embedding providers. It accepts no command, arbitrary policy ID,
+lease, credential request or DML input. Budget output is a version/hash reference,
+not execution permits/heads. The helper's restricted NOLOGIN/NOBYPASSRLS owner reads
+private provenance; it adds no table access or role membership to tn_learning.
+
+Python historical validation consumes those bound proofs directly. It never calls
+rag_ai or the generic rag_policy lookup through tn_learning. Those existing runtime
+and policy grants stay unchanged; credential and call-ledger access remain forbidden.
+Execution validation still uses the original Agent-only runtime path. Unknown or
+ineligible historical configs return unavailable without aborting a read transaction.
+
+Native tests use the real tn_learning_api/tn_agents_api identities and read-only
+transactions, reject runtime/credential/ledger access, and recheck learner/account
+revocation. They exercise the guarded unavailable-config path and verify no job,
+reservation or audit mutation. The existing A6 activation guard remains enabled and
+rejects privileged ACTIVE inserts. This is role-boundary evidence, not a positive
+ACTIVE ai-v2 end-to-end or live acceptance claim; those remain NOT_RUN until A6.
+
 ## Verification limits and rollback
 
 The final Draft PR records exact source SHA, actual local tests and CI, including native

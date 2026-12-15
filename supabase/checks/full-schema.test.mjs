@@ -561,6 +561,8 @@ test('A4 narrow commands retain separate operator, admin, learner and worker cap
   'app_private.rag_ingestion(text,jsonb)':['tn_rag'],
   'app_private.rag_worker(text,jsonb)':['tn_provider_admin_worker'],
   'app_private.rag_ai(text,jsonb)':['tn_agents'],
+  'app_private.rag_history_config(uuid)':['tn_agents','tn_learning'],
+  'app_private.rag_policy(text,uuid)':['tn_agents','tn_provider_admin_worker','tn_rag'],
  };
  for(const [fn,allowed] of Object.entries(permissions)) {
   for(const role of ['anon','authenticated','service_role','tn_operations','tn_agents','tn_rag','tn_learning','tn_provider_admin_worker','tn_ai_policy_operator']) {

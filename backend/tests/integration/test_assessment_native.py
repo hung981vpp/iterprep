@@ -3036,3 +3036,143 @@ def test_a4_native_upload_readiness_fences_claim_without_locks_over_storage(prov
     finally:
         release.set()
         db.close()
+
+
+@pytest.mark.parametrize("role", ["tn_agents", "tn_learning"])
+def test_a4_native_historical_reader_uses_restricted_login_and_read_only_tx(provider_control, role):
+    from app.agents.service import AIError, AIService
+
+    f = provider_control
+    f.db.execute("alter role tn_learning_api login;alter role tn_agents_api login")
+    # The reader needs the current learner role, not Admin permission.
+    f.db.execute(
+        "delete from app_private.user_roles where user_id=%s and role_code='admin'", (f.admin,)
+    )
+    before = f.db.execute(
+        "select (select count(*) from app_private.ai_runtime_calls) as calls, "
+        "(select count(*) from app_private.ai_admin_jobs) as jobs, "
+        "(select count(*) from app_private.audit_events) as audit"
+    ).fetchone()
+    db = NativeCapability(f.db, role=role)
+    try:
+        with db.transaction(f.admin, read_only=True) as c:
+            assert (
+                c.execute("show transaction_read_only").fetchone()["transaction_read_only"] == "on"
+            )
+            identity = c.execute("select current_user as role,session_user as login").fetchone()
+            assert identity == {"role": role, "login": role + "_api"}
+            assert c.execute(
+                "select app_private.rag_history_config(%s) as result", (uuid4(),)
+            ).fetchone()["result"] == {"unavailable": True}
+            with pytest.raises(AIError, match="managed_provenance_unavailable"):
+                AIService.managed_scope(c, uuid4(), historical=True)
+            assert c.execute("select 1 as ok").fetchone()["ok"] == 1
+        assert (
+            f.db.execute(
+                "select (select count(*) from app_private.ai_runtime_calls) as calls, "
+                "(select count(*) from app_private.ai_admin_jobs) as jobs, "
+                "(select count(*) from app_private.audit_events) as audit"
+            ).fetchone()
+            == before
+        )
+    finally:
+        db.close()
+
+
+def test_a4_native_learning_historical_reader_cannot_execute_runtime_or_access_secrets(
+    provider_control,
+):
+    from psycopg.types.json import Jsonb
+
+    f = provider_control
+    f.db.execute("alter role tn_learning_api login")
+    db = NativeCapability(f.db, role="tn_learning")
+    identity, payload = uuid4(), Jsonb({"id": str(uuid4())})
+    denied = (
+        [
+            ("select app_private.rag_ai(%s,%s)", (command, payload))
+            for command in (
+                "CONFIG",
+                "HISTORY_CONFIG",
+                "AUTHORIZE",
+                "INSPECT",
+                "SETTLE",
+                "SETTLE_FAILED",
+            )
+        ]
+        + [
+            ("select app_private.rag_policy(%s,%s)", (kind, identity))
+            for kind in ("SECURITY", "BUDGET")
+        ]
+        + [
+            ("select app_private.rag_config(%s,true)", (identity,)),
+            ("select ciphertext from app_private.ai_provider_credentials", ()),
+            ("select * from app_private.ai_runtime_calls", ()),
+            ("update app_private.ai_runtime_calls set status='UNKNOWN' where false", ()),
+            ("delete from app_private.ai_runtime_calls where false", ()),
+        ]
+    )
+    try:
+        for sql, args in denied:
+            with pytest.raises(DatabaseUnavailable) as error:
+                with db.transaction(f.admin) as c:
+                    c.execute(sql, args)
+            assert error.value.__cause__.sqlstate == "42501", sql
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("withdrawal", ["locked", "learner_revoked", "no_identity"])
+def test_a4_native_historical_reader_requires_current_learner_authority(
+    provider_control, withdrawal
+):
+    f = provider_control
+    f.db.execute("alter role tn_learning_api login")
+    if withdrawal == "locked":
+        f.db.execute("update public.profiles set account_status='LOCKED' where id=%s", (f.admin,))
+    elif withdrawal == "learner_revoked":
+        f.db.execute(
+            "delete from app_private.user_roles where user_id=%s and role_code='learner'",
+            (f.admin,),
+        )
+    db = NativeCapability(f.db, role="tn_learning")
+    try:
+        with pytest.raises(DatabaseUnavailable) as error:
+            with db.transaction(
+                None if withdrawal == "no_identity" else f.admin, read_only=True
+            ) as c:
+                c.execute("select app_private.rag_history_config(%s)", (uuid4(),))
+        assert error.value.__cause__.sqlstate == "42501"
+    finally:
+        db.close()
+
+
+def test_a4_native_historical_read_grant_does_not_bypass_a6_activation(provider_index_native):
+    from psycopg.types.json import Jsonb
+
+    e = provider_index_native
+    settings = {
+        "ai_agent": {
+            "version": "ai-v2",
+            "runtime_status": "A3_A4_UNAVAILABLE",
+            "environment": e.f.environment,
+            "providers": {"generation": str(e.pid), "embedding": str(e.pid)},
+            "execution_budget_id": e.budget["id"],
+        }
+    }
+    version = e.db.execute(
+        "select coalesce(max(version),0)+1 as n from app_private.operation_configs"
+    ).fetchone()["n"]
+    with pytest.raises(psycopg.errors.CheckViolation):
+        e.db.execute(
+            "insert into app_private.operation_configs(version,status,settings,created_by,"
+            "ai_environment,"
+            "ai_generation_provider_id,ai_embedding_provider_id,ai_execution_budget_id) "
+            "values(%s,'ACTIVE',%s,%s,%s,%s,%s,%s)",
+            (version, Jsonb(settings), e.f.admin, e.f.environment, e.pid, e.pid, e.budget["id"]),
+        )
+    assert not e.db.execute(
+        "select id from app_private.operation_configs where ai_environment=%s and status='ACTIVE'",
+        (e.f.environment,),
+    ).fetchone()
+    assert e.factory.calls == []

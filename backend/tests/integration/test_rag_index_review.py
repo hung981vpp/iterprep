@@ -677,3 +677,20 @@ def test_historical_config_unavailability_keeps_read_transaction_usable(e):
         assert result == {"unavailable": True}
         assert c.execute("select 1 as ok").fetchone()["ok"] == 1
     assert e.factory.calls == []
+
+
+@pytest.mark.parametrize("role", ["tn_agents", "tn_learning"])
+def test_historical_reader_is_role_bound_read_only_and_keeps_transaction_usable(e, role):
+    from app.agents.service import AIError, AIService
+
+    # No ACTIVE ai-v2 is invented; exercise the real guarded unavailable path.
+    with Database(e.db, role).transaction(e.f.admin, read_only=True) as c:
+        assert c.execute("show transaction_read_only").fetchone()["transaction_read_only"] == "on"
+        result = c.execute(
+            "select app_private.rag_history_config(%s) as result", (uuid4(),)
+        ).fetchone()["result"]
+        assert result == {"unavailable": True}
+        with pytest.raises(AIError, match="managed_provenance_unavailable"):
+            AIService.managed_scope(c, uuid4(), historical=True)
+        assert c.execute("select 1 as ok").fetchone()["ok"] == 1
+    assert e.factory.calls == []

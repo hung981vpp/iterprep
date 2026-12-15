@@ -96,19 +96,16 @@ def test_historical_policy_does_not_demand_todays_call_budget_or_heads():
     historical_scope = {
         "generation": {"security_id": generation_security},
         "embedding": {"security_id": embedding_security},
-        "heads": None,  # No current new-call authority is needed for a saved result.
+        "security_policies": [{"id": generation_security}, {"id": embedding_security}],
     }
 
     class Connection:
         def execute(self, sql, params=()):
             if "operation_configs" in sql:
                 value = config
-            elif "rag_ai" in sql:
-                assert params[0] == "HISTORY_CONFIG"
-                value = {"result": historical_scope}
             else:
-                assert "rag_policy" in sql and params[0] == "SECURITY"
-                value = {"result": {"id": params[1]}}
+                assert "rag_history_config" in sql and params == (config["id"],)
+                value = {"result": historical_scope}
             return SimpleNamespace(fetchone=lambda: value)
 
     def trusted(row, *, require_current=True):
@@ -134,7 +131,7 @@ def test_historical_unavailability_has_a_safe_business_reason():
 
     class Connection:
         def execute(self, sql, params):
-            assert params[0] == "HISTORY_CONFIG"
+            assert "rag_history_config" in sql and len(params) == 1
             return SimpleNamespace(fetchone=lambda: {"result": {"unavailable": True}})
 
     with pytest.raises(AIError, match="managed_provenance_unavailable"):

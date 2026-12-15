@@ -1559,6 +1559,41 @@ alter function app_private.rag_policy(text,uuid) owner to tn_rag_index_owner;
 revoke all on function app_private.rag_policy(text,uuid) from public,anon,authenticated,service_role;
 grant execute on function app_private.rag_policy(text,uuid) to tn_agents,tn_provider_admin_worker,tn_rag;
 
+-- Purpose-specific read interface, not a runtime command or arbitrary policy lookup.
+-- Same restricted owner as the private validator; no table/credential/call grants
+-- are added to tn_learning. STABLE and the read-only caller TX prohibit writes.
+create function app_private.rag_history_config(cid uuid) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare scope jsonb;security_rows jsonb;
+begin
+ if current_setting('role',true) not in ('tn_agents','tn_learning') or not app_private.has_app_role('learner') then
+  raise exception 'Historical reader required' using errcode='42501';end if;
+ begin scope:=app_private.rag_config(cid,true);
+ exception when check_violation then return jsonb_build_object('unavailable',true);end;
+ -- Only the signed security proofs pinned to this exact, currently ACTIVE config.
+ select jsonb_agg(jsonb_build_object('id',s.id,'state',s.state,'document',s.document,
+  'sha256',s.sha256,'signing_key_id',s.signing_key_id,'signature',s.signature) order by s.id)
+  into security_rows from app_private.ai_security_policies s
+  where s.id in ((scope->'generation'->>'security_id')::uuid,(scope->'embedding'->>'security_id')::uuid);
+ return jsonb_build_object('operation',scope->'operation',
+  'generation',jsonb_build_object('security_id',scope->'generation'->'security_id'),
+  'embedding',jsonb_build_object('security_id',scope->'embedding'->'security_id'),
+  'generation_binding',scope->'generation_binding','embedding_binding',scope->'embedding_binding',
+  'space_ref',scope->'space_ref','index',jsonb_build_object('id',scope->'index'->'id',
+   'version',scope->'index'->'version','sha256',scope->'index'->'sha256','environment',scope->'index'->'environment',
+   'corpus_sha256',scope->'index'->'corpus_sha256','embedding_space_id',scope->'index'->'embedding_space_id',
+   'space_sha256',scope->'index'->'space_sha256'),
+  'budget',jsonb_build_object('id',scope->'budget'->'id','version',scope->'budget'->'version',
+   'sha256',scope->'budget'->'sha256','environment',scope->'budget'->'environment'),
+  'equivalence',case when scope->'equivalence'->>'id' is null then 'null'::jsonb else
+   jsonb_build_object('id',scope->'equivalence'->'id','version',scope->'equivalence'->'version',
+    'sha256',scope->'equivalence'->'sha256','environment',scope->'equivalence'->'environment') end,
+  'security_policies',coalesce(security_rows,'[]'::jsonb));
+end $$;
+alter function app_private.rag_history_config(uuid) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_history_config(uuid) from public,anon,authenticated,service_role;
+grant execute on function app_private.rag_history_config(uuid) to tn_agents,tn_learning;
+
 create function app_private.rag_draft(p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare source app_private.operation_configs;cfg app_private.operation_configs;i app_private.rag_indexes;g jsonb;e jsonb;policy jsonb;a jsonb;version_n integer;
 begin

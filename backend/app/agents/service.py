@@ -55,7 +55,7 @@ class AIService:
                 if not historical and managed.policy.purpose != "TEST":
                     raise AIError("ai_v2_live_acceptance_required")
                 # Verify signed policy/trust refs independently of the SQL registry.
-                heads = scope["heads"]
+                heads = None if historical else scope["heads"]
                 refs = (
                     (
                         (scope["generation"]["security_id"], "SECURITY"),
@@ -69,12 +69,16 @@ class AIService:
                     )
                 )
                 for identity, kind in refs:
-                    guard = c.execute(
-                        "select app_private.rag_policy(%s,%s) as result", (kind, identity)
-                    ).fetchone()["result"]
+                    guard = (
+                        next(r for r in scope["security_policies"] if str(r["id"]) == str(identity))
+                        if historical
+                        else c.execute(
+                            "select app_private.rag_policy(%s,%s) as result", (kind, identity)
+                        ).fetchone()["result"]
+                    )
                     self.resolver.trust.check_row(guard, require_current=not historical)
                 return row, managed.policy
-            except (ValueError, KeyError, TypeError, ControlError):
+            except (ValueError, KeyError, TypeError, StopIteration, ControlError):
                 raise AIError("managed_configuration_invalid") from None
         try:
             p = graph_policy(row["settings"]["ai_agent"])
@@ -96,9 +100,13 @@ class AIService:
 
     @staticmethod
     def managed_scope(c, identity, *, historical=False):
-        result = c.execute(
-            "select app_private.rag_ai(%s,%s) as result",
-            ("HISTORY_CONFIG" if historical else "CONFIG", Jsonb({"id": str(identity)})),
+        result = (
+            c.execute("select app_private.rag_history_config(%s) as result", (identity,))
+            if historical
+            else c.execute(
+                "select app_private.rag_ai(%s,%s) as result",
+                ("CONFIG", Jsonb({"id": str(identity)})),
+            )
         ).fetchone()["result"]
         if historical and result.get("unavailable") is True:
             raise AIError("managed_provenance_unavailable")

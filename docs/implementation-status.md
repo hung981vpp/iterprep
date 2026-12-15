@@ -820,3 +820,11 @@ fixtures do not establish native concurrency. The controlled native upload/claim
 uses real PostgreSQL connections in CI and proves no SQL fence spans storage I/O.
 A6 activation/promotion triggers remain enabled. No positive ACTIVE ai-v2 database
 session is claimed; that gate remains NOT_RUN. No A5/A6/live/Cloud/R2/VPS/CD mutation.
+
+
+A4 F04 final capability correction after 74a04ac adds a dedicated read-only historical
+provenance interface for tn_learning/tn_agents. Historical consumers read exact signed
+security proofs from that interface; no runtime authorization, generic policy lookup,
+credential/table access or call-ledger DML is granted to Learning. Native restricted-login
+boundary tests and unchanged activation-trigger rejection are recorded in PR #19.
+Full positive ACTIVE ai-v2 integration remains NOT_RUN; no A5/A6 or hosted mutation.
