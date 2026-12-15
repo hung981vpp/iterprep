@@ -958,3 +958,24 @@ rebuilds, and current persisted attempt reservation. Late ACK/rejection cannot r
 newer checkpoints; valid late navigation receipts remain recoverable. Legacy v1 keys/
 body/attempts are retained. Controlled offline concurrency regressions extend existing
 Learning tests. No backend, dependency, infrastructure or Practice UI change.
+
+
+### Phase 9B.4 — Learner Practice UI (review pending)
+
+[Practice UI contract](learner-practice-ui.md) connects active-plan STUDY/PRACTICE
+tasks and historical task views to the existing authenticated API. Explicit generation
+with three difficulty options, job/item restoration, stable-option answering, grounded
+hints, reports, permitted explanations, paged history and server-authoritative progress/
+completion are implemented. Prerequisites, unusable plans, expiry, source withdrawal,
+account/goal changes and uncertain responses have guarded recovery states. Shared
+revision-CAS/single-flight coordination preserves Learning F01 and the cumulative
+three-attempt bound. No automatic issuance/generation or client competency calculation.
+
+Full Mobile: 321 PASS (82 new Practice cases); accepted Learning CAS: 16 PASS;
+relevant backend: 81 PASS in isolated PGlite. Analyze/format/Ruff PASS. Unchanged CI
+owns full native PostgreSQL/RLS validation, reported on the exact Draft PR HEAD.
+Synthetic light/dark screenshots and fixtures are offline evidence only. REASSESS
+navigation is prepared without starting INITIAL or completing a milestone; 9B.5 is
+not implemented. Live A6.2/device/native build acceptance remains NOT_RUN. No backend
+business code/migration, algorithms, Cloud/VPS/R2/CD, research or .vscode changes.
+PR #26 merged at 0cd20d6 after exact approved HEAD and full CI PASS.
