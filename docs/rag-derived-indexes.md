@@ -43,7 +43,20 @@ chunking/scope manifest, space/equivalence, vector bytes and unwithdrawn produce
 policy provenance. An old provider may be RETIRED while its historical vectors remain
 eligible. Revoked credentials/security or unclear integrity invalidate lineage; no
 assumption of an auth-only compromise is made. Unknown legacy vectors require fresh
-embedding and cannot be relabeled. Original producer/check/time/usage is retained.
+embedding and cannot be relabeled. Original producer/check/time/usage and the exact
+finished INGESTION call are retained.
+
+A4 deliberately supports **one copy edge only** (original producer A -> copy B).
+B -> C reuse is rejected even if a B/C equivalence is accepted; it must use the
+original A with a direct accepted proof or request fresh embeddings. This bounded
+contract prevents discarding A/B dependencies. Both original and copied records must
+retain identical vector/text hashes, bytes, producer/check/call/policy IDs and time;
+the successful copy job and original AVAILABLE index are revalidated. Every required
+copy proof is checked for current acceptance, validity interval, immutable registry
+hashes and environment at both preview and use. Revoking A/B invalidates B; a B/C
+proof cannot bypass it. Policies authorizing the original call are checked at its
+production time and for current integrity revocation; mere expiry of historical
+execution authority does not retroactively fabricate an invalid production time.
 
 COPY_ONLY reserves zero new paid calls and never embeds. Mixed builds reserve only
 bounded required embedding batches. The same AVAILABLE index can be referenced by a
@@ -90,9 +103,24 @@ server-generated private object key and deterministic pending chunk hashes. It n
 an explicit origin URI and usage/license evidence in this A4 path; it never invents a
 source URL. Upload follows quota admission and holds no SQL locks. Worker verifies the
 object bytes, populates mandatory legacy vector columns consistently, derives the index
-and leaves the source READY, requiring the existing explicit activation. Existing
-ai-v1 file ingestion remains unchanged. Failed upload can retry the same receipt/key;
-expiry cleanup bounds its reservation. No real R2 operation was performed.
+and leaves the source READY, requiring the existing explicit activation. Claim/owner
+enumeration and all worker reads exclude new-source jobs until a one-time guarded
+upload acknowledgement is committed. A server verifier uses conditional create, then
+bounded GET/checksum/content-type/length verification **outside any DB transaction**.
+An identical existing object is accepted; conflicting bytes atomically fail the
+job/index/source and reject the pending media. An unavailable upload remains QUEUED
+and unclaimable for same-key retry, until bounded maintenance expires/cleans it.
+Successful or terminal receipt replay has no further storage side effect. Media is
+bound to source.media_object_id only at successful build completion, retaining the
+existing immutable bound-media guard while allowing a failed pending upload/build to
+reject its unbound media.
+
+Maintenance, claim rejection and execution abort use the same pending-source/media
+cleanup. Terminal failure releases concurrent capacity without refunding the immutable
+historical reservation; no object is deleted. Source activation uses an independently
+composed DB service, not legacy OPENAI_API_KEY/provider availability, and checks exact
+owner and Expert role for managed sources. Existing ai-v1 file ingestion remains
+unchanged. No real R2 operation was performed.
 
 ## Runtime and withdrawal
 
@@ -141,7 +169,7 @@ Python modules live in `backend/app/rag/indexes/`: contracts, vectors, service,
 operator, worker, resolution, config, pins and runtime. Existing A1 adapters/transport
 are reused. No extra dependency or vector database is introduced.
 
-Admin/expert HTTP contracts (all secret-safe, current authorization required):
+Admin HTTP contracts (all secret-safe, current authorization required):
 
 | Endpoint | Behavior |
 |---|---|
@@ -158,7 +186,14 @@ Admin/expert HTTP contracts (all secret-safe, current authorization required):
 Operator equivalence acceptance uses IndexService and guarded SQL; A5 will present
 its UI. Operator registration uses IndexOperator with a separate identity and CAS epoch.
 No endpoint exposes vector arrays, ciphertext, raw settings or private object keys.
-Preview may return metadata for an authorized expert only; it is not a learner endpoint.
+General corpus/index listing, preview, creation, acceptance and operation drafts require
+current Admin authority with tn_operations at both HTTP and guarded SQL boundaries.
+The private catalog implementation has no application EXECUTE grant. Expert tn_rag
+access is limited to creating an owned pending source with a forced exact corpus and
+the owned upload/status commands; it cannot reach arbitrary general reindex management.
+Restrictive source/chunk/skill RLS also excludes other owners' managed ingestion rows
+from direct tn_rag access, while preserving legacy source visibility.
+Workers retain their separate narrowly scoped capability. None is a learner endpoint.
 Errors are normalized to index_not_eligible, index_conflict, index_quota_exceeded,
 stale_index_lease, forbidden or unavailable. Current receipt replay precedes mutable
 source validation for build/ingestion creation. All callers preserve their current
@@ -169,6 +204,26 @@ existing cost authorization flag and separate key/trust mounts. Maintenance-only
 no provider calls. No worker daemon starts with FastAPI. All roles created by the A4
 migration are NOLOGIN/no-bypass; the existing dedicated worker login is reused without
 password provisioning. Do not run these commands on staging without separate authority.
+
+## Execution readiness versus saved content validity
+
+CONFIG, admission, claim, authorization and finalization still require a currently
+VERIFIED provider, usable credential and applicable current/pinned execution guards.
+A RETIRED provider cannot create a new call. HISTORY_CONFIG is a read-validation path
+for saved results/drafts/confirmed plans: it accepts auth-only RETIRED providers with
+unchanged immutable configuration and successful historical check, but never REVOKED
+provider/credential/security integrity. It verifies original signed security policy at
+the check time, rather than demanding today's execution permit/budget/deadline.
+It grants no credential access or execution permission.
+
+The current operation config must still be the exact active pinned version. Source,
+index, equivalence, assessment evidence, context and prerequisite withdrawal/integrity
+guards are preserved. Operation replacement still makes old personalized drafts/plans
+unusable and invokes the Phase 9A recovery contract; auth-only provider retirement
+alone does not. History is never rewritten. Legacy ai-v1 admission still fails with
+ai_provider_unavailable before context/job creation when its provider is absent,
+even if an unrelated managed resolver exists. New PLAN/GENERATE/ADJUST calls always
+use execution admission, including when reading a still-usable historical plan.
 
 ## Verification limits and rollback
 

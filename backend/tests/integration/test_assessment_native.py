@@ -2976,3 +2976,63 @@ def test_a4_native_audit_failure_rolls_back_batch_authorization(provider_index_n
             "drop trigger a4_fail_audit on app_private.audit_events;"
             "drop function public.a4_fail_audit()"
         )
+
+
+def test_a4_native_upload_readiness_fences_claim_without_locks_over_storage(provider_index_native):
+    from test_rag_index_review import ConditionalS3, storage, upload_case
+
+    from app.agents.provider_configuration.crypto import ControlError
+    from app.rag.indexes.service import IndexService
+    from app.rag.indexes.worker import IndexWorker
+
+    e = provider_index_native
+    _, source, build = upload_case(e)
+    e.db.execute("alter role tn_rag_api login")
+    db = NativeCapability(e.db, role="tn_rag")
+    svc = IndexService(db, e.f.environment)
+    entered, release = threading.Event(), threading.Event()
+
+    def upload():
+        entered.set()
+        assert release.wait(10)
+
+    st = storage(ConditionalS3(hook=upload))
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(svc.ingest, e.f.admin, source, build, uuid4(), st)
+            assert entered.wait(10)
+            try:
+                # Real second connection can acquire BOTH withdrawal fences while
+                # storage is blocked: no DB transaction/lock spans external I/O.
+                e.db.execute("begin")
+                e.db.execute("set local statement_timeout='3s'")
+                e.db.execute("select pg_advisory_xact_lock(247,9)")
+                e.db.execute("select pg_advisory_xact_lock(247,8)")
+                e.db.execute("commit")
+                assert e.worker.claim(e.f.admin) is None
+                assert e.f.admin not in e.worker.owners()
+                row = e.db.execute(
+                    "select id,upload_verified_at from app_private.ai_admin_jobs "
+                    "where kind='REINDEX' and environment=%s",
+                    (e.f.environment,),
+                ).fetchone()
+                assert row["upload_verified_at"] is None and e.factory.calls == []
+                with pytest.raises(ControlError, match="stale_index_lease"):
+                    with e.worker.service.transaction(e.f.admin) as c:
+                        e.worker.command(
+                            c,
+                            "READ_BATCH",
+                            {"id": str(row["id"]), "lease_token": str(uuid4()), "ordinal": 0},
+                        )
+            finally:
+                if e.db.connection.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+                    e.db.execute("rollback")
+                release.set()
+            job = future.result(15)
+        assert svc.ingestion_command(e.f.admin, "STATE", job["id"])["upload_verified"]
+        worker = IndexWorker(e.worker.service.db, e.resolver, e.f.environment, storage=st)
+        assert worker.work_once(e.f.admin)["status"] == "SUCCEEDED"
+        assert len(e.factory.calls) > 0 and len(db.pids) >= 1
+    finally:
+        release.set()
+        db.close()

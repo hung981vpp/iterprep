@@ -124,6 +124,17 @@ grant update(status,processing_meta,media_object_id) on app_private.source_versi
 grant update(status) on app_private.media_objects to tn_rag_index_owner;
 create policy index_media_update on app_private.media_objects for update to tn_rag_index_owner using(true) with check(true);
 create policy index_source_update on app_private.source_versions for update to tn_rag_index_owner using(true) with check(true);
+-- Retain legacy Expert source behavior, but managed ingestion is owner-scoped
+-- even through direct SQL; definer worker mutations use their separate capability.
+create policy managed_source_owner on app_private.source_versions as restrictive for all to tn_rag
+ using(not(processing_meta ? 'private_media_id') or created_by=auth.uid())
+ with check(not(processing_meta ? 'private_media_id') or created_by=auth.uid());
+create policy managed_chunk_owner on app_private.source_chunks as restrictive for all to tn_rag
+ using(exists(select 1 from app_private.source_versions s where s.id=source_version_id))
+ with check(exists(select 1 from app_private.source_versions s where s.id=source_version_id));
+create policy managed_skill_owner on app_private.source_skills as restrictive for all to tn_rag
+ using(exists(select 1 from app_private.source_versions s where s.id=source_version_id))
+ with check(exists(select 1 from app_private.source_versions s where s.id=source_version_id));
 grant insert on app_private.ai_admin_jobs,app_private.ai_runtime_calls,app_private.request_receipts to tn_rag_index_owner;
 grant update(status,finished_at,result_code,lease_token,lease_until,attempt_count,provider_calls,usage_known,result_report,usage_data) on app_private.ai_admin_jobs to tn_rag_index_owner;
 grant update(status,finished_at,usage_known,usage_data) on app_private.ai_runtime_calls to tn_rag_index_owner;
@@ -135,6 +146,7 @@ create policy index_receipt_insert on app_private.request_receipts for insert to
 
 alter table app_private.ai_admin_jobs drop constraint ai_admin_jobs_kind_check,drop constraint ai_admin_calls,
  drop constraint ai_admin_jobs_reserved_units_check,drop constraint ai_admin_result_code,
+ add column upload_verified_at timestamptz,add column upload_checksum text,
  add column rag_index_id uuid references app_private.rag_indexes(id),add column build_request jsonb,
  add constraint ai_admin_kind check(kind in ('PROVIDER_TEST','REINDEX')),
  add constraint ai_admin_calls check(provider_calls between 0 and case kind when 'PROVIDER_TEST' then 1 else 4096 end),
@@ -145,6 +157,7 @@ alter table app_private.ai_admin_jobs drop constraint ai_admin_jobs_kind_check,d
    'key_unavailable','source_config_unavailable','build_ready','source_withdrawn','index_invalid')),
  add constraint ai_admin_build_shape check((kind='REINDEX')=(rag_index_id is not null and build_request is not null));
 create index ai_admin_rag_index on app_private.ai_admin_jobs(rag_index_id);
+grant update(upload_verified_at,upload_checksum) on app_private.ai_admin_jobs to tn_rag_index_owner;
 
 alter table app_private.ai_runtime_calls drop constraint ai_runtime_calls_budget_class_check,
  drop constraint ai_runtime_calls_check1,drop constraint ai_runtime_calls_admin_job_id_key,
@@ -179,7 +192,7 @@ create function app_private.rag_equivalent(source_id text,target_id text,proof_i
 language plpgsql stable security definer set search_path='' as $$
 declare a jsonb:=app_private.rag_space(source_id);b jsonb:=app_private.rag_space(target_id);e app_private.embedding_space_equivalences;
 begin
- if source_id=target_id then return a->>'sha256'=b->>'sha256';end if;
+ if source_id=target_id then return proof_id is null and a->>'sha256'=b->>'sha256';end if;
  select * into e from app_private.embedding_space_equivalences where id=proof_id;
  return coalesce(e.state='ACCEPTED' and e.environment=env and e.source_space_id=source_id and e.target_space_id=target_id
   and e.source_sha256=a->>'sha256' and e.target_sha256=b->>'sha256' and a->>'dimensions'=b->>'dimensions'
@@ -263,7 +276,7 @@ end $$;
 alter function app_private.rag_manifest(jsonb,boolean,uuid) owner to tn_rag_index_owner;
 revoke all on function app_private.rag_manifest(jsonb,boolean,uuid) from public,anon,authenticated,service_role;
 
-create function app_private.rag_lineage(index_id uuid,chunk_id uuid) returns boolean
+create function app_private.rag_original_lineage(index_id uuid,chunk_id uuid) returns boolean
 language sql stable security definer set search_path='' as $$
  select coalesce((select p.state in ('VERIFIED','RETIRED') and cr.state<>'REVOKED' and q.status='SUCCEEDED'
   and q.evidence_class='LIVE_COMPATIBILITY' and q.result_report->>'evidence_class'='LIVE_COMPATIBILITY'
@@ -272,12 +285,42 @@ language sql stable security definer set search_path='' as $$
   and extract(epoch from e.produced_at) between (sp.body->>'valid_from')::numeric and (sp.body->>'valid_until')::numeric
   and extract(epoch from e.produced_at) between (bp.body->>'valid_from')::numeric and (bp.body->>'valid_until')::numeric
   and e.vector_sha256=app_private.rag_vector_sha(e.embedding)
+  and rc.status='FINISHED' and rc.provider_id=e.producer_id and rc.security_id=e.security_id and rc.budget_id=e.budget_id
+  and rc.budget_class='INGESTION' and e.produced_at between rc.authorized_at and rc.deadline_at
+  and rc.environment=p.environment and rc.lease_token is not null
   from app_private.rag_chunk_embeddings e join app_private.ai_provider_versions p on p.id=e.producer_id
   join app_private.ai_provider_credentials cr on cr.id=p.credential_id
   join app_private.ai_admin_jobs q on q.id=e.producer_check_id
+  join app_private.ai_runtime_calls rc on rc.id=e.call_id
   join app_private.ai_security_policies sp on sp.id=e.security_id join app_private.ai_budget_policies bp on bp.id=e.budget_id
   where e.index_id=$1 and e.chunk_id=$2),false);
 $$;
+alter function app_private.rag_original_lineage(uuid,uuid) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_original_lineage(uuid,uuid) from public,anon,authenticated,service_role;
+
+create function app_private.rag_lineage(index_id uuid,chunk_id uuid) returns boolean
+language plpgsql stable security definer set search_path='' as $$
+declare e app_private.rag_chunk_embeddings;o app_private.rag_chunk_embeddings;i app_private.rag_indexes;
+ origin app_private.rag_indexes;copy_job app_private.ai_admin_jobs;
+begin
+ select * into e from app_private.rag_chunk_embeddings where rag_chunk_embeddings.index_id=$1 and rag_chunk_embeddings.chunk_id=$2;
+ if e.chunk_id is null or not app_private.rag_original_lineage($1,$2) then return false;end if;
+ if e.origin_index_id is null then return e.equivalence_id is null and e.copy_job_id is null;end if;
+ select * into o from app_private.rag_chunk_embeddings where rag_chunk_embeddings.index_id=e.origin_index_id and rag_chunk_embeddings.chunk_id=e.chunk_id;
+ select * into origin from app_private.rag_indexes where id=e.origin_index_id;
+ select * into i from app_private.rag_indexes where id=e.index_id;
+ select * into copy_job from app_private.ai_admin_jobs where id=e.copy_job_id;
+ -- One verified copy edge only: no unbounded/partial ancestry or discarded proof.
+ if o.chunk_id is null or o.origin_index_id is not null or o.equivalence_id is not null or origin.state<>'AVAILABLE'
+  or origin.space_sha256 is distinct from app_private.rag_space(origin.embedding_space_id)->>'sha256'
+  or not app_private.rag_original_lineage(o.index_id,o.chunk_id)
+  or (e.producer_id,e.producer_check_id,e.produced_at,e.security_id,e.budget_id,e.call_id,e.text_hash,e.vector_sha256,e.embedding::text)
+   is distinct from (o.producer_id,o.producer_check_id,o.produced_at,o.security_id,o.budget_id,o.call_id,o.text_hash,o.vector_sha256,o.embedding::text)
+  or copy_job.id is null or copy_job.status<>'SUCCEEDED' or copy_job.rag_index_id<>e.index_id or copy_job.kind<>'REINDEX'
+  or copy_job.build_request->>'reuse_index_id' is distinct from origin.id::text
+  or (copy_job.build_request->>'equivalence_id')::uuid is distinct from e.equivalence_id then return false;end if;
+ return app_private.rag_equivalent(origin.embedding_space_id,i.embedding_space_id,e.equivalence_id,i.environment);
+end $$;
 alter function app_private.rag_lineage(uuid,uuid) owner to tn_rag_index_owner;
 revoke all on function app_private.rag_lineage(uuid,uuid) from public,anon,authenticated,service_role;
 
@@ -309,11 +352,33 @@ begin
   or q.credential_id<>v.credential_id or q.probe_schema_sha256 is null or q.result_report->>'evidence_class' is distinct from 'LIVE_COMPATIBILITY'
   or v.purpose='EMBEDDING' and q.probe_kind not in ('AUTO_V1','EMBEDDING_SINGLE','EMBEDDING_BATCH') then
   raise exception 'Provider not verified for execution' using errcode='23514';end if;
+ if not exists(select 1 from app_private.ai_security_policies sp where sp.id=v.security_id and sp.state='AVAILABLE') then
+  raise exception 'Execution security withdrawn' using errcode='23514';end if;
  if v.purpose='EMBEDDING' then perform app_private.rag_space(v.embedding_space_id);end if;
  return to_jsonb(v);
 end $$;
 alter function app_private.rag_provider(uuid,uuid) owner to tn_rag_index_owner;
 revoke all on function app_private.rag_provider(uuid,uuid) from public,anon,authenticated,service_role;
+
+create function app_private.rag_provider_history(pid uuid,qid uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare v app_private.ai_provider_versions;c app_private.ai_provider_credentials;q app_private.ai_admin_jobs;
+begin
+ select * into v from app_private.ai_provider_versions where id=pid;
+ select * into c from app_private.ai_provider_credentials where id=v.credential_id;
+ select * into q from app_private.ai_admin_jobs where id=qid;
+ if v.id is null or v.state not in ('VERIFIED','RETIRED') or c.state='REVOKED' or q.status is distinct from 'SUCCEEDED'
+  or q.kind<>'PROVIDER_TEST' or q.provider_id<>v.id or q.pins->>'provider_hash' is distinct from v.config_sha256
+  or q.credential_id<>v.credential_id or q.probe_schema_sha256 is null or q.result_report->>'evidence_class' is distinct from 'LIVE_COMPATIBILITY'
+  or v.purpose='EMBEDDING' and q.probe_kind not in ('AUTO_V1','EMBEDDING_SINGLE','EMBEDDING_BATCH') then
+  raise exception 'Provider not verified for execution' using errcode='23514';end if;
+ if not exists(select 1 from app_private.ai_security_policies sp where sp.id=v.security_id and sp.state='AVAILABLE'
+   and extract(epoch from q.finished_at) between (sp.body->>'valid_from')::numeric and (sp.body->>'valid_until')::numeric) then
+  raise exception 'Historical provider integrity withdrawn' using errcode='23514';end if;
+ if v.purpose='EMBEDDING' then perform app_private.rag_space(v.embedding_space_id);end if;
+ return to_jsonb(v);
+end $$;
+alter function app_private.rag_provider_history(uuid,uuid) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_provider_history(uuid,uuid) from public,anon,authenticated,service_role;
 
 create function app_private.rag_guards(pid uuid,actor uuid,bid uuid,gbid uuid,gsid uuid,permit_id uuid,
  start_at timestamptz,end_at timestamptz,units bigint,cls text) returns jsonb language plpgsql security definer set search_path='' as $$
@@ -400,7 +465,7 @@ begin
  if i.id is null or i.state<>'AVAILABLE' or i.environment<>env or i.space_sha256<>(app_private.rag_space(i.embedding_space_id)->>'sha256')
   or not app_private.rag_equivalent(i.embedding_space_id,target_space,proof,env) or not(i.manifest @> jsonb_build_array(item)) then return false;end if;
  select * into e from app_private.rag_chunk_embeddings where index_id=origin and chunk_id=(item->>'id')::uuid;
- return e.chunk_id is not null and e.text_hash=item->>'text_hash' and app_private.rag_lineage(origin,e.chunk_id);
+ return e.chunk_id is not null and e.origin_index_id is null and e.equivalence_id is null and e.text_hash=item->>'text_hash' and app_private.rag_lineage(origin,e.chunk_id);
 end $$;
 alter function app_private.rag_copyable(uuid,text,uuid,jsonb,text) owner to tn_rag_index_owner;
 revoke all on function app_private.rag_copyable(uuid,text,uuid,jsonb,text) from public,anon,authenticated,service_role;
@@ -449,7 +514,7 @@ create policy index_audit_read on app_private.audit_events for select to tn_rag_
 grant update(policy_epoch,catalog_epoch) on app_private.ai_operator_policy_heads to tn_rag_index_owner;
 create policy index_head_update on app_private.ai_operator_policy_heads for update to tn_rag_index_owner using(true) with check(true);
 
-create function app_private.rag_catalog(command text,p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
+create function app_private.rag_catalog_internal(command text,p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare manifest jsonb;v jsonb;space jsonb;item jsonb;plan jsonb:='[]';origin uuid:=(p->>'reuse_index_id')::uuid;proof uuid:=(p->>'equivalence_id')::uuid;
  i app_private.rag_indexes;h app_private.ai_operator_policy_heads;sid uuid;n integer;missing integer:=0;batch integer;guard jsonb;now_at timestamptz;
  job_id uuid;index_id uuid;result jsonb;receipt app_private.request_receipts;prior jsonb;ver integer;end_at timestamptz;
@@ -558,15 +623,24 @@ begin
  perform app_private.rag_audit(index_id,'rag.create',jsonb_build_object('job_id',job_id,'corpus_sha256',result->>'corpus_sha256','planned_calls',n));
  return result;
 end $$;
+alter function app_private.rag_catalog_internal(text,jsonb) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_catalog_internal(text,jsonb) from public,anon,authenticated,service_role;
+
+create function app_private.rag_catalog(command text,p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+ if current_setting('role',true)<>'tn_operations' or not app_private.has_app_role('admin') then
+  raise exception 'Admin corpus management required' using errcode='42501';end if;
+ return app_private.rag_catalog_internal(command,p);
+end $$;
 alter function app_private.rag_catalog(text,jsonb) owner to tn_rag_index_owner;
 revoke all on function app_private.rag_catalog(text,jsonb) from public,anon,authenticated,service_role;
-grant execute on function app_private.rag_catalog(text,jsonb) to tn_operations,tn_rag;
+grant execute on function app_private.rag_catalog(text,jsonb) to tn_operations;
 
 create function app_private.rag_build_context(j app_private.ai_admin_jobs) returns jsonb language plpgsql security definer set search_path='' as $$
 declare i app_private.rag_indexes;v jsonb;g jsonb;
 begin
  if j.kind<>'REINDEX' or not exists(select 1 from public.profiles p join app_private.user_roles r on r.user_id=p.id
-   where p.id=j.actor_id and p.account_status='ACTIVE' and r.role_code in ('admin','expert')) then raise exception 'Owner unavailable' using errcode='42501';end if;
+   where p.id=j.actor_id and p.account_status='ACTIVE' and r.role_code=case when (j.build_request->>'new_source')::boolean then 'expert' else 'admin' end) then raise exception 'Owner unavailable' using errcode='42501';end if;
  select * into i from app_private.rag_indexes where id=j.rag_index_id;
  if i.state<>'BUILDING' or i.build_sha256<>j.pins->>'index_sha256' or i.space_sha256<>j.pins->>'space_sha256' or
   i.manifest<>app_private.rag_manifest(j.build_request->'source_ids',(j.build_request->>'new_source')::boolean,j.actor_id) then
@@ -635,6 +709,19 @@ end $$;
 revoke all on function app_private.rag_usage(jsonb) from public,anon,authenticated,service_role;
 grant execute on function app_private.rag_usage(jsonb) to tn_rag_index_owner;
 
+create function app_private.rag_fail_ingestion(j app_private.ai_admin_jobs) returns void language plpgsql security definer set search_path='' as $$
+declare sid uuid;mid uuid;
+begin
+ if not coalesce((j.build_request->>'new_source')::boolean,false) then return;end if;
+ sid:=(j.build_request->'source_ids'->>0)::uuid;
+ select (processing_meta->>'private_media_id')::uuid into mid from app_private.source_versions where id=sid and created_by=j.actor_id and status in ('PROCESSING','FAILED','RETIRED');
+ if mid is null then return;end if;
+ update app_private.source_versions set status='FAILED' where id=sid and created_by=j.actor_id and status='PROCESSING';
+ update app_private.media_objects set status='REJECTED' where id=mid and owner_id=j.actor_id and status in ('PENDING','READY');
+end $$;
+alter function app_private.rag_fail_ingestion(app_private.ai_admin_jobs) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_fail_ingestion(app_private.ai_admin_jobs) from public,anon,authenticated,service_role;
+
 create function app_private.rag_worker(command text,p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare j app_private.ai_admin_jobs;i app_private.rag_indexes;ctx jsonb;batch jsonb;item jsonb;vector_result jsonb;copied app_private.rag_chunk_embeddings;
  c app_private.ai_runtime_calls;ordinal integer;limit_n integer;n integer:=0;known boolean;now_at timestamptz;source_id uuid;manifest jsonb;ref jsonb;evidence_kind text;
@@ -645,7 +732,7 @@ begin
  if command in ('OWNERS','MAINTAIN') then
   limit_n:=(p->>'limit')::integer;if limit_n is null or limit_n not between 1 and 100 or p->>'environment' is null then raise exception 'Bounded batch required' using errcode='22023';end if;
   if command='OWNERS' then return (select coalesce(jsonb_agg(actor_id),'[]') from (select distinct actor_id from app_private.ai_admin_jobs
-   where kind='REINDEX' and environment=p->>'environment' and (status='QUEUED' or status='RUNNING' and lease_until<=now_at)
+   where kind='REINDEX' and environment=p->>'environment' and (not coalesce((build_request->>'new_source')::boolean,false) or upload_verified_at is not null) and (status='QUEUED' or status='RUNNING' and lease_until<=now_at)
    order by actor_id limit limit_n) x);end if;
   for j in select * from app_private.ai_admin_jobs where kind='REINDEX' and environment=p->>'environment' and status in ('QUEUED','RUNNING')
    and (app_private.rag_build_invalid(ai_admin_jobs) or deadline_at<=now_at or status='RUNNING' and lease_until<=now_at and (provider_calls>0 or attempt_count>=3))
@@ -657,6 +744,7 @@ begin
     update app_private.ai_admin_jobs set status=case when j.deadline_at<=now_at then 'EXPIRED' else 'FAILED' end,finished_at=now_at,
      result_code=case when j.provider_calls>0 then 'outcome_unknown' else 'index_invalid' end where id=j.id;
     update app_private.rag_indexes set state='FAILED' where id=j.rag_index_id and state='BUILDING';
+    perform app_private.rag_fail_ingestion(j);
     perform app_private.rag_audit(j.rag_index_id,'rag.cleanup',jsonb_build_object('job_id',j.id,'reason_code','INVALID_OR_EXPIRED'));n:=n+1;
    end if;
   end loop;
@@ -666,11 +754,13 @@ begin
  end if;
  if command='CLAIM' then
   select * into j from app_private.ai_admin_jobs where kind='REINDEX' and actor_id=auth.uid() and environment=p->>'environment'
+   and (not coalesce((build_request->>'new_source')::boolean,false) or upload_verified_at is not null)
    and (status='QUEUED' or status='RUNNING' and lease_until<=now_at) order by created_at,id limit 1 for update skip locked;
   if j.id is null then return null;end if;
   if j.deadline_at<=now_at or j.attempt_count>=3 or j.status='RUNNING' and j.provider_calls>0 or app_private.rag_build_invalid(j) then
    update app_private.ai_admin_jobs set status='FAILED',finished_at=now_at,result_code='outcome_unknown' where id=j.id;
    update app_private.rag_indexes set state='FAILED' where id=j.rag_index_id and state='BUILDING';
+   perform app_private.rag_fail_ingestion(j);
    perform app_private.rag_audit(j.rag_index_id,'rag.claim_rejected',jsonb_build_object('job_id',j.id));return null;
   end if;
   ctx:=app_private.rag_build_context(j);
@@ -682,6 +772,7 @@ begin
  select * into j from app_private.ai_admin_jobs where id=(p->>'id')::uuid and kind='REINDEX' and actor_id=auth.uid() and environment=p->>'environment' for update;
  if j.id is null or j.status<>'RUNNING' or j.lease_token is distinct from (p->>'lease_token')::uuid or j.lease_until<=now_at or j.deadline_at<=now_at then
   raise exception 'Stale index lease' using errcode='PT409';end if;
+ if (j.build_request->>'new_source')::boolean and j.upload_verified_at is null then raise exception 'Upload not verified' using errcode='PT409';end if;
  select * into i from app_private.rag_indexes where id=j.rag_index_id;
  if command='ABORT' then
   update app_private.ai_admin_jobs set status='FAILED',finished_at=now_at,result_code='index_invalid',usage_known=coalesce((p->'usage'->>'usage_known')::boolean,false),
@@ -690,6 +781,7 @@ begin
    usage_data=app_private.rag_usage(coalesce(p->'usage','{"usage_known":false}')),usage_known=coalesce((p->'usage'->>'usage_known')::boolean,false)
    where id=(p->>'call_id')::uuid and admin_job_id=j.id and actor_id=j.actor_id and lease_token=j.lease_token and status='AUTHORIZED';end if;
   update app_private.rag_indexes set state='FAILED' where id=i.id and state='BUILDING';
+  perform app_private.rag_fail_ingestion(j);
   perform app_private.rag_audit(i.id,'rag.failed',jsonb_build_object('job_id',j.id,'reason_code','INDEX_EXECUTION_FAILED'));
   return jsonb_build_object('id',j.id,'status','FAILED');
  end if;
@@ -1019,6 +1111,12 @@ begin
             or (new.state<>old.state and not(old.state in ('DRAFT','VERIFIED') and new.state in ('RETIRED','REVOKED')))
         then raise exception 'Provider transition forbidden' using errcode='23514'; end if;
     elsif tg_table_name='ai_admin_jobs' then
+        if (new.upload_verified_at,new.upload_checksum) is distinct from (old.upload_verified_at,old.upload_checksum) then
+            if current_user='tn_rag_index_owner' and old.kind='REINDEX' and old.status='QUEUED'
+             and old.upload_verified_at is null and new.upload_verified_at is not null and old.attempt_count=0 and old.provider_calls=0
+             and (old.build_request->>'new_source')::boolean and new.upload_checksum ~ '^[a-f0-9]{64}$'
+             and to_jsonb(new)-array['upload_verified_at','upload_checksum']=to_jsonb(old)-array['upload_verified_at','upload_checksum'] then return new;end if;
+            raise exception 'Upload acknowledgment immutable' using errcode='23514';end if;
         if new.kind='PROVIDER_TEST' and new.status='SUCCEEDED' and (old.status<>'RUNNING' or old.provider_calls<>1 or
             new.result_report->>'outcome' is distinct from 'probe_succeeded' or
             new.result_report->>'evidence_class' is distinct from 'LIVE_COMPATIBILITY') then
@@ -1188,7 +1286,7 @@ begin
     return new;
 end $$;
 
-create function app_private.rag_config(cid uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+create function app_private.rag_config(cid uuid,historical boolean default false) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare cfg app_private.operation_configs;a jsonb;i app_private.rag_indexes;g jsonb;e jsonb;space jsonb;proof app_private.embedding_space_equivalences;budget app_private.ai_budget_policies;
 begin
  select * into cfg from app_private.operation_configs where id=cid;a:=cfg.settings->'ai_agent';
@@ -1199,8 +1297,13 @@ begin
   or cfg.ai_generation_check_id is distinct from (a->'checks'->>'generation')::uuid or cfg.ai_embedding_check_id is distinct from (a->'checks'->>'embedding')::uuid
   or cfg.ai_embedding_equivalence_id is distinct from (a->>'equivalence_id')::uuid then raise exception 'Managed config mismatch' using errcode='23514';end if;
  select * into i from app_private.rag_indexes where id=cfg.ai_rag_index_id;
- g:=app_private.rag_provider(cfg.ai_generation_provider_id,cfg.ai_generation_check_id);
- e:=app_private.rag_provider(cfg.ai_embedding_provider_id,cfg.ai_embedding_check_id);
+ if historical then
+  g:=app_private.rag_provider_history(cfg.ai_generation_provider_id,cfg.ai_generation_check_id);
+  e:=app_private.rag_provider_history(cfg.ai_embedding_provider_id,cfg.ai_embedding_check_id);
+ else
+  g:=app_private.rag_provider(cfg.ai_generation_provider_id,cfg.ai_generation_check_id);
+  e:=app_private.rag_provider(cfg.ai_embedding_provider_id,cfg.ai_embedding_check_id);
+ end if;
  space:=app_private.rag_space(e->>'embedding_space_id');
  if not app_private.rag_index_usable(i.id) or i.sha256 is distinct from a->'index'->>'sha256' or i.version is distinct from (a->'index'->>'version')::integer
   or i.corpus_sha256 is distinct from a->'index'->>'corpus_sha256' or i.space_sha256 is distinct from a->'index'->>'space_sha256'
@@ -1216,7 +1319,7 @@ begin
      'top_k',a->'policy'->'top_k','min_similarity',a->'policy'->'min_similarity','space_sha256',i.space_sha256)) then
   raise exception 'Index scale corpus or retrieval review mismatch' using errcode='23514';end if;
  select * into budget from app_private.ai_budget_policies where id=cfg.ai_execution_budget_id;
- if budget.state is distinct from 'AVAILABLE' or budget.environment<>cfg.ai_environment or budget.body->>'budget_class'<>'AI_EXECUTION' then
+ if (not historical and budget.state is distinct from 'AVAILABLE') or budget.environment<>cfg.ai_environment or budget.body->>'budget_class'<>'AI_EXECUTION' then
   raise exception 'Execution budget unavailable' using errcode='23514';end if;
  if cfg.ai_embedding_equivalence_id is not null then select * into proof from app_private.embedding_space_equivalences where id=cfg.ai_embedding_equivalence_id;end if;
  return jsonb_build_object('operation',jsonb_build_object('id',cfg.id,'version',cfg.version,'sha256',app_private.rag_sha(cfg.settings),'environment',cfg.ai_environment),
@@ -1225,14 +1328,14 @@ begin
   'space_ref',app_private.rag_space_ref(e->>'embedding_space_id',cfg.ai_environment),'generation_binding',app_private.rag_binding(g,cfg.ai_generation_check_id),
   'embedding_binding',app_private.rag_binding(e,cfg.ai_embedding_check_id),'generation_check',a->'checks'->'generation','embedding_check',a->'checks'->'embedding');
 end $$;
-alter function app_private.rag_config(uuid) owner to tn_rag_index_owner;
-revoke all on function app_private.rag_config(uuid) from public,anon,authenticated,service_role;
+alter function app_private.rag_config(uuid,boolean) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_config(uuid,boolean) from public,anon,authenticated,service_role;
 
-create function app_private.rag_run_scope(r app_private.ai_runs) returns jsonb language plpgsql stable security definer set search_path='' as $$
+create function app_private.rag_run_scope(r app_private.ai_runs,historical boolean default false) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare cfg jsonb;a jsonb;pin jsonb:=r.provider_execution_pins;expected jsonb;
 begin
  if r.provider_execution_pins is null or not app_private.owns_goal(r.goal_id) or not app_private.has_app_role('learner') then raise exception 'Owned managed run required' using errcode='42501';end if;
- cfg:=app_private.rag_config((r.model_config->>'config_id')::uuid);
+ cfg:=app_private.rag_config((r.model_config->>'config_id')::uuid,historical);
  select settings->'ai_agent' into a from app_private.operation_configs where id=(r.model_config->>'config_id')::uuid;
  if a is distinct from r.model_config->'policy' or pin->'operation' is distinct from cfg->'operation' or pin->'rag_index' is distinct from a->'index'
   or r.rag_index_id is distinct from (pin->'rag_index'->>'id')::uuid or r.embedding_equivalence_id is distinct from (a->>'equivalence_id')::uuid
@@ -1251,8 +1354,8 @@ begin
   raise exception 'Equivalence pin mismatch' using errcode='23514';end if;
  return cfg;
 end $$;
-alter function app_private.rag_run_scope(app_private.ai_runs) owner to tn_rag_index_owner;
-revoke all on function app_private.rag_run_scope(app_private.ai_runs) from public,anon,authenticated,service_role;
+alter function app_private.rag_run_scope(app_private.ai_runs,boolean) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_run_scope(app_private.ai_runs,boolean) from public,anon,authenticated,service_role;
 
 create function app_private.rag_ai_context(r app_private.ai_runs,purpose text) returns jsonb language plpgsql security definer set search_path='' as $$
 declare scope jsonb;a jsonb;v jsonb;g jsonb;budget_units integer;pid uuid;gsid uuid;gbid uuid;
@@ -1277,7 +1380,7 @@ create function app_private.rag_ai(command text,p jsonb) returns jsonb language 
 declare r app_private.ai_runs;scope jsonb;ctx jsonb;c app_private.ai_runtime_calls;units integer;ordinal integer;now_at timestamptz;v jsonb;
 begin
  if current_setting('role',true)<>'tn_agents' or not app_private.has_app_role('learner') then raise exception 'Learner capability required' using errcode='42501';end if;
- if command='CONFIG' then return app_private.rag_config((p->>'id')::uuid);end if;
+ if command in ('CONFIG','HISTORY_CONFIG') then return app_private.rag_config((p->>'id')::uuid,command='HISTORY_CONFIG');end if;
  perform pg_advisory_xact_lock_shared(247,9);perform pg_advisory_xact_lock_shared(247,8);
  perform pg_advisory_xact_lock_shared(247,5);perform pg_advisory_xact_lock_shared(247,1);perform pg_advisory_xact_lock(247,10);
  perform app_private.rag_lock_run((p->>'id')::uuid);
@@ -1368,7 +1471,7 @@ begin
  if current_setting('role',true) not in ('tn_agents','tn_learning') or not app_private.has_app_role('learner') then return false;end if;
  select * into r from app_private.ai_runs where id=run_id and app_private.owns_goal(goal_id);
  if r.id is null then return false;end if;
- ctx:=app_private.rag_run_scope(r);
+ ctx:=app_private.rag_run_scope(r,r.status in ('SUCCEEDED','FALLBACK'));
  return coalesce((select pin->>'index_id'=i.id::text and pin->>'index_sha256'=i.sha256 and pin->>'vector_sha256'=e.vector_sha256
   and pin->>'index_space_sha256'=i.space_sha256 and pin->>'source_version_id'=s.id::text and pin->>'text_hash'=c.text_hash
   and pin->>'locator'=c.locator and pin->>'source_checksum'=s.checksum and s.status='ACTIVE' and
@@ -1534,8 +1637,8 @@ begin
     'scope',jsonb_build_object('framework_ids',body->'framework_ids','levels',body->'levels'),'pending_chunks',p->'pending_chunks',
     'private_media_id',mid));
  for sk in select value::uuid from jsonb_array_elements_text(body->'skill_ids') loop insert into app_private.source_skills values(sid,sk);end loop;
- res:=app_private.rag_catalog('PREVIEW',p->'build'||jsonb_build_object('environment',p->>'environment','new_source',true,'source_ids',jsonb_build_array(sid)));
- res:=app_private.rag_catalog('CREATE',p->'build'||jsonb_build_object('environment',p->>'environment','new_source',true,'source_ids',jsonb_build_array(sid),
+ res:=app_private.rag_catalog_internal('PREVIEW',p->'build'||jsonb_build_object('environment',p->>'environment','new_source',true,'source_ids',jsonb_build_array(sid)));
+ res:=app_private.rag_catalog_internal('CREATE',p->'build'||jsonb_build_object('environment',p->>'environment','new_source',true,'source_ids',jsonb_build_array(sid),
   'expected_corpus_sha256',res->>'corpus_sha256','idempotency_key',p->>'idempotency_key','request_hash',p->>'request_hash'));
  res:=res||jsonb_build_object('source_id',sid,'media_id',mid);
  insert into app_private.request_receipts(user_id,operation,idempotency_key,request_hash,resource_id,response_meta)
@@ -1556,4 +1659,46 @@ end $$;
 revoke all on function app_private.rag_lock_run(uuid) from public,anon,authenticated,service_role;
 alter function app_private.rag_lock_run(uuid) owner to tn_agents;
 grant execute on function app_private.rag_lock_run(uuid) to tn_rag_index_owner;
+create function app_private.rag_ingestion(command text,p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
+declare j app_private.ai_admin_jobs;src app_private.source_versions;m app_private.media_objects;
+begin
+ if current_setting('role',true)<>'tn_rag' or not app_private.has_app_role('expert') then raise exception 'Expert ingestion required' using errcode='42501';end if;
+ if command<>'STATE' then
+  perform pg_advisory_xact_lock_shared(247,9);perform pg_advisory_xact_lock_shared(247,8);perform pg_advisory_xact_lock(247,10);
+ end if;
+ select * into j from app_private.ai_admin_jobs where id=(p->>'id')::uuid and kind='REINDEX' and actor_id=auth.uid()
+  and environment=p->>'environment' and (build_request->>'new_source')::boolean;
+ if j.id is null then raise exception 'Owned ingestion required' using errcode='42501';end if;
+ if command<>'STATE' then select * into j from app_private.ai_admin_jobs where id=j.id for update;end if;
+ select * into src from app_private.source_versions where id=(j.build_request->'source_ids'->>0)::uuid and created_by=auth.uid();
+ select * into m from app_private.media_objects where id=(src.processing_meta->>'private_media_id')::uuid and owner_id=auth.uid();
+ if src.id is null or m.id is null or m.checksum<>src.checksum then raise exception 'Ingestion identity invalid' using errcode='23514';end if;
+ if command='STATE' then return jsonb_build_object('id',j.id,'status',j.status,'source_id',src.id,'source_status',src.status,
+  'media_status',m.status,'upload_verified',j.upload_verified_at is not null,'deadline_at',j.deadline_at);end if;
+ if command='VERIFY_UPLOAD' and j.upload_verified_at is not null then return jsonb_build_object('verified',true);end if;
+ if j.status<>'QUEUED' or j.deadline_at<=clock_timestamp() or j.attempt_count<>0 or j.provider_calls<>0 then
+  raise exception 'Ingestion no longer awaiting upload' using errcode='PT409';end if;
+ if command='VERIFY_UPLOAD' then
+  perform app_private.rag_build_context(j);
+  if j.upload_verified_at is not null then return jsonb_build_object('verified',true);end if;
+  if p->>'checksum' is distinct from m.checksum or (p->>'byte_size')::bigint is distinct from m.byte_size or m.status<>'PENDING' then
+   raise exception 'Upload identity mismatch' using errcode='23514';end if;
+  -- Only the server storage-verifier path calls this exact owner-bound capability.
+  update app_private.media_objects set status='READY' where id=m.id;
+  update app_private.ai_admin_jobs set upload_verified_at=clock_timestamp(),upload_checksum=m.checksum where id=j.id;
+  perform app_private.rag_audit(src.id,'rag.upload_verified',jsonb_build_object('job_id',j.id,'checksum',m.checksum));
+  return jsonb_build_object('verified',true);
+ elsif command='UPLOAD_CONFLICT' then
+  update app_private.ai_admin_jobs set status='FAILED',finished_at=clock_timestamp(),result_code='index_invalid' where id=j.id;
+  update app_private.rag_indexes set state='FAILED' where id=j.rag_index_id and state='BUILDING';
+  perform app_private.rag_fail_ingestion(j);
+  perform app_private.rag_audit(src.id,'rag.upload_conflict',jsonb_build_object('job_id',j.id,'reason_code','CHECKSUM_CONFLICT'));
+  return jsonb_build_object('status','FAILED');
+ end if;
+ raise exception 'Unknown ingestion command' using errcode='22023';
+end $$;
+alter function app_private.rag_ingestion(text,jsonb) owner to tn_rag_index_owner;
+revoke all on function app_private.rag_ingestion(text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function app_private.rag_ingestion(text,jsonb) to tn_rag;
+
 commit;

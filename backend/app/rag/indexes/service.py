@@ -41,7 +41,17 @@ class IndexService:
                 else 503,
             ) from None
 
+    @staticmethod
+    def require_admin(c):
+        if not c.execute("select app_private.has_app_role('admin') as ok").fetchone()["ok"]:
+            raise ControlError("forbidden", 403)
+
+    def authorize_admin(self, actor):
+        with self.transaction(actor, read_only=True) as c:
+            self.require_admin(c)
+
     def command(self, c, command, data):
+        self.require_admin(c)
         return c.execute(
             "select app_private.rag_catalog(%s,%s) as result",
             (
@@ -97,6 +107,7 @@ class IndexService:
 
     def draft(self, actor, body):
         with self.transaction(actor) as c:
+            self.require_admin(c)
             return c.execute(
                 "select app_private.rag_draft(%s) as result",
                 (Jsonb(body.model_dump(mode="json") | {"environment": self.environment}),),
@@ -140,12 +151,39 @@ class IndexService:
                     ),
                 ),
             ).fetchone()["result"]
-        # Immutable object creation after quota admission; no SQL locks over storage.
-        # Retry uses the exact admitted IDs, never a caller-controlled URL/key.
-        storage.put(
-            ObjectSpec(
-                str(actor), result["media_id"], source.content_type, len(data), checksum(data)
-            ),
-            data,
+        spec = ObjectSpec(
+            str(actor), result["media_id"], source.content_type, len(data), checksum(data)
+        )
+        state = self.ingestion_command(actor, "STATE", result["id"])
+        if state["upload_verified"] or state["status"] != "QUEUED":
+            return result  # immutable receipt replay, no storage side effect
+        # Conditional create may fail even for identical bytes; verify by bounded GET.
+        # No transaction or lock is held during either storage operation.
+        try:
+            storage.put(spec, data)
+        except Exception:
+            pass  # GET, not the provider exception body, decides identity/readiness.
+        try:
+            existing = storage.get(spec)
+            spec.validate(existing, 2000000)
+            if existing != data:
+                raise ValueError("Conflicting stored bytes")
+        except ValueError:
+            self.ingestion_command(actor, "UPLOAD_CONFLICT", result["id"])
+            raise ControlError("source_upload_conflict", 409) from None
+        except Exception:
+            raise ControlError("source_upload_unavailable", 503) from None
+        self.ingestion_command(
+            actor, "VERIFY_UPLOAD", result["id"], checksum=spec.checksum, byte_size=spec.byte_size
         )
         return result
+
+    def ingestion_command(self, actor, command, job_id, **data):
+        with self.transaction(actor, read_only=command == "STATE") as c:
+            return c.execute(
+                "select app_private.rag_ingestion(%s,%s) as result",
+                (
+                    command,
+                    Jsonb({"id": str(job_id), "environment": self.environment, **data}),
+                ),
+            ).fetchone()["result"]

@@ -12,11 +12,16 @@ from app.identity.dependencies import CurrentUser
 
 from .contracts import Acceptance, BuildRequest, BuildScope, DraftBinding
 
+
+def admin_access(request: Request, user: CurrentUser):
+    request.app.state.rag_index_service.authorize_admin(user.user_id)
+
+
 router = APIRouter(
     prefix="/admin/ai",
     tags=["Derived embedding indexes"],
     route_class=SensitiveRoute,
-    dependencies=[Depends(no_store)],
+    dependencies=[Depends(no_store), Depends(admin_access)],
 )
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 

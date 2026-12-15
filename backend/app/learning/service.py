@@ -115,7 +115,7 @@ class LearningService:
         }
 
     def learning_policy(self, c):
-        cfg, _ = self.ai.policy(c)
+        cfg, _ = self.ai.policy(c, historical=True)
         try:
             policy = LearningPolicy.model_validate(cfg["settings"]["learning_service"])
         except (ValueError, KeyError, TypeError):
@@ -145,7 +145,7 @@ class LearningService:
         ):
             raise LearningError("plan_policy_changed")
         if draft:
-            self.ai.validate_pinned(c, user, run)
+            self.ai.validate_pinned(c, user, run, historical=True)
         else:
             # Progress changes after confirmation; other context fields remain pinned.
             live = build_context(c, user, plan["goal_id"], plan["based_on_assessment_id"])
@@ -232,7 +232,7 @@ class LearningService:
                 or run["result_ref"].get("type") != "PLAN_DRAFT"
             ):
                 raise LearningError("personalized_draft_unavailable")
-            _, context = self.ai.validate_pinned(c, user, run)
+            _, context = self.ai.validate_pinned(c, user, run, historical=True)
             cfg, policy = self.learning_policy(c)
             pins = run["result_ref"]["sources"]
             validate_source_pins(c, pins)

@@ -141,6 +141,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.rag_index_service = IndexService(
         operations_database, config.ai_configuration_environment
     )
+    application.state.rag_source_activation = (
+        RAGService(rag_database, None, None) if rag_database else None
+    )
     application.state.rag_index_storage = storage
     application.state.rag_index_ingestion = IndexService(
         rag_database, config.ai_configuration_environment

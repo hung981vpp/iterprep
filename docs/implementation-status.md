@@ -800,3 +800,23 @@ See [A4 contracts and verification limits](rag-derived-indexes.md). Legacy ai-v1
 preserved. Operational activation remains A6-gated; full positive ACTIVE ai-v2 DB flow
 is NOT_RUN, while pure synthetic graph composition and DB build tests are distinct.
 No A5 UI, live request, Cloud reindex/migration or VPS/CD mutation.
+
+
+### A4 follow-up to reviewed HEAD 347468d (PR #19)
+
+F01 bounds verified reuse to one copy edge; copied vectors preserve and revalidate the
+original producer/check/finished-call/policy/time plus the required equivalence.
+Multihop B -> C is explicitly unsupported. F02 restricts general corpus operations to
+Admin/tn_operations; Expert ingestion is exact-source/owner scoped through tn_rag.
+F03 adds checksum-verified upload acknowledgement before claim/read, conditional-create
+storage replay and consistent pending source/media cleanup without refunding history.
+Managed source activation has no dependency on the legacy OpenAI key. F04 separates
+current-call authorization from saved-result/plan provenance: auth-only provider
+retirement preserves eligible historical content; integrity/source/evidence withdrawal,
+operation replacement and Phase 9A recovery remain enforced.
+
+Regression evidence and exact-head CI are recorded in PR #19. Local PGlite/storage
+fixtures do not establish native concurrency. The controlled native upload/claim test
+uses real PostgreSQL connections in CI and proves no SQL fence spans storage I/O.
+A6 activation/promotion triggers remain enabled. No positive ACTIVE ai-v2 database
+session is claimed; that gate remains NOT_RUN. No A5/A6/live/Cloud/R2/VPS/CD mutation.

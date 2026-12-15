@@ -47,7 +47,10 @@ def ingest(body: SourceInput, user: CurrentUser, rag: Service, idempotency_key: 
 
 
 @router.post("/knowledge/sources/{identifier}/activate")
-def activate(identifier: UUID, user: CurrentUser, rag: Service) -> dict:
+def activate(identifier: UUID, user: CurrentUser, request: Request) -> dict:
+    rag = request.app.state.rag_source_activation
+    if rag is None:
+        raise HTTPException(503, detail={"code": "rag_unavailable"})
     return call(rag.activate, user.user_id, identifier)
 
 

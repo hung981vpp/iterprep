@@ -34,7 +34,7 @@ class AIService:
         if not c.execute("select app_private.has_app_role('learner') as ok").fetchone()["ok"]:
             raise AIError("forbidden", 403)
 
-    def policy(self, c):
+    def policy(self, c, *, historical=False):
         row = c.execute(
             "select id,version,settings from app_private.operation_configs where status='ACTIVE'"
         ).fetchone()
@@ -51,20 +51,28 @@ class AIService:
                     raise AIError("managed_provider_unavailable")
                 if managed.policy.purpose == "TEST" and not self.allow_test:
                     raise AIError("test_configuration")
-                scope = self.managed_scope(c, row["id"])
-                if managed.policy.purpose != "TEST":
+                scope = self.managed_scope(c, row["id"], historical=historical)
+                if not historical and managed.policy.purpose != "TEST":
                     raise AIError("ai_v2_live_acceptance_required")
                 # Verify signed policy/trust refs independently of the SQL registry.
                 heads = scope["heads"]
-                for identity, kind in (
-                    (scope["budget"]["id"], "BUDGET"),
-                    (heads["security_id"], "SECURITY"),
-                    (heads["execution_budget_id"], "BUDGET"),
-                ):
+                refs = (
+                    (
+                        (scope["generation"]["security_id"], "SECURITY"),
+                        (scope["embedding"]["security_id"], "SECURITY"),
+                    )
+                    if historical
+                    else (
+                        (scope["budget"]["id"], "BUDGET"),
+                        (heads["security_id"], "SECURITY"),
+                        (heads["execution_budget_id"], "BUDGET"),
+                    )
+                )
+                for identity, kind in refs:
                     guard = c.execute(
                         "select app_private.rag_policy(%s,%s) as result", (kind, identity)
                     ).fetchone()["result"]
-                    self.resolver.trust.check_row(guard)
+                    self.resolver.trust.check_row(guard, require_current=not historical)
                 return row, managed.policy
             except (ValueError, KeyError, TypeError, ControlError):
                 raise AIError("managed_configuration_invalid") from None
@@ -87,10 +95,16 @@ class AIService:
         return row, p
 
     @staticmethod
-    def managed_scope(c, identity):
-        return c.execute(
-            "select app_private.rag_ai('CONFIG',%s) as result", (Jsonb({"id": str(identity)}),)
-        ).fetchone()["result"]
+    def managed_scope(c, identity, *, historical=False):
+        try:
+            return c.execute(
+                "select app_private.rag_ai(%s,%s) as result",
+                ("HISTORY_CONFIG" if historical else "CONFIG", Jsonb({"id": str(identity)})),
+            ).fetchone()["result"]
+        except DatabaseUnavailable as error:
+            if getattr(error.__cause__, "sqlstate", None) in ("23514", "42501"):
+                raise ContextError("managed_provenance_unavailable") from None
+            raise
 
     @staticmethod
     def fences(c):
@@ -99,9 +113,9 @@ class AIService:
         for key in (9, 8, 5, 1):
             c.execute("select pg_advisory_xact_lock_shared(247,%s)", (key,))
 
-    def validate_pinned(self, c, user, row):
+    def validate_pinned(self, c, user, row, *, historical=False):
         data, config = row["request_data"], row["model_config"]
-        cfg, policy = self.policy(c)
+        cfg, policy = self.policy(c, historical=historical)
         if (
             str(cfg["id"]) != str(config["config_id"])
             or cfg["version"] != config["config_version"]
@@ -111,7 +125,7 @@ class AIService:
         if row.get("provider_execution_pins") is not None:
             from app.rag.indexes.pins import execution_pins
 
-            scope = self.managed_scope(c, cfg["id"])
+            scope = self.managed_scope(c, cfg["id"], historical=historical)
             expected = execution_pins(scope, policy, data["context_hash"]).model_dump(mode="json")
             if expected != row["provider_execution_pins"]:
                 raise ContextError("provider_snapshot_changed")
@@ -227,8 +241,13 @@ class AIService:
                     if old["request_hash"] != hashed:
                         raise AIError("idempotency_conflict")
                     return JobDTO.model_validate(old["response_meta"])
-                if self.provider is None and self.resolver is None:
-                    raise AIError("ai_provider_unavailable", 503)
+                if self.provider is None:
+                    active = c.execute(
+                        "select settings->'ai_agent'->>'version' as version "
+                        "from app_private.operation_configs where status='ACTIVE'"
+                    ).fetchone()
+                    if self.resolver is None or not active or active["version"] != "ai-v2":
+                        raise AIError("ai_provider_unavailable", 503)
                 # Shared evidence fence protects context creation against evidence withdrawal.
                 self.fences(c)
                 context = build_job_context(c, user, raw)
@@ -329,7 +348,7 @@ class AIService:
                 raise AIError("ai_run_not_found", 404)
             if row["result_ref"]:
                 try:
-                    self.validate_pinned(c, user, row)
+                    self.validate_pinned(c, user, row, historical=True)
                 except (ContextError, AIError) as error:
                     return self.dto(
                         row | {"result_ref": None, "error_code": self.validation_reason(error)}

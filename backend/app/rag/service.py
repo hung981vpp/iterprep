@@ -306,6 +306,10 @@ class RAGService:
             ).fetchone()
             if row is None:
                 raise RAGError("source_not_found", 404)
+            if row["processing_meta"].get("private_media_id") and str(row["created_by"]) != str(
+                user
+            ):
+                raise RAGError("forbidden", 403)
             if row["status"] == "ACTIVE":
                 return {"id": str(sid), "status": "ACTIVE"}
             if row["status"] != "READY" or not row["processing_meta"].get("validated"):
