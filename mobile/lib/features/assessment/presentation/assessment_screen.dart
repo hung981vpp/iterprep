@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../career/career.dart';
+import '../../competency/competency_providers.dart';
 import '../../auth/auth_providers.dart';
 import '../assessment.dart';
 import '../domain/assessment_session.dart';
@@ -140,6 +141,24 @@ class AssessmentScreen extends ConsumerWidget {
           ] else ...[
             _Results(session: session, names: names),
             const SizedBox(height: 16),
+            if (session.status == 'COMPLETED') ...[
+              ActionButton(
+                'Xem hồ sơ năng lực',
+                onPressed: () {
+                  ref.invalidate(competencyProfileProvider);
+                  context.push(
+                    Uri(
+                      path: '/competency',
+                      queryParameters: {
+                        'goal': session.goalId,
+                        'assessment': session.id,
+                      },
+                    ).toString(),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
             ActionButton(
               'Về phiên hiện tại',
               secondary: true,

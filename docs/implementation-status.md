@@ -912,3 +912,22 @@ Self-hosted Embedding remains live NOT_RUN behind external prerequisites in PR #
 This slice does not claim physical-device, real-learner end-to-end, full learning/
 reassessment/history UI or operational AI activation. Actual test/CI evidence is in its
 separate Draft PR; .vscode and optimized CI are preserved.
+
+
+### Phase 9B.2 — Competency Profile UI
+
+- `/competency` now composes authenticated current-goal summary, exact published
+  framework and safe assessment-result reads. Displays stored targets, names,
+  evidence counts, backend status, theta and available posterior SD.
+- Explicit loading/empty/insufficient/stale/permission/error states; observed
+  goal/version/evidence mismatch hides numerical cards. No invented percentages,
+  client-side ability calculation or internal diagnosis exposure.
+- Completed assessment links pin goal/assessment; current-goal exit and existing
+  terminal reconciliation remain available. Learning navigation is prepared only;
+  AI generation/plan UI remains Phase 9B.3.
+- Warm Editorial/Cupertino/Be Vietnam Pro and existing app Liquid Glass wrapper;
+  responsive/light/dark fixture coverage and screenshots. Test-only synthetic
+  records are not an operational fixture switch.
+- No backend business/schema/algorithm change. A6.2 live acceptance remains pending;
+  no provider/Cloud/VPS/R2/CD action. Read consistency and verification limits are
+  documented in [competency-profile-ui.md](competency-profile-ui.md).

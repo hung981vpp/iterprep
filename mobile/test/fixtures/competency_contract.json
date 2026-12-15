@@ -1,0 +1,126 @@
+{
+  "label": "SYNTHETIC_CLIENT_CONTRACT_ONLY",
+  "framework": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "career_role_id": "00000000-0000-4000-8000-000000000007",
+    "role": "Backend Developer",
+    "level": "FRESHER",
+    "technology": "python",
+    "technology_name": "Python",
+    "version": 1,
+    "skills": [
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "Python cơ bản",
+        "weight": 1.0,
+        "target_theta": 0.0,
+        "is_required": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "name": "SQL quan hệ",
+        "weight": 1.0,
+        "target_theta": 0.5,
+        "is_required": true
+      }
+    ]
+  },
+  "goal": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "framework": {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "career_role_id": "00000000-0000-4000-8000-000000000007",
+      "role": "Backend Developer",
+      "level": "FRESHER",
+      "technology": "python",
+      "technology_name": "Python",
+      "version": 1,
+      "skills": [
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Python cơ bản",
+          "weight": 1.0,
+          "target_theta": 0.0,
+          "is_required": true
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "SQL quan hệ",
+          "weight": 1.0,
+          "target_theta": 0.5,
+          "is_required": true
+        }
+      ]
+    },
+    "is_current": true,
+    "created_at": "2026-01-01T00:00:00Z"
+  },
+  "summary": {
+    "available": true,
+    "assessment_id": "00000000-0000-4000-8000-000000000001",
+    "skills": [
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000004",
+        "status": "MET",
+        "theta_hat": 0.3,
+        "posterior_sd": 0.4,
+        "target_theta": 0.0,
+        "evidence_count": 10,
+        "scale_key": "SYNTHETIC-test-scale"
+      },
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000005",
+        "status": "BELOW",
+        "theta_hat": -0.4,
+        "posterior_sd": 0.6,
+        "target_theta": 0.5,
+        "evidence_count": 12,
+        "scale_key": "SYNTHETIC-test-scale"
+      }
+    ]
+  },
+  "result": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "goal_id": "00000000-0000-4000-8000-000000000002",
+    "status": "COMPLETED",
+    "answered_count": 22,
+    "measurement_mode": "CALIBRATED",
+    "current_item": null,
+    "result_available": true,
+    "expires_at": "2030-01-01T01:00:00Z",
+    "stop_reason": "sufficient_evidence",
+    "accepted_item_id": null,
+    "results": [
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000004",
+        "status": "MET",
+        "theta_hat": 0.3,
+        "posterior_sd": 0.4,
+        "evidence_count": 10
+      },
+      {
+        "skill_id": "00000000-0000-4000-8000-000000000005",
+        "status": "BELOW",
+        "theta_hat": -0.4,
+        "posterior_sd": 0.6,
+        "evidence_count": 12
+      }
+    ]
+  },
+  "unavailable": {
+    "available": false,
+    "reason": "measured_evidence_unavailable",
+    "skills": []
+  },
+  "history": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "mode": "INITIAL",
+      "baseline_id": null,
+      "status": "COMPLETED",
+      "created_at": "2026-01-01T00:00:00Z",
+      "finished_at": "2026-01-01T00:30:00Z",
+      "stop_reason": "sufficient_evidence"
+    }
+  ]
+}
