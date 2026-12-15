@@ -888,6 +888,18 @@ local/CI counts. Operational live acceptance, real credentials, semantic quality
 migration and VPS/R2/CD actions remain NOT_RUN. Stop for A6.1 review.
 
 
+### A6.2 self-hosted Embedding preparation (review pending)
+
+[Acceptance update](a62-self-hosted-embedding.md) records the independent self-hosted
+candidate and existing local Funnel/9router blocker. Optional signed SECURITY grants
+pin exact Embedding-only .ts.net URL and individual peer addresses across every guard;
+public-only admission stays the default. TLS, peer pinning and denied networks remain.
+No migration or operational policy, live call, credential, public exposure or hosted
+mutation is performed. Model/dimensions/auth, Serve-only isolation and owner spending/
+execution approval remain unresolved; live NOT_RUN. Learner UI can progress separately
+with isolated fixtures without claiming end-to-end live provider acceptance.
+
+
 ### Phase 9B.1 Learner Assessment UI (review pending)
 
 [UI contract](learner-assessment-ui.md) replaces the closed preview adapter with the

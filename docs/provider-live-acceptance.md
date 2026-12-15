@@ -50,6 +50,10 @@ retry hoặc downgrade. `/models` không phải phép thử auth/generation/sche
 
 ## Ma trận live — Embedding độc lập
 
+A6.2 đã chọn self-hosted candidate tại laptop; xem [phát hiện local, private policy
+và owner checklist](a62-self-hosted-embedding.md). Model/dimensions/auth vẫn chưa chốt;
+live NOT_RUN. Phần dưới ghi baseline yêu cầu, không tự chọn vendor thay cho quyết định này.
+
 Chưa chọn vendor, URL, model, credential, registry/space hay dimensions. Không mặc định
 Xingchi cung cấp embeddings hoặc dùng Generation key/header cho Embedding.
 

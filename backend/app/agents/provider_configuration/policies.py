@@ -11,7 +11,7 @@ from uuid import UUID
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import Field, model_validator
 
-from app.agents.provider_transport.contracts import Frozen, Limits, ProviderRef
+from app.agents.provider_transport.contracts import Frozen, Limits, PrivateEndpoint, ProviderRef
 from app.agents.provider_transport.urls import canonical_url
 
 from .crypto import ControlError, canonical, decode
@@ -110,6 +110,7 @@ class ProviderAcceptance(Frozen):
 
 
 class SecurityDocument(Common):
+    private_endpoints: tuple[PrivateEndpoint, ...] = Field(default=(), max_length=16)
     kind: Literal["SECURITY"]
     allowed_base_urls: tuple[str, ...] = Field(min_length=1, max_length=32)
     allowed_profiles: tuple[Literal["STANDARD_V1", "XINGCHI_RESPONSES_V1"], ...] = Field(
@@ -125,6 +126,10 @@ class SecurityDocument(Common):
 
         if any(canonical_url(u) != u for u in self.allowed_base_urls):
             raise ValueError("Canonical endpoints required")
+        if len({(p.base_url, p.purpose) for p in self.private_endpoints}) != len(
+            self.private_endpoints
+        ) or any(p.base_url not in self.allowed_base_urls for p in self.private_endpoints):
+            raise ValueError("Private endpoint must be unique and allowlisted")
         for network in self.denied_networks:
             ip_network(network, strict=True)
         if len({a.id for a in self.provider_acceptances}) != len(self.provider_acceptances) or any(

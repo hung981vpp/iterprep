@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from app.agents.provider_configuration.crypto import ControlError, canonical, sha
 from app.agents.provider_configuration.policies import permits_provider
-from app.agents.provider_runtime.resolver import instant, reference, typed
+from app.agents.provider_runtime.resolver import instant, reference, runtime_private_endpoint, typed
 from app.agents.provider_transport.contracts import BudgetPolicyRef, CallBudget, Limits, VersionRef
 
 from .contracts import SpaceContract
@@ -80,6 +80,9 @@ class ManagedResolution:
                 ):
                     raise ControlError("managed_permit_incompatible")
             policies.append((r, policy))
+        runtime_private_endpoint(
+            cfg["base_url"], row["purpose"], [p for _, p in policies if p.kind == "SECURITY"]
+        )
         return policies
 
     def resolve(self, context, *, max_output_tokens=512):

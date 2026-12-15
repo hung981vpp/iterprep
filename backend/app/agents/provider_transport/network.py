@@ -18,7 +18,7 @@ import httpcore
 
 from app.agents.provider import ProviderError
 
-from .contracts import Limits
+from .contracts import Limits, PrivateEndpoint
 from .tls import validate_context
 from .urls import public_addresses
 
@@ -199,15 +199,35 @@ class PinnedBackend(httpcore.NetworkBackend):
         deadline: Deadline,
         limits: Limits,
         denied_networks: tuple[str, ...] = (),
+        private_endpoint: PrivateEndpoint | None = None,
     ):
+        self.private_endpoint = private_endpoint
         self.denied_networks = tuple(ipaddress.ip_network(n) for n in denied_networks)
         self.host, self.resolver, self.deadline, self.limits = host, resolver, deadline, limits
 
     def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         if host != self.host or port != 443 or local_address is not None or socket_options:
             raise ProviderError("provider_destination_mismatch")
+        if host.endswith(".ts.net") and self.private_endpoint is None:
+            raise ProviderError("provider_dns_rejected")
         values = self.resolver.resolve(host, self.deadline.left(self.limits.dns_seconds))
-        addresses = public_addresses(values, self.limits.max_dns_addresses)
+        if self.private_endpoint is None:
+            addresses = public_addresses(values, self.limits.max_dns_addresses)
+        else:
+            from urllib.parse import urlsplit
+
+            if host != urlsplit(self.private_endpoint.base_url).hostname:
+                raise ProviderError("provider_destination_mismatch")
+            try:
+                addresses = tuple(sorted({str(ipaddress.ip_address(a)) for a in values}))
+            except ValueError:
+                raise ProviderError("provider_dns_rejected") from None
+            if (
+                not values
+                or len(values) > self.limits.max_dns_addresses
+                or set(addresses) != set(self.private_endpoint.peer_addresses)
+            ):
+                raise ProviderError("provider_dns_rejected")
         if any(ipaddress.ip_address(a) in n for a in addresses for n in self.denied_networks):
             raise ProviderError("provider_dns_rejected")
         self.deadline.left(self.limits.connect_seconds)

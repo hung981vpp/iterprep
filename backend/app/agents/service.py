@@ -143,6 +143,36 @@ class AIService:
             expected = execution_pins(scope, policy, data["context_hash"]).model_dump(mode="json")
             if expected != row["provider_execution_pins"]:
                 raise ContextError("provider_snapshot_changed")
+            if not historical:
+                from urllib.parse import urlsplit
+
+                from app.agents.provider_runtime.resolver import runtime_private_endpoint
+
+                for purpose, provider in (
+                    ("GENERATION", scope["generation"]),
+                    ("EMBEDDING", scope["embedding"]),
+                ):
+                    url = provider["config"]["base_url"]
+                    if not urlsplit(url).hostname.endswith(".ts.net"):
+                        continue
+                    ids = {
+                        provider["security_id"],
+                        scope["heads"]["security_id"],
+                        row["provider_reservation"]["guard_security_id"],
+                    }
+                    try:
+                        policies = [
+                            self.resolver.trust.check_row(
+                                c.execute(
+                                    "select app_private.rag_policy(%s,%s) as result",
+                                    ("SECURITY", identity),
+                                ).fetchone()["result"]
+                            )
+                            for identity in ids
+                        ]
+                        runtime_private_endpoint(url, purpose, policies)
+                    except ControlError as error:
+                        raise ContextError(error.code) from None
         current = build_job_context(c, user, data["request"])
         if (
             digest(current) != data["context_hash"]
