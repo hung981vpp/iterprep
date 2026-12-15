@@ -51,3 +51,12 @@ authentication/backend permissions, semantic quality and live embedding/R2 tests
 NOT_RUN. No synthetic result can verify an operational provider. Existing legacy
 routing, LangGraph, quotas and learning recovery remain unchanged. Stop at Draft PR;
 no merge, production activation, deployment or next milestone.
+
+
+## Review follow-up F01-F04
+
+See [follow-up evidence and test map](phase9b0a-a2-review.md) and the appended
+[implementation contract](ai-provider-configuration.md#a2-review-follow-up-f01-f04).
+The baseline counts above belong to the earlier reviewed HEAD; final follow-up
+counts and exact tested SHA are attached to PR #16 and a new evidence manifest.
+Earlier archives, research outputs and approved assertions are preserved.

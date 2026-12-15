@@ -766,3 +766,15 @@ remain unavailable. No Cloud migration, login provisioning, deployment or live A
 operation was performed. Existing AI/learning/assessment workflows remain unchanged.
 
 Validation results and review handoff are recorded in [A2 handoff](phase9b0a-a2-handoff.md).
+
+
+### A2 review follow-up F01-F04 (review pending)
+
+Scoped cumulative schema-2 permits, DB/service deadline coverage, safe complete audit
+refs/epochs and source-correct rollback are implemented locally. Migration is additive;
+old unscoped grants remain immutable history and fail closed for admission. Current
+source/settings are copied into a separate DRAFT with explicit lineage. A2 activation
+and provider execution remain blocked. See [review map](phase9b0a-a2-review.md).
+
+No Cloud migration, live/provider request, deployment or A3 implementation is included.
+Final exact-head CI evidence and test counts are recorded with PR #16/handoff manifest.

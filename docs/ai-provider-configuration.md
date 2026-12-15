@@ -204,3 +204,117 @@ A4 derived index and validated semantic-space reuse; A5 Admin UI; A6 authorized 
 compatibility and separately labeled semantic evaluation. Neither historical DRAFT
 nor an old VERIFIED row is indefinite use permission. Existing Phase 8/9A job
 invalidation and stale-plan recovery semantics continue unchanged.
+
+
+## A2 review follow-up F01-F04
+
+Additive migration: `20261215021153_ai_provider_review_guards.sql`. The reviewed A2
+migration and historical artifacts remain unchanged. No new tables/runtime worker,
+RAG index placeholders or operational activation path are introduced.
+
+### Scoped, cumulative permits (F01)
+
+Budget registry schema **2** requires each permit to declare: stable UUID, exact
+provider revision ID, candidate_sha256, environment, model, purpose,
+actor_scope `{kind: ADMIN_ALLOWLIST_V1, actor_ids: [sorted unique UUIDs]}`,
+evidence_class LIVE_COMPATIBILITY, valid_from/expires_at, max_calls, max_units,
+unit_definition_id and authorization_ref plus explicit backend/data-use approval.
+The actor must also have a current ACTIVE account/admin DB grant. The exact config
+fingerprint binds destination, protocol/auth profile, credential and policy revision;
+model names or IDs alone never establish compatibility.
+
+`authorization_ref` identifies a **distinct authority grant**, not a generic ticket
+reused for unrelated authorizations. Multiple explicitly authorized grants under one
+owner approval need distinct scoped references. The same UUID/reference cannot be
+aliased or redefined across signed budget revisions, keys or retired policies; a
+reference/UUID collision with changed scope/limits/units is a conflict. A genuinely
+new authorization requires a separately signed new grant ID/reference, not relabeling
+an exhausted grant. Neither HTTP nor an Admin JWT can mint one.
+
+The immutable policy documents hold grant definitions; ai_admin_jobs is the existing
+reservation ledger. Under `(247,9)` then `(247,10)`, admission sums **all admitted jobs**
+for the permit UUID, across policy versions, actors and all lifecycle states. Each
+job reserves one call and its worst-case units. This lifetime authorization is
+separate from the rolling-window/concurrent budget guards. Replay consumes nothing
+again. Cancellation/expiry/failed or unknown execution does not refund authorization
+in A2. A3 must not silently reinterpret these reservations as exactly-once provider
+calls or actual paid usage. No execution exists here.
+
+Historical budget schema 1 documents and jobs remain byte-for-byte unchanged, but
+unscoped permits cannot admit new work. No current hash/actor/evidence scope is
+backfilled onto an old approval. The operator must register a fully explicit schema-2
+revision with newly authorized grants, then CAS-update the head. Existing ai-v1 runtime
+operation policy behavior remains unchanged; A2 registries do not hot-swap its routing.
+
+### One proposed deadline, both boundaries (F02)
+
+The service obtains admission time and a proposed execution deadline from PostgreSQL.
+It checks signatures and exact scopes, then requires **both pinned and current**
+security/budget policies and both matching permit definitions to cover that same
+deadline. Host clock time is not used for this admission decision. Valid-from must
+already hold; expiry equality is covered, any later deadline is rejected.
+
+The guarded SQL helper independently repeats scope, state, reference, budget and
+interval checks under the fences, limits the proposed deadline to the requested
+bounded duration, and persists exactly that timestamp. It does not recompute a later
+deadline after validation. Expired/revoked policies fail closed. Boundary tests compare
+exact expiry and expiry+1 microsecond while expiry is comfortably in the future;
+expired history fixtures use dates well in the past, with no timing sleeps.
+
+### Safe audit ownership (F03)
+
+Successful Admin mutations emit a fixed server-owned reason_code, explicit before /
+source / after refs, fingerprints and policy/catalog/operation epochs in the same
+transaction as the mutation and immutable receipt. Source and new draft identities
+are separate. Operator records retain exact policy refs and before/after head epochs;
+rewrap records credential identity/envelope transition, never wrapped DEKs or keys.
+Expiry batches record bounded job IDs and QUEUED->EXPIRED transitions, with a fixed
+DEADLINE_EXPIRED code. Repeating an empty cleanup produces no duplicate transition.
+
+Free-form legacy `reason` input remains part of secret-safe HMAC request identity but
+is **never** persisted in audit, receipts or logs. Bodies, credentials, ciphertext,
+headers and private contexts are not copied into audit. Provider fingerprints retain
+the existing canonical config SHA-256. Operation audit refs explicitly label the
+independent `PG_JSONB_TEXT_SHA256_V1` fingerprint over UTF-8 PostgreSQL jsonb text;
+this is not silently equated with the API's canonical-JSON fingerprint algorithm.
+
+HTTP ingress owns denied-authorization/destination telemetry: fixed reason code and
+internal correlation UUID only. It does not log JWT/body/URL/reason text. A denied or
+locked actor cannot insert a privileged domain audit row; do not broaden RLS/grants
+for this. Database authentication/direct-SQL denials belong to operator-managed DB
+security logging. These are security telemetry responsibilities, not a claim that a
+rolled-back business transaction durably wrote audit_events. Configured production
+log retention/sink is outside this task. Audit write failure rolls back the mutation
+and receipt; PT429 remains specific to known budget/permit exhaustion.
+
+### Source-correct rollback (F04)
+
+Rollback uses source_id for impact/readiness/eligibility checks and a separate fresh
+UUID for the new DRAFT. The additive nullable ai_source_config_id FK records lineage;
+responses and safe read projections expose source_config_id. Rollback impact counts
+unfinished jobs/plans referencing the actual source as dependency context; cloning a
+draft does not invalidate those jobs or replace ACTIVE configuration.
+
+Both service and SQL revalidate historical provider/credential state, exact purpose /
+environment / binding, pinned/current signed security policies, destination/profile /
+limits, embedding registry identity where applicable and pinned/current execution
+budget refs where supplied. The service verifies signatures; SQL verifies mutable
+availability/validity under the fence. No grid, model, key, policy or source is swapped.
+Incomplete drafts may remain incomplete; A2 does not declare them executable.
+
+The source settings/history stay unchanged. The new draft copies settings into a
+higher configuration version; it never reactivates the source or resurrects revoked
+credentials/providers. V2 revision payload/version/lineage are immutable and RETIRED
+cannot return to DRAFT. ACTIVE ai-v2 is still blocked. A3/A4/A6 runtime/index/live
+acceptance remain separate review gates.
+
+### Upgrade / rollback
+
+Upgrade preserves old signed payloads/hashes/grants/function owners, adds an indexed
+nullable source FK, lifetime-permit/indexed identity checks and guarded helpers. New
+helper execution is private and restricted; no additional credential payload grant.
+No Cloud apply or runtime login provisioning is performed. To roll back application
+exposure, disable the new management entry points while retaining encrypted history,
+policy revisions and receipts. Do not downgrade guards to re-enable legacy permits,
+drop populated lineage/history or restore a stale DB backup. Any destructive schema
+reversal requires a separate reviewed data-retention/backup plan.
