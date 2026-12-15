@@ -35,6 +35,7 @@ def main():
         raise SystemExit("Refusing to modify the host network namespace")
     subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
     subprocess.run(["ip", "address", "add", "93.184.216.34/32", "dev", "lo"], check=True)
+    subprocess.run(["ip", "address", "add", "100.64.0.7/32", "dev", "lo"], check=True)
     # This public-format fixture address exists ONLY on loopback in this namespace.
     # No external interface/default route; production public-address admission stays unchanged.
     backend = Path(__file__).resolve().parents[2]

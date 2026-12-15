@@ -217,7 +217,11 @@ class ProviderResolver:
             for key, value in cfg["limits"].items()
         }
         security_ref = typed(SecurityPolicyRef, cfg["security_policy_ref"])
+        from app.agents.provider_transport.contracts import private_endpoint
+
+        endpoint = private_endpoint(cfg["base_url"], row["purpose"], securities)
         policy = SecurityPolicy(
+            private_endpoints=(endpoint,) if endpoint else (),
             ref=security_ref,
             allowed_base_urls=(cfg["base_url"],),
             limits=typed(Limits, effective_limits),

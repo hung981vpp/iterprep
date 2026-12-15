@@ -222,6 +222,9 @@ class SecureTransport:
             raise ProviderError("provider_headers_too_large")
         if not self.slots.acquire(timeout=deadline.left(limits.pool_seconds)):
             raise ProviderError("provider_busy", True)
+        from .contracts import private_endpoint
+
+        endpoint = private_endpoint(spec.base_url, spec.purpose, (self.policy,))
         provider_request_id = None
         try:
             backend = PinnedBackend(
@@ -230,6 +233,7 @@ class SecureTransport:
                 deadline,
                 limits,
                 self.policy.denied_networks,
+                endpoint,
             )
             # HTTPCore does not read proxy env/cookies; no redirect layer or SDK is involved.
             with httpcore.ConnectionPool(

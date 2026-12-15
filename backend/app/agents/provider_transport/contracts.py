@@ -52,7 +52,58 @@ class Limits(Frozen):
     max_embedding_batch: int = Field(ge=1, le=128)
 
 
+class PrivateEndpoint(Frozen):
+    """Exact signed Tailscale destination; no CIDRs or arbitrary private-network grants."""
+
+    base_url: str
+    purpose: Literal["EMBEDDING"]
+    peer_addresses: tuple[str, ...] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def exact_destination(self):
+        from ipaddress import ip_address, ip_network
+        from urllib.parse import urlsplit
+
+        from .urls import canonical_url
+
+        if canonical_url(self.base_url) != self.base_url:
+            raise ValueError("Canonical destination required")
+        host = urlsplit(self.base_url).hostname
+        if not host.endswith(".ts.net") or len(host.split(".")) != 4:
+            raise ValueError("Exact tailnet hostname required")
+        addresses = tuple(ip_address(a) for a in self.peer_addresses)
+        ranges = (ip_network("100.64.0.0/10"), ip_network("fd7a:115c:a1e0::/48"))
+        if any(
+            not any(a.version == n.version and a in n for n in ranges) or str(a) != raw
+            for a, raw in zip(addresses, self.peer_addresses)
+        ):
+            raise ValueError("Canonical Tailscale peer literals required")
+        if len(set(addresses)) != len(addresses):
+            raise ValueError("Duplicate peer address")
+        return self
+
+
+def private_endpoint(base_url, purpose, policies):
+    """Every pinned/admission/current policy must approve the same exact DNS set."""
+    from .urls import canonical_url
+
+    matches = []
+    for policy in policies:
+        found = [
+            p
+            for p in policy.private_endpoints
+            if p.base_url == canonical_url(base_url) and p.purpose == purpose
+        ]
+        if len(found) != 1:
+            return None
+        matches.append(found[0])
+    if not matches or any(set(m.peer_addresses) != set(matches[0].peer_addresses) for m in matches):
+        return None
+    return matches[0]
+
+
 class SecurityPolicy(Frozen):
+    private_endpoints: tuple[PrivateEndpoint, ...] = Field(default=(), max_length=16)
     ref: SecurityPolicyRef
     allowed_base_urls: tuple[str, ...] = Field(min_length=1, max_length=32)
     limits: Limits
