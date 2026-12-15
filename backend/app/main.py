@@ -8,6 +8,7 @@ from app.agents.provider import OpenAIProvider
 from app.agents.provider_configuration.crypto import Keyrings
 from app.agents.provider_configuration.policies import PolicyTrust
 from app.agents.provider_configuration.service import ConfigurationService
+from app.agents.provider_runtime.resolver import ProviderResolver
 from app.agents.service import AIService
 from app.api.v1.router import router as v1_router
 from app.assessment.repository import AssessmentRepository
@@ -125,7 +126,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         Keyrings(config.ai_keyring_directory),
         PolicyTrust(config.ai_policy_trust_directory, config.ai_configuration_environment),
     )
-    application.state.ai_service = AIService(agents_database, provider) if agents_database else None
+    application.state.provider_resolver = ProviderResolver(
+        Keyrings(config.ai_keyring_directory),
+        PolicyTrust(config.ai_policy_trust_directory, config.ai_configuration_environment),
+        legacy=provider,
+    )
+    application.state.ai_service = (
+        AIService(agents_database, provider, resolver=application.state.provider_resolver)
+        if agents_database
+        else None
+    )
     application.state.learning_service = (
         LearningService(learning_database, application.state.ai_service)
         if learning_database

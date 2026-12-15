@@ -77,10 +77,29 @@ class Policy(Safe):
 
 class Job(Safe):
     id: str
-    status: Literal["QUEUED", "FAILED", "EXPIRED", "CANCELLED"]
+    status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "EXPIRED", "CANCELLED"]
     deadline_at: str
     evidence_class: Literal["LIVE_COMPATIBILITY"]
-    result_code: Literal["cancelled", "deadline_expired", "policy_revoked"] | None
+    result_code: (
+        Literal[
+            "cancelled",
+            "deadline_expired",
+            "policy_revoked",
+            "owner_unavailable",
+            "provider_unavailable",
+            "budget_unavailable",
+            "pins_mismatch",
+            "attempt_limit",
+            "outcome_unknown",
+            "execution_not_authorized",
+            "probe_succeeded",
+            "synthetic_contract_only",
+            "provider_failed",
+            "key_unavailable",
+            "source_config_unavailable",
+        ]
+        | None
+    )
     reserved_units: int
     unit_definition_id: str
 
@@ -148,4 +167,4 @@ class Mutation(Safe):
     credential_configured: bool | None = None
     credential_display: Literal["********"] | None = None
     execution_available: Literal[False] | None = None
-    blocker: Literal["A3_WORKER_NOT_IMPLEMENTED"] | None = None
+    blocker: Literal["A3_WORKER_NOT_IMPLEMENTED", "A6_LIVE_AUTHORIZATION_REQUIRED"] | None = None

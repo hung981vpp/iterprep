@@ -139,6 +139,7 @@ class ProviderDraft(RequestModel):
 
 
 class TestRequest(RequestModel):
+    probe_kind: Literal["PLAN", "GENERATE", "EMBEDDING_SINGLE", "EMBEDDING_BATCH"] | None = None
     budget_policy_id: UUID
     permit_id: UUID
     reservation_units: int = Field(ge=1, le=1000000)

@@ -300,7 +300,7 @@ def rollback(
 )
 def verify(identity: UUID, user: CurrentUser, s: Service):
     s.read(user.user_id, "provider", identity)
-    raise ControlError("live_verification_unavailable_until_A3_A6", 503)
+    raise ControlError("live_verification_unavailable_until_A6", 503)
 
 
 @router.get("/indexes", response_model=Read, response_model_exclude_unset=True)

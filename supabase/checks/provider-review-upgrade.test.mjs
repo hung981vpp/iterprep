@@ -23,7 +23,7 @@ before(async()=>{
   const files=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>x.endsWith('.sql')).sort();
   const review=files.find(x=>x.endsWith('_ai_provider_review_guards.sql'));
   assert.ok(review);
-  for(const file of files.filter(x=>x!==review)) await db.exec(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
+  for(const file of files.filter(x=>x<review)) await db.exec(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'));
   const document=JSON.stringify(legacy);
   await db.query(`insert into app_private.ai_budget_policies(id,policy_key,version,environment,document,body,sha256,signing_key_id,signature)
     values($1,$2,1,'test_upgrade',$3,$4,encode(sha256(convert_to($3,'UTF8')),'hex'),'synthetic','SYNTHETIC_HISTORY_ONLY')`,[id,key,document,legacy]);
@@ -64,4 +64,16 @@ test('Guarded operator registration rejects new unscoped v1 budgets after upgrad
       {document:JSON.stringify(legacy),sha256:'0'.repeat(64),signing_key_id:'synthetic',signature:'synthetic'}]),e=>e.code==='23514');
   } finally {await db.exec('rollback;set session authorization postgres;');}
   assert.deepEqual((await db.query('select * from app_private.ai_budget_policies where id=$1',[id])).rows[0],beforeRow);
+});
+
+
+test('A3 additive upgrade preserves signed legacy history and cannot authorize unscoped grants',async()=>{
+  const files=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>x.endsWith('_ai_provider_runtime.sql'));
+  assert.equal(files.length,1);
+  await db.exec(await readFile(new URL('../migrations/'+files[0],import.meta.url),'utf8'));
+  const restored=(await db.query('select * from app_private.ai_budget_policies where id=$1',[id])).rows[0];
+  assert.deepEqual(restored,beforeRow);
+  assert.equal((await db.query('select count(*)::int as n from app_private.ai_runtime_calls')).rows[0].n,0);
+  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private'")).rows[0].n,42);
+  assert.equal((await db.query("select has_function_privilege('authenticated','app_private.ai_provider_worker(text,jsonb)','EXECUTE') as ok")).rows[0].ok,false);
 });

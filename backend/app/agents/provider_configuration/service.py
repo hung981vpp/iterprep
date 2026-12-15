@@ -125,7 +125,7 @@ class ConfigurationService:
             "credential_display": "********",
             "credential_state": cred["state"],
             "capabilities": "UNKNOWN",
-            "activation_blockers": ["A3_RUNTIME_UNAVAILABLE", "LIVE_CHECK_REQUIRED"],
+            "activation_blockers": ["A4_INDEX_UNAVAILABLE", "LIVE_CHECK_REQUIRED"],
         }
 
     def config_projection(self, c, row):
@@ -164,7 +164,7 @@ class ConfigurationService:
             "provider_refs": providers,
             "execution_budget": budget,
             "usable_for_v2": False,
-            "blockers": ["A3_RUNTIME_UNAVAILABLE", "A4_INDEX_UNAVAILABLE"],
+            "blockers": ["A4_INDEX_UNAVAILABLE", "LIVE_VERIFICATION_REQUIRED"],
         }
 
     def read(self, user, resource, identity=None, *, limit=25, cursor=None, filters=None):
@@ -205,7 +205,7 @@ class ConfigurationService:
                     if k != "actor_id"
                 }
                 result["execution_available"] = False
-                result["blocker"] = "A3_WORKER_NOT_IMPLEMENTED"
+                result["blocker"] = "A6_LIVE_AUTHORIZATION_REQUIRED"
             elif resource in ("providers", "configs"):
                 result.update(self.page(c, resource, limit, cursor, filters or {}))
             elif resource == "policies":
@@ -235,12 +235,11 @@ class ConfigurationService:
                 )
             else:
                 blockers = [
-                    "A3_RUNTIME_UNAVAILABLE",
                     "A4_INDEX_UNAVAILABLE",
                     "LIVE_VERIFICATION_REQUIRED",
                 ]
                 gates = [
-                    {"name": "runtime_v2", "status": "BLOCKED", "reason": "A3_RUNTIME_UNAVAILABLE"},
+                    {"name": "runtime_v2", "status": "BLOCKED", "reason": "A4_INDEX_UNAVAILABLE"},
                     {
                         "name": "derived_index",
                         "status": "BLOCKED",
@@ -476,6 +475,8 @@ class ConfigurationService:
 
     def mutate(self, user, operation, key, body, *, identity=None, if_match=None):
         data = body.model_dump(mode="json") if body is not None else {}
+        if operation == "QUEUE_TEST" and data.get("probe_kind") is None:
+            data.pop("probe_kind", None)  # Preserve existing request/receipt identity exactly.
         if operation == "CREATE_PROVIDER" and isinstance(body.credential, NewCredential):
             data["credential"] = {
                 "mode": "replace",
@@ -674,6 +675,14 @@ class ConfigurationService:
                     provider_hash=provider["config_sha256"],
                     credential_id=str(provider["credential_id"]),
                 )
+                from app.agents.provider_runtime.probes import schema_hash
+
+                payload["probe_schema_sha256"] = schema_hash(
+                    body.probe_kind or "AUTO_V1",
+                    provider["purpose"],
+                    registry_id=provider["embedding_space_id"],
+                    dimensions=provider["config"].get("dimensions"),
+                )
                 payload.update(
                     provider_id=str(identity),
                     budget_id=str(body.budget_policy_id),
@@ -681,6 +690,7 @@ class ConfigurationService:
                     reserved_units=body.reservation_units,
                     deadline_seconds=body.deadline_seconds,
                     deadline_at=stamp(deadline_at),
+                    probe_kind=body.probe_kind,
                     pins=pins,
                     request_hash=digest,
                 )
@@ -688,10 +698,20 @@ class ConfigurationService:
                 payload["id"] = str(identity)
             else:
                 raise ControlError("feature_unavailable", 503)
-            result = c.execute(
-                "select app_private.ai_configuration_command(%s,%s) as result",
-                (command, Jsonb(payload)),
-            ).fetchone()["result"]
+            if operation in ("QUEUE_TEST", "CANCEL_TEST"):
+                function = (
+                    "ai_queue_provider_test"
+                    if operation == "QUEUE_TEST"
+                    else "ai_cancel_provider_test"
+                )
+                result = c.execute(
+                    f"select app_private.{function}(%s) as result", (Jsonb(payload),)
+                ).fetchone()["result"]
+            else:
+                result = c.execute(
+                    "select app_private.ai_configuration_command(%s,%s) as result",
+                    (command, Jsonb(payload)),
+                ).fetchone()["result"]
             c.execute(
                 """insert into app_private.request_receipts(
                     user_id,operation,idempotency_key,request_hash,

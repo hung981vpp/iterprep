@@ -9,6 +9,9 @@ from uuid import UUID
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app.agents.provider import OpenAIProvider  # noqa: E402
+from app.agents.provider_configuration.crypto import Keyrings  # noqa: E402
+from app.agents.provider_configuration.policies import PolicyTrust  # noqa: E402
+from app.agents.provider_runtime.resolver import ProviderResolver  # noqa: E402
 from app.agents.service import AIService  # noqa: E402
 from app.agents.worker import SYSTEM_ACTOR, Scheduler  # noqa: E402
 from app.core.database import ModuleDatabase  # noqa: E402
@@ -59,7 +62,13 @@ def main():
         db = ModuleDatabase(settings.agents_database_url.get_secret_value(), role="tn_agents")
         db.open()
         databases.append(db)
-        service = AIService(db, OpenAIProvider(settings.openai_api_key.get_secret_value()))
+        legacy = OpenAIProvider(settings.openai_api_key.get_secret_value())
+        resolver = ProviderResolver(
+            Keyrings(settings.ai_keyring_directory),
+            PolicyTrust(settings.ai_policy_trust_directory, settings.ai_configuration_environment),
+            legacy=legacy,
+        )
+        service = AIService(db, legacy, resolver=resolver)
         if args.owner:
             result = service.work_once(args.owner)
             print("NO_JOB" if result is None else result.status)

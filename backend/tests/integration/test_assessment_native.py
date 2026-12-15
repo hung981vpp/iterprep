@@ -2506,3 +2506,287 @@ def test_a2_review_native_rollback_credential_revocation_order(provider_control,
         ).fetchone()["state"]
         == "REVOKED"
     )
+
+
+# A3 native interleavings: dedicated worker login, isolated pg17, synthetic ports only.
+@pytest.fixture
+def provider_runtime_native(provider_control):
+    from provider_runtime_fixture import worker
+
+    f = provider_control
+    f.db.execute("alter role tn_provider_admin_worker_api login")
+    pools = []
+
+    def make(factory=None):
+        def database(db, role):
+            pool = NativeCapability(db, role=role)
+            pools.append(pool)
+            return pool
+
+        return worker(f, database, factory=factory)
+
+    try:
+        yield f, make
+    finally:
+        for pool in pools:
+            pool.close()
+
+
+def _a3_wait_for_quota(db, count):
+    end = time.monotonic() + 10
+    while time.monotonic() < end:
+        n = db.execute("""select count(*) as n from pg_locks where locktype='advisory'
+            and classid=247 and objid=10 and objsubid=2 and not granted""").fetchone()["n"]
+        if n >= count:
+            return
+        time.sleep(0.01)
+    pytest.fail("Controlled quota interleaving was not observed")
+
+
+def test_a3_native_duplicate_claim_is_exclusive(provider_runtime_native):
+    from provider_runtime_fixture import queued
+
+    f, make = provider_runtime_native
+    queued(f)
+    w, _ = make()
+    f.db.execute("begin")
+    f.db.execute("select pg_advisory_xact_lock(247,10)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a, b = pool.submit(w.claim, f.admin), pool.submit(w.claim, f.admin)
+        try:
+            _a3_wait_for_quota(f.db, 2)
+        finally:
+            f.db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sum(r is not None for r in results) == 1
+    assert next(r for r in results if r is not None)["attempt_count"] == 1
+    assert len(w.db.pids) >= 2
+
+
+@pytest.mark.parametrize("wider_security", [False, True])
+def test_a3_native_shared_outbound_limit_blocks_second_authorization(
+    provider_runtime_native, wider_security
+):
+    from provider_review_fixture import request
+    from provider_runtime_fixture import queued
+
+    f, make = provider_runtime_native
+    if wider_security:
+        policy = {
+            **f.security,
+            "id": str(uuid4()),
+            "version": 2,
+            "limits": {**f.security["limits"], "max_concurrency": 4},
+        }
+        signed = f.signed(policy)
+        f.command("REGISTER_SECURITY", signed)
+        f.command("HEAD_SECURITY", {"id": policy["id"]})
+        f.body["security_policy_ref"] = {
+            "id": policy["id"],
+            "version": 2,
+            "sha256": signed["sha256"],
+            "environment": f.environment,
+        }
+    pid, budget, permit, _ = queued(f, concurrent=10)
+    f.service.mutate(
+        f.admin, "QUEUE_TEST", uuid4(), request(budget, permit, seconds=30), identity=pid
+    )
+    w, _ = make()
+    first, second = w.claim(f.admin), w.claim(f.admin)
+    assert first["id"] != second["id"]
+    f.db.execute("begin")
+    f.db.execute("select pg_advisory_xact_lock(247,10)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(_a2_capture, lambda: w.authorize(f.admin, first))
+        b = pool.submit(_a2_capture, lambda: w.authorize(f.admin, second))
+        try:
+            _a3_wait_for_quota(f.db, 2)
+        finally:
+            f.db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sorted(r[0] for r in results) == ["error", "ok"]
+    assert next(r[1] for r in results if r[0] == "error").code == "provider_busy"
+    assert (
+        f.db.execute(
+            "select count(*) as n from app_private.ai_runtime_calls where environment=%s",
+            (f.environment,),
+        ).fetchone()["n"]
+        == 1
+    )
+    assert (
+        f.db.execute(
+            "select sum(provider_calls) as n from app_private.ai_admin_jobs where environment=%s",
+            (f.environment,),
+        ).fetchone()["n"]
+        == 1
+    )
+
+
+@pytest.mark.parametrize("target", ["provider", "credential", "security"])
+def test_a3_native_withdrawal_during_request_holds_no_database_lock(
+    provider_runtime_native, target
+):
+    from provider_runtime_fixture import SyntheticFactory, queued
+
+    f, make = provider_runtime_native
+    pid, _, _, identity = queued(f)
+    at_http, release = threading.Event(), threading.Event()
+
+    def http():
+        at_http.set()
+        assert release.wait(10)
+
+    w, factory = make(SyntheticFactory(hook=http))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(w.work_once, f.admin)
+        assert at_http.wait(10)
+        try:
+            f.db.execute("begin")
+            f.db.execute("set local statement_timeout='3s'")
+            f.db.execute("select pg_advisory_xact_lock(247,9)")
+            if target == "provider":
+                f.db.execute(
+                    "update app_private.ai_provider_versions set state='RETIRED' where id=%s",
+                    (pid,),
+                )
+            elif target == "credential":
+                f.db.execute(
+                    "update app_private.ai_provider_credentials set state='REVOKED' "
+                    "where id=(select credential_id from app_private.ai_provider_versions "
+                    "where id=%s)",
+                    (pid,),
+                )
+            else:
+                f.db.execute(
+                    "update app_private.ai_security_policies set state='REVOKED' where id=%s",
+                    (f.security["id"],),
+                )
+            f.db.execute("commit")
+        finally:
+            release.set()
+        done = result.result(15)
+    assert len(factory.calls) == 1 and done["status"] == "FAILED"
+    assert done["result_code"] in ("provider_unavailable", "policy_revoked")
+    row = f.db.execute(
+        "select * from app_private.ai_admin_jobs where id=%s", (identity,)
+    ).fetchone()
+    assert row["provider_calls"] == 1 and row["usage_known"]
+    assert f.service.read(f.admin, "provider", pid)["provider"]["state"] != "VERIFIED"
+
+
+def test_a3_native_withdrawal_before_claim_makes_zero_calls(provider_runtime_native):
+    from provider_runtime_fixture import queued
+
+    f, make = provider_runtime_native
+    pid, _, _, identity = queued(f)
+    w, factory = make()
+    f.db.execute("begin")
+    f.db.execute("select pg_advisory_xact_lock(247,9)")
+    f.db.execute("update app_private.ai_provider_versions set state='RETIRED' where id=%s", (pid,))
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(w.work_once, f.admin)
+        try:
+            _a2_wait_for_blocked(f.db, 1)
+        finally:
+            f.db.execute("commit")
+        assert future.result(15) is None
+    assert factory.calls == []
+    assert (
+        f.db.execute(
+            "select provider_calls from app_private.ai_admin_jobs where id=%s", (identity,)
+        ).fetchone()["provider_calls"]
+        == 0
+    )
+
+
+def test_a3_native_authorization_audit_failure_rolls_back_call_and_budget(provider_runtime_native):
+    from provider_runtime_fixture import queued
+
+    from app.agents.provider_configuration.crypto import ControlError
+
+    f, make = provider_runtime_native
+    _, _, _, identity = queued(f)
+    w, factory = make()
+    claimed = w.claim(f.admin)
+    f.db.execute("""create function public.a3_fail_audit() returns trigger language plpgsql as $$
+        begin if new.action='provider.authorize' then
+            raise exception 'Synthetic audit failure';
+        end if;return new;end $$;
+        create trigger a3_fail_audit before insert on app_private.audit_events
+            for each row execute function public.a3_fail_audit();""")
+    try:
+        with pytest.raises(ControlError, match="provider_worker_unavailable"):
+            w.authorize(f.admin, claimed)
+        assert (
+            f.db.execute(
+                "select provider_calls from app_private.ai_admin_jobs where id=%s", (identity,)
+            ).fetchone()["provider_calls"]
+            == 0
+        )
+        assert (
+            f.db.execute(
+                "select count(*) as n from app_private.ai_runtime_calls where admin_job_id=%s",
+                (identity,),
+            ).fetchone()["n"]
+            == 0
+        )
+        assert factory.calls == []
+    finally:
+        f.db.execute(
+            "drop trigger a3_fail_audit on app_private.audit_events;"
+            "drop function public.a3_fail_audit()"
+        )
+
+
+def test_a3_native_terminal_probe_finalization_is_once_only(provider_runtime_native):
+    from provider_runtime_fixture import queued
+
+    from app.agents.provider_runtime.worker import PROBE_INPUT
+
+    f, make = provider_runtime_native
+    _, _, _, identity = queued(f)
+    w, factory = make()
+    claimed = w.claim(f.admin)
+    resolved = w.authorize(f.admin, claimed)
+    observation = factory.create(resolved).generate(
+        PROBE_INPUT, kind="PLAN", budget=resolved.budget
+    )
+    result = {
+        "outcome": "synthetic_contract_only",
+        "evidence_class": "SYNTHETIC_CONTRACT",
+        "contract": "iterprep-provider-probe-v1:" + claimed["probe_kind"],
+        "schema_sha256": claimed["probe_schema_sha256"],
+        "usage": observation.usage,
+        "request_id": observation.request_id,
+    }
+    f.db.execute("begin")
+    f.db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(
+            _a2_capture, lambda: w.finish(f.admin, claimed, result, call_id=resolved.call_id)
+        )
+        b = pool.submit(
+            _a2_capture, lambda: w.finish(f.admin, claimed, result, call_id=resolved.call_id)
+        )
+        try:
+            _a2_wait_for_blocked(f.db, 2)
+        finally:
+            f.db.execute("commit")
+        outcomes = [a.result(15), b.result(15)]
+    assert sorted(v[0] for v in outcomes) == ["error", "ok"]
+    assert next(v[1] for v in outcomes if v[0] == "error").code == "stale_provider_lease"
+    assert len(factory.calls) == 1
+    assert (
+        f.db.execute(
+            "select count(*) as n from app_private.audit_events "
+            "where action='provider.finish' and entity_id=%s",
+            (identity,),
+        ).fetchone()["n"]
+        == 1
+    )
+    assert (
+        f.db.execute(
+            "select status from app_private.ai_runtime_calls where admin_job_id=%s", (identity,)
+        ).fetchone()["status"]
+        == "FINISHED"
+    )

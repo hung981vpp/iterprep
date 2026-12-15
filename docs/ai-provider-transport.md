@@ -282,3 +282,12 @@ References used for the implementation seam/wire review:
 [structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs).
 The installed pinned library source and offline tests, rather than an upstream promise,
 are the compatibility evidence for this implementation.
+
+
+## A3 integration note
+
+The original milestone above is preserved as review history. A3 now consumes the A1
+ports in a separate private leased provider-test worker and injects the exact resolver
+into API/legacy worker composition. See [A3 runtime contract](ai-provider-runtime.md).
+Queued intent is not live acceptance; ai-v2 index admission/promotion remain unavailable
+until their A4/A6 gates. No historical keys, capability evidence or jobs are backfilled.

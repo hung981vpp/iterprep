@@ -70,9 +70,9 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,41); // 35 existing + six A2 control-plane tables
+  assert.equal(tables.length,42); // 35 existing + six A2 control-plane + one A3 runtime-call ledger
   for (const name of ['ai_provider_versions','ai_provider_credentials','ai_admin_jobs',
-    'ai_security_policies','ai_budget_policies','ai_operator_policy_heads']) {
+    'ai_security_policies','ai_budget_policies','ai_operator_policy_heads','ai_runtime_calls']) {
     assert.ok(tables.some(t=>t.tablename===name && t.rowsecurity));
   }
   assert.ok(tables.some(t=>t.tablename==='source_ingestion_reservations'));
@@ -261,7 +261,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,41);
+  assert.equal(result.tables.length,42);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);
@@ -521,4 +521,37 @@ test('A2 receipt integrity metadata is additive with legacy compatibility',async
   for(const permission of ['UPDATE','DELETE']) {
     assert.equal((await db.query("select has_table_privilege('tn_operations','app_private.request_receipts',$1) as allowed",[permission])).rows[0].allowed,false);
   }
+});
+
+
+test('A3 worker identities are dedicated NOLOGIN non-bypass and expose no private context',async()=>{
+  for(const r of ['tn_provider_admin_worker','tn_provider_admin_worker_api','tn_provider_runtime_owner']) {
+    const row=(await db.query('select rolcanlogin,rolsuper,rolbypassrls,rolinherit from pg_roles where rolname=$1',[r])).rows[0];
+    assert.deepEqual(row,{rolcanlogin:false,rolsuper:false,rolbypassrls:false,rolinherit:false});
+  }
+  for(const table of ['ai_admin_jobs','ai_runtime_calls','ai_provider_credentials','ai_runs','assessment_skill_states']) {
+    assert.equal((await db.query("select has_table_privilege('tn_provider_admin_worker',$1,'SELECT') as ok",['app_private.'+table])).rows[0].ok,false);
+    assert.equal((await db.query("select has_table_privilege('tn_provider_admin_worker',$1,'UPDATE') as ok",['app_private.'+table])).rows[0].ok,false);
+  }
+});
+
+test('A3 guarded worker commands do not leak execution authority to Admin or clients',async()=>{
+  const sig='app_private.ai_provider_worker(text,jsonb)';
+  assert.equal((await db.query("select has_function_privilege('tn_provider_admin_worker',$1,'EXECUTE') as ok",[sig])).rows[0].ok,true);
+  for(const role of ['anon','authenticated','service_role','tn_operations','tn_agents','tn_rag','tn_learning','tn_ai_maintenance']) {
+    assert.equal((await db.query("select has_function_privilege($1,$2,'EXECUTE') as ok",[role,sig])).rows[0].ok,false);
+  }
+  await role('tn_provider_admin_worker',null,async()=>{
+    await fails(`select app_private.ai_provider_worker('MAINTAIN','{"environment":"test","batch_size":null}')`,[],'22023');
+    await fails(`select app_private.ai_provider_worker('CLAIM','{"environment":"test","lease_seconds":null}')`,[],'22023');
+    await fails('select ciphertext from app_private.ai_provider_credentials',[],'42501');
+  });
+});
+
+test('A3 adds only an RLS call ledger and nullable immutable legacy-compatible execution refs',async()=>{
+  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private'")).rows[0].n,42);
+  assert.equal((await db.query("select rowsecurity from pg_tables where schemaname='app_private' and tablename='ai_runtime_calls'")).rows[0].rowsecurity,true);
+  const legacy=(await db.query('select count(*)::int as n from app_private.ai_runs where provider_execution_pins is not null')).rows[0].n;
+  assert.equal(legacy,0);
+  assert.equal((await db.query("select count(*)::int as n from pg_tables where schemaname='app_private' and tablename like '%derived%'")).rows[0].n,0);
 });
