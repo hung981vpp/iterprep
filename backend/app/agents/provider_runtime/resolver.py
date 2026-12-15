@@ -3,6 +3,8 @@
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from ipaddress import ip_address, ip_network
+from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import SecretStr
@@ -26,6 +28,7 @@ from app.agents.provider_transport.contracts import (
     SecurityPolicy,
     SecurityPolicyRef,
     VersionRef,
+    private_endpoint,
 )
 from app.agents.provider_transport.transport import SecureTransport
 
@@ -49,6 +52,20 @@ def reference(row):
     return {
         k: str(row[k]) if k == "id" else row[k] for k in ("id", "version", "sha256", "environment")
     }
+
+
+def runtime_private_endpoint(base_url, purpose, securities):
+    endpoint = private_endpoint(base_url, purpose, securities)
+    if urlsplit(base_url).hostname.endswith(".ts.net") and endpoint is None:
+        raise ControlError("private_endpoint_unavailable")
+    if endpoint and any(
+        ip_address(address) in ip_network(network)
+        for policy in securities
+        for network in policy.denied_networks
+        for address in endpoint.peer_addresses
+    ):
+        raise ControlError("private_endpoint_unavailable")
+    return endpoint
 
 
 @dataclass(frozen=True, repr=False)
@@ -217,9 +234,7 @@ class ProviderResolver:
             for key, value in cfg["limits"].items()
         }
         security_ref = typed(SecurityPolicyRef, cfg["security_policy_ref"])
-        from app.agents.provider_transport.contracts import private_endpoint
-
-        endpoint = private_endpoint(cfg["base_url"], row["purpose"], securities)
+        endpoint = runtime_private_endpoint(cfg["base_url"], row["purpose"], securities)
         policy = SecurityPolicy(
             private_endpoints=(endpoint,) if endpoint else (),
             ref=security_ref,

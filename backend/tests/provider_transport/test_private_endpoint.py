@@ -180,3 +180,56 @@ def test_tailnet_without_grant_cannot_escape_through_public_funnel_dns(monkeypat
     with pytest.raises(ProviderError, match="provider_dns_rejected"):
         backend.connect_tcp("synthetic-node.synthetic-tailnet.ts.net", 443)
     assert dns.calls == []
+
+
+def test_binding_checks_all_denials_and_public_defaults_without_decryption():
+    from types import SimpleNamespace
+
+    from app.agents.provider_configuration.crypto import ControlError
+    from app.agents.provider_runtime.resolver import ProviderResolver, runtime_private_endpoint
+
+    p = policy()
+    allowed = p.model_copy(update={"private_endpoints": (grant(),)})
+    assert runtime_private_endpoint(URL, "EMBEDDING", [allowed, allowed]) == grant()
+    assert runtime_private_endpoint("https://public.example/v1", "EMBEDDING", [p]) is None
+    for guards in (
+        [allowed, p],
+        [allowed, allowed.model_copy(update={"denied_networks": ("100.64.0.0/10",)})],
+    ):
+        with pytest.raises(ControlError, match="private_endpoint_unavailable"):
+            runtime_private_endpoint(URL, "EMBEDDING", guards)
+
+    class Keys:
+        def decrypt(self, *a):
+            pytest.fail("Invalid private binding must reject before credential decryption")
+
+    # Binding has already received validated typed signed policies; no network needed.
+    security = SimpleNamespace(
+        kind="SECURITY",
+        id=allowed.ref.id,
+        limits=allowed.limits,
+        private_endpoints=(),
+        denied_networks=(),
+    )
+    row = {
+        "canonical_config": json.dumps(
+            {
+                "base_url": URL,
+                "limits": limits().model_dump(),
+                "security_policy_ref": allowed.ref.model_dump(mode="json"),
+            }
+        ),
+        "purpose": "EMBEDDING",
+        "security_id": allowed.ref.id,
+    }
+    context = {
+        "provider": row,
+        "job": {"deadline_at": "2030-01-01T00:00:00Z"},
+        "credential": {},
+        "now": "2029-01-01T00:00:00Z",
+        "call": {},
+    }
+    with pytest.raises(ControlError, match="private_endpoint_unavailable"):
+        ProviderResolver(Keys(), None).bind(
+            context, [({"id": allowed.ref.id}, security), ({}, SimpleNamespace(kind="BUDGET"))]
+        )

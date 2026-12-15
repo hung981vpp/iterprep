@@ -104,3 +104,21 @@ Since external prerequisites block live acceptance, Phase 9B.1 Learner Assessmen
 can proceed independently using isolated repository/HTTP fixtures. It must not treat
 those fixtures as real learner evidence, bypass backend readiness, or include a
 production fake-data switch.
+
+
+## Focused review: execution-time private grants
+
+Runtime binding now fails before AEAD credential decryption if the exact tailnet grant
+is absent, has changed destination/peer set, or any applicable signed security guard
+denies any approved peer. Probe AUTHORIZE and INSPECT share this validation. Managed
+call/index guard validation repeats it during preflight/INSPECT/finalization, even when
+no new connection will occur. A narrowed current policy cannot accept an in-flight
+result simply because the network call already completed. Known usage and immutable
+pins are retained on rejected synthetic outcomes; no automatic retry is added.
+
+Isolated regression cases replace signed current policies before authorization and
+inside a fake Embedding call, covering missing/withdrawn/wrong-destination/peer mismatch
+and IPv4/IPv6 denied ranges. Assertions verify zero preflight calls/decryptions, one
+in-flight invocation, rejection before a second decryption, preserved usage/pins and
+no successful compatibility evidence. Historical config/lineage readers are unchanged;
+this execution-time fence does not convert auth withdrawal into historical deletion.
