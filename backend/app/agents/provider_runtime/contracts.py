@@ -32,6 +32,12 @@ class Binding(Frozen):
         return self
 
 
+class RAGIndexRef(VersionRef):
+    corpus_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    space_id: str = Field(min_length=1)
+    space_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class ExecutionPins(Frozen):
     version: Literal["provider-execution-v1"]
     operation: VersionRef
@@ -42,7 +48,8 @@ class ExecutionPins(Frozen):
     prompt_version: str = Field(min_length=1, max_length=100)
     output_version: int = Field(ge=1)
     context_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    # The actual derived-index binding comes from A4; no placeholder table/ID is invented.
+    rag_index: RAGIndexRef | None = None
+    embedding_equivalence: VersionRef | None = None
 
     @model_validator(mode="after")
     def environments(self):
@@ -54,6 +61,12 @@ class ExecutionPins(Frozen):
                     self.embedding.provider.environment,
                     self.embedding_space.environment,
                     self.budget.environment,
+                    *([self.rag_index.environment] if self.rag_index else []),
+                    *(
+                        [self.embedding_equivalence.environment]
+                        if self.embedding_equivalence
+                        else []
+                    ),
                 }
             )
             != 1

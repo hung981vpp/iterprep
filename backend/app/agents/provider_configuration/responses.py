@@ -112,8 +112,8 @@ class Counts(Safe):
 
 
 class IndexAvailability(Safe):
-    status: Literal["UNAVAILABLE"]
-    reason: Literal["A4_NOT_IMPLEMENTED"]
+    status: Literal["UNAVAILABLE", "IMPLEMENTED"]
+    reason: Literal["A4_NOT_IMPLEMENTED", "EXACT_INDEX_AND_LIVE_ACCEPTANCE_REQUIRED"]
 
 
 class Gate(Safe):

@@ -13,11 +13,14 @@ from app.agents.provider_runtime.resolver import ProviderResolver  # noqa: E402
 from app.agents.provider_runtime.worker import ProviderScheduler, ProviderTestWorker  # noqa: E402
 from app.core.database import DatabaseUnavailable, ModuleDatabase  # noqa: E402
 from app.core.settings import Settings  # noqa: E402
+from app.rag.indexes.worker import IndexWorker  # noqa: E402
+from app.rag.storage import R2Storage  # noqa: E402
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--maintenance-only", action="store_true")
+    parser.add_argument("--index-builds", action="store_true")
     parser.add_argument("--loop", action="store_true")
     parser.add_argument("--allow-live-provider-cost", action="store_true")
     parser.add_argument("--batch-size", type=int, default=20)
@@ -40,11 +43,21 @@ def main():
         Keyrings(settings.ai_keyring_directory),
         PolicyTrust(settings.ai_policy_trust_directory, settings.ai_configuration_environment),
     )
-    worker = ProviderTestWorker(
+    index_options = {}
+    if args.index_builds and not args.maintenance_only and settings.r2_endpoint:
+        index_options["storage"] = R2Storage(
+            endpoint=settings.r2_endpoint,
+            bucket=settings.r2_bucket,
+            access_key=settings.r2_access_key.get_secret_value(),
+            secret_key=settings.r2_secret_key.get_secret_value(),
+        )
+    worker_type = IndexWorker if args.index_builds else ProviderTestWorker
+    worker = worker_type(
         db,
         resolver,
         settings.ai_configuration_environment,
         allow_live=args.allow_live_provider_cost,
+        **index_options,
     )
     scheduler = ProviderScheduler(
         worker,

@@ -93,3 +93,12 @@ writes đúng phạm vi; tn_agents chỉ ACTIVE source read và narrow predicate
 Retrieved text luôn untrusted DATA; không LLM tool execution. “License note” là ghi nhận trách nhiệm
 expert, không phải công cụ xác minh quyền tác giả tự động. Semantic grounding/copyright/near-duplicate
 cần review thật; hash không chứng minh tất cả. Xem [validation](ai-validation.md).
+
+
+## A4 derived indexes
+
+[A4](rag-derived-indexes.md) adds separate immutable derived vectors over existing
+chunk IDs and preserves the legacy path. Exact semantic/corpus provenance, explicit
+IDENTITY equivalence and full coverage are required. Managed ingestion needs no ACTIVE
+learner-AI config. Source withdrawal invalidates usability without deleting citations.
+Operational activation remains A6-gated.

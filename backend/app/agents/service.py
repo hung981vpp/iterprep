@@ -5,13 +5,15 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from app.agents.contracts import AIPolicy, JobDTO
+from app.agents.contracts import JobDTO
 from app.agents.graph import AgentGraph
 from app.agents.provider import ProviderError
+from app.agents.provider_configuration.crypto import ControlError
 from app.agents.validation import content_hash, validate_output
 from app.assessment.repository import digest, timestamp
 from app.core.database import DatabaseUnavailable
 from app.learning.context import ContextError, build_job_context
+from app.rag.indexes.config import ManagedConfig, graph_policy
 from app.rag.service import RAGError, Retrieval
 
 
@@ -32,16 +34,54 @@ class AIService:
         if not c.execute("select app_private.has_app_role('learner') as ok").fetchone()["ok"]:
             raise AIError("forbidden", 403)
 
-    def policy(self, c):
+    def policy(self, c, *, historical=False):
         row = c.execute(
             "select id,version,settings from app_private.operation_configs where status='ACTIVE'"
         ).fetchone()
         if not row:
             raise AIError("ai_configuration_missing")
         if row["settings"].get("ai_agent", {}).get("version") == "ai-v2":
-            raise AIError("ai_v2_index_unavailable")
+            from app.agents.provider_configuration.crypto import ControlError
+
+            try:
+                managed = ManagedConfig.model_validate_json(
+                    __import__("json").dumps(row["settings"]["ai_agent"])
+                )
+                if self.resolver is None:
+                    raise AIError("managed_provider_unavailable")
+                if managed.policy.purpose == "TEST" and not self.allow_test:
+                    raise AIError("test_configuration")
+                scope = self.managed_scope(c, row["id"], historical=historical)
+                if not historical and managed.policy.purpose != "TEST":
+                    raise AIError("ai_v2_live_acceptance_required")
+                # Verify signed policy/trust refs independently of the SQL registry.
+                heads = None if historical else scope["heads"]
+                refs = (
+                    (
+                        (scope["generation"]["security_id"], "SECURITY"),
+                        (scope["embedding"]["security_id"], "SECURITY"),
+                    )
+                    if historical
+                    else (
+                        (scope["budget"]["id"], "BUDGET"),
+                        (heads["security_id"], "SECURITY"),
+                        (heads["execution_budget_id"], "BUDGET"),
+                    )
+                )
+                for identity, kind in refs:
+                    guard = (
+                        next(r for r in scope["security_policies"] if str(r["id"]) == str(identity))
+                        if historical
+                        else c.execute(
+                            "select app_private.rag_policy(%s,%s) as result", (kind, identity)
+                        ).fetchone()["result"]
+                    )
+                    self.resolver.trust.check_row(guard, require_current=not historical)
+                return row, managed.policy
+            except (ValueError, KeyError, TypeError, StopIteration, ControlError):
+                raise AIError("managed_configuration_invalid") from None
         try:
-            p = AIPolicy.model_validate(row["settings"]["ai_agent"])
+            p = graph_policy(row["settings"]["ai_agent"])
         except (ValueError, KeyError, TypeError):
             raise AIError("ai_configuration_invalid") from None
         if p.purpose == "TEST" and not self.allow_test:
@@ -59,21 +99,42 @@ class AIService:
         return row, p
 
     @staticmethod
+    def managed_scope(c, identity, *, historical=False):
+        result = (
+            c.execute("select app_private.rag_history_config(%s) as result", (identity,))
+            if historical
+            else c.execute(
+                "select app_private.rag_ai(%s,%s) as result",
+                ("CONFIG", Jsonb({"id": str(identity)})),
+            )
+        ).fetchone()["result"]
+        if historical and result.get("unavailable") is True:
+            raise AIError("managed_provenance_unavailable")
+        return result
+
+    @staticmethod
     def fences(c):
         # Global order: policy -> source -> evidence -> prerequisites -> run -> stem.
         # All are transaction-scoped; external execution holds none of these locks.
         for key in (9, 8, 5, 1):
             c.execute("select pg_advisory_xact_lock_shared(247,%s)", (key,))
 
-    def validate_pinned(self, c, user, row):
+    def validate_pinned(self, c, user, row, *, historical=False):
         data, config = row["request_data"], row["model_config"]
-        cfg, policy = self.policy(c)
+        cfg, policy = self.policy(c, historical=historical)
         if (
             str(cfg["id"]) != str(config["config_id"])
             or cfg["version"] != config["config_version"]
             or cfg["settings"].get("ai_agent") != config["policy"]
         ):
             raise ContextError("configuration_changed")
+        if row.get("provider_execution_pins") is not None:
+            from app.rag.indexes.pins import execution_pins
+
+            scope = self.managed_scope(c, cfg["id"], historical=historical)
+            expected = execution_pins(scope, policy, data["context_hash"]).model_dump(mode="json")
+            if expected != row["provider_execution_pins"]:
+                raise ContextError("provider_snapshot_changed")
         current = build_job_context(c, user, data["request"])
         if (
             digest(current) != data["context_hash"]
@@ -187,7 +248,12 @@ class AIService:
                         raise AIError("idempotency_conflict")
                     return JobDTO.model_validate(old["response_meta"])
                 if self.provider is None:
-                    raise AIError("ai_provider_unavailable", 503)
+                    active = c.execute(
+                        "select settings->'ai_agent'->>'version' as version "
+                        "from app_private.operation_configs where status='ACTIVE'"
+                    ).fetchone()
+                    if self.resolver is None or not active or active["version"] != "ai-v2":
+                        raise AIError("ai_provider_unavailable", 503)
                 # Shared evidence fence protects context creation against evidence withdrawal.
                 self.fences(c)
                 context = build_job_context(c, user, raw)
@@ -196,10 +262,31 @@ class AIService:
                 cfg, p = self.policy(c)
                 identifier = uuid4()
                 now = timestamp(c.execute("select clock_timestamp() as now").fetchone()["now"])
+                pins, reservation = None, None
+                if cfg["settings"]["ai_agent"]["version"] == "ai-v2":
+                    from app.rag.indexes.pins import execution_pins
+
+                    scope = self.managed_scope(c, cfg["id"])
+                    pins = execution_pins(scope, p, digest(context)).model_dump(mode="json")
+                    emb_units = 1 if raw["kind"] == "GENERATE" else len(context["skill_order"])
+                    reservation = {
+                        "environment": scope["operation"]["environment"],
+                        "embedding_units": emb_units,
+                        "generation_units": p.max_attempts,
+                        "total_units": emb_units + p.max_attempts,
+                        "generation_permit_id": cfg["settings"]["ai_agent"]["permits"][
+                            "generation"
+                        ],
+                        "embedding_permit_id": cfg["settings"]["ai_agent"]["permits"]["embedding"],
+                        "guard_security_id": scope["heads"]["security_id"],
+                        "guard_budget_id": scope["heads"]["execution_budget_id"],
+                    }
                 row = c.execute(
                     """insert into app_private.ai_runs(id,goal_id,kind,request_data,
-                    model_config,reserved_budget,deadline_at)
-                    values(%s,%s,%s,%s,%s,%s,%s) returning *""",
+                    model_config,reserved_budget,deadline_at,provider_execution_pins,generation_provider_id,
+                    embedding_provider_id,provider_budget_id,generation_check_id,embedding_check_id,
+                    rag_index_id,embedding_equivalence_id,provider_reservation)
+                    values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning *""",
                     (
                         identifier,
                         raw["goal_id"],
@@ -211,11 +298,22 @@ class AIService:
                             {
                                 "config_id": str(cfg["id"]),
                                 "config_version": cfg["version"],
-                                "policy": p.model_dump(mode="json"),
+                                "policy": cfg["settings"]["ai_agent"],
                             }
                         ),
                         p.reservation_units,
                         now + timedelta(seconds=p.deadline_seconds),
+                        Jsonb(pins) if pins else None,
+                        pins["generation"]["provider"]["id"] if pins else None,
+                        pins["embedding"]["provider"]["id"] if pins else None,
+                        pins["budget"]["id"] if pins else None,
+                        pins["generation"]["check_id"] if pins else None,
+                        pins["embedding"]["check_id"] if pins else None,
+                        pins["rag_index"]["id"] if pins else None,
+                        pins["embedding_equivalence"]["id"]
+                        if pins and pins["embedding_equivalence"]
+                        else None,
+                        Jsonb(reservation) if reservation else None,
                     ),
                 ).fetchone()
                 dto = self.dto(row)
@@ -256,12 +354,17 @@ class AIService:
                 raise AIError("ai_run_not_found", 404)
             if row["result_ref"]:
                 try:
-                    self.validate_pinned(c, user, row)
+                    self.validate_pinned(c, user, row, historical=True)
                 except (ContextError, AIError) as error:
                     return self.dto(
                         row | {"result_ref": None, "error_code": self.validation_reason(error)}
                     )
                 for pin in row["result_ref"].get("sources", []):
+                    if row.get("provider_execution_pins") is not None and not self.derived_pin(
+                        c, row, pin
+                    ):
+                        row = row | {"result_ref": None, "error_code": "source_withdrawn"}
+                        break
                     live = c.execute(
                         "select c.text_hash from app_private.source_chunks c join "
                         "app_private.source_versions s on s.id=c.source_version_id "
@@ -291,7 +394,7 @@ class AIService:
             for row in rows:
                 if "policy" not in row["model_config"]:
                     continue
-                p = AIPolicy.model_validate(row["model_config"]["policy"])
+                p = graph_policy(row["model_config"]["policy"])
                 if p.purpose == "TEST" and not self.allow_test:
                     continue
                 if row["status"] == "RUNNING" and timestamp(row["lease_until"]) > now:
@@ -344,7 +447,7 @@ class AIService:
             ).fetchone()
             self.check_lease(c, row, claimed)
             data = row["request_data"]
-            p = AIPolicy.model_validate(row["model_config"]["policy"])
+            p = graph_policy(row["model_config"]["policy"])
             status, error = result["status"], result.get("error")
             output = None
             pins = []
@@ -364,11 +467,33 @@ class AIService:
                         or live["text_hash"] != source["text_hash"]
                         or live["locator"] != source["locator"]
                         or live["checksum"] != source["source_checksum"]
-                        or live["embedding_model"] != p.embedding_id
+                        or (
+                            row.get("provider_execution_pins") is None
+                            and live["embedding_model"] != p.embedding_id
+                        )
+                        or (
+                            row.get("provider_execution_pins") is not None
+                            and not self.derived_pin(c, row, source)
+                        )
                     ):
                         raise ContextError("source_withdrawn")
                     pins.append(
-                        {
+                        (
+                            {
+                                k: source[k]
+                                for k in (
+                                    "index_id",
+                                    "index_sha256",
+                                    "index_space_sha256",
+                                    "vector_sha256",
+                                    "source_checksum",
+                                )
+                            }
+                            | {"ai_run_id": str(row["id"])}
+                            if row.get("provider_execution_pins") is not None
+                            else {}
+                        )
+                        | {
                             k: source[k]
                             for k in ("chunk_id", "source_version_id", "text_hash", "locator")
                         }
@@ -484,6 +609,12 @@ class AIService:
                 c.execute("select * from app_private.ai_runs where id=%s", (row["id"],)).fetchone()
             )
 
+    @staticmethod
+    def derived_pin(c, row, pin):
+        return c.execute(
+            "select app_private.rag_pin_valid(%s,%s) as valid", (row["id"], Jsonb(pin))
+        ).fetchone()["valid"]
+
     def work_once(self, user):
         claimed = self.claim(user)
         if claimed is None:
@@ -491,7 +622,7 @@ class AIService:
         rejected = self.preflight(user, claimed)
         if rejected is not None:
             return rejected
-        p = AIPolicy.model_validate(claimed["model_config"]["policy"])
+        p = graph_policy(claimed["model_config"]["policy"])
         # Claim transaction has committed before retrieval/provider/graph execution begins.
         from datetime import UTC, datetime
 
@@ -505,13 +636,26 @@ class AIService:
                 if self.resolver is not None
                 else self.provider
             )
-            result = AgentGraph(provider, self.retrieval, p).run(
+            retrieval = self.retrieval
+            if claimed.get("provider_execution_pins") is not None:
+                from app.rag.indexes.runtime import DerivedRetrieval
+
+                retrieval = DerivedRetrieval(self, claimed, provider)
+            result = AgentGraph(provider, retrieval, p).run(
                 user,
                 claimed["request_data"]["context"],
                 claimed["request_data"]["request"],
                 seconds,
             )
-        except (ProviderError, RAGError, DatabaseUnavailable, ValueError, TypeError, KeyError):
+        except (
+            ProviderError,
+            RAGError,
+            ControlError,
+            DatabaseUnavailable,
+            ValueError,
+            TypeError,
+            KeyError,
+        ):
             result = {
                 "status": "FAILED",
                 "error": "agent_execution_failed",

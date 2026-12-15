@@ -197,6 +197,14 @@ class ProviderResolver:
             policy_row = next((r for r, _ in policies if str(r["id"]) == str(identity)), None)
             if policy_row is None or reference(policy_row) != job["pins"][name]:
                 raise ControlError("provider_policy_pin_mismatch")
+        return self.bind(context, policies)
+
+    def bind(self, context, policies, *, budget=None, embedding_space=None):
+        """Shared exact binding construction AFTER purpose-specific admission/verification."""
+        job, row, encrypted = context["job"], context["provider"], context["credential"]
+        cfg = json.loads(row["canonical_config"])
+        now, deadline = instant(context["now"]), instant(job["deadline_at"])
+        call = context["call"]
         securities = [p for _, p in policies if p.kind == "SECURITY"]
         if not securities or not any(p.kind == "BUDGET" for _, p in policies):
             raise ControlError("operator_policy_unavailable", 503)
@@ -278,18 +286,19 @@ class ProviderResolver:
             model=cfg["model"],
             dimensions=cfg.get("dimensions"),
             dimensions_mode=cfg.get("dimensions_mode"),
-            embedding_space=space,
+            embedding_space=embedding_space if embedding_space is not None else space,
             chat_token_parameter=cfg.get("chat_token_parameter"),
         )
         credentials.headers(spec)
         left = (min(instant(job["lease_until"]), deadline) - now).total_seconds()
         if left <= 0:
             raise ControlError("stale_provider_lease")
-        budget = CallBudget(
-            ref=typed(BudgetPolicyRef, job["pins"]["budget"]),
-            timeout_seconds=min(300.0, left),
-            max_output_tokens=PROBE_MAX_OUTPUT_TOKENS,
-        )
+        if budget is None:
+            budget = CallBudget(
+                ref=typed(BudgetPolicyRef, job["pins"]["budget"]),
+                timeout_seconds=min(300.0, left),
+                max_output_tokens=PROBE_MAX_OUTPUT_TOKENS,
+            )
         return Resolved(
             spec,
             credentials,

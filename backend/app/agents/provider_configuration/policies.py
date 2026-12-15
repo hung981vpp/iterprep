@@ -18,7 +18,7 @@ from .crypto import ControlError, canonical, decode
 
 
 class ActorScope(Frozen):
-    kind: Literal["ADMIN_ALLOWLIST_V1"]
+    kind: Literal["ADMIN_ALLOWLIST_V1", "SUBJECT_ALLOWLIST_V1"]
     actor_ids: tuple[UUID, ...] = Field(min_length=1, max_length=100)
 
     @model_validator(mode="after")
@@ -115,6 +115,10 @@ class BudgetDocument(Common):
             {p.authorization_ref for p in self.permits}
         ) != len(self.permits):
             raise ValueError("Duplicate permit authorization")
+        if self.budget_class == "PROVIDER_TEST" and any(
+            p.actor_scope.kind != "ADMIN_ALLOWLIST_V1" for p in self.permits
+        ):
+            raise ValueError("Provider tests require admin-scoped permits")
         if any(
             p.environment != self.environment
             or p.expires_at <= p.valid_from

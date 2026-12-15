@@ -2790,3 +2790,389 @@ def test_a3_native_terminal_probe_finalization_is_once_only(provider_runtime_nat
         ).fetchone()["status"]
         == "FINISHED"
     )
+
+
+# A4 controlled interleavings; isolated synthetic corpus and no activation bypass.
+@pytest.fixture
+def provider_index_native(provider_control):
+    from rag_index_fixture import fixture
+
+    f = provider_control
+    f.db.execute("alter role tn_provider_admin_worker_api login")
+    pools = []
+
+    def database(db, role):
+        pool = NativeCapability(db, role=role)
+        pools.append(pool)
+        return pool
+
+    try:
+        yield fixture(f, database)
+    finally:
+        for pool in pools:
+            pool.close()
+
+
+def test_a4_native_duplicate_claim_is_exclusive(provider_index_native):
+    from rag_index_fixture import create
+
+    e = provider_index_native
+    create(e)
+    e.db.execute("begin")
+    e.db.execute("select pg_advisory_xact_lock(247,10)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(e.worker.claim, e.f.admin)
+        b = pool.submit(e.worker.claim, e.f.admin)
+        try:
+            _a3_wait_for_quota(e.db, 2)
+        finally:
+            e.db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sum(r is not None for r in results) == 1
+    assert len(e.worker.service.db.pids) >= 2
+    assert e.factory.calls == []
+
+
+@pytest.mark.parametrize("withdraw_first", [True, False])
+def test_a4_native_source_withdrawal_authorization_and_finalization(
+    provider_index_native, withdraw_first
+):
+    from rag_index_fixture import create
+
+    e = provider_index_native
+    job, _ = create(e)
+    if withdraw_first:
+        e.db.execute("begin")
+        e.db.execute("select pg_advisory_xact_lock(247,8)")
+        e.db.execute(
+            "update app_private.source_versions set status='RETIRED' where id=%s", (e.sid,)
+        )
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(e.worker.work_once, e.f.admin)
+            try:
+                end = time.monotonic() + 10
+                while time.monotonic() < end:
+                    if e.db.execute(
+                        "select count(*) as n from pg_locks where locktype='advisory' "
+                        "and classid=247 and objid=8 and not granted"
+                    ).fetchone()["n"]:
+                        break
+                    time.sleep(0.01)
+                else:
+                    pytest.fail("Expected controlled source fence wait")
+            finally:
+                e.db.execute("commit")
+            assert future.result(15) is None
+        assert e.factory.calls == []
+    else:
+        entered, release = threading.Event(), threading.Event()
+
+        def http():
+            entered.set()
+            assert release.wait(10)
+
+        e.factory.hook = http
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(e.worker.work_once, e.f.admin)
+            assert entered.wait(10)
+            try:
+                e.db.execute("begin")
+                e.db.execute("set local statement_timeout='3s'")
+                e.db.execute("select pg_advisory_xact_lock(247,8)")
+                e.db.execute(
+                    "update app_private.source_versions set status='RETIRED' where id=%s", (e.sid,)
+                )
+                e.db.execute("commit")
+            finally:
+                release.set()
+            assert future.result(15)["status"] == "FAILED"
+        assert len(e.factory.calls) == 1
+    assert (
+        e.db.execute(
+            "select count(*) as n from app_private.rag_chunk_embeddings where index_id=%s",
+            (job["index_id"],),
+        ).fetchone()["n"]
+        == 0
+    )
+
+
+def test_a4_native_quota_admission_serializes_two_jobs(provider_index_native):
+    from uuid import uuid4
+
+    from provider_review_fixture import replace_budget
+
+    e = provider_index_native
+    preview = e.service.preview(e.f.admin, e.scope)
+    import json
+
+    from app.rag.indexes.contracts import BuildRequest
+
+    body = BuildRequest.model_validate_json(
+        json.dumps(
+            e.scope.model_dump(mode="json") | {"expected_corpus_sha256": preview["corpus_sha256"]}
+        )
+    )
+    replace_budget(e.f, e.budget, global_units=1, subject_units=1, max_reservation_units=1)
+    e.db.execute("begin")
+    e.db.execute("select pg_advisory_xact_lock(247,9)")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        a = pool.submit(_a2_capture, lambda: e.service.create(e.f.admin, body, uuid4()))
+        b = pool.submit(_a2_capture, lambda: e.service.create(e.f.admin, body, uuid4()))
+        try:
+            _a2_wait_for_blocked(e.db, 2)
+        finally:
+            e.db.execute("commit")
+        results = [a.result(15), b.result(15)]
+    assert sorted(x[0] for x in results) == ["error", "ok"]
+    assert next(x[1] for x in results if x[0] == "error").code == "index_quota_exceeded"
+    assert (
+        e.db.execute(
+            "select count(*) as n from app_private.ai_admin_jobs "
+            "where kind='REINDEX' and environment=%s",
+            (e.f.environment,),
+        ).fetchone()["n"]
+        == 1
+    )
+
+
+def test_a4_native_audit_failure_rolls_back_batch_authorization(provider_index_native):
+    from rag_index_fixture import create
+
+    from app.agents.provider_configuration.crypto import ControlError
+
+    e = provider_index_native
+    job, _ = create(e)
+    claim = e.worker.claim(e.f.admin)
+    e.db.execute("""create function public.a4_fail_audit() returns trigger language plpgsql as $$
+        begin if new.action='rag.authorize' then raise exception 'SYNTHETIC audit failure';
+        end if;return new;end $$;
+        create trigger a4_fail_audit before insert on app_private.audit_events
+        for each row execute function public.a4_fail_audit();""")
+    try:
+        with pytest.raises(ControlError, match="index_database_unavailable"):
+            with e.worker.service.transaction(e.f.admin) as c:
+                e.worker.command(
+                    c,
+                    "AUTHORIZE",
+                    e.worker.identity(claim)
+                    | {"ordinal": 0, "evidence_class": "SYNTHETIC_CONTRACT"},
+                )
+        assert (
+            e.db.execute(
+                "select provider_calls from app_private.ai_admin_jobs where id=%s", (job["id"],)
+            ).fetchone()["provider_calls"]
+            == 0
+        )
+        assert (
+            e.db.execute(
+                "select count(*) as n from app_private.ai_runtime_calls where admin_job_id=%s",
+                (job["id"],),
+            ).fetchone()["n"]
+            == 0
+        )
+        assert e.factory.calls == []
+    finally:
+        e.db.execute(
+            "drop trigger a4_fail_audit on app_private.audit_events;"
+            "drop function public.a4_fail_audit()"
+        )
+
+
+def test_a4_native_upload_readiness_fences_claim_without_locks_over_storage(provider_index_native):
+    from test_rag_index_review import ConditionalS3, storage, upload_case
+
+    from app.agents.provider_configuration.crypto import ControlError
+    from app.rag.indexes.service import IndexService
+    from app.rag.indexes.worker import IndexWorker
+
+    e = provider_index_native
+    _, source, build = upload_case(e)
+    e.db.execute("alter role tn_rag_api login")
+    db = NativeCapability(e.db, role="tn_rag")
+    svc = IndexService(db, e.f.environment)
+    entered, release = threading.Event(), threading.Event()
+
+    def upload():
+        entered.set()
+        assert release.wait(10)
+
+    st = storage(ConditionalS3(hook=upload))
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(svc.ingest, e.f.admin, source, build, uuid4(), st)
+            assert entered.wait(10)
+            try:
+                # Real second connection can acquire BOTH withdrawal fences while
+                # storage is blocked: no DB transaction/lock spans external I/O.
+                e.db.execute("begin")
+                e.db.execute("set local statement_timeout='3s'")
+                e.db.execute("select pg_advisory_xact_lock(247,9)")
+                e.db.execute("select pg_advisory_xact_lock(247,8)")
+                e.db.execute("commit")
+                assert e.worker.claim(e.f.admin) is None
+                assert e.f.admin not in e.worker.owners()
+                row = e.db.execute(
+                    "select id,upload_verified_at from app_private.ai_admin_jobs "
+                    "where kind='REINDEX' and environment=%s",
+                    (e.f.environment,),
+                ).fetchone()
+                assert row["upload_verified_at"] is None and e.factory.calls == []
+                with pytest.raises(ControlError, match="stale_index_lease"):
+                    with e.worker.service.transaction(e.f.admin) as c:
+                        e.worker.command(
+                            c,
+                            "READ_BATCH",
+                            {"id": str(row["id"]), "lease_token": str(uuid4()), "ordinal": 0},
+                        )
+            finally:
+                if e.db.connection.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+                    e.db.execute("rollback")
+                release.set()
+            job = future.result(15)
+        assert svc.ingestion_command(e.f.admin, "STATE", job["id"])["upload_verified"]
+        worker = IndexWorker(e.worker.service.db, e.resolver, e.f.environment, storage=st)
+        assert worker.work_once(e.f.admin)["status"] == "SUCCEEDED"
+        assert len(e.factory.calls) > 0 and len(db.pids) >= 1
+    finally:
+        release.set()
+        db.close()
+
+
+@pytest.mark.parametrize("role", ["tn_agents", "tn_learning"])
+def test_a4_native_historical_reader_uses_restricted_login_and_read_only_tx(provider_control, role):
+    from app.agents.service import AIError, AIService
+
+    f = provider_control
+    f.db.execute("alter role tn_learning_api login;alter role tn_agents_api login")
+    # The reader needs the current learner role, not Admin permission.
+    f.db.execute(
+        "delete from app_private.user_roles where user_id=%s and role_code='admin'", (f.admin,)
+    )
+    before = f.db.execute(
+        "select (select count(*) from app_private.ai_runtime_calls) as calls, "
+        "(select count(*) from app_private.ai_admin_jobs) as jobs, "
+        "(select count(*) from app_private.audit_events) as audit"
+    ).fetchone()
+    db = NativeCapability(f.db, role=role)
+    try:
+        with db.transaction(f.admin, read_only=True) as c:
+            assert (
+                c.execute("show transaction_read_only").fetchone()["transaction_read_only"] == "on"
+            )
+            identity = c.execute("select current_user as role,session_user as login").fetchone()
+            assert identity == {"role": role, "login": role + "_api"}
+            assert c.execute(
+                "select app_private.rag_history_config(%s) as result", (uuid4(),)
+            ).fetchone()["result"] == {"unavailable": True}
+            with pytest.raises(AIError, match="managed_provenance_unavailable"):
+                AIService.managed_scope(c, uuid4(), historical=True)
+            assert c.execute("select 1 as ok").fetchone()["ok"] == 1
+        assert (
+            f.db.execute(
+                "select (select count(*) from app_private.ai_runtime_calls) as calls, "
+                "(select count(*) from app_private.ai_admin_jobs) as jobs, "
+                "(select count(*) from app_private.audit_events) as audit"
+            ).fetchone()
+            == before
+        )
+    finally:
+        db.close()
+
+
+def test_a4_native_learning_historical_reader_cannot_execute_runtime_or_access_secrets(
+    provider_control,
+):
+    from psycopg.types.json import Jsonb
+
+    f = provider_control
+    f.db.execute("alter role tn_learning_api login")
+    db = NativeCapability(f.db, role="tn_learning")
+    identity, payload = uuid4(), Jsonb({"id": str(uuid4())})
+    denied = (
+        [
+            ("select app_private.rag_ai(%s,%s)", (command, payload))
+            for command in (
+                "CONFIG",
+                "HISTORY_CONFIG",
+                "AUTHORIZE",
+                "INSPECT",
+                "SETTLE",
+                "SETTLE_FAILED",
+            )
+        ]
+        + [
+            ("select app_private.rag_policy(%s,%s)", (kind, identity))
+            for kind in ("SECURITY", "BUDGET")
+        ]
+        + [
+            ("select app_private.rag_config(%s,true)", (identity,)),
+            ("select ciphertext from app_private.ai_provider_credentials", ()),
+            ("select * from app_private.ai_runtime_calls", ()),
+            ("update app_private.ai_runtime_calls set status='UNKNOWN' where false", ()),
+            ("delete from app_private.ai_runtime_calls where false", ()),
+        ]
+    )
+    try:
+        for sql, args in denied:
+            with pytest.raises(DatabaseUnavailable) as error:
+                with db.transaction(f.admin) as c:
+                    c.execute(sql, args)
+            assert error.value.__cause__.sqlstate == "42501", sql
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("withdrawal", ["locked", "learner_revoked", "no_identity"])
+def test_a4_native_historical_reader_requires_current_learner_authority(
+    provider_control, withdrawal
+):
+    f = provider_control
+    f.db.execute("alter role tn_learning_api login")
+    if withdrawal == "locked":
+        f.db.execute("update public.profiles set account_status='LOCKED' where id=%s", (f.admin,))
+    elif withdrawal == "learner_revoked":
+        f.db.execute(
+            "delete from app_private.user_roles where user_id=%s and role_code='learner'",
+            (f.admin,),
+        )
+    db = NativeCapability(f.db, role="tn_learning")
+    try:
+        with pytest.raises(DatabaseUnavailable) as error:
+            with db.transaction(
+                None if withdrawal == "no_identity" else f.admin, read_only=True
+            ) as c:
+                c.execute("select app_private.rag_history_config(%s)", (uuid4(),))
+        assert error.value.__cause__.sqlstate == "42501"
+    finally:
+        db.close()
+
+
+def test_a4_native_historical_read_grant_does_not_bypass_a6_activation(provider_index_native):
+    from psycopg.types.json import Jsonb
+
+    e = provider_index_native
+    settings = {
+        "ai_agent": {
+            "version": "ai-v2",
+            "runtime_status": "A3_A4_UNAVAILABLE",
+            "environment": e.f.environment,
+            "providers": {"generation": str(e.pid), "embedding": str(e.pid)},
+            "execution_budget_id": e.budget["id"],
+        }
+    }
+    version = e.db.execute(
+        "select coalesce(max(version),0)+1 as n from app_private.operation_configs"
+    ).fetchone()["n"]
+    with pytest.raises(psycopg.errors.CheckViolation):
+        e.db.execute(
+            "insert into app_private.operation_configs(version,status,settings,created_by,"
+            "ai_environment,"
+            "ai_generation_provider_id,ai_embedding_provider_id,ai_execution_budget_id) "
+            "values(%s,'ACTIVE',%s,%s,%s,%s,%s,%s)",
+            (version, Jsonb(settings), e.f.admin, e.f.environment, e.pid, e.pid, e.budget["id"]),
+        )
+    assert not e.db.execute(
+        "select id from app_private.operation_configs where ai_environment=%s and status='ACTIVE'",
+        (e.f.environment,),
+    ).fetchone()
+    assert e.factory.calls == []

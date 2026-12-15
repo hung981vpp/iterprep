@@ -125,7 +125,7 @@ class ConfigurationService:
             "credential_display": "********",
             "credential_state": cred["state"],
             "capabilities": "UNKNOWN",
-            "activation_blockers": ["A4_INDEX_UNAVAILABLE", "LIVE_CHECK_REQUIRED"],
+            "activation_blockers": ["A6_LIVE_ACCEPTANCE_REQUIRED", "LIVE_CHECK_REQUIRED"],
         }
 
     def config_projection(self, c, row):
@@ -164,7 +164,7 @@ class ConfigurationService:
             "provider_refs": providers,
             "execution_budget": budget,
             "usable_for_v2": False,
-            "blockers": ["A4_INDEX_UNAVAILABLE", "LIVE_VERIFICATION_REQUIRED"],
+            "blockers": ["A6_LIVE_ACCEPTANCE_REQUIRED", "LIVE_VERIFICATION_REQUIRED"],
         }
 
     def read(self, user, resource, identity=None, *, limit=25, cursor=None, filters=None):
@@ -235,15 +235,19 @@ class ConfigurationService:
                 )
             else:
                 blockers = [
-                    "A4_INDEX_UNAVAILABLE",
+                    "A6_LIVE_ACCEPTANCE_REQUIRED",
                     "LIVE_VERIFICATION_REQUIRED",
                 ]
                 gates = [
-                    {"name": "runtime_v2", "status": "BLOCKED", "reason": "A4_INDEX_UNAVAILABLE"},
+                    {
+                        "name": "runtime_v2",
+                        "status": "BLOCKED",
+                        "reason": "A6_LIVE_ACCEPTANCE_REQUIRED",
+                    },
                     {
                         "name": "derived_index",
                         "status": "BLOCKED",
-                        "reason": "A4_INDEX_UNAVAILABLE",
+                        "reason": "A6_LIVE_ACCEPTANCE_REQUIRED",
                     },
                     {
                         "name": "live_compatibility",
@@ -335,7 +339,10 @@ class ConfigurationService:
                     blockers=blockers,
                     gates=gates,
                     pinned_refs=pinned_refs,
-                    indexes={"status": "UNAVAILABLE", "reason": "A4_NOT_IMPLEMENTED"},
+                    indexes={
+                        "status": "IMPLEMENTED",
+                        "reason": "EXACT_INDEX_AND_LIVE_ACCEPTANCE_REQUIRED",
+                    },
                 )
             return result
 
