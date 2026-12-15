@@ -115,6 +115,30 @@ def test_environment_and_evidence_class_cannot_be_forged(f):
             BudgetDocument.model_validate_json(json.dumps(changed))
 
 
+@pytest.mark.parametrize("missing", [True, False], ids=["missing", "explicit-null"])
+def test_direct_sql_rejects_null_deadline_seconds_without_reservation(f, missing):
+    pid = UUID(create(f)["id"])
+    budget, permit = allow_probe(f, pid)
+    payload = queue_payload(f, pid, budget, permit)
+    if missing:
+        del payload["deadline_seconds"]
+    else:
+        payload["deadline_seconds"] = None
+
+    def reservations():
+        return f.db.execute(
+            "select count(*) as jobs,coalesce(sum(reserved_units),0)::bigint as units "
+            "from app_private.ai_admin_jobs where permit_id=%s",
+            (permit,),
+        ).fetchone()
+
+    before = reservations()
+    assert before["jobs"] == 0 and before["units"] == 0
+    with pytest.raises(ControlError, match="configuration_not_eligible"):
+        sql_queue(f, payload)
+    assert reservations() == before
+
+
 @pytest.mark.parametrize(
     "target", ["pinned_security", "current_security", "pinned_budget", "current_budget", "permit"]
 )

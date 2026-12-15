@@ -76,7 +76,7 @@ begin
     perform pg_advisory_xact_lock(247,10);
     now_at:=clock_timestamp(); deadline:=(p->>'deadline_at')::timestamptz;
     seconds:=(p->>'deadline_seconds')::integer; units:=(p->>'reserved_units')::bigint;
-    if deadline is null or deadline<=now_at or seconds not between 1 and 300 or
+    if seconds is null or deadline is null or deadline<=now_at or seconds not between 1 and 300 or
         deadline>now_at+make_interval(secs=>seconds) or units is null or units<1 then
         raise exception 'Invalid proposed deadline or reservation' using errcode='23514'; end if;
     select * into v from app_private.ai_provider_versions where id=(p->>'provider_id')::uuid and environment=p->>'environment';
