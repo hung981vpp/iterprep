@@ -664,3 +664,16 @@ def test_failure_after_verified_upload_cleans_unbound_media_and_preserves_reserv
     ).fetchone()
     assert row["status"] == "FAILED" and row["reserved_units"] > 0 and row["provider_calls"] == 1
     assert len(e.factory.calls) == 1
+
+
+def test_historical_config_unavailability_keeps_read_transaction_usable(e):
+    from psycopg.types.json import Jsonb
+
+    with Database(e.db, "tn_agents").transaction(e.f.admin, read_only=True) as c:
+        result = c.execute(
+            "select app_private.rag_ai('HISTORY_CONFIG',%s) as result",
+            (Jsonb({"id": str(uuid4())}),),
+        ).fetchone()["result"]
+        assert result == {"unavailable": True}
+        assert c.execute("select 1 as ok").fetchone()["ok"] == 1
+    assert e.factory.calls == []

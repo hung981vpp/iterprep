@@ -125,3 +125,17 @@ def test_historical_policy_does_not_demand_todays_call_budget_or_heads():
     assert checked == [generation_security, embedding_security]
     with pytest.raises(AssertionError):
         service.policy(Connection())  # Must request execution CONFIG, not historical readiness.
+
+
+def test_historical_unavailability_has_a_safe_business_reason():
+    import pytest
+
+    from app.agents.service import AIError
+
+    class Connection:
+        def execute(self, sql, params):
+            assert params[0] == "HISTORY_CONFIG"
+            return SimpleNamespace(fetchone=lambda: {"result": {"unavailable": True}})
+
+    with pytest.raises(AIError, match="managed_provenance_unavailable"):
+        AIService.managed_scope(Connection(), uuid4(), historical=True)

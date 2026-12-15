@@ -214,7 +214,9 @@ for saved results/drafts/confirmed plans: it accepts auth-only RETIRED providers
 unchanged immutable configuration and successful historical check, but never REVOKED
 provider/credential/security integrity. It verifies original signed security policy at
 the check time, rather than demanding today's execution permit/budget/deadline.
-It grants no credential access or execution permission.
+It grants no credential access or execution permission. Expected historical
+unavailability returns a safe reason without aborting the caller read transaction;
+unknown database/invariant failures still propagate.
 
 The current operation config must still be the exact active pinned version. Source,
 index, equivalence, assessment evidence, context and prerequisite withdrawal/integrity

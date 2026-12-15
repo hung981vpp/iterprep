@@ -96,15 +96,13 @@ class AIService:
 
     @staticmethod
     def managed_scope(c, identity, *, historical=False):
-        try:
-            return c.execute(
-                "select app_private.rag_ai(%s,%s) as result",
-                ("HISTORY_CONFIG" if historical else "CONFIG", Jsonb({"id": str(identity)})),
-            ).fetchone()["result"]
-        except DatabaseUnavailable as error:
-            if getattr(error.__cause__, "sqlstate", None) in ("23514", "42501"):
-                raise ContextError("managed_provenance_unavailable") from None
-            raise
+        result = c.execute(
+            "select app_private.rag_ai(%s,%s) as result",
+            ("HISTORY_CONFIG" if historical else "CONFIG", Jsonb({"id": str(identity)})),
+        ).fetchone()["result"]
+        if historical and result.get("unavailable") is True:
+            raise AIError("managed_provenance_unavailable")
+        return result
 
     @staticmethod
     def fences(c):

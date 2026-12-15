@@ -1380,7 +1380,12 @@ create function app_private.rag_ai(command text,p jsonb) returns jsonb language 
 declare r app_private.ai_runs;scope jsonb;ctx jsonb;c app_private.ai_runtime_calls;units integer;ordinal integer;now_at timestamptz;v jsonb;
 begin
  if current_setting('role',true)<>'tn_agents' or not app_private.has_app_role('learner') then raise exception 'Learner capability required' using errcode='42501';end if;
- if command in ('CONFIG','HISTORY_CONFIG') then return app_private.rag_config((p->>'id')::uuid,command='HISTORY_CONFIG');end if;
+ if command='HISTORY_CONFIG' then
+  -- Expected historical unavailability is a read result, not an aborted caller TX.
+  -- Do not normalize database, audit, malformed-state or unknown invariant failures.
+  begin return app_private.rag_config((p->>'id')::uuid,true);
+  exception when check_violation then return jsonb_build_object('unavailable',true);end;
+ elsif command='CONFIG' then return app_private.rag_config((p->>'id')::uuid);end if;
  perform pg_advisory_xact_lock_shared(247,9);perform pg_advisory_xact_lock_shared(247,8);
  perform pg_advisory_xact_lock_shared(247,5);perform pg_advisory_xact_lock_shared(247,1);perform pg_advisory_xact_lock(247,10);
  perform app_private.rag_lock_run((p->>'id')::uuid);
