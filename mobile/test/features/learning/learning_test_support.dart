@@ -176,6 +176,9 @@ class LearningFake implements LearningRepository {
       case LearningCommand.replace:
         job = LearningJob(fixtureId(11), 'QUEUED', 'PLAN');
         return LearningReceipt(job: job);
+      case LearningCommand.adjust:
+        job = LearningJob(fixtureId(11), 'QUEUED', 'ADJUST');
+        return LearningReceipt(job: job);
       case LearningCommand.materialize:
         selected = planFixture();
         return LearningReceipt(plan: selected);

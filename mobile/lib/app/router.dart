@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/home/presentation/home_routes.dart';
 import '../features/assessment/presentation/assessment_routes.dart';
+import '../features/assessment/presentation/reassessment_routes.dart';
 import '../features/career/presentation/career_routes.dart';
 import '../features/learning/presentation/learning_routes.dart';
 import '../features/assistant/presentation/assistant_routes.dart';
@@ -36,6 +37,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...careerRoutes(),
       ...competencyRoutes(),
       ...practiceRoutes(),
+      ...reassessmentRoutes(),
       ...historyRoutes(),
       ...authRoutes(),
     ],

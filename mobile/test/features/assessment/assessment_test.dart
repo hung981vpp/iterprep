@@ -15,6 +15,7 @@ import 'package:iterprep/core/network/api_client.dart';
 import 'package:iterprep/features/assessment/assessment.dart';
 import 'package:iterprep/features/assessment/data/api_assessment_repository.dart';
 import 'package:iterprep/features/assessment/domain/assessment_session.dart';
+import 'package:iterprep/features/assessment/domain/reassessment.dart';
 import 'package:iterprep/features/assessment/presentation/assessment_screen.dart';
 import 'package:iterprep/features/assessment/presentation/session_controller.dart';
 import 'package:iterprep/features/career/career.dart';
@@ -34,6 +35,16 @@ const goal = CareerGoal(
 );
 
 class FixtureRepository implements AssessmentRepository {
+  @override
+  Future<AssessmentHistoryEntry> identity(AssessmentSession s) async =>
+      AssessmentHistoryEntry(
+        s.id,
+        'INITIAL',
+        null,
+        s.status,
+        DateTime.utc(2026),
+        null,
+      );
   AssessmentSession? value;
   bool ready = true, failCurrent = false, failAnswer = false;
   String? rejection, startRejection, transitionRejection;
@@ -214,16 +225,36 @@ void main() {
     () async {
       final auth = FakeAuthRepository()..signedIn();
       addTearDown(auth.dispose);
-      final adapter = ApiAdapter((r) => jsonResponse(contract()['active']));
+      final adapter = ApiAdapter(
+        (r) => r.path.endsWith('/assessments')
+            ? jsonResponse([
+                {
+                  'id': contract()['active']['id'],
+                  'mode': 'INITIAL',
+                  'baseline_id': null,
+                  'status': 'ACTIVE',
+                  'created_at': '2026-01-01T00:00:00Z',
+                },
+              ])
+            : jsonResponse(contract()['active']),
+      );
       final dio = Dio(BaseOptions(baseUrl: 'https://synthetic.example/v1/'))
         ..httpClientAdapter = adapter;
       addTearDown(dio.close);
       final repo = ApiAssessmentRepository(
         ApiClient(dio, auth, auth.sessionUserId),
       );
-      await repo.answer('session', 'item', 'option-y', 'fixed-key');
-      final r = adapter.requests.single;
-      expect(r.uri.path, '/v1/assessments/session/answers');
+      await repo.answer(
+        contract()['active']['id'] as String,
+        'item',
+        'option-y',
+        'fixed-key',
+      );
+      final r = adapter.requests.singleWhere((r) => r.method == 'POST');
+      expect(
+        r.uri.path,
+        '/v1/assessments/${contract()['active']['id']}/answers',
+      );
       expect(r.data, {'item_id': 'item', 'option_id': 'option-y'});
       expect(r.headers['Idempotency-Key'], 'fixed-key');
       expect(r.data.toString(), isNot(contains('is_correct')));

@@ -31,6 +31,9 @@ harness({FutureOr<ResponseBody> Function(RequestOptions)? respond}) async {
   final adapter = ApiAdapter(
     respond ??
         (o) {
+          if (o.path.endsWith('/adjustments')) {
+            return jsonResponse({...f['job'] as Map, 'kind': 'ADJUST'});
+          }
           if (o.method == 'POST') {
             return jsonResponse(
               o.path.contains('learning-plan-jobs') ||
@@ -124,6 +127,7 @@ void main() {
         final expected = switch (command) {
           LearningCommand.generate => 'goals/$target/learning-plan-jobs',
           LearningCommand.replace => 'plans/$target/replacements',
+          LearningCommand.adjust => 'plans/$target/adjustments',
           LearningCommand.materialize => 'plans',
           LearningCommand.confirm => 'plans/$target/confirm',
           LearningCommand.reject => 'plans/$target/reject',
@@ -133,7 +137,8 @@ void main() {
         expect(r.headers['Idempotency-Key'], fixtureId(40));
         expect(r.data, switch (command) {
           LearningCommand.generate ||
-          LearningCommand.replace => {'assessment_id': fixtureId(1)},
+          LearningCommand.replace ||
+          LearningCommand.adjust => {'assessment_id': fixtureId(1)},
           LearningCommand.materialize => {'ai_run_id': target},
           _ => {},
         });

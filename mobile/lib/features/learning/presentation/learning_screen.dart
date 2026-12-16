@@ -200,6 +200,26 @@ class LearningScreen extends ConsumerWidget {
         if (active != null) {
           children.add(const SectionTitle('Lộ trình đang học'));
           children.add(_PlanCard(plan: active, names: b.names));
+          if (adjustmentEvidence(active) != null) {
+            children.addAll([
+              const SizedBox(height: 12),
+              const Notice(
+                'Nhiệm vụ đánh giá lại đã được xác nhận. Bạn có thể yêu cầu bản nháp điều chỉnh; lộ trình hiện tại chỉ được thay thế khi bạn xác nhận bản mới.',
+              ),
+              ActionButton(
+                'Yêu cầu điều chỉnh lộ trình',
+                onPressed:
+                    disabled ||
+                        b.job?.running == true ||
+                        selected?.status == 'DRAFT' ||
+                        (b.job?.hasDraft == true &&
+                            selected?.runId != b.job?.id)
+                    ? null
+                    : controller.adjust,
+              ),
+            ]);
+          }
+
           if (!active.usable) {
             children.addAll([
               const SizedBox(height: 12),
@@ -456,6 +476,10 @@ class _PlanCard extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           Text(task.content),
+          if (task.carriedFromId != null)
+            const MutedText(
+              'Tiến độ kế thừa từ nhiệm vụ trước đã được máy chủ xác nhận.',
+            ),
           const SizedBox(height: 10),
           Text('Mục đích: ${task.reason}'),
           const SizedBox(height: 10),
@@ -480,8 +504,14 @@ class _PlanCard extends ConsumerWidget {
               onPressed: () async {
                 await context.push(
                   Uri(
-                    path: '/practice/${plan.id}/${task.id}',
-                    queryParameters: {'goal': plan.goalId},
+                    path: task.type == 'REASSESS'
+                        ? '/reassessment/${plan.id}/${task.id}'
+                        : '/practice/${plan.id}/${task.id}',
+                    queryParameters: {
+                      'goal': plan.goalId,
+                      if (task.type == 'REASSESS')
+                        'baseline': plan.assessmentId,
+                    },
                   ).toString(),
                 );
                 if (context.mounted) ref.invalidate(learningControllerProvider);

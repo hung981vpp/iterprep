@@ -10,6 +10,7 @@ import '../../auth/auth_providers.dart';
 import '../assessment.dart';
 import '../domain/assessment_session.dart';
 import 'session_controller.dart';
+import 'session_gateway.dart';
 
 class AssessmentScreen extends ConsumerWidget {
   const AssessmentScreen({super.key});
@@ -20,6 +21,22 @@ class AssessmentScreen extends ConsumerWidget {
     final readiness = ref.watch(readinessProvider);
     final controller = ref.read(assessmentSessionProvider.notifier);
     final session = view.session;
+    if (session != null && view.identity?.mode == 'REASSESS') {
+      return SessionGateway(key: ValueKey(session.id), session: session);
+    }
+    if (session != null && view.identity == null) {
+      return AppPage(
+        title: 'Đang xác minh loại phiên.',
+        children: [
+          const Notice('Tải lại để xác minh phiên trước khi tiếp tục.'),
+          ActionButton(
+            'Tải lại trạng thái',
+            onPressed: view.loading || view.busy ? null : controller.refresh,
+          ),
+        ],
+      );
+    }
+
     final names =
         goal?.frameworkId != null &&
             (session == null || session.goalId == goal!.id)
@@ -98,7 +115,7 @@ class AssessmentScreen extends ConsumerWidget {
                     : () => controller.transition('resume'),
               ),
             ] else if (session.question != null) ...[
-              _Question(
+              AssessmentQuestionCard(
                 key: ValueKey('${session.id}:${session.question!.itemId}'),
                 question: session.question!,
                 disabled: disabled,
@@ -139,7 +156,7 @@ class AssessmentScreen extends ConsumerWidget {
                   : () => _confirm(context, ref, 'cancel'),
             ),
           ] else ...[
-            _Results(session: session, names: names),
+            AssessmentResultsCard(session: session, names: names),
             const SizedBox(height: 16),
             if (session.status == 'COMPLETED') ...[
               ActionButton(
@@ -194,6 +211,12 @@ class AssessmentScreen extends ConsumerWidget {
                 : () => controller.start(goal.id!),
           ),
         ],
+        const SizedBox(height: 16),
+        ActionButton(
+          'Lịch sử đánh giá',
+          secondary: true,
+          onPressed: () => context.push('/history'),
+        ),
         const SizedBox(height: 16),
         ActionButton(
           'Tải lại trạng thái',
@@ -252,8 +275,8 @@ class AssessmentScreen extends ConsumerWidget {
   }
 }
 
-class _Question extends StatefulWidget {
-  const _Question({
+class AssessmentQuestionCard extends StatefulWidget {
+  const AssessmentQuestionCard({
     super.key,
     required this.question,
     required this.disabled,
@@ -263,10 +286,10 @@ class _Question extends StatefulWidget {
   final bool disabled;
   final void Function(String) submit;
   @override
-  State<_Question> createState() => _QuestionState();
+  State<AssessmentQuestionCard> createState() => _AssessmentQuestionCardState();
 }
 
-class _QuestionState extends State<_Question> {
+class _AssessmentQuestionCardState extends State<AssessmentQuestionCard> {
   String? selected;
   @override
   Widget build(BuildContext context) {
@@ -344,8 +367,12 @@ class _QuestionState extends State<_Question> {
   }
 }
 
-class _Results extends StatelessWidget {
-  const _Results({required this.session, required this.names});
+class AssessmentResultsCard extends StatelessWidget {
+  const AssessmentResultsCard({
+    super.key,
+    required this.session,
+    required this.names,
+  });
   final Map<String, String> names;
   final AssessmentSession session;
   @override
