@@ -3,6 +3,8 @@ import '../../career/domain/career_goal.dart';
 import '../domain/assessment_readiness.dart';
 import '../domain/assessment_repository.dart';
 import '../domain/assessment_session.dart';
+import '../domain/reassessment.dart';
+import 'session_ownership.dart';
 
 String assessmentMessage(String? code) => switch (code) {
   'ready' => 'Bạn đã có thể bắt đầu đánh giá.',
@@ -24,8 +26,24 @@ String assessmentMessage(String? code) => switch (code) {
 };
 
 class ApiAssessmentRepository implements AssessmentRepository {
-  ApiAssessmentRepository(this.api);
+  ApiAssessmentRepository(this.api, {this.owners});
+  final SessionOwnership? owners;
   final ApiClient api;
+  @override
+  Future<AssessmentHistoryEntry> identity(AssessmentSession session) =>
+      sessionIdentity(api, session);
+  Future<void> _initial(String id) async {
+    final s = await get(id);
+    if (s.id != id) throw const FormatException('Session ID mismatch');
+    final i = await identity(s);
+    if (i.mode != 'INITIAL') {
+      throw const ApiFailure(
+        'Use scoped reassessment',
+        code: 'reassessment_route_required',
+        statusCode: 409,
+      );
+    }
+  }
 
   Future<dynamic> _request(
     String path, {
@@ -77,6 +95,8 @@ class ApiAssessmentRepository implements AssessmentRepository {
 
   @override
   Future<AssessmentSession?> current() async {
+    final pending = await owners?.pendingSession();
+    if (pending != null) return get(pending);
     final json = await _request('assessments/current');
     return json == null ? null : parse(json);
   }
@@ -99,14 +119,18 @@ class ApiAssessmentRepository implements AssessmentRepository {
     String itemId,
     String optionId,
     String key,
-  ) async => parse(
-    await _request(
-      'assessments/$id/answers',
-      method: 'POST',
-      body: {'item_id': itemId, 'option_id': optionId},
-      key: key,
-    ),
-  );
+  ) async {
+    await _initial(id);
+    return parse(
+      await _request(
+        'assessments/$id/answers',
+        method: 'POST',
+        body: {'item_id': itemId, 'option_id': optionId},
+        key: key,
+      ),
+    );
+  }
+
   @override
   Future<AssessmentSession> transition(
     String id,
@@ -116,6 +140,7 @@ class ApiAssessmentRepository implements AssessmentRepository {
     if (!{'pause', 'resume', 'cancel', 'next', 'finish'}.contains(action)) {
       throw ArgumentError('Unknown assessment action');
     }
+    await _initial(id);
     return parse(
       await _request('assessments/$id/$action', method: 'POST', key: key),
     );

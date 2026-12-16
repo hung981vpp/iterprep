@@ -23,6 +23,8 @@ import 'package:iterprep/features/learning/presentation/learning_routes.dart';
 import '../../support/fake_onboarding_repository.dart';
 import 'reassessment_test_support.dart';
 
+import 'package:iterprep/features/assessment/presentation/assessment_screen.dart';
+
 Future<
   ({ProviderContainer c, GoRouter router, FakeOnboardingRepository career})
 >
@@ -31,6 +33,7 @@ mountLoop(
   LoopHarness h, {
   String? route,
   bool dark = false,
+  bool realAssessment = false,
   Size size = const Size(390, 844),
   double scale = 1,
 }) async {
@@ -64,7 +67,9 @@ mountLoop(
       ...historyRoutes(),
       GoRoute(
         path: '/assessment',
-        builder: (_, _) => const Text('Phiên hiện tại'),
+        builder: (_, _) => realAssessment
+            ? const AssessmentScreen()
+            : const Text('Phiên hiện tại'),
       ),
       GoRoute(
         path: '/competency',

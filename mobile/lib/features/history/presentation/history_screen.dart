@@ -11,6 +11,7 @@ import '../../assessment/presentation/reassessment_controller.dart'
     show reassessmentMessage;
 import '../../career/career.dart';
 import 'history_controller.dart';
+import '../../assessment/presentation/session_gateway.dart';
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
@@ -107,6 +108,19 @@ class HistoryScreen extends ConsumerWidget {
               onPressed: () => context.push('/assessment'),
             ),
           ]);
+        }
+        if (selected.identity.mode == 'REASSESS') {
+          children.add(
+            ActionButton(
+              'Phục hồi phiên đánh giá lại',
+              secondary: true,
+              onPressed: () => Navigator.of(context).push(
+                CupertinoPageRoute<void>(
+                  builder: (_) => SessionGateway(session: selected.session),
+                ),
+              ),
+            ),
+          );
         }
         if (selected.comparison != null) {
           children.add(

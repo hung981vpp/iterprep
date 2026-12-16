@@ -7,11 +7,13 @@ import '../../career/career.dart';
 import '../assessment_providers.dart';
 import '../domain/assessment_repository.dart';
 import '../domain/assessment_session.dart';
+import '../domain/reassessment.dart';
 import 'readiness_controller.dart';
 
 class AssessmentView {
   const AssessmentView({
     this.session,
+    this.identity,
     this.loading = false,
     this.busy = false,
     this.error,
@@ -19,6 +21,7 @@ class AssessmentView {
     this.needsSync = false,
   });
   final AssessmentSession? session;
+  final AssessmentHistoryEntry? identity;
   final bool loading, busy, retryPending, needsSync;
   final String? error;
 }
@@ -56,12 +59,19 @@ class AssessmentSessionController extends Notifier<AssessmentView> {
           ? await _repo.current()
           : await _repo.get(_syncId!);
       if (!_valid(epoch)) return;
+      final identity = s == null ? null : await _repo.identity(s);
+      if (!_valid(epoch)) return;
       _syncId = null;
-      state = AssessmentView(session: s, retryPending: _pending != null);
+      state = AssessmentView(
+        session: s,
+        identity: identity,
+        retryPending: _pending != null,
+      );
     } catch (e) {
       if (_valid(epoch)) {
         state = AssessmentView(
           session: state.session,
+          identity: state.identity,
           error: _message(e),
           retryPending: _pending != null,
           needsSync: true,
@@ -75,6 +85,7 @@ class AssessmentSessionController extends Notifier<AssessmentView> {
     _syncId = state.session?.id ?? _syncId;
     state = AssessmentView(
       session: state.session,
+      identity: state.identity,
       loading: true,
       retryPending: _pending != null,
     );
@@ -142,7 +153,11 @@ class AssessmentSessionController extends Notifier<AssessmentView> {
   }
 
   Future<void> _execute(int epoch) async {
-    state = AssessmentView(session: state.session, busy: true);
+    state = AssessmentView(
+      session: state.session,
+      identity: state.identity,
+      busy: true,
+    );
     try {
       final receipt = await _pending!();
       if (!_valid(epoch)) return;
@@ -161,12 +176,14 @@ class AssessmentSessionController extends Notifier<AssessmentView> {
         if (!_valid(epoch)) return;
         state = AssessmentView(
           session: state.session,
+          identity: state.identity,
           error: _message(e),
           needsSync: state.needsSync,
         );
       } else {
         state = AssessmentView(
           session: state.session,
+          identity: state.identity,
           error: _message(e),
           retryPending: true,
         );

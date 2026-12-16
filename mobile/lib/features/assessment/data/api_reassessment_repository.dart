@@ -4,6 +4,7 @@ import '../../learning/data/api_learning_repository.dart';
 import '../domain/reassessment.dart';
 import 'api_assessment_repository.dart';
 import 'reassessment_journal.dart';
+import 'session_ownership.dart';
 
 class ApiReassessmentRepository implements ReassessmentRepository {
   ApiReassessmentRepository(this.api, this.journal);
@@ -220,6 +221,12 @@ class ApiReassessmentRepository implements ReassessmentRepository {
   ) => journal.singleFlight(scope, request, () async {
     ReassessmentJournal.validate(scope, request);
     final old = await checkpoint(scope);
+    if (old.sessionId != null) {
+      await SessionOwnership(
+        journal.preferences,
+        journal.userId,
+      ).claim(old.sessionId!, scope.key);
+    }
     if (!request.sameAs(old.pending) || old.attempts >= 3) return;
     if (request.action != ReassessmentAction.start && old.sessionId == null) {
       throw const FormatException('Missing session pin');
@@ -304,6 +311,10 @@ class ApiReassessmentRepository implements ReassessmentRepository {
             identity.baselineId != scope.baselineId) {
           throw const FormatException('Reassessment receipt mode/baseline');
         }
+        await SessionOwnership(
+          journal.preferences,
+          journal.userId,
+        ).claim(session.id, scope.key);
         receiptId = session.id;
       }
     } on ApiFailure catch (e) {

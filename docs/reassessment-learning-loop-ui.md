@@ -182,3 +182,58 @@ local storage loses unresolved replay metadata; acknowledged history and current
 sessions remain discoverable through existing reads. No background mutation/polling,
 AI/provider call, schema, Cloud/VPS/R2/CD change, research rewrite or .vscode edit occurs.
 Stop at the separate Draft PR for 9B.5 review; do not merge or begin another phase.
+
+
+## Final review F01 — cross-route session ownership
+
+The generic Assessment controller now resolves the exact authenticated history identity
+before presenting a Session. Its HTTP adapter verifies the exact requested Session ID
+and INITIAL mode again before every answer/lifecycle POST, including retries. A REASSESS
+or unavailable identity cannot use the legacy mutation path. INITIAL wire contracts and
+immutable-receipt reconciliation remain intact; no broad controller rewrite is made.
+
+A verified REASSESS enters a gateway shared by Assessment and explicit History recovery.
+The gateway first recovers its persisted account/session owner, or finds the unique
+matching existing scoped journal (including an uncertain start). Only when none exists
+may the exact active plan/baseline and unique REASSESS task establish a scope. Ambiguous
+journals and conflicting pins fail closed. Eligible current-plan sessions render the
+same ReassessmentScreen/provider and journal, rather than another mutation controller.
+A historical session cannot silently select a different session already held by that
+journal. Reassessment dispatch fences its session against the same immutable owner.
+
+The additive account/session owner records contain IDs/scope only, not credentials,
+results or measurement state. They do not replace server ownership/RLS/eligibility.
+All previous journal keys, pending identities, revision CAS and three-attempt counters
+remain unchanged. No lock spans HTTP. The coordination boundary is still one app isolate;
+no distributed client-lock guarantee is claimed.
+
+Foreign-goal, stale-plan or missing-plan sessions have a recovery-only view. For a known
+scope, replay uses that exact pending mutation/key/body and original consumed attempts;
+a new cancel cannot replace an uncertain answer/start/completion. Once resolved, an
+explicit cancellation is staged through the same scoped journal. Historical terminal
+sessions remain read-only unless a pending operation needs reconciliation. Confirmations
+pin auth, adapter and session identity across navigation/account changes.
+
+A verified REASSESS with no recoverable learning scope uses a dedicated cancel-only
+account/session journal and exclusive RECOVERY owner binding. It cannot answer, complete
+milestones or invent a learning scope. Same-key cancellation replay is bounded at three
+attempts, survives repository recreation, validates receipt identity and retains its key.
+An unacknowledged cancellation remains discoverable through the owner index even after
+/current becomes null; a terminal receipt is not discarded. Independent scoped dispatch
+is fenced while that session belongs to recovery. No automatic INITIAL or fallback
+assessment is started. Unverifiable identity remains blocked until authenticated reads
+can establish it; ambiguous ownership requires operator resolution.
+
+F01 local verification: full Mobile **407 PASS / 0 FAIL / 0 SKIP**; **17 new ownership
+regressions** cover legacy zero-POST denial for all REASSESS mutations, missing identity,
+INITIAL compatibility, route switches during in-flight/uncertain requests, same-key/body
+and cumulative bound, stale/foreign-goal recovery, historical read-only behavior,
+unbound lost cancellation ACK, account isolation, competing owners and confirmation
+invalidation. Flutter analyze and Dart format PASS; backend Ruff check/format PASS
+(189 files). No backend business/schema/algorithm code changed, so the earlier 120 backend
+results are historical rather than newly rerun for this client-only fix. Unchanged full
+CI remains the native/database merge gate. Live/device checks remain NOT_RUN.
+
+Logs: ignored tmp/9b5-f01-{full,ownership,analyze,format}.log. Design System worktree,
+shared theme, .vscode and optimized CI are untouched. Stop at PR #28 final review; no
+merge or Phase 9B.6 implementation is included.

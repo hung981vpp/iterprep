@@ -1,8 +1,10 @@
 import '../../career/domain/career_goal.dart';
 import 'assessment_readiness.dart';
 import 'assessment_session.dart';
+import 'reassessment.dart';
 
 abstract interface class AssessmentRepository {
+  Future<AssessmentHistoryEntry> identity(AssessmentSession session);
   Future<AssessmentReadiness> readiness(CareerGoal goal);
   Future<Map<String, String>> skillNames(String frameworkId);
   Future<AssessmentSession?> current();

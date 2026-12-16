@@ -10,6 +10,7 @@ import '../../auth/auth_providers.dart';
 import '../assessment.dart';
 import '../domain/assessment_session.dart';
 import 'session_controller.dart';
+import 'session_gateway.dart';
 
 class AssessmentScreen extends ConsumerWidget {
   const AssessmentScreen({super.key});
@@ -20,6 +21,22 @@ class AssessmentScreen extends ConsumerWidget {
     final readiness = ref.watch(readinessProvider);
     final controller = ref.read(assessmentSessionProvider.notifier);
     final session = view.session;
+    if (session != null && view.identity?.mode == 'REASSESS') {
+      return SessionGateway(key: ValueKey(session.id), session: session);
+    }
+    if (session != null && view.identity == null) {
+      return AppPage(
+        title: 'Đang xác minh loại phiên.',
+        children: [
+          const Notice('Tải lại để xác minh phiên trước khi tiếp tục.'),
+          ActionButton(
+            'Tải lại trạng thái',
+            onPressed: view.loading || view.busy ? null : controller.refresh,
+          ),
+        ],
+      );
+    }
+
     final names =
         goal?.frameworkId != null &&
             (session == null || session.goalId == goal!.id)

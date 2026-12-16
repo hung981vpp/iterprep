@@ -1003,3 +1003,14 @@ Analyze/format/Ruff PASS. Full unchanged native PostgreSQL/RLS CI is reported on
 new PR HEAD. Live A6.2/provider, real-device and native build acceptance remain NOT_RUN.
 No backend business code, migration, algorithm, threshold, publication/temporal policy,
 research, Cloud/VPS/R2/CD or .vscode change. PR #27 merged at dfa1c77 after full CI PASS.
+
+
+Phase 9B.5 F01: generic Assessment verifies exact mode/baseline through authenticated
+history and the legacy adapter rejects REASSESS mutation. A persistent account/session
+owner resolves the original scoped journal; Assessment/History recovery reuses its
+single-flight, pending key/body and cumulative attempts. Foreign/stale sessions have
+explicit replay-before-cancel recovery; truly unbound sessions have a fenced cancel-only
+journal, including lost terminal ACK restoration. No scope/mode guessing or automatic
+INITIAL. Local full Mobile 407 PASS (17 new F01 cases), analyze/format/Ruff PASS. Full CI
+is reported on the updated PR #28 HEAD. Backend algorithms, Design System worktree,
+shared theme, .vscode, infrastructure and live acceptance are unchanged; 9B.6 not started.
