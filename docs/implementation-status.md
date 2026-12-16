@@ -1055,3 +1055,23 @@ were added to the existing native shard. No frontend/shared UI, grant, engine, h
 resource or optimized-CI change. Focused local console integration: 9 PASS; database/RLS:
 76 PASS; Ruff check/format PASS. Native concurrency must be verified in CI (local Docker
 daemon unavailable); final-head CI evidence is recorded in PR #30.
+
+
+### Phase 9B.7 — Product Acceptance preparation (documentation only)
+
+PR #30 merged as 7763e19bfcc8e27bfeb53fabe7853c743cf5eaec after verifying approved
+HEAD/main and full CI. See [readiness audit](product-acceptance-readiness.md),
+[A6.2 exact operator approval sheet](a62-operator-approval-checklist.md) and
+[Learner/Admin/Expert scenarios](product-acceptance-scenarios.md).
+
+Main-workspace .env lacks Supabase origin and all nine module DSNs; ignored staging.env
+holds only the original three configured DSNs, not automatically loaded. No listener
+at 8000 was observed. Historical emulator GET /v1/goals 503 is not claimed still live;
+an isolated missing-config probe reproduces fail-closed 503 with a synthetic verified
+identity, versus expected 401 without Bearer. No real user/Cloud connection was tested.
+Inventory: 24 source migrations; hosted applied/pending/roles/ACTIVE data NOT_QUERIED.
+Worker managed-only CLI prerequisite gap and private storage/provider/measurement
+readiness blockers are documented, not repaired by dummy settings or fixture activation.
+Offline A6 exporter: PREPARED_NOT_AUTHORIZED, external_calls=0, exact-byte hash verified.
+All real product scenarios and live acceptance remain NOT_RUN. No feature, Gemini
+worktree, presentation/theme, .vscode, optimized-CI or hosted infrastructure changes.
