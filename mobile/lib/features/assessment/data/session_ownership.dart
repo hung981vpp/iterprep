@@ -150,7 +150,9 @@ class SessionOwnership {
           value = preferences.getString(key)!;
       if (value == 'RECOVERY') {
         final raw = preferences.getString(_recovery(id));
-        if (raw != null && (jsonDecode(raw) as Map)['ack'] != true) {
+        if (raw != null &&
+            (jsonDecode(raw) as Map)['ack'] != true &&
+            (jsonDecode(raw) as Map)['resolved'] != true) {
           pending.add(id);
         }
       } else {
@@ -186,7 +188,9 @@ class SessionOwnership {
           throw const FormatException('Recovery bound');
         }
         return (
-          pending: r['ack'] == true ? null : r['key'] as String?,
+          pending: r['ack'] == true || r['resolved'] == true
+              ? null
+              : r['key'] as String?,
           attempts: attempts,
         );
       });
@@ -208,6 +212,7 @@ class SessionOwnership {
       if (old != null && old['key'] != key) {
         throw StateError('Uncertain recovery belongs to another key');
       }
+      if (old?['ack'] == true || old?['resolved'] == true) return false;
       final attempts = old?['attempts'] as int? ?? 0;
       if (attempts >= 3) return false;
       if (!await preferences.setString(
@@ -220,15 +225,38 @@ class SessionOwnership {
     });
     if (!admitted) return;
     // Terminal receipt remains replayable after a lost cancellation acknowledgement.
-    final receipt = await api.request(
-      'assessments/${session.id}/cancel',
-      method: 'POST',
-      idempotencyKey: key,
-    );
-    if (receipt is! Map ||
-        receipt['id'] != session.id ||
-        receipt['goal_id'] != session.goalId ||
-        receipt['status'] != 'CANCELLED') {
+    dynamic receipt;
+    String? reconciledStatus;
+    try {
+      receipt = await api.request(
+        'assessments/${session.id}/cancel',
+        method: 'POST',
+        idempotencyKey: key,
+      );
+    } on ApiFailure catch (failure) {
+      if (!failure.isDefinitiveRejection ||
+          failure.code != 'assessment_terminal') {
+        rethrow;
+      }
+      final exact = await api.request('assessments/${session.id}');
+      if (exact is! Map ||
+          exact['id'] != session.id ||
+          exact['goal_id'] != session.goalId) {
+        throw const FormatException('Terminal recovery session identity');
+      }
+      if (!{'COMPLETED', 'CANCELLED'}.contains(exact['status'])) rethrow;
+      final verified = await sessionIdentity(api, session);
+      if (verified.mode != 'REASSESS' ||
+          verified.baselineId != identity.baselineId) {
+        throw const FormatException('Terminal recovery baseline identity');
+      }
+      reconciledStatus = exact['status'] as String;
+    }
+    if (reconciledStatus == null &&
+        (receipt is! Map ||
+            receipt['id'] != session.id ||
+            receipt['goal_id'] != session.goalId ||
+            receipt['status'] != 'CANCELLED')) {
       throw const FormatException('Cancellation receipt');
     }
     await ScopedJournal(storageKey).serialized(() async {
@@ -237,7 +265,14 @@ class SessionOwnership {
       if (raw == null) return;
       final saved = jsonDecode(raw) as Map;
       if (saved['key'] == key) {
-        saved['ack'] = true;
+        if (reconciledStatus == null) {
+          saved['ack'] = true;
+          saved['outcome'] = 'CANCELLED';
+        } else {
+          saved['resolved'] = true;
+          saved['outcome'] = 'TERMINAL_RECONCILED';
+          saved['terminal_status'] = reconciledStatus;
+        }
         if (!await preferences.setString(storageKey, jsonEncode(saved))) {
           throw StateError('Recovery acknowledgement save failed');
         }

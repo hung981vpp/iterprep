@@ -1014,3 +1014,11 @@ journal, including lost terminal ACK restoration. No scope/mode guessing or auto
 INITIAL. Local full Mobile 407 PASS (17 new F01 cases), analyze/format/Ruff PASS. Full CI
 is reported on the updated PR #28 HEAD. Backend algorithms, Design System worktree,
 shared theme, .vscode, infrastructure and live acceptance are unchanged; 9B.6 not started.
+
+
+PR #28 focused terminal recovery: definitive assessment_terminal rejection reconciles
+an authenticated exact-session GET and identity before recording TERMINAL_RECONCILED,
+separate from successful cancellation. Settled recovery no longer shadows current
+navigation; original key/attempts/owner remain immutable, uncertain or failed reads
+remain pending. Full Mobile 418 PASS, new focused cases 11 PASS, analyze/format/Ruff
+PASS. CI status belongs to the new PR HEAD; no merge or Phase 9B.6 implementation.

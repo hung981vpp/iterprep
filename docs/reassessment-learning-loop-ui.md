@@ -237,3 +237,28 @@ CI remains the native/database merge gate. Live/device checks remain NOT_RUN.
 Logs: ignored tmp/9b5-f01-{full,ownership,analyze,format}.log. Design System worktree,
 shared theme, .vscode and optimized CI are untouched. Stop at PR #28 final review; no
 merge or Phase 9B.6 implementation is included.
+
+
+### Final focused recovery review — terminal rejection
+
+cancelUnbound handles only a definitive assessment_terminal rejection by authenticating
+an exact-session GET, validating session/goal IDs and terminal status, and rechecking
+REASSESS/baseline identity. That path persists resolved=true with outcome
+TERMINAL_RECONCILED and the observed terminal_status. It does not set the successful
+cancellation ACK or claim this request cancelled the session. Successful cancellation
+receipts retain ack=true with outcome CANCELLED. Legacy ACK-only records remain valid.
+
+Both settled forms stop pendingSession/current navigation from prioritizing that
+recovery. The original key, consumed attempts and immutable RECOVERY owner remain;
+repeated same-key calls cannot reopen or reset settled operations. Other rejections,
+uncertain transport, failed GET, wrong identity, nonterminal state or failed identity
+revalidation leave the request pending. No new provider request, retry fallback or
+assessment is generated. The existing three-attempt limit remains in force.
+
+Local verification: full Mobile 418 PASS / 0 FAIL / 0 SKIP; 11 focused terminal-recovery
+regressions PASS; analyze/format and backend Ruff check/format PASS (189 files).
+Regressions include another device completing/cancelling, failed reconciliation and
+same-key restoration, lost successful cancellation ACK, settled-record immutability,
+and current navigation returning to null or the actual current INITIAL session.
+Logs: ignored tmp/9b5-terminal-{full,targeted,analyze,format}.log. Full unchanged CI
+remains the final merge gate. No backend/Design System/theme/.vscode/infra changes.
