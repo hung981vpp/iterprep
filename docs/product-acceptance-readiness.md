@@ -115,8 +115,9 @@ withdrawal must pass separate authorized tests. Do not change objects in this au
   repository variables were empty at the merge gate, so no CD enablement was performed.
 - scripts/ai_worker.py supports owner/scheduler/maintenance. Its execution path currently
   requires AGENTS_DATABASE_URL **and legacy OPENAI_API_KEY**, then constructs the managed
-  resolver. This is an identified CLI readiness gap for managed-only deployments; do not
-  add a fake key, bypass gates or silently fall back to legacy. No code fix in this phase.
+  resolver. This was the preparation-time CLI gap. The focused runtime fix now makes the legacy
+  adapter optional for managed jobs; see [current runtime checklist](runtime-readiness.md).
+  Do not add a fake key, bypass gates or silently fall back to legacy.
 - scripts/provider_worker.py is independent: dedicated worker DSN, environment, trust/key
   mounts; --index-builds additionally needs authorized private storage. Live execution
   is explicitly gated by --allow-live-provider-cost and signed cumulative permits.

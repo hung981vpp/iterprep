@@ -55,15 +55,14 @@ def main():
                     ).fetchone()
                 print(function, result["count"])
             return
-        if (
-            not settings.agents_database_url.get_secret_value()
-            or not settings.openai_api_key.get_secret_value()
-        ):
-            parser.error("Dedicated agents login and provider configuration required")
+        if not settings.agents_database_url.get_secret_value():
+            parser.error("Dedicated agents login required")
         db = ModuleDatabase(settings.agents_database_url.get_secret_value(), role="tn_agents")
         db.open()
         databases.append(db)
-        legacy = OpenAIProvider(settings.openai_api_key.get_secret_value())
+        # Managed jobs retain exact pins/admission; ai-v1 requires an explicit legacy key.
+        legacy_key = settings.openai_api_key.get_secret_value()
+        legacy = OpenAIProvider(legacy_key) if legacy_key else None
         resolver = ProviderResolver(
             Keyrings(settings.ai_keyring_directory),
             PolicyTrust(settings.ai_policy_trust_directory, settings.ai_configuration_environment),

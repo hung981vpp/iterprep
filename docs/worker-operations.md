@@ -83,3 +83,14 @@ fail active work; preserve usage/history/receipts. Reverse grants/functions only
 audited migration, never by deleting populated evidence. Migrations here are local/CI only.
 Production scheduling/monitoring, policy/budget review, billing reconciliation, TLS provisioning
 and live storage/provider tests remain operator work. Live OpenAI/R2 NOT_RUN; no VPS/Cloud change.
+
+
+## Managed-only CLI composition (9B.7)
+
+scripts/ai_worker.py requires its Agents capability, not an ambient legacy key.
+OPENAI_API_KEY is optional at startup: only a nonempty explicit value constructs
+OpenAIProvider. ai-v2 resolves exact immutable pins through ManagedAdmission; no
+fallback. ai-v1 without that adapter fails provider_resolution_unavailable at per-job
+resolution. Scheduler Maintenance DSN, execution authorization, quota/lease/policy/
+revocation and source guards are unchanged. See [runtime readiness](runtime-readiness.md)
+for process configuration and operator approval boundaries. No live worker was run.
