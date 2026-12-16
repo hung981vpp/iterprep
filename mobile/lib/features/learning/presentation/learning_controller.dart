@@ -30,6 +30,9 @@ String learningMessage(String? code) => switch (code) {
   'plan_evidence_changed' ||
   'assessment_evidence_changed' =>
     'Cấu hình hoặc bằng chứng đã thay đổi. Hãy tải lại trước khi tiếp tục.',
+  'learning_reassessment_temporal_ineligible' ||
+  'learning_reassessment_milestone_required' ||
+  'reassessment_required' => 'Cần hoàn thành đúng nhiệm vụ đánh giá lại sau các bước học bắt buộc trước khi điều chỉnh lộ trình.',
   'idempotency_conflict' => 'Yêu cầu khôi phục không khớp. Hãy tải lại trạng thái; không tạo lại thao tác khi chưa xác minh.',
   'forbidden' || 'session_changed' =>
     'Phiên đăng nhập hoặc quyền truy cập đã thay đổi. Vui lòng đăng nhập lại.',
@@ -185,6 +188,55 @@ class LearningController extends Notifier<LearningView> {
           needsSync: true,
         );
       }
+    }
+  }
+
+  Future<void> adjust() async {
+    if (_blocked ||
+        state.bundle == null ||
+        state.bundle!.job?.running == true ||
+        state.bundle!.selected?.status == 'DRAFT' ||
+        (state.bundle!.job?.hasDraft == true &&
+            state.bundle!.selected?.runId != state.bundle!.job?.id)) {
+      return;
+    }
+    final old = state, repo = _repo, goal = _goal!, epoch = _epoch;
+    final parent = old.bundle!.active,
+        evidence = adjustmentEvidence(old.bundle!.active);
+    if (parent == null || evidence == null) return;
+    state = LearningView(
+      bundle: old.bundle,
+      checkpoint: old.checkpoint,
+      busy: true,
+    );
+    try {
+      final fresh = await repo.plan(parent.id);
+      if (fresh.id != parent.id ||
+          fresh.goalId != goal.id ||
+          fresh.version != parent.version ||
+          adjustmentEvidence(fresh) != evidence) {
+        throw const ApiFailure(
+          'Milestone changed',
+          code: 'learning_reassessment_milestone_required',
+          statusCode: 409,
+        );
+      }
+      if (_valid(epoch)) {
+        await _stage(
+          epoch,
+          repo,
+          goal,
+          old,
+          LearningMutation(
+            LearningCommand.adjust,
+            parent.id,
+            _key(),
+            assessmentId: evidence,
+          ),
+        );
+      }
+    } catch (e) {
+      if (_valid(epoch)) await _load(epoch, repo, goal, error: _message(e));
     }
   }
 

@@ -979,3 +979,46 @@ navigation is prepared without starting INITIAL or completing a milestone; 9B.5 
 not implemented. Live A6.2/device/native build acceptance remains NOT_RUN. No backend
 business code/migration, algorithms, Cloud/VPS/R2/CD, research or .vscode changes.
 PR #26 merged at 0cd20d6 after exact approved HEAD and full CI PASS.
+
+
+### Phase 9B.5 — Reassessment, comparison and adaptive learning loop (Draft review)
+
+[Mobile contract and DTO limits](reassessment-learning-loop-ui.md) connect exact
+current-goal/active-plan/task/baseline REASSESS readiness and explicit start to the
+existing assessment lifecycle. Session mode/baseline are verified through exact owned
+history entries, not inferred from measurement_mode. Missing identity fails closed.
+Server comparison values/uncertainty are displayed without percentage or causal claims;
+exact assessment IDs complete milestones only through existing temporal/evidence guards.
+Valid early measurements retain history and permit an explicit new independent attempt.
+
+ADJUST requires the server-completed milestone pin and reuses durable Learning jobs,
+materialized drafts, citations and explicit confirmation. Parent versions/carry counts
+remain server-owned. Assessment history is authenticated and explicitly paginated.
+Reassessment journals reuse revision-CAS/single-flight with exact scoped identities and
+three-attempt replay across rebuild/restart. Vietnamese responsive light/dark fixtures
+exercise the complete loop through learner-confirmed replacement.
+
+Mobile 390 PASS; new Reassessment suite 68 PASS; relevant backend 120 PASS (PGlite).
+Analyze/format/Ruff PASS. Full unchanged native PostgreSQL/RLS CI is reported on the
+new PR HEAD. Live A6.2/provider, real-device and native build acceptance remain NOT_RUN.
+No backend business code, migration, algorithm, threshold, publication/temporal policy,
+research, Cloud/VPS/R2/CD or .vscode change. PR #27 merged at dfa1c77 after full CI PASS.
+
+
+Phase 9B.5 F01: generic Assessment verifies exact mode/baseline through authenticated
+history and the legacy adapter rejects REASSESS mutation. A persistent account/session
+owner resolves the original scoped journal; Assessment/History recovery reuses its
+single-flight, pending key/body and cumulative attempts. Foreign/stale sessions have
+explicit replay-before-cancel recovery; truly unbound sessions have a fenced cancel-only
+journal, including lost terminal ACK restoration. No scope/mode guessing or automatic
+INITIAL. Local full Mobile 407 PASS (17 new F01 cases), analyze/format/Ruff PASS. Full CI
+is reported on the updated PR #28 HEAD. Backend algorithms, Design System worktree,
+shared theme, .vscode, infrastructure and live acceptance are unchanged; 9B.6 not started.
+
+
+PR #28 focused terminal recovery: definitive assessment_terminal rejection reconciles
+an authenticated exact-session GET and identity before recording TERMINAL_RECONCILED,
+separate from successful cancellation. Settled recovery no longer shadows current
+navigation; original key/attempts/owner remain immutable, uncertain or failed reads
+remain pending. Full Mobile 418 PASS, new focused cases 11 PASS, analyze/format/Ruff
+PASS. CI status belongs to the new PR HEAD; no merge or Phase 9B.6 implementation.

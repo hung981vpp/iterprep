@@ -161,8 +161,17 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
         }
         if (b.task.type == 'REASSESS') {
           children.add(
-            const Notice(
-              'Đây là bước đánh giá lại theo lộ trình, sau khi hoàn thành các nhiệm vụ học và luyện tập bắt buộc. Tính năng này chưa khả dụng từ màn này; kết quả luyện tập không thay thế bài đánh giá lại.',
+            ActionButton(
+              'Mở đánh giá lại',
+              onPressed: () => context.push(
+                Uri(
+                  path: '/reassessment/${b.plan.id}/${b.task.id}',
+                  queryParameters: {
+                    'goal': b.plan.goalId,
+                    'baseline': b.plan.assessmentId,
+                  },
+                ).toString(),
+              ),
             ),
           );
         } else {

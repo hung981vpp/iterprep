@@ -1,4 +1,4 @@
-enum LearningCommand { generate, replace, materialize, confirm, reject }
+enum LearningCommand { generate, replace, adjust, materialize, confirm, reject }
 
 class LearningMutation {
   const LearningMutation(
@@ -102,11 +102,14 @@ class LearningTask {
     required this.correct,
     required this.sources,
     this.practiceCriteria,
+    this.reassessmentId,
+    this.carriedFromId,
   });
   final String id, skillId, type, title, content, reason, criteria, status;
   final int answered, qualifying, correct;
   final List<LearningSource> sources;
   final LearningPracticeCriteria? practiceCriteria;
+  final String? reassessmentId, carriedFromId;
 }
 
 class LearningPlan {
@@ -158,4 +161,14 @@ class LearningReceipt {
   const LearningReceipt({this.job, this.plan});
   final LearningJob? job;
   final LearningPlan? plan;
+}
+
+/// The server's completed milestone pin, never inferred from comparison or practice.
+String? adjustmentEvidence(LearningPlan? plan) {
+  if (plan == null || plan.status != 'ACTIVE' || !plan.usable) return null;
+  final milestones = plan.tasks.where((t) => t.type == 'REASSESS').toList();
+  if (milestones.length != 1 || milestones.single.status != 'COMPLETED') {
+    return null;
+  }
+  return milestones.single.reassessmentId;
 }
