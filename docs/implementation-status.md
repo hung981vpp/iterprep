@@ -1075,3 +1075,25 @@ readiness blockers are documented, not repaired by dummy settings or fixture act
 Offline A6 exporter: PREPARED_NOT_AUTHORIZED, external_calls=0, exact-byte hash verified.
 All real product scenarios and live acceptance remain NOT_RUN. No feature, Gemini
 worktree, presentation/theme, .vscode, optimized-CI or hosted infrastructure changes.
+
+
+### Phase 9B.7 — focused runtime readiness (Draft review pending)
+
+Approved preparation PR #32 merged as 90583d2fec1f8fe36df65bf2b216870494420f4a.
+[Runtime/operator checklist](runtime-readiness.md) supplies exact per-process fields,
+two explicit-approval read-only SQL inventories for 24 migrations/ten identities and
+metadata readiness, backup requirements and phased Auth -> /me -> /goals/catalog startup.
+Cloud/current login existence and hosted data remain NOT_INSPECTED, not guessed from DSNs.
+No credentials from staging.env were printed, copied or provisioned.
+
+scripts/ai_worker.py now composes managed-only execution with legacy=None when no
+OPENAI_API_KEY is configured. ai-v1 still needs an explicit adapter, invalid ai-v2 never
+downgrades, and all existing authorization/admission guards remain. Offline CLI/API
+regressions and isolated SQL/query/managed worker tests validate this change; live
+authentication, database restoration and providers remain NOT_RUN pending operator setup.
+No optional capability becomes mandatory for API startup; no feature/UI/Gemini/.vscode/
+optimized-CI or infrastructure change.
+
+Runtime local verification: 99 Auth/resolver/CLI/API PASS + 25 activation/ingestion PASS
++ 2 read-only SQL fixture PASS = 126 distinct targeted PASS, 0 FAIL, 0 SKIP. No Cloud
+inspection or live provider/worker execution claimed. Full PR CI remains review gate.
