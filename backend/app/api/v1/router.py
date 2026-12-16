@@ -7,6 +7,7 @@ from app.content.authoring_router import router as content_router
 from app.content.router import router as career_router
 from app.identity.router import router as identity_router
 from app.learning.router import router as learning_router
+from app.operations.console import router as console_router
 from app.questions.router import router as question_router
 from app.rag.indexes.router import router as index_router
 from app.rag.router import router as rag_router
@@ -29,3 +30,5 @@ router.include_router(learning_router)
 router.include_router(provider_configuration_router)
 
 router.include_router(index_router)
+
+router.include_router(console_router)

@@ -3372,3 +3372,119 @@ def test_a61_native_activation_audit_failure_is_atomic(activation_native):
             "drop trigger a61_fail_activate on app_private.audit_events;drop "
             "function public.a61_fail_activate()"
         )
+
+
+# Phase 9B.6: use the SAME isolated, fully migrated native server and real restricted logins.
+def test_console_native_serialized_receipt_replay(native):
+    from psycopg.types.json import Jsonb
+    from test_admin_console import setup
+
+    from app.operations.console import AccountStatus
+
+    native.db.execute("alter role tn_operations_api login")
+    users, repo = setup(native.db, lambda d, role: NativeCapability(d, role=role))
+    admin, _, learner, _ = users
+    body = AccountStatus(expected_status="ACTIVE", status="LOCKED", reason_code="SECURITY")
+    key = uuid4()
+    started = threading.Event()
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with repo.operations.transaction(admin) as c:
+                first = c.execute(
+                    "select app_private.console_command('account_status',%s,%s,%s) as value",
+                    (learner, Jsonb(body.model_dump()), key),
+                ).fetchone()["value"]
+
+                def second():
+                    started.set()
+                    return repo.command(admin, "accounts", "account_status", learner, body, key)
+
+                future = pool.submit(second)
+                assert started.wait(5)
+                deadline = time.monotonic() + 5
+                blocked = False
+                while time.monotonic() < deadline:
+                    blocked = (
+                        native.db.scalar("""select count(*) as id from pg_stat_activity
+                        where usename='tn_operations_api' and wait_event_type='Lock'""")
+                        > 0
+                    )
+                    if blocked:
+                        break
+                    time.sleep(0.01)
+                assert blocked and not future.done()
+            assert future.result(timeout=10) == first
+        assert (
+            native.db.scalar(
+                """select count(*) as id from app_private.request_receipts
+            where user_id=%s and idempotency_key=%s""",
+                (admin, key),
+            )
+            == 1
+        )
+        assert len(repo.operations.pids) >= 2
+    finally:
+        repo.operations.close()
+        repo.content.close()
+
+
+def test_console_native_role_boundary_and_audit_rollback(native):
+    from test_admin_console import setup
+
+    from app.operations.console import AccountStatus
+
+    native.db.execute("alter role tn_operations_api login")
+    users, repo = setup(native.db, lambda d, role: NativeCapability(d, role=role))
+    admin, expert, learner, _ = users
+    key = uuid4()
+    try:
+        with pytest.raises(Exception) as e:
+            repo.read(expert, "accounts")
+        assert e.value.status_code == 403
+        with pytest.raises(DatabaseUnavailable) as denied:
+            with repo.content.transaction(expert) as c:
+                c.execute("select app_private.console_read('accounts')")
+        assert denied.value.__cause__.sqlstate == "42501"
+        assert (
+            native.db.scalar("""select has_table_privilege(
+            'tn_operations','app_private.assessment_skill_states','SELECT')::int as id""")
+            == 0
+        )
+        native.db.execute("""create function public.console_native_fail() returns trigger
+            language plpgsql as $$begin if new.action like 'console.%' then
+            raise exception 'synthetic audit failure';end if;return new;end$$""")
+        native.db.execute("""create trigger console_native_fail before insert
+            on app_private.audit_events for each row
+            execute function public.console_native_fail()""")
+        try:
+            with pytest.raises(Exception):
+                repo.command(
+                    admin,
+                    "accounts",
+                    "account_status",
+                    learner,
+                    AccountStatus(
+                        expected_status="ACTIVE", status="LOCKED", reason_code="SECURITY"
+                    ),
+                    key,
+                )
+            assert (
+                native.db.scalar(
+                    """select count(*) id from app_private.request_receipts
+                where user_id=%s and idempotency_key=%s""",
+                    (admin, key),
+                )
+                == 0
+            )
+            assert (
+                native.db.execute(
+                    "select account_status from public.profiles where id=%s", (learner,)
+                ).fetchone()["account_status"]
+                == "ACTIVE"
+            )
+        finally:
+            native.db.execute("drop trigger console_native_fail on app_private.audit_events")
+            native.db.execute("drop function public.console_native_fail()")
+    finally:
+        repo.operations.close()
+        repo.content.close()
