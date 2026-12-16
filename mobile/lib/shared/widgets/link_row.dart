@@ -19,36 +19,39 @@ class LinkRow extends StatelessWidget {
     padding: EdgeInsets.zero,
     onPressed: onTap,
     child: PaperCard(
+      padding: AppSpacing.lg,
       child: Row(
         children: [
-          Icon(icon, color: AppColors.resolve(context, AppColors.primary)),
-          const SizedBox(width: 16),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.resolve(context, AppColors.tint),
+              borderRadius: BorderRadius.circular(AppRadius.input),
+            ),
+            child: Icon(
+              icon,
+              size: 20,
+              color: AppColors.resolve(context, AppColors.primary),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.resolve(context, AppColors.ink),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: AppColors.resolve(context, AppColors.muted),
-                  ),
-                ),
+                Text(title, style: AppTypography.bodyStrong(context)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: AppTypography.caption(context)),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          const Icon(CupertinoIcons.chevron_right, size: 16),
+          const SizedBox(width: AppSpacing.sm),
+          Icon(
+            CupertinoIcons.chevron_right,
+            size: 16,
+            color: AppColors.resolve(context, AppColors.muted),
+          ),
         ],
       ),
     ),

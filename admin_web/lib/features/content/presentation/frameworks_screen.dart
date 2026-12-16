@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../core/theme/admin_theme.dart';
 import '../content_providers.dart';
 import '../domain/content_models.dart';
 
@@ -18,6 +19,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
   Widget build(BuildContext context) {
     final data = ref.watch(frameworksProvider);
     return AdminPage(
+      eyebrow: 'ITERPREP · KHUNG NĂNG LỰC',
       title: 'Khung năng lực',
       subtitle: 'Bản nháp → chuyên gia duyệt → công bố. Các phiên bản đã công bố được giữ nguyên.',
       actions: [
@@ -41,6 +43,11 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
               CupertinoTextField(
                 placeholder: 'Nhập để tìm',
                 padding: const EdgeInsets.all(14),
+                decoration: adminFieldDecoration(context),
+                style: AdminTypography.body(context),
+                placeholderStyle: AdminTypography.body(context).copyWith(
+                  color: AdminColors.resolve(context, AdminColors.disabledInk),
+                ),
                 onChanged: (v) => setState(() => query = v.toLowerCase()),
               ),
               const SizedBox(height: 12),
@@ -106,8 +113,24 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
                         '${levelLabels[f.level]} · ${f.technologyName} · Phiên bản ${f.version}',
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        '${statusLabels[f.status]} · ${f.skills.length} kỹ năng · Lần sửa ${f.revision}',
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          AdminStatusBadge(
+                            statusLabels[f.status] ?? f.status,
+                            tone: switch (f.status) {
+                              'PUBLISHED' => AdminStatusTone.success,
+                              'DRAFT' => AdminStatusTone.accent,
+                              _ => AdminStatusTone.neutral,
+                            },
+                          ),
+                          Text(
+                            '${f.skills.length} kỹ năng · Lần sửa ${f.revision}',
+                            style: AdminTypography.caption(context),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       AdminButton(

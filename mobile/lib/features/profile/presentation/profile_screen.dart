@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/auth.dart';
 import 'appearance_controller.dart';
@@ -57,9 +58,29 @@ class ProfileScreen extends ConsumerWidget {
         ),
         const SectionTitle('Giao diện'),
         PaperCard(
+          padding: AppSpacing.lg,
           child: Row(
             children: [
-              const Expanded(child: Text('Chế độ tối')),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.resolve(context, AppColors.tint),
+                  borderRadius: BorderRadius.circular(AppRadius.input),
+                ),
+                child: Icon(
+                  CupertinoIcons.moon_stars,
+                  size: 20,
+                  color: AppColors.resolve(context, AppColors.primary),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Text(
+                  'Chế độ tối',
+                  style: AppTypography.bodyStrong(context),
+                ),
+              ),
               Semantics(
                 label: 'Chế độ tối',
                 child: CupertinoSwitch(

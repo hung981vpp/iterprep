@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,10 +16,11 @@ class IterPrepApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Observe callbacks even when the login screen is not open.
     ref.watch(authSessionProvider);
+    final brightness = ref.watch(brightnessProvider);
     return CupertinoApp.router(
       title: 'IterPrep',
       debugShowCheckedModeBanner: false,
-      theme: appTheme(ref.watch(brightnessProvider)),
+      theme: appTheme(brightness),
       locale: const Locale('vi'),
       supportedLocales: const [Locale('vi'), Locale('en')],
       localizationsDelegates: const [
@@ -26,29 +28,33 @@ class IterPrepApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
       ],
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => LiquidGlassWidgets.wrap(
-        theme: GlassThemeData(
-          brightness: ref.watch(brightnessProvider),
-          light: const GlassThemeVariant(
-            quality: GlassQuality.standard,
-            settings: GlassThemeSettings(
-              glassColor: Color(0x24FFFCF7),
-              blur: 8,
-              chromaticAberration: 0,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        // The launch intro tints the system bars; restore them per theme.
+        value: appSystemOverlayStyle(brightness),
+        child: LiquidGlassWidgets.wrap(
+          theme: GlassThemeData(
+            brightness: brightness,
+            light: const GlassThemeVariant(
+              quality: GlassQuality.standard,
+              settings: GlassThemeSettings(
+                glassColor: Color(0x24FFFCF7),
+                blur: 8,
+                chromaticAberration: 0,
+              ),
+            ),
+            dark: const GlassThemeVariant(
+              quality: GlassQuality.standard,
+              settings: GlassThemeSettings(
+                glassColor: Color(0x38182336),
+                blur: 8,
+                chromaticAberration: 0,
+              ),
             ),
           ),
-          dark: const GlassThemeVariant(
-            quality: GlassQuality.standard,
-            settings: GlassThemeSettings(
-              glassColor: Color(0x33282D26),
-              blur: 8,
-              chromaticAberration: 0,
-            ),
-          ),
+          // Bridge legacy Cupertino internals while Flutter completes its UI split.
+          // ignore: deprecated_member_use
+          child: CupertinoUiCompatibilityBridge(child: child!),
         ),
-        // Bridge legacy Cupertino internals while Flutter completes its UI split.
-        // ignore: deprecated_member_use
-        child: CupertinoUiCompatibilityBridge(child: child!),
       ),
     );
   }

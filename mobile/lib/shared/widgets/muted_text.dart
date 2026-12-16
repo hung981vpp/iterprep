@@ -8,9 +8,6 @@ class MutedText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: TextStyle(
-      color: AppColors.resolve(context, AppColors.muted),
-      height: 1.6,
-    ),
+    style: AppTypography.caption(context).copyWith(fontSize: 14, height: 1.6),
   );
 }

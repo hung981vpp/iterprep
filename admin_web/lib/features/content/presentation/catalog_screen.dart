@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../core/theme/admin_theme.dart';
 import '../content_providers.dart';
 import '../domain/content_models.dart';
 import 'content_commands.dart';
@@ -23,6 +24,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final path = skills ? '/skills' : '/technologies';
     final data = ref.watch(catalogProvider(widget.kind));
     return AdminPage(
+      eyebrow: 'ITERPREP · DANH MỤC',
       title: skills ? 'Kỹ năng' : 'Công nghệ',
       subtitle: 'Danh mục dùng trong khung năng lực. Nội dung đã công bố được giữ nguyên để bảo toàn lịch sử.',
       actions: [
@@ -46,6 +48,11 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               CupertinoTextField(
                 placeholder: 'Nhập để tìm',
                 padding: const EdgeInsets.all(14),
+                decoration: adminFieldDecoration(context),
+                style: AdminTypography.body(context),
+                placeholderStyle: AdminTypography.body(context).copyWith(
+                  color: AdminColors.resolve(context, AdminColors.disabledInk),
+                ),
                 onChanged: (value) =>
                     setState(() => query = value.toLowerCase()),
               ),
@@ -101,8 +108,16 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        '${item.code} · ${item.active ? 'Đang hoạt động' : 'Đã ngừng hoạt động'}',
+                      Text(item.code, style: AdminTypography.caption(context)),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: AdminStatusBadge(
+                          item.active ? 'Đang hoạt động' : 'Đã ngừng hoạt động',
+                          tone: item.active
+                              ? AdminStatusTone.success
+                              : AdminStatusTone.neutral,
+                        ),
                       ),
                       if (item.description != null) ...[
                         const SizedBox(height: 8),

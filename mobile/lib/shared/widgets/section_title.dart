@@ -7,7 +7,13 @@ class SectionTitle extends StatelessWidget {
   final String title;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 28, bottom: 14),
-    child: Semantics(header: true, child: Text(title, style: heading(21))),
+    padding: const EdgeInsets.only(
+      top: AppSpacing.section,
+      bottom: AppSpacing.md,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(title, style: heading(20, context: context)),
+    ),
   );
 }
