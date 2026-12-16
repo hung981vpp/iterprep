@@ -1022,3 +1022,17 @@ separate from successful cancellation. Settled recovery no longer shadows curren
 navigation; original key/attempts/owner remain immutable, uncertain or failed reads
 remain pending. Full Mobile 418 PASS, new focused cases 11 PASS, analyze/format/Ruff
 PASS. CI status belongs to the new PR HEAD; no merge or Phase 9B.6 implementation.
+
+
+### Phase 9B.6 — Functional Admin completion (Draft review pending)
+
+See [functional coverage and Gemini integration contract](admin-functional-completion.md).
+Replaces overview, sources, reports, accounts and audit placeholders with authenticated
+server-backed workflows. Reuses completed Questions/Reviews and provider/index settings.
+Adds managed source ingestion form, safe import history and exact-content Expert practice
+release. Narrow local migration adds guarded metadata/commands only, preserving capability
+separation, withdrawal/last-Admin invariants, immutable receipts and atomic audit.
+
+Shared themes/components/navigation styling, Gemini worktree and .vscode are untouched.
+A6.2 live acceptance remains pending; no Cloud/VPS/R2/CD or research/algorithm change.
+Actual final test counts are appended once the runs complete.
