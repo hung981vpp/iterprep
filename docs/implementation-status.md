@@ -1035,4 +1035,13 @@ separation, withdrawal/last-Admin invariants, immutable receipts and atomic audi
 
 Shared themes/components/navigation styling, Gemini worktree and .vscode are untouched.
 A6.2 live acceptance remains pending; no Cloud/VPS/R2/CD or research/algorithm change.
-Actual final test counts are appended once the runs complete.
+Actual local validation: backend exhaustive non-native CI assignments **1169 PASS / 0 FAIL**;
+the full 1289-node inventory is accounted for exactly once with **120 native PostgreSQL
+SKIP / NOT_RUN locally** (Docker daemon unavailable). Native tests remain a required CI
+gate, including two new controlled connection/role/rollback tests. New focused console
+integration: **9 PASS** (included above). Database/RLS: **76 PASS / 0 FAIL / 0 SKIP**.
+After integrating the independently merged Design System main, full Admin Web:
+**108 PASS / 0 FAIL / 0 SKIP**, including all unchanged Design System assertions.
+Flutter analyze, Ruff check/format and diff checks PASS. Shared theme/component source
+remains identical to main. Final-head CI is reported on Draft PR #30; local SKIP is not
+reported as concurrency PASS. No physical-device or live-provider acceptance claimed.

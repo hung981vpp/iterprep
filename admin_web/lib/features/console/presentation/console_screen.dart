@@ -162,8 +162,10 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         if (ref.watch(adminAccountProvider).isLoading)
           const Text('Đang kiểm tra quyền…')
         else if (!allowed)
-          const FeedbackPanel(
-            'Không có quyền. Admin và Chuyên gia nội dung là hai quyền độc lập.',
+          const Paper(
+            child: FeedbackPanel(
+              'Không có quyền. Admin và Chuyên gia nội dung là hai quyền độc lập.',
+            ),
           )
         else ...[
           if (error != null) FeedbackPanel(error!),
@@ -189,7 +191,9 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                 .when(
                   loading: () => [const Text('Đang tải…')],
                   error: (e, s) => [
-                    FeedbackPanel(errorMessage(e), onRetry: reload),
+                    Paper(
+                      child: FeedbackPanel(errorMessage(e), onRetry: reload),
+                    ),
                   ],
                   data: (r) => [
                     Text('Quan sát tại: ${r['observed_at']}'),
@@ -276,7 +280,9 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                 .when(
                   loading: () => [const Text('Đang tải…')],
                   error: (e, s) => [
-                    FeedbackPanel(errorMessage(e), onRetry: reload),
+                    Paper(
+                      child: FeedbackPanel(errorMessage(e), onRetry: reload),
+                    ),
                   ],
                   data: (page) => [
                     if (page.items.isEmpty)

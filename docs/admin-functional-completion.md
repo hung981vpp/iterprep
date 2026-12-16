@@ -135,3 +135,24 @@ administration, email delivery, deployment or production migration. Creating a s
 source in an existing source_key/version lineage is not exposed by current SourceInput;
 this UI does not invent that contract. Independent new source ingestion/retirement and
 derived-index revisions are supported by the existing contracts.
+
+
+## Verified handoff counts
+
+| Check | Actual local outcome |
+| --- | --- |
+| All non-native backend assignments (unchanged optimized CI planner) | 1169 PASS, 0 FAIL; complete non-native inventory, no duplicate selection |
+| Native PostgreSQL module | 120 SKIP / NOT_RUN locally; Docker daemon unavailable; required in CI |
+| New console integration subset | 9 PASS, included in 1169 |
+| Database/RLS suite | 76 PASS, 0 FAIL, 0 SKIP |
+| Full Admin after merged Design System integration | 108 PASS, 0 FAIL, 0 SKIP |
+| Flutter analyze / Ruff check / Ruff format | PASS |
+| Live providers/storage/physical devices | NOT_RUN |
+
+The two new native tests stay in the existing dedicated PostgreSQL shard with real
+restricted logins, controlled blocked-connection interleaving and audit rollback.
+The independent main Design System merge was incorporated verbatim; only feature-local
+console error/permission state cards were adapted to existing Paper contracts. No
+Design System test assertion, shared component or theme implementation was changed.
+Private fixtures, live contexts, credentials and answers from research banks are absent
+from this diff. Final SHA and final-head CI status are in the Draft PR handoff.
