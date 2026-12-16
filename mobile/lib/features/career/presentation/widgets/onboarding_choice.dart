@@ -21,12 +21,14 @@ class OnboardingChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppColors.resolve(context, AppColors.navy);
+    final ink = AppColors.resolve(
+      context,
+      enabled ? AppColors.headingInk : AppColors.disabledInk,
+    );
     final line = AppColors.resolve(context, AppColors.line);
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
     final fill = selected
-        ? (dark ? const Color(0xFF344336) : const Color(0xFFE8EEDF))
+        ? AppColors.resolve(context, AppColors.successSurface)
         : AppColors.resolve(context, AppColors.surface);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -34,7 +36,7 @@ class OnboardingChoice extends StatelessWidget {
         selected: selected,
         inMutuallyExclusiveGroup: true,
         child: AnimatedContainer(
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+          duration: AppMotion.resolve(context),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(

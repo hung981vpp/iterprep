@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../../../core/network/api_client.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../career_providers.dart';
@@ -159,12 +158,7 @@ class GoalScreen extends ConsumerWidget {
         if (form.error != null)
           Padding(
             padding: const EdgeInsets.only(top: 16),
-            child: Text(
-              form.error!,
-              style: TextStyle(
-                color: AppColors.resolve(context, AppColors.error),
-              ),
-            ),
+            child: Notice(form.error!, tone: NoticeTone.error),
           ),
         const SizedBox(height: 24),
         ActionButton(

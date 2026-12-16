@@ -9,11 +9,8 @@ class Kicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
-    style: TextStyle(
-      fontSize: 11,
-      letterSpacing: 1.5,
-      fontWeight: FontWeight.w600,
-      color: AppColors.resolve(context, color ?? AppColors.muted),
-    ),
+    style: AppTypography.kicker(
+      context,
+    ).copyWith(color: AppColors.resolve(context, color ?? AppColors.kickerInk)),
   );
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../domain/account_profile.dart';
 import '../profile_providers.dart';
@@ -59,44 +60,51 @@ class _NameFormState extends ConsumerState<_NameForm> {
   @override
   Widget build(BuildContext context) {
     final edit = ref.watch(accountEditProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.account.email != null) MutedText(widget.account.email!),
-        const SizedBox(height: 20),
-        const Text('Tên hiển thị'),
-        const SizedBox(height: 8),
-        CupertinoTextField(
-          controller: name,
-          enabled: !edit.saving,
-          maxLength: 120,
-          textCapitalization: TextCapitalization.words,
-          padding: const EdgeInsets.all(16),
-          placeholder: 'Tên của bạn',
-        ),
-        if (edit.error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Notice(edit.error!),
+    return PaperCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.account.email != null) MutedText(widget.account.email!),
+          const SizedBox(height: 20),
+          Text('Tên hiển thị', style: AppTypography.bodyStrong(context)),
+          const SizedBox(height: 8),
+          CupertinoTextField(
+            controller: name,
+            enabled: !edit.saving,
+            maxLength: 120,
+            textCapitalization: TextCapitalization.words,
+            padding: const EdgeInsets.all(16),
+            placeholder: 'Tên của bạn',
+            decoration: appFieldDecoration(context, enabled: !edit.saving),
+            style: AppTypography.body(context),
+            placeholderStyle: AppTypography.body(context).copyWith(
+              color: AppColors.resolve(context, AppColors.disabledInk),
+            ),
           ),
-        const SizedBox(height: 24),
-        ActionButton(
-          'Lưu tên',
-          busy: edit.saving,
-          onPressed: () async {
-            final saved = await ref
-                .read(accountEditProvider.notifier)
-                .save(name.text);
-            if (saved && context.mounted) {
-              await showMessage(
-                context,
-                'Đã lưu',
-                'Tên hiển thị đã được cập nhật.',
-              );
-            }
-          },
-        ),
-      ],
+          if (edit.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Notice(edit.error!, tone: NoticeTone.error),
+            ),
+          const SizedBox(height: 24),
+          ActionButton(
+            'Lưu tên',
+            busy: edit.saving,
+            onPressed: () async {
+              final saved = await ref
+                  .read(accountEditProvider.notifier)
+                  .save(name.text);
+              if (saved && context.mounted) {
+                await showMessage(
+                  context,
+                  'Đã lưu',
+                  'Tên hiển thị đã được cập nhật.',
+                );
+              }
+            },
+          ),
+        ],
+      ),
     );
   }
 }

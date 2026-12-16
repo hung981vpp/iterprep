@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../career_providers.dart';
 
@@ -35,6 +36,7 @@ class GoalHistoryScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: PaperCard(
+                        borderColor: goal.isCurrent ? AppColors.primary : null,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -44,7 +46,10 @@ class GoalHistoryScreen extends ConsumerWidget {
                                   : 'Đã từng chọn',
                             ),
                             const SizedBox(height: 10),
-                            Text(goal.role),
+                            Text(
+                              goal.role,
+                              style: heading(18, context: context),
+                            ),
                             const SizedBox(height: 8),
                             MutedText(
                               '${goal.level} · ${goal.technology} · v${goal.version}',

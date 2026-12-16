@@ -70,9 +70,9 @@ class OnboardingHeading extends StatelessWidget {
                 child: Text(
                   title,
                   key: const ValueKey('onboarding-heading'),
-                  style: heading(
-                    28,
-                  ).copyWith(color: AppColors.resolve(context, AppColors.navy)),
+                  style: heading(28).copyWith(
+                    color: AppColors.resolve(context, AppColors.headingInk),
+                  ),
                 ),
               ),
               const SizedBox(height: 10),

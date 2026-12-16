@@ -28,10 +28,7 @@ class QuestionPreview extends StatelessWidget {
         Text(stem),
         if ((code ?? '').isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(
-            code!,
-            style: const TextStyle(fontFamily: 'BeVietnamPro', fontSize: 14),
-          ),
+          AdminCodeBlock(code!),
         ],
         const SizedBox(height: 16),
         for (final c in choices) ...[
