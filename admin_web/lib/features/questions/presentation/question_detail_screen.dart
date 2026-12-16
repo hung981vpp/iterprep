@@ -57,6 +57,17 @@ class QuestionDetailScreen extends ConsumerWidget {
                     spacing: 12,
                     runSpacing: 12,
                     children: [
+                      if (expert &&
+                          !q.retired &&
+                          q.scope == 'OPERATIONAL' &&
+                          q.origin == 'AI' &&
+                          q.status == 'APPROVED')
+                        AdminButton(
+                          'Thẩm định phát hành luyện tập',
+                          secondary: true,
+                          onPressed: () =>
+                              context.go('/questions/$id/practice-release'),
+                        ),
                       if (q.editable)
                         AdminButton(
                           'Sửa bản nháp',

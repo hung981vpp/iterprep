@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/navigation/admin_section.dart';
-import '../../../shared/navigation/section_route.dart';
+import '../../console/presentation/console_screen.dart';
 
 const auditSection = AdminSection(
   '/audit',
@@ -9,4 +9,7 @@ const auditSection = AdminSection(
   'Admin',
   'Theo dõi hành động nghiệp vụ trong phạm vi quyền được cấp.',
 );
-GoRoute auditRoute() => sectionRoute(auditSection);
+GoRoute auditRoute() => GoRoute(
+  path: '/audit',
+  builder: (context, state) => const ConsoleScreen(section: 'audit'),
+);

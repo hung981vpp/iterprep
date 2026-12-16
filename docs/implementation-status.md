@@ -1022,3 +1022,36 @@ separate from successful cancellation. Settled recovery no longer shadows curren
 navigation; original key/attempts/owner remain immutable, uncertain or failed reads
 remain pending. Full Mobile 418 PASS, new focused cases 11 PASS, analyze/format/Ruff
 PASS. CI status belongs to the new PR HEAD; no merge or Phase 9B.6 implementation.
+
+
+### Phase 9B.6 — Functional Admin completion (Draft review pending)
+
+See [functional coverage and Gemini integration contract](admin-functional-completion.md).
+Replaces overview, sources, reports, accounts and audit placeholders with authenticated
+server-backed workflows. Reuses completed Questions/Reviews and provider/index settings.
+Adds managed source ingestion form, safe import history and exact-content Expert practice
+release. Narrow local migration adds guarded metadata/commands only, preserving capability
+separation, withdrawal/last-Admin invariants, immutable receipts and atomic audit.
+
+Shared themes/components/navigation styling, Gemini worktree and .vscode are untouched.
+A6.2 live acceptance remains pending; no Cloud/VPS/R2/CD or research/algorithm change.
+Actual local validation: backend exhaustive non-native CI assignments **1169 PASS / 0 FAIL**;
+the full 1289-node inventory is accounted for exactly once with **120 native PostgreSQL
+SKIP / NOT_RUN locally** (Docker daemon unavailable). Native tests remain a required CI
+gate, including two new controlled connection/role/rollback tests. New focused console
+integration: **9 PASS** (included above). Database/RLS: **76 PASS / 0 FAIL / 0 SKIP**.
+After integrating the independently merged Design System main, full Admin Web:
+**108 PASS / 0 FAIL / 0 SKIP**, including all unchanged Design System assertions.
+Flutter analyze, Ruff check/format and diff checks PASS. Shared theme/component source
+remains identical to main. Final-head CI is reported on Draft PR #30; local SKIP is not
+reported as concurrency PASS. No physical-device or live-provider acceptance claimed.
+
+
+Phase 9B.6 final review F01: Expert console commands now acquire the existing identity
+fence shared before current authorization and receipt lookup; account lock/revoke retains
+exclusive acquisition. Ordered SQL-only fencing covers downstream source/report waits,
+atomic audit and immutable replay. Eight controlled real-connection PostgreSQL regressions
+were added to the existing native shard. No frontend/shared UI, grant, engine, hosted
+resource or optimized-CI change. Focused local console integration: 9 PASS; database/RLS:
+76 PASS; Ruff check/format PASS. Native concurrency must be verified in CI (local Docker
+daemon unavailable); final-head CI evidence is recorded in PR #30.

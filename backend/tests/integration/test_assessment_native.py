@@ -3372,3 +3372,354 @@ def test_a61_native_activation_audit_failure_is_atomic(activation_native):
             "drop trigger a61_fail_activate on app_private.audit_events;drop "
             "function public.a61_fail_activate()"
         )
+
+
+# Phase 9B.6: use the SAME isolated, fully migrated native server and real restricted logins.
+def test_console_native_serialized_receipt_replay(native):
+    from psycopg.types.json import Jsonb
+    from test_admin_console import setup
+
+    from app.operations.console import AccountStatus
+
+    native.db.execute("alter role tn_operations_api login")
+    users, repo = setup(native.db, lambda d, role: NativeCapability(d, role=role))
+    admin, _, learner, _ = users
+    body = AccountStatus(expected_status="ACTIVE", status="LOCKED", reason_code="SECURITY")
+    key = uuid4()
+    started = threading.Event()
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with repo.operations.transaction(admin) as c:
+                first = c.execute(
+                    "select app_private.console_command('account_status',%s,%s,%s) as value",
+                    (learner, Jsonb(body.model_dump()), key),
+                ).fetchone()["value"]
+
+                def second():
+                    started.set()
+                    return repo.command(admin, "accounts", "account_status", learner, body, key)
+
+                future = pool.submit(second)
+                assert started.wait(5)
+                deadline = time.monotonic() + 5
+                blocked = False
+                while time.monotonic() < deadline:
+                    blocked = (
+                        native.db.scalar("""select count(*) as id from pg_stat_activity
+                        where usename='tn_operations_api' and wait_event_type='Lock'""")
+                        > 0
+                    )
+                    if blocked:
+                        break
+                    time.sleep(0.01)
+                assert blocked and not future.done()
+            assert future.result(timeout=10) == first
+        assert (
+            native.db.scalar(
+                """select count(*) as id from app_private.request_receipts
+            where user_id=%s and idempotency_key=%s""",
+                (admin, key),
+            )
+            == 1
+        )
+        assert len(repo.operations.pids) >= 2
+    finally:
+        repo.operations.close()
+        repo.content.close()
+
+
+def test_console_native_role_boundary_and_audit_rollback(native):
+    from test_admin_console import setup
+
+    from app.operations.console import AccountStatus
+
+    native.db.execute("alter role tn_operations_api login")
+    users, repo = setup(native.db, lambda d, role: NativeCapability(d, role=role))
+    admin, expert, learner, _ = users
+    key = uuid4()
+    try:
+        with pytest.raises(Exception) as e:
+            repo.read(expert, "accounts")
+        assert e.value.status_code == 403
+        with pytest.raises(DatabaseUnavailable) as denied:
+            with repo.content.transaction(expert) as c:
+                c.execute("select app_private.console_read('accounts')")
+        assert denied.value.__cause__.sqlstate == "42501"
+        assert (
+            native.db.scalar("""select has_table_privilege(
+            'tn_operations','app_private.assessment_skill_states','SELECT')::int as id""")
+            == 0
+        )
+        native.db.execute("""create function public.console_native_fail() returns trigger
+            language plpgsql as $$begin if new.action like 'console.%' then
+            raise exception 'synthetic audit failure';end if;return new;end$$""")
+        native.db.execute("""create trigger console_native_fail before insert
+            on app_private.audit_events for each row
+            execute function public.console_native_fail()""")
+        try:
+            with pytest.raises(Exception):
+                repo.command(
+                    admin,
+                    "accounts",
+                    "account_status",
+                    learner,
+                    AccountStatus(
+                        expected_status="ACTIVE", status="LOCKED", reason_code="SECURITY"
+                    ),
+                    key,
+                )
+            assert (
+                native.db.scalar(
+                    """select count(*) id from app_private.request_receipts
+                where user_id=%s and idempotency_key=%s""",
+                    (admin, key),
+                )
+                == 0
+            )
+            assert (
+                native.db.execute(
+                    "select account_status from public.profiles where id=%s", (learner,)
+                ).fetchone()["account_status"]
+                == "ACTIVE"
+            )
+        finally:
+            native.db.execute("drop trigger console_native_fail on app_private.audit_events")
+            native.db.execute("drop function public.console_native_fail()")
+    finally:
+        repo.operations.close()
+        repo.content.close()
+
+
+@pytest.fixture
+def console_identity_case(native, request):
+    """Only isolated synthetic rows; keep all activation/ownership/invariant triggers enabled."""
+    import hashlib
+
+    from test_admin_console import setup
+
+    from app.operations.console import ReportDecision, SourceRetirement
+
+    native.db.execute("alter role tn_operations_api login")
+    users, repo = setup(native.db, lambda d, role: NativeCapability(d, role=role))
+    admin, expert, _, _ = users
+    action = request.param
+    if action == "source_retire":
+        text = "SYNTHETIC console identity concurrency source"
+        checksum = hashlib.sha256(text.encode()).hexdigest()
+        media = native.db.execute(
+            """insert into app_private.media_objects
+            (owner_id,object_key,content_type,byte_size,checksum,purpose,status)
+            values(%s,%s,'text/plain',%s,%s,'SOURCE','READY') returning id""",
+            (expert, f"synthetic-console/{uuid4()}", len(text.encode()), checksum),
+        ).fetchone()["id"]
+        target = native.db.execute(
+            """insert into app_private.source_versions
+            (version,title,media_object_id,license_note,checksum,created_by)
+            values(1,'SYNTHETIC identity fence',%s,'SYNTHETIC fixture only',%s,%s)
+            returning id""",
+            (media, checksum, expert),
+        ).fetchone()["id"]
+        model = f"synthetic-console-{uuid4()}"
+        native.db.execute(
+            """insert into app_private.embedding_models(id,provider,model_name,dimensions)
+            values(%s,'SYNTHETIC','SYNTHETIC-CONSOLE-ONLY',2)""",
+            (model,),
+        )
+        native.db.execute(
+            """insert into app_private.source_chunks
+            (source_version_id,ordinal,text_body,locator,text_hash,embedding_model,embedding)
+            values(%s,0,%s,'synthetic:0',%s,%s,'[1,0]')""",
+            (target, text, checksum, model),
+        )
+        native.db.execute(
+            """update app_private.source_versions set status='ACTIVE',activated_at=now()
+            where id=%s""",
+            (target,),
+        )
+        body = SourceRetirement(
+            expected_status="ACTIVE", expected_checksum=checksum, reason_code="OUTDATED"
+        )
+        section, table, before, after = "sources", "source_versions", "ACTIVE", "RETIRED"
+    else:
+        exposure = native.db.execute(
+            "select id,user_id from app_private.question_exposures order by id limit 1"
+        ).fetchone()
+        assert exposure is not None
+        target = native.db.execute(
+            """insert into app_private.question_reports(user_id,exposure_id,reason)
+            values(%s,%s,'SYNTHETIC identity concurrency report') returning id""",
+            (exposure["user_id"], exposure["id"]),
+        ).fetchone()["id"]
+        body = ReportDecision(
+            expected_status="OPEN",
+            status="RESOLVED",
+            resolution="SYNTHETIC exact-version decision",
+            reason_code="QUALITY",
+        )
+        section, table, before, after = "reports", "question_reports", "OPEN", "RESOLVED"
+    case = SimpleNamespace(
+        db=native.db,
+        repo=repo,
+        admin=admin,
+        expert=expert,
+        action=action,
+        section=section,
+        table=table,
+        target=target,
+        body=body,
+        before=before,
+        after=after,
+        key=uuid4(),
+    )
+    try:
+        yield case
+    finally:
+        repo.operations.close()
+        repo.content.close()
+
+
+def console_identity_body(case, change, *, restore=False):
+    from app.operations.console import AccountRole, AccountStatus
+
+    if change == "lock":
+        return "account_status", AccountStatus(
+            expected_status="LOCKED" if restore else "ACTIVE",
+            status="ACTIVE" if restore else "LOCKED",
+            reason_code="SECURITY",
+        )
+    return "account_role", AccountRole(
+        expected_status="ACTIVE",
+        expected_roles=["learner"] if restore else ["expert", "learner"],
+        role="expert",
+        grant=restore,
+        reason_code="SECURITY",
+    )
+
+
+def console_native_call(database, actor, action, target, body, key, point=None):
+    """Exercise the guarded SQL with a real restricted connection and record its exact PID."""
+    from psycopg.types.json import Jsonb
+
+    with database.transaction(actor) as c:
+        if point is not None:
+            point["pid"] = c.info.backend_pid
+            point["ready"].set()
+        return c.execute(
+            "select app_private.console_command(%s,%s,%s,%s) as value",
+            (action, target, Jsonb(body.model_dump(mode="json")), key),
+        ).fetchone()["value"]
+
+
+def console_identity_assert(case, *, changed):
+    # Table names are fixture constants, never request-derived.
+    assert case.db.execute(
+        f"select status from app_private.{case.table} where id=%s", (case.target,)
+    ).fetchone()["status"] == (case.after if changed else case.before)
+    assert case.db.scalar(
+        """select count(*) id from app_private.request_receipts
+        where user_id=%s and operation=%s and idempotency_key=%s""",
+        (case.expert, f"console.{case.action}", case.key),
+    ) == int(changed)
+    assert case.db.scalar(
+        """select count(*) id from app_private.audit_events
+        where actor_user_id=%s and action=%s and entity_id=%s and outcome='SUCCESS'""",
+        (case.expert, f"console.{case.action}", case.target),
+    ) == int(changed)
+
+
+@pytest.mark.parametrize(
+    "console_identity_case", ["source_retire", "report_resolve"], indirect=True
+)
+@pytest.mark.parametrize("change", ["revoke", "lock"])
+def test_console_native_revocation_committed_first_blocks_mutation(console_identity_case, change):
+    from psycopg.types.json import Jsonb
+
+    e = console_identity_case
+    action, body = console_identity_body(e, change)
+    point = {"ready": threading.Event()}
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with e.repo.operations.transaction(e.admin) as c:
+            c.execute(
+                "select app_private.console_command(%s,%s,%s,%s)",
+                (action, e.expert, Jsonb(body.model_dump(mode="json")), uuid4()),
+            )
+            attempt = pool.submit(
+                console_native_call,
+                e.repo.content,
+                e.expert,
+                e.action,
+                e.target,
+                e.body,
+                e.key,
+                point,
+            )
+            assert point["ready"].wait(5)
+            wait_for_block(e.db, point["pid"], c.info.backend_pid)
+            assert not attempt.done()
+        # The identity change commits before the waiting call can check current authorization.
+        with pytest.raises(DatabaseUnavailable) as denied:
+            attempt.result(timeout=10)
+        assert denied.value.__cause__.sqlstate == "42501"
+    console_identity_assert(e, changed=False)
+
+
+@pytest.mark.parametrize(
+    "console_identity_case", ["source_retire", "report_resolve"], indirect=True
+)
+@pytest.mark.parametrize("change", ["revoke", "lock"])
+def test_console_native_authorized_waiter_finishes_before_revocation(console_identity_case, change):
+    from fastapi import HTTPException
+
+    e = console_identity_case
+    writer, revoker = {"ready": threading.Event()}, {"ready": threading.Event()}
+    action, body = console_identity_body(e, change)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        # Restricted blocker holds ONLY the downstream resource, never requests identity.
+        with e.repo.content.transaction(e.expert) as blocker:
+            if e.action == "source_retire":
+                blocker.execute("select pg_advisory_xact_lock(247,8)")
+            else:
+                blocker.execute(
+                    "select id from app_private.question_reports where id=%s for update",
+                    (e.target,),
+                )
+            command = pool.submit(
+                console_native_call,
+                e.repo.content,
+                e.expert,
+                e.action,
+                e.target,
+                e.body,
+                e.key,
+                writer,
+            )
+            assert writer["ready"].wait(5)
+            wait_for_block(e.db, writer["pid"], blocker.info.backend_pid)
+            revoke = pool.submit(
+                console_native_call,
+                e.repo.operations,
+                e.admin,
+                action,
+                e.expert,
+                body,
+                uuid4(),
+                revoker,
+            )
+            assert revoker["ready"].wait(5)
+            wait_for_block(e.db, revoker["pid"], writer["pid"])
+            assert len({blocker.info.backend_pid, writer["pid"], revoker["pid"]}) == 3
+            assert not command.done() and not revoke.done()
+        result = command.result(timeout=10)
+        assert result == {"id": str(e.target), "status": e.after}
+        assert revoke.result(timeout=10) == {"id": str(e.expert), "status": "APPLIED"}
+    console_identity_assert(e, changed=True)
+    # Historical receipt survives, but the revoked/locked actor cannot retrieve it.
+    with pytest.raises(HTTPException) as denied:
+        e.repo.command(e.expert, e.section, e.action, e.target, e.body, e.key)
+    assert denied.value.status_code == 403
+    console_identity_assert(e, changed=True)
+    # Explicit authorized restore permits the original immutable replay, not a second mutation.
+    restore_action, restore_body = console_identity_body(e, change, restore=True)
+    e.repo.command(e.admin, "accounts", restore_action, e.expert, restore_body, uuid4())
+    assert e.repo.command(e.expert, e.section, e.action, e.target, e.body, e.key) == result
+    console_identity_assert(e, changed=True)

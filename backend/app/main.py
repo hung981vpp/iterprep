@@ -21,6 +21,7 @@ from app.identity.repository import PostgresAccountRepository
 from app.identity.token_verifier import SupabaseTokenVerifier
 from app.learning.practice import PracticeService
 from app.learning.service import LearningService
+from app.operations.console import ConsoleRepository
 from app.operations.router import router as health_router
 from app.questions.repository import QuestionRepository
 from app.rag.indexes.runtime import ManagedAdmission
@@ -180,6 +181,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.content_repository = (
         ContentRepository(content_database) if content_database is not None else None
     )
+    application.state.console_repository = ConsoleRepository(operations_database, content_database)
     application.state.question_repository = (
         QuestionRepository(content_database) if content_database is not None else None
     )

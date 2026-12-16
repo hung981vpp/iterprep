@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/navigation/admin_section.dart';
-import '../../../shared/navigation/section_route.dart';
+import '../../console/presentation/console_screen.dart';
 
 const overviewSection = AdminSection(
   '/overview',
@@ -9,4 +9,13 @@ const overviewSection = AdminSection(
   'Admin',
   'Trạng thái dịch vụ và thống kê tổng hợp sẽ xuất hiện khi có dữ liệu thực.',
 );
-GoRoute overviewRoute() => sectionRoute(overviewSection);
+GoRoute overviewRoute() => GoRoute(
+  path: '/overview',
+  builder: (context, state) => const ConsoleScreen(section: 'overview'),
+  routes: [
+    GoRoute(
+      path: 'imports',
+      builder: (context, state) => const ConsoleScreen(section: 'imports'),
+    ),
+  ],
+);

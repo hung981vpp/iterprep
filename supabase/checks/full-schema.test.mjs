@@ -588,3 +588,23 @@ test('A4 narrow commands retain separate operator, admin, learner and worker cap
  const r=(await db.query("select rolcanlogin,rolbypassrls,rolsuper,rolinherit from pg_roles where rolname='tn_rag_index_owner'")).rows[0];
  assert.deepEqual(r,{rolcanlogin:false,rolbypassrls:false,rolsuper:false,rolinherit:false});
 });
+
+
+test('9B6 console exposes only guarded metadata/commands, not broad private-table grants',async()=>{
+ for(const fn of ['app_private.console_read(text,uuid,integer,text,text)','app_private.console_command(text,uuid,jsonb,uuid)']) {
+  for(const capability of ['anon','authenticated','service_role','tn_learning','tn_assessment','tn_agents','tn_rag','tn_provider_admin_worker','tn_operations','tn_content']) {
+   assert.equal((await db.query("select has_function_privilege($1,$2,'EXECUTE') as ok",[capability,fn])).rows[0].ok,
+     ['tn_operations','tn_content'].includes(capability));
+  }
+ }
+ for(const capability of ['tn_operations','tn_content']) {
+  for(const table of ['assessment_skill_states','ai_provider_credentials','rag_chunk_embeddings']) {
+   assert.equal((await db.query("select has_table_privilege($1,$2,'UPDATE') as ok",[capability,'app_private.'+table])).rows[0].ok,false);
+  }
+ }
+});
+test('9B6 direct learner metadata access and cross-capability calls remain forbidden',async()=>{
+ await role('tn_learning',alice,async()=>await fails("select app_private.console_read('accounts')",[],'42501'));
+ await role('tn_content',expert,async()=>await fails("select app_private.console_read('accounts')",[],'42501'));
+ await role('tn_operations',alice,async()=>await fails("select app_private.console_read('sources')",[],'42501'));
+});

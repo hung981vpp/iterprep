@@ -37,7 +37,8 @@ void main() {
           '/reviews',
           '/settings',
         ].contains(section.path)) {
-          expect(find.text('Chưa triển khai chức năng'), findsOneWidget);
+          expect(find.text('Chưa triển khai chức năng'), findsNothing);
+          expect(find.textContaining('Đang tải'), findsNothing);
         }
         expect(tester.takeException(), isNull, reason: section.path);
       }
