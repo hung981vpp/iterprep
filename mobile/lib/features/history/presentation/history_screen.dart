@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../assessment/assessment_providers.dart';
 import '../../assessment/presentation/assessment_screen.dart'
@@ -12,6 +13,15 @@ import '../../assessment/presentation/reassessment_controller.dart'
 import '../../career/career.dart';
 import 'history_controller.dart';
 import '../../assessment/presentation/session_gateway.dart';
+
+const _gap = SizedBox(height: AppSpacing.md);
+
+/// `dd/MM/yyyy · HH:mm` in the device time zone.
+String formatHistoryDate(DateTime value) {
+  final d = value.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} · ${two(d.hour)}:${two(d.minute)}';
+}
 
 class HistoryScreen extends ConsumerWidget {
   const HistoryScreen({super.key});
@@ -33,41 +43,97 @@ class HistoryScreen extends ConsumerWidget {
       children.add(const Center(child: CupertinoActivityIndicator()));
     } else if (sync.hasError || goal?.id == null) {
       children.add(
-        const Notice('Chọn và xác minh mục tiêu hiện tại để xem lịch sử.'),
+        const Notice(
+          'Chọn và xác minh mục tiêu hiện tại để xem lịch sử.',
+          tone: NoticeTone.warning,
+        ),
       );
     } else {
-      children.add(
+      children.addAll([
         const Notice(
           'Đây là lịch sử đánh giá của mục tiêu hiện tại, không phải feedback luyện tập. Kết quả lịch sử không tự thay thế hồ sơ năng lực hiện tại. Thứ tự phân trang theo mã phiên, không phải ngày mới nhất.',
         ),
-      );
+        _gap,
+      ]);
       if (v.busy) {
-        children.add(const Center(child: CupertinoActivityIndicator()));
+        children.addAll([
+          const Center(child: CupertinoActivityIndicator()),
+          _gap,
+        ]);
       }
-      if (v.error != null) children.add(Notice(v.error!));
+      if (v.error != null) {
+        children.addAll([Notice(v.error!, tone: NoticeTone.error), _gap]);
+      }
       if (v.rows.isEmpty) {
-        children.add(const Notice('Chưa có phiên đánh giá trong lịch sử.'));
+        children.addAll([
+          const Notice('Chưa có phiên đánh giá trong lịch sử.'),
+          _gap,
+        ]);
       }
       for (final row in v.rows) {
+        final reassess = row.mode == 'REASSESS';
         children.addAll([
-          const SizedBox(height: 12),
           PaperCard(
+            padding: AppSpacing.lg,
+            borderColor: v.selected?.session.id == row.id
+                ? AppColors.choiceSelectedBorder
+                : AppColors.line,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  row.mode == 'REASSESS' ? 'Đánh giá lại' : 'Đánh giá ban đầu',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StatusBadge(
+                      reassess ? 'REASSESS' : 'INITIAL',
+                      tone: reassess ? StatusTone.accent : StatusTone.info,
+                      icon: reassess
+                          ? CupertinoIcons.arrow_2_circlepath
+                          : CupertinoIcons.compass,
+                    ),
+                    StatusBadge(
+                      switch (row.status) {
+                        'ACTIVE' => 'Đang đánh giá',
+                        'PAUSED' => 'Tạm dừng',
+                        'COMPLETED' => 'Đã hoàn tất',
+                        _ => 'Đã hủy',
+                      },
+                      tone: switch (row.status) {
+                        'ACTIVE' => StatusTone.accent,
+                        'PAUSED' => StatusTone.warning,
+                        'COMPLETED' => StatusTone.success,
+                        _ => StatusTone.neutral,
+                      },
+                    ),
+                  ],
                 ),
-                Text(switch (row.status) {
-                  'ACTIVE' => 'Đang đánh giá',
-                  'PAUSED' => 'Tạm dừng',
-                  'COMPLETED' => 'Đã hoàn tất',
-                  _ => 'Đã hủy',
-                }),
-                MutedText('Bắt đầu: ${row.createdAt.toLocal()}'),
+                _gap,
+                Text(
+                  reassess ? 'Đánh giá lại' : 'Đánh giá ban đầu',
+                  style: AppTypography.cardTitle(context),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Bắt đầu: ${formatHistoryDate(row.createdAt)}',
+                  style: AppTypography.tabular(AppTypography.caption(context)),
+                ),
+                if (row.finishedAt != null)
+                  Text(
+                    'Kết thúc: ${formatHistoryDate(row.finishedAt!)}',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
+                    ),
+                  ),
                 if (row.baselineId != null)
-                  MutedText('Bài gốc: ${row.baselineId}'),
+                  Text(
+                    'Bài gốc: ${row.baselineId}',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
+                    ),
+                  ),
+                _gap,
                 ActionButton(
                   'Xem kết quả lịch sử',
                   key: ValueKey('assessment-history-${row.id}'),
@@ -77,22 +143,32 @@ class HistoryScreen extends ConsumerWidget {
               ],
             ),
           ),
+          _gap,
         ]);
       }
       if (v.more) {
-        children.add(
+        children.addAll([
           ActionButton(
             'Tải thêm lịch sử đánh giá',
             secondary: true,
             onPressed: v.busy ? null : c.more,
           ),
-        );
+          _gap,
+        ]);
       }
       final selected = v.selected;
       if (selected != null) {
         children.addAll([
           const SectionTitle('Phiên lịch sử đang xem'),
-          MutedText('Mã phiên: ${selected.session.id}'),
+          PaperCard(
+            color: AppColors.paper,
+            padding: AppSpacing.lg,
+            child: Text(
+              'Mã phiên: ${selected.session.id}',
+              style: AppTypography.tabular(AppTypography.caption(context)),
+            ),
+          ),
+          _gap,
         ]);
         if (selected.session.terminal) {
           children.add(
@@ -102,7 +178,9 @@ class HistoryScreen extends ConsumerWidget {
           children.addAll([
             const Notice(
               'Phiên này chưa kết thúc. Lịch sử chỉ đọc; quay về phiên hiện tại để tiếp tục.',
+              tone: NoticeTone.warning,
             ),
+            _gap,
             ActionButton(
               'Về phiên hiện tại',
               onPressed: () => context.push('/assessment'),
@@ -110,7 +188,8 @@ class HistoryScreen extends ConsumerWidget {
           ]);
         }
         if (selected.identity.mode == 'REASSESS') {
-          children.add(
+          children.addAll([
+            _gap,
             ActionButton(
               'Phục hồi phiên đánh giá lại',
               secondary: true,
@@ -120,7 +199,7 @@ class HistoryScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          );
+          ]);
         }
         if (selected.comparison != null) {
           children.add(
@@ -128,12 +207,18 @@ class HistoryScreen extends ConsumerWidget {
           );
         }
         if (selected.comparisonCode != null) {
-          children.add(Notice(reassessmentMessage(selected.comparisonCode)));
+          children.addAll([
+            _gap,
+            Notice(
+              reassessmentMessage(selected.comparisonCode),
+              tone: NoticeTone.warning,
+            ),
+          ]);
         }
       }
     }
     children.addAll([
-      const SizedBox(height: 16),
+      const Hairline(space: AppSpacing.xl),
       ActionButton(
         'Tải lại lịch sử',
         secondary: true,
@@ -144,7 +229,7 @@ class HistoryScreen extends ConsumerWidget {
                 c.refresh();
               },
       ),
-      const SizedBox(height: 12),
+      _gap,
       ActionButton(
         'Hồ sơ năng lực hiện tại',
         secondary: true,

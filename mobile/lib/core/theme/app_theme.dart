@@ -298,6 +298,10 @@ abstract final class AppTypography {
     fontFeatures: const [FontFeature.tabularFigures()],
     color: AppColors.resolve(c, AppColors.codeInk),
   );
+
+  /// Fixed-width digits so server estimates, counts and dates align.
+  static TextStyle tabular(TextStyle style) =>
+      style.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
   static TextStyle button(Color color) => TextStyle(
     fontFamily: family,
     fontSize: 15,

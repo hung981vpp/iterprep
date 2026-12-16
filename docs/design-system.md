@@ -65,9 +65,20 @@ Trạng thái của mục tiêu vẫn tách rõ: đang đồng bộ ("Đang đ�
 503 ("Máy chủ tạm ngưng (503)"), lỗi kết nối hoặc 5xx khác ("Lỗi kết nối máy chủ"), phiên cần
 xác thực lại, và chỉ khi server trả danh sách rỗng mới hiện "Bạn muốn trở thành ai?". Chỉ đổi
 phần hiển thị; controller, repository và provider giữ nguyên.
-## Đồng bộ Stage 2 (sau khi Phase 9B.5 merge)
+## Stage 2: trải nghiệm người học (Mobile)
 
-Stage 1 không đụng các màn đang phát triển. Sau khi 9B.5 vào `main`, đồng bộ sang token/thành phần trên: Assessment, Competency, Learning / AI Agent, Practice, Reassessment, Comparison và History. Giữ nguyên controller, repository, journal, CAS, single-flight, idempotency và các trạng thái loading/empty/insufficient/stale/error/unavailable; không thêm số liệu giả.
+Assessment, Competency, Learning / AI Agent, Practice, Reassessment, Comparison và History đã dùng token và thành phần Stage 1. Chỉ đổi phần trình bày; controller, repository, journal, CAS, single-flight, idempotency và các trạng thái loading/empty/insufficient/stale/error/unavailable giữ nguyên. Không có số liệu hoặc phần trăm suy ra trên thiết bị.
+
+Thành phần mới dùng chung: `GoalContextCard` (mục tiêu + ngữ cảnh), `SessionHeader` (trạng thái phiên + số câu đã trả lời từ server), `InsetPanel` (khối lõm cho chỉ số, tiêu chí, trích dẫn), `Hairline` (đường kẻ ngăn nhóm) và `AppTypography.tabular` (chữ số cố định chiều rộng cho ước lượng, SD, số lượt, ngày giờ).
+
+- **Assessment / Reassessment / Practice**: câu hỏi nằm trong một thẻ riêng, mã nguồn dùng `CodePanel`, phương án dùng `ChoiceCard` (có nhãn A/B/C, semantics chọn/khóa, Reduce Motion). Nút gửi đáp án tách khỏi nhóm "Điều khiển phiên" (tạm dừng, hủy, kết thúc), nên hủy nhầm khó hơn.
+- **Competency**: mỗi kỹ năng một thẻ với `StatusBadge` (đạt / chưa đạt / chưa đủ bằng chứng), khối chỉ số gồm mục tiêu, ước lượng, SD và số lượt làm bằng chứng. Kỹ năng thiếu bằng chứng không hiện ước lượng. Không thanh tiến độ, không phần trăm.
+- **Learning / AI Agent**: bản tổng quan lộ trình tách khỏi từng nhiệm vụ; mỗi nhiệm vụ có trạng thái, mục đích, tiêu chí và khối "Nguồn tham khảo" (vị trí, phiên bản nguồn, trích đoạn). Bản nháp chỉ kích hoạt qua thẻ "Xác nhận của người học" và hộp thoại xác nhận. Trạng thái yêu cầu AI dùng `StatusBadge` (đang chờ, đang xây dựng, thay thế, lỗi) kèm thông báo tương ứng.
+- **Practice**: tóm tắt nhiệm vụ, gợi ý có nguồn, feedback có đáp án do server xác nhận, lời giải và nguồn; feedback luôn ghi rõ không phải kết luận năng lực.
+- **Comparison**: hai cột "Lần gốc" và "Đánh giá lại" xếp chồng khi hẹp hoặc chữ lớn; chỉ hiển thị giá trị, SD, bằng chứng, chênh lệch và khoảng thiếu hụt do server trả về, giữ nguyên lời nhắc về độ bất định và giới hạn so sánh.
+- **History**: `INITIAL` / `REASSESS` là nhãn riêng, kèm trạng thái phiên và ngày giờ `dd/MM/yyyy · HH:mm`; hàng đang xem được viền nổi bật; các thao tác phục hồi giữ nguyên.
+
+`stage2_learner_experience_test.dart` kiểm tra mọi màn ở sáng/tối, 320 px, ngang, chữ 2.0× và Reduce Motion (không tràn bố cục), không có phần trăm suy ra, chọn phương án và `CodePanel`, tách nhóm điều khiển phiên, và các trạng thái trung thực. Ảnh fixture chỉ ghi ra khi đặt `ITERPREP_CAPTURE_SCREENSHOTS=1`, vào `tmp/stage2-screenshots/fixtures` (đã bị gitignore); ảnh emulator được chụp riêng. Admin Web sẽ được đồng bộ trực quan sau khi Phase 9B.6 (`feat/admin-functional-completion`) merge.
 
 ## Thanh điều hướng dưới
 

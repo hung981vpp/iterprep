@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/preferences_provider.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../career/career.dart';
 import '../../auth/auth_providers.dart';
@@ -193,6 +194,7 @@ class _SessionGatewayState extends ConsumerState<SessionGateway> {
     return route.when(
       loading: () => const AppPage(
         title: 'Đang xác minh phiên.',
+        eyebrow: 'Đánh giá lại độc lập',
         children: [Center(child: CupertinoActivityIndicator())],
       ),
       error: (_, _) => AppPage(
@@ -200,7 +202,9 @@ class _SessionGatewayState extends ConsumerState<SessionGateway> {
         children: [
           const Notice(
             'Không thực hiện đánh giá từ loại phiên hoặc scope chưa xác minh.',
+            tone: NoticeTone.error,
           ),
+          const SizedBox(height: AppSpacing.lg),
           ActionButton(
             'Kiểm tra lại phiên',
             onPressed: () => ref.invalidate(assessmentSessionProvider),
@@ -223,9 +227,17 @@ class _SessionGatewayState extends ConsumerState<SessionGateway> {
           children: [
             const Notice(
               'Phiên đã được xác minh là đánh giá lại. Lộ trình hiện không đủ điều kiện tiếp tục ở đây. Hãy xác minh yêu cầu đang chờ trước khi hủy; không mở một phiên đánh giá ban đầu thay thế.',
+              tone: NoticeTone.warning,
             ),
-            if (error != null) Notice(error!),
-            if (busy) const Center(child: CupertinoActivityIndicator()),
+            const SizedBox(height: AppSpacing.md),
+            if (error != null) ...[
+              Notice(error!, tone: NoticeTone.error),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (busy) ...[
+              const Center(child: CupertinoActivityIndicator()),
+              const SizedBox(height: AppSpacing.md),
+            ],
             ActionButton(
               'Xác minh yêu cầu đang chờ',
               onPressed: busy ? null : () => recover(scope, cancel: false),
@@ -244,6 +256,7 @@ class _SessionGatewayState extends ConsumerState<SessionGateway> {
               secondary: true,
               onPressed: () => context.go('/learning'),
             ),
+            const SizedBox(height: AppSpacing.md),
             ActionButton(
               'Lịch sử đánh giá',
               secondary: true,

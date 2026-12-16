@@ -12,6 +12,71 @@ import '../domain/assessment_session.dart';
 import 'session_controller.dart';
 import 'session_gateway.dart';
 
+const _gap = SizedBox(height: AppSpacing.md);
+const _gapLg = SizedBox(height: AppSpacing.lg);
+
+/// Compact goal context shared by the learner screens.
+class GoalContextCard extends StatelessWidget {
+  const GoalContextCard({
+    super.key,
+    required this.kicker,
+    required this.goal,
+    this.extra = const [],
+  });
+  final String kicker;
+  final CareerGoal goal;
+  final List<Widget> extra;
+  @override
+  Widget build(BuildContext context) => PaperCard(
+    color: AppColors.paper,
+    padding: AppSpacing.lg,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Kicker(kicker),
+        const SizedBox(height: AppSpacing.sm),
+        Text(goal.role, style: AppTypography.cardTitle(context)),
+        const SizedBox(height: AppSpacing.xs),
+        MutedText('${goal.level} · ${goal.technology}'),
+        ...extra,
+      ],
+    ),
+  );
+}
+
+/// Session state and progress. Counts come from the server session.
+class SessionHeader extends StatelessWidget {
+  const SessionHeader({
+    super.key,
+    required this.openLabel,
+    required this.paused,
+    required this.answered,
+  });
+  final String openLabel;
+  final bool paused;
+  final int answered;
+  @override
+  Widget build(BuildContext context) => PaperCard(
+    color: AppColors.paper,
+    padding: AppSpacing.lg,
+    child: Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        StatusBadge(
+          paused ? 'Đang tạm dừng' : openLabel,
+          tone: paused ? StatusTone.warning : StatusTone.accent,
+        ),
+        Text(
+          'Đã trả lời $answered câu',
+          style: AppTypography.tabular(AppTypography.bodyStrong(context)),
+        ),
+      ],
+    ),
+  );
+}
+
 class AssessmentScreen extends ConsumerWidget {
   const AssessmentScreen({super.key});
   @override
@@ -28,7 +93,11 @@ class AssessmentScreen extends ConsumerWidget {
       return AppPage(
         title: 'Đang xác minh loại phiên.',
         children: [
-          const Notice('Tải lại để xác minh phiên trước khi tiếp tục.'),
+          const Notice(
+            'Tải lại để xác minh phiên trước khi tiếp tục.',
+            tone: NoticeTone.warning,
+          ),
+          _gapLg,
           ActionButton(
             'Tải lại trạng thái',
             onPressed: view.loading || view.busy ? null : controller.refresh,
@@ -48,80 +117,84 @@ class AssessmentScreen extends ConsumerWidget {
         : const <String, String>{};
     final disabled =
         view.busy || view.loading || view.retryPending || view.needsSync;
+    final paused = session?.status == 'PAUSED';
     return AppPage(
       title: 'Biết mình\nđang ở đâu.',
       eyebrow: 'Đánh giá thích ứng',
       subtitle: 'Chọn phương án phù hợp nhất. Kết quả được tổng hợp khi phiên kết thúc.',
       children: [
         if (goal != null) ...[
-          PaperCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  goal.role,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                MutedText('${goal.level} · ${goal.technology}'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
+          GoalContextCard(kicker: 'Mục tiêu đánh giá', goal: goal),
+          _gapLg,
         ],
         if (view.loading || view.busy) ...[
           const Center(child: CupertinoActivityIndicator()),
-          const SizedBox(height: 16),
+          _gapLg,
         ],
         if (view.error != null) ...[
-          Notice(view.error!),
-          const SizedBox(height: 12),
+          Notice(view.error!, tone: NoticeTone.error),
+          _gap,
         ],
         if (view.retryPending) ...[
           const Notice(
             'Chưa xác nhận được thao tác vừa gửi. Thử lại giữ nguyên yêu cầu để tránh ghi nhận hai lần.',
+            tone: NoticeTone.warning,
           ),
-          const SizedBox(height: 12),
+          _gap,
           ActionButton(
             'Thử lại yêu cầu',
             onPressed: view.busy || view.loading ? null : controller.retry,
           ),
-          const SizedBox(height: 12),
+          _gap,
         ],
         if (session != null) ...[
           if (goal != null && session.goalId != goal.id) ...[
             const Notice(
               'Phiên này thuộc mục tiêu trước. Hãy hoàn tất hoặc hủy phiên trước khi bắt đầu mục tiêu mới.',
+              tone: NoticeTone.warning,
             ),
-            const SizedBox(height: 16),
+            _gapLg,
           ],
           if (!session.terminal) ...[
-            MutedText(
-              'Đã trả lời ${session.answeredCount} câu · ${session.status == 'PAUSED' ? 'Tạm dừng' : 'Đang đánh giá'}',
+            SessionHeader(
+              openLabel: 'Phiên đang mở',
+              paused: paused,
+              answered: session.answeredCount,
             ),
-            const SizedBox(height: 16),
-            if (session.status == 'PAUSED') ...[
+            _gapLg,
+            if (paused) ...[
               const Notice(
                 'Phiên đang tạm dừng. Thời hạn của phiên vẫn giữ nguyên.',
+                tone: NoticeTone.warning,
               ),
-              const SizedBox(height: 16),
+              _gapLg,
               ActionButton(
                 'Tiếp tục đánh giá',
                 onPressed: disabled
                     ? null
                     : () => controller.transition('resume'),
               ),
-            ] else if (session.question != null) ...[
+            ] else if (session.question != null)
               AssessmentQuestionCard(
                 key: ValueKey('${session.id}:${session.question!.itemId}'),
                 question: session.question!,
                 disabled: disabled,
                 submit: (id) => controller.answer(id),
+              )
+            else ...[
+              const Notice('Chưa có câu hỏi đang phát hành.'),
+              _gapLg,
+              ActionButton(
+                'Nhận câu tiếp theo',
+                onPressed: disabled
+                    ? null
+                    : () => controller.transition('next'),
               ),
-              const SizedBox(height: 16),
+            ],
+            const Hairline(space: AppSpacing.xl),
+            const Kicker('Điều khiển phiên'),
+            _gap,
+            if (!paused && session.question != null) ...[
               ActionButton(
                 'Tạm dừng',
                 secondary: true,
@@ -129,16 +202,9 @@ class AssessmentScreen extends ConsumerWidget {
                     ? null
                     : () => controller.transition('pause'),
               ),
-            ] else ...[
-              const Notice('Chưa có câu hỏi đang phát hành.'),
-              const SizedBox(height: 12),
-              ActionButton(
-                'Nhận câu tiếp theo',
-                onPressed: disabled
-                    ? null
-                    : () => controller.transition('next'),
-              ),
-              const SizedBox(height: 12),
+              _gap,
+            ],
+            if (!paused && session.question == null) ...[
               ActionButton(
                 'Kết thúc khi đủ điều kiện',
                 secondary: true,
@@ -146,8 +212,8 @@ class AssessmentScreen extends ConsumerWidget {
                     ? null
                     : () => _confirm(context, ref, 'finish'),
               ),
+              _gap,
             ],
-            const SizedBox(height: 12),
             ActionButton(
               'Hủy phiên',
               secondary: true,
@@ -157,7 +223,7 @@ class AssessmentScreen extends ConsumerWidget {
             ),
           ] else ...[
             AssessmentResultsCard(session: session, names: names),
-            const SizedBox(height: 16),
+            _gapLg,
             if (session.status == 'COMPLETED') ...[
               ActionButton(
                 'Xem hồ sơ năng lực',
@@ -174,7 +240,7 @@ class AssessmentScreen extends ConsumerWidget {
                   );
                 },
               ),
-              const SizedBox(height: 12),
+              _gap,
             ],
             ActionButton(
               'Về phiên hiện tại',
@@ -186,18 +252,21 @@ class AssessmentScreen extends ConsumerWidget {
           const Notice(
             'Chọn mục tiêu nghề nghiệp để xác định phạm vi đánh giá.',
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpacing.xxl),
           ActionButton('Chọn mục tiêu', onPressed: () => context.push('/goal')),
         ] else ...[
           readiness.when(
             loading: () => const Center(child: CupertinoActivityIndicator()),
             error: (e, s) => const Notice(
               'Chưa kiểm tra được điều kiện đánh giá. Vui lòng tải lại.',
+              tone: NoticeTone.error,
             ),
-            data: (v) =>
-                Notice(v?.reason ?? 'Chưa có thông tin điều kiện đánh giá.'),
+            data: (v) => Notice(
+              v?.reason ?? 'Chưa có thông tin điều kiện đánh giá.',
+              tone: v?.ready == true ? NoticeTone.info : NoticeTone.warning,
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpacing.xl),
           ActionButton(
             readiness.asData?.value?.ready == true
                 ? 'Bắt đầu đánh giá'
@@ -211,13 +280,13 @@ class AssessmentScreen extends ConsumerWidget {
                 : () => controller.start(goal.id!),
           ),
         ],
-        const SizedBox(height: 16),
+        const Hairline(space: AppSpacing.xl),
         ActionButton(
           'Lịch sử đánh giá',
           secondary: true,
           onPressed: () => context.push('/history'),
         ),
-        const SizedBox(height: 16),
+        _gap,
         ActionButton(
           'Tải lại trạng thái',
           secondary: true,
@@ -294,75 +363,56 @@ class _AssessmentQuestionCardState extends State<AssessmentQuestionCard> {
   @override
   Widget build(BuildContext context) {
     final q = widget.question;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MutedText(
-          'Hạn trả lời: ${q.expiresAt.toLocal().hour.toString().padLeft(2, '0')}:${q.expiresAt.toLocal().minute.toString().padLeft(2, '0')} · Máy chủ kiểm tra thời hạn.',
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Câu ${q.number}',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          q.stem,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-        ),
-        if (q.codeSnippet != null) ...[
-          const SizedBox(height: 16),
-          PaperCard(child: Text(q.codeSnippet!)),
-        ],
-        const SizedBox(height: 20),
-        for (final option in q.options) ...[
-          Semantics(
-            selected: selected == option.id,
-            child: CupertinoButton(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-              color: AppColors.resolve(
-                context,
-                selected == option.id ? AppColors.tint : AppColors.surface,
+    final due = q.expiresAt.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return PaperCard(
+      padding: AppSpacing.xl,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text('Câu ${q.number}', style: AppTypography.kicker(context)),
+              Text(
+                'Hạn trả lời: ${two(due.hour)}:${two(due.minute)} · Máy chủ kiểm tra thời hạn.',
+                style: AppTypography.tabular(AppTypography.caption(context)),
               ),
-              onPressed: widget.disabled
-                  ? null
-                  : () => setState(() => selected = option.id),
-              child: Row(
-                children: [
-                  Icon(
-                    selected == option.id
-                        ? CupertinoIcons.checkmark_circle_fill
-                        : CupertinoIcons.circle,
-                    size: 21,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      option.text,
-                      style: TextStyle(
-                        color: AppColors.resolve(context, AppColors.ink),
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
-          const SizedBox(height: 10),
+          _gap,
+          Text(
+            q.stem,
+            style: heading(20, context: context).copyWith(height: 1.4),
+          ),
+          if (q.codeSnippet != null) ...[_gapLg, CodePanel(q.codeSnippet!)],
+          const SizedBox(height: AppSpacing.xl),
+          for (var i = 0; i < q.options.length; i++)
+            ChoiceCard(
+              key: ValueKey('assessment-choice-${q.options[i].id}'),
+              leadingLabel: i < 26 ? '${String.fromCharCode(65 + i)}.' : null,
+              label: q.options[i].text,
+              selected: selected == q.options[i].id,
+              onTap: widget.disabled
+                  ? null
+                  : () => setState(() => selected = q.options[i].id),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          ActionButton(
+            'Gửi câu trả lời',
+            onPressed: widget.disabled || selected == null
+                ? null
+                : () => widget.submit(selected!),
+          ),
+          _gap,
+          const MutedText(
+            'Đáp án và lời giải không hiển thị trong phiên đánh giá.',
+          ),
         ],
-        const SizedBox(height: 10),
-        ActionButton(
-          'Gửi câu trả lời',
-          onPressed: widget.disabled || selected == null
-              ? null
-              : () => widget.submit(selected!),
-        ),
-        const SizedBox(height: 12),
-        const MutedText(
-          'Đáp án và lời giải không hiển thị trong phiên đánh giá.',
-        ),
-      ],
+      ),
     );
   }
 }
@@ -376,54 +426,93 @@ class AssessmentResultsCard extends StatelessWidget {
   final Map<String, String> names;
   final AssessmentSession session;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        session.status == 'CANCELLED' ? 'Phiên đã hủy' : 'Đã hoàn tất phiên',
-        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 12),
-      MutedText('Đã ghi nhận ${session.answeredCount} câu trả lời.'),
-      const SizedBox(height: 16),
-      if (!session.resultAvailable ||
-          session.status != 'COMPLETED' ||
-          session.measurementMode != 'CALIBRATED')
-        const Notice(
-          'Chưa đủ điều kiện công bố kết quả năng lực. Không suy ra đạt hoặc chưa đạt từ số câu đã trả lời.',
-        )
-      else ...[
-        if (session.measurementMode == 'EXPLORATORY')
-          const Notice(
-            'Kết quả thăm dò; không coi là kết luận năng lực chính thức.',
-          ),
-        for (final r in session.results) ...[
-          PaperCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  names[r.skillId] ??
-                      'Kỹ năng ${session.results.indexOf(r) + 1}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+  Widget build(BuildContext context) {
+    final cancelled = session.status == 'CANCELLED';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PaperCard(
+          color: AppColors.paper,
+          padding: AppSpacing.lg,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: StatusBadge(
+                  cancelled ? 'Không tính kết quả' : 'Phiên kết thúc',
+                  tone: cancelled ? StatusTone.warning : StatusTone.info,
                 ),
-                const SizedBox(height: 8),
-                Text(switch (r.status) {
-                  'MET' => 'Đạt mục tiêu',
-                  'BELOW' => 'Chưa đạt mục tiêu',
-                  _ => 'Chưa đủ bằng chứng',
-                }),
-                MutedText('${r.evidenceCount} lượt trả lời'),
-                if (r.theta != null && r.sd != null)
-                  MutedText(
-                    'Ước lượng: ${r.theta!.toStringAsFixed(2)} · Độ bất định SD: ${r.sd!.toStringAsFixed(2)}',
-                  ),
-              ],
-            ),
+              ),
+              _gap,
+              Text(
+                cancelled ? 'Phiên đã hủy' : 'Đã hoàn tất phiên',
+                style: heading(22, context: context),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              MutedText('Đã ghi nhận ${session.answeredCount} câu trả lời.'),
+            ],
           ),
-          const SizedBox(height: 12),
+        ),
+        _gapLg,
+        if (!session.resultAvailable ||
+            session.status != 'COMPLETED' ||
+            session.measurementMode != 'CALIBRATED')
+          const Notice(
+            'Chưa đủ điều kiện công bố kết quả năng lực. Không suy ra đạt hoặc chưa đạt từ số câu đã trả lời.',
+            tone: NoticeTone.warning,
+          )
+        else ...[
+          if (session.measurementMode == 'EXPLORATORY')
+            const Notice(
+              'Kết quả thăm dò; không coi là kết luận năng lực chính thức.',
+              tone: NoticeTone.warning,
+            ),
+          for (final r in session.results) ...[
+            PaperCard(
+              padding: AppSpacing.lg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    names[r.skillId] ??
+                        'Kỹ năng ${session.results.indexOf(r) + 1}',
+                    style: AppTypography.cardTitle(context),
+                  ),
+                  _gap,
+                  StatusBadge(
+                    switch (r.status) {
+                      'MET' => 'Đạt mục tiêu',
+                      'BELOW' => 'Chưa đạt mục tiêu',
+                      _ => 'Chưa đủ bằng chứng',
+                    },
+                    tone: switch (r.status) {
+                      'MET' => StatusTone.success,
+                      'BELOW' => StatusTone.warning,
+                      _ => StatusTone.neutral,
+                    },
+                  ),
+                  _gap,
+                  Text(
+                    '${r.evidenceCount} lượt trả lời',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
+                    ),
+                  ),
+                  if (r.theta != null && r.sd != null)
+                    Text(
+                      'Ước lượng: ${r.theta!.toStringAsFixed(2)} · Độ bất định SD: ${r.sd!.toStringAsFixed(2)}',
+                      style: AppTypography.tabular(
+                        AppTypography.caption(context),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _gap,
+          ],
         ],
       ],
-    ],
-  );
+    );
+  }
 }
