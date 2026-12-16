@@ -122,27 +122,33 @@ do not grant superuser/BYPASSRLS or broader runtime roles to get past it.
 
 ## Runtime VPS compatibility gate
 
-The current running digest/config is **NOT_INSPECTED**. Earlier operator reports of
-857a8c6 / healthy and later private-GHCR rollouts are historical, not proof of today's
-image. No SSH/Docker/VPS command was executed. Owner must supply sanitized read-only:
-service/project/image digest and OCI source/revision labels, health status, process
-kind (API/worker), configured module names (presence only), worker count/queue activity.
+Operator has supplied the current image identity: source
+**c09bb7e4609b03d8a1ef2548515ea0ba39ff66e5**, private image digest
+**sha256:d6f973b7fb908f5090edd6c5605e767c752525955986d151b311ac8624a34583**.
+One healthy API container; no AI/provider worker process or IterPrep worker/maintenance
+timer observed. These are operator observations, not new VPS access. Environment,
+credentials and actual configured modules remain uninspected.
 
-Static review of historical 857a8c6 shows explicit-column ai_runs/receipt inserts and
-a call to persist_ai_candidate(uuid). Nullable columns and A4's preserved legacy sink
-signature support compatibility **by design**, not a verified real-runtime result.
-Active managed config is not compatible with older code that only parses ai-v1; do not
-publish/activate a v2 config as part of schema rollout. Existing v1 policy, sources,
-legacy vectors, pins and historical results must stay unchanged.
+[Exact-source compatibility assessment](vps-c09bb7e-compatibility.md) replaces the earlier
+historical 857a8c6 comparison. All 18 migration blobs in this deployed revision are
+byte-identical to the approved source baseline; six additions are the complete delta.
+Old explicit-column writes, NULL execution pins, legacy vector retrieval and the preserved
+candidate-sink signature support **conditional static backward compatibility** after
+successful commits. No image pull, restart, deployment or actual compatibility rehearsal
+was performed. Do not activate ai-v2 or create managed content/configuration for old code.
 
-Before GO: separately authorized isolated rehearsal with representative sanitized
-legacy data/schema, actual deployed image against upgraded schema, restricted logins,
-old Auth/goals/content/plan read contracts, legacy receipt replay and sink behavior.
-No real learner bank, calibration or LIVE evidence is fabricated. Production workers
-and writes must be drained/paused for the migration window under separate approval;
-never hold a transaction while waiting for a worker/provider. If compatibility fails,
-hold schema rollout until a reviewed compatible runtime strategy exists. No new image
-deployment is authorized here.
+Keeping the existing API container running is different from keeping all endpoints
+available: DDL can block reads/writes and exceed its five-second statement timeout.
+Recommend an approved maintenance window with writes drained, queue state checked and
+separate readiness probes. Missing workers reduce concurrent job execution, but do not
+prove no queued jobs or synchronous RAG/provider requests. Health is process liveness only.
+
+Before GO: separately authorized isolated rehearsal using this exact image/source,
+representative sanitized legacy data and restricted identities, testing all six committed
+prefixes, real Auth/goals/content/plan reads, immutable receipt replay, sink grants and
+failure recovery. If compatibility fails, stop rollout; do not widen privileges or
+silently change runtime/policy. Current config validity and Cloud catalog/security drift
+remain gates. No new image deployment is authorized here.
 
 ## Backup and recovery gate — before any mutation
 
@@ -275,7 +281,7 @@ against approved expected definitions is still required and is not a predicate a
 
 P0: authorize local process configuration/connection verification using the existing
 three credentials, without copying/rotating them. P1: supplemental READ ONLY collisions,
-predicate/column-grant checks and actual VPS identity evidence. P2: backup + isolated
+predicate/column-grant checks; VPS identity evidence is now supplied. P2: backup + isolated
 restore/compatibility rehearsal approval. P3: exact six-file migration/TLS/runner/window
 approval. P4: postflight schema/history/security checks. P5: selective unique-password
 NOLOGIN provisioning approval. P6: module/process readiness then independent content/
@@ -305,7 +311,8 @@ These commands inspect metadata, not .Config.Env or resolved Compose configurati
 If labels are empty, map immutable digest to the reviewed GHCR publication receipt;
 do not guess source from service version 0.1.0. Report API vs worker processes as
 presence/count only. Do not send passwords, keys, tokens or entire inspect/config output.
-These observations are the missing input to the current-runtime compatibility gate.
+Operator has now supplied the identity/process observations above; repeat only if the
+runtime changes. Configuration, queue and exact-image rehearsal evidence remain missing.
 
 ## Planning validation actually performed
 

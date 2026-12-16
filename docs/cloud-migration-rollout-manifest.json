@@ -198,5 +198,38 @@
         "app_private.console_read"
       ]
     }
-  ]
+  ],
+  "runtime_observation": {
+    "evidence_source": "Operator-reported Docker metadata and process inspection; no direct VPS inspection in this task",
+    "container": "iterprep-iterprep-api-1",
+    "status": "Up 5 days (healthy)",
+    "image": "ghcr.io/hung981vpp/iterprep-api-private@sha256:d6f973b7fb908f5090edd6c5605e767c752525955986d151b311ac8624a34583",
+    "image_id": "sha256:d6f973b7fb908f5090edd6c5605e767c752525955986d151b311ac8624a34583",
+    "source_revision": "c09bb7e4609b03d8a1ef2548515ea0ba39ff66e5",
+    "created_at": "2026-12-11T05:39:15.275966772Z",
+    "api_container_count": 1,
+    "observed_ai_provider_worker_process_count": 0,
+    "observed_iterprep_worker_maintenance_timer_count": 0,
+    "configured_module_presence": "NOT_INSPECTED; no environment or credential access",
+    "static_review": {
+      "is_ancestor_of_approved_source": true,
+      "source_migration_count": 18,
+      "baseline_migration_files_changed": 0,
+      "last_baseline_migration": "20261211013933_learning_temporal_recovery_review",
+      "source_files_sha256_git_lf": {
+        "backend/app/main.py": "c8188eb0d89803959f64ada002a0ca5202b20c1c0b5f3e568f064e4ce564716f",
+        "backend/app/core/database.py": "cf2aba30b5c1a342fc34742e32085fe7f11ed2e2a4522e753e2562aa0f117323",
+        "backend/app/operations/service.py": "692b5d692e51c460b6cff681d79b553838f8db6b8506f7b34a4ae8eb0c63bb63",
+        "backend/app/agents/contracts.py": "24bb7fcf62ec01668ea18e39d356c7302ca3481d1aed65ee70fe669e434d8ade",
+        "backend/app/agents/service.py": "148bb7528b083a080da43854c4e416f7319896c0c5ce8b7f8494936e9566624d",
+        "backend/app/rag/service.py": "d54e7d4188edc6c4f5150bb7c2e6cc5dacdc52dbed81f5cbf5d8b39dc06891b0",
+        "backend/app/learning/service.py": "8c6f7c4d314853822189c13f1bdf5cf879c88c09f131613c1e4026202fbde7fe",
+        "backend/app/assessment/repository.py": "747fac621cfcb32e25a1322fa00d92effb710f2cf1d8ecabea141be9159dc9bd",
+        "scripts/ai_worker.py": "a485083f8a264c7d40184126a89caa53a4197ddbb70c552054376e49e1defc9d"
+      }
+    },
+    "runtime_rehearsal": "NOT_RUN",
+    "hosted_mutation": "NOT_RUN",
+    "assessment": "Conditional static compatibility for legacy configuration; not a zero-downtime or runtime PASS claim"
+  }
 }

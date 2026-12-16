@@ -1111,7 +1111,21 @@ Supplemental catalog preflight/postflight SQL is prepared, not executed on Cloud
 
 Priority is local Auth/Identity/Learning using operator-authorized configuration, then
 compatibility/backup/rehearsal gates, formal migration/history runner and separate
-NOLOGIN provisioning. Current VPS digest, full predicate/column-grant equivalence and
-restore-tested backup remain blockers. No hosted mutation, real-data backup, provisioning,
+NOLOGIN provisioning. Current VPS image/source identity is now operator-reported; full
+predicate/column-grant equivalence and restore-tested backup remain blockers. No hosted
+mutation, real-data backup, provisioning,
 password change, provider request, new migration, runtime/UI/Gemini/.vscode/CI change.
 Local restoration and actual VPS compatibility are NOT_RUN, not inferred from old health.
+
+
+### Exact deployed source compatibility — static review only
+
+Operator reports one healthy API at c09bb7e4609b03d8a1ef2548515ea0ba39ff66e5, digest
+sha256:d6f973b7fb908f5090edd6c5605e767c752525955986d151b311ac8624a34583,
+and no observed worker/timer. Its 18 migration blobs match the approved baseline exactly.
+[Compatibility matrix and recovery](vps-c09bb7e-compatibility.md) cover all six additions,
+legacy ai-v1/NULL pins, receipt writes, RAG source policy and preserved sink wrapper.
+Conditional static compatibility does not establish runtime success or zero downtime;
+DDL can exceed old API's five-second DB timeout. Current module configuration is unknown.
+Exact-image/schema rehearsal, queue inspection, backup and catalog/grant checks remain
+NOT_RUN or pending operator approval. No .env/credentials, VPS, Cloud or user UI changes.
