@@ -51,7 +51,7 @@ No DSN/password on command line, in transcript, SQL file or Git. Service/auth fi
 read-only TLS configuration belong to the operator, outside repository.
 
 Example only, **NOT EXECUTED**, after explicit approval and operator-created service:
-    
+
     psql "service=iterprep-staging-inspection sslmode=verify-full" -X -v ON_ERROR_STOP=1 -f docs/operations/staging-readonly-inventory.sql
     # Only after structure/prerequisites are confirmed:
     psql "service=iterprep-staging-inspection sslmode=verify-full" -X -v ON_ERROR_STOP=1 -f docs/operations/staging-readonly-readiness.sql
@@ -130,7 +130,7 @@ No file is copied or configured by these instructions.
 2. Install locked dependencies in backend/.venv using the repository lock and approved
    package source. Do not upgrade SDKs or add optional module secrets to make startup green.
 3. Start with Auth + Identity + Learning configuration. From repository root:
-    
+
        powershell -NoProfile -ExecutionPolicy Bypass -File scripts/debug-backend.ps1 -Port 8000
 
    The existing script selects backend cwd and JWKS preflight. It intentionally refuses
