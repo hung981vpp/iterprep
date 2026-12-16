@@ -1,0 +1,14 @@
+{
+  "byte_convention": "UTF8 LF artifact bytes; verify report/catalog using actual bytes",
+  "exact_image": "NOT_RUN",
+  "files": {
+    "docs/operations/cloud-rollout-expected-catalog.json": "4d72897fb1de2568917f279b6e2243845b0413f3abfbdf540357846237cb222d",
+    "docs/operations/cloud-rollout-postflight.sql": "c0ce2c616a6f7e8526945994d23aa4a16f140765cfa458ad96b5cbe42f309adb",
+    "docs/operations/cloud-rollout-preflight.sql": "4b086fea2e7fe9a816d2815870c64967f8fe87310d2777ef745d3d0a44c90a9f",
+    "docs/operations/cloud-rollout-rehearsal-report.json": "5c1de59719fe9fa4f89ee27609fc4c1f6bbfc10b13ea4e42178bb0022d85f1ed",
+    "scripts/cloud_rollout_catalog.py": "48be26759724856ec27e58c0ff75fc37654074c341b9ed92d8bf8fb4aa39879a",
+    "scripts/cloud_rollout_rehearsal.py": "6f8c2e9be10aafbd5a057a041c1b957de242bd7a48ae2655cdef967f43f6a446"
+  },
+  "label": "SYNTHETIC_SOURCE_REHEARSAL_NOT_CLOUD_AUTHORIZATION",
+  "source_revision": "c09bb7e4609b03d8a1ef2548515ea0ba39ff66e5"
+}

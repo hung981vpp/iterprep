@@ -1129,3 +1129,22 @@ Conditional static compatibility does not establish runtime success or zero down
 DDL can exceed old API's five-second DB timeout. Current module configuration is unknown.
 Exact-image/schema rehearsal, queue inspection, backup and catalog/grant checks remain
 NOT_RUN or pending operator approval. No .env/credentials, VPS, Cloud or user UI changes.
+
+
+### Supplemental rollout checks and authorized synthetic rehearsal
+
+[Dashboard guide](cloud-rollout-dashboard-guide.md) documents 13 independent READ ONLY
+preflight / 12 postflight blocks with explicit EXPECT/STOP, exact catalog fingerprints,
+owners/security/grants and ingestion/job/private-media-marker aggregate counts. Inventory
+is derived automatically from unchanged migration blobs: 80 function names, 6 rename
+targets, 71 explicit / 90 actual new indexes. Source-derived metadata fixture has no
+business data. scripts/cloud_rollout_catalog.py regenerates/checks both SQL documents.
+
+scripts/cloud_rollout_rehearsal.py ran deployed c09bb7e source on isolated PostgreSQL
+17.12 + vector0.8.2: 7/7 committed states, 35 HTTP projections, receipt replay and legacy
+sink checks at every stage, 6 rollback/history-gap cases and 25 READ ONLY blocks PASS.
+Native DDL reproduced the old five-second DB timeout. Synthetic authentication/fake
+provider only; no activation trigger bypass. Exact image, production TLS/Auth, actual
+CLI history-runner atomicity and hosted operations remain NOT_RUN. See sanitized
+[report](operations/cloud-rollout-rehearsal-report.json). No business/migration/CI/UI/
+Gemini/.vscode changes, real-data backup, role provisioning or hosted/provider mutation.

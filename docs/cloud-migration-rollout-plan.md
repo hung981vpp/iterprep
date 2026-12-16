@@ -314,10 +314,31 @@ presence/count only. Do not send passwords, keys, tokens or entire inspect/confi
 Operator has now supplied the identity/process observations above; repeat only if the
 runtime changes. Configuration, queue and exact-image rehearsal evidence remain missing.
 
-## Planning validation actually performed
+## Original planning validation (historical, before authorized rehearsal)
 
 Six source hashes, byte lengths, order and BEGIN/COMMIT envelopes matched the pinned
 Git baseline. Both supplemental SQL files passed lexical READ ONLY/timeout/ROLLBACK
 checks; no semantic DB execution or permission validation is claimed. 67 local document
 references resolved. Ruff check/format passed for 207 unchanged source/test/script files.
 No full business test rerun or migration rehearsal was performed for a plan-only change.
+
+
+## Authorized supplemental completion and local rehearsal
+
+See [Dashboard block guide](cloud-rollout-dashboard-guide.md) for 13 independent READ
+ONLY preflight blocks, 12 postflight blocks, expected counts and per-block STOP rules.
+Automatic inventory now includes 80 created/renamed function names, all six A4/A6.1
+rename targets and 71 explicit / 90 final new indexes including constraint indexes.
+The source-derived catalog compares exact identities, owners, SECURITY DEFINER,
+search_path, ACLs, column grants, policy/default/constraint/index/trigger fingerprints.
+Only metadata and counts are returned; no private row content or executable business
+functions are selected. Six approved migration files and their hashes remain unchanged.
+
+Authorized synthetic PostgreSQL17.12/pgvector0.8.2 rehearsal using c09bb7e source passed
+all seven committed states, legacy projections/replay/sink/restricted grants, six fault
+rollbacks and explicit schema/history gap detection. All 25 Dashboard blocks executed
+READ ONLY in the isolated environment. A3 DDL reproduced the old five-second read
+timeout; process liveness is insufficient. [Sanitized evidence](operations/cloud-rollout-rehearsal-report.json).
+Exact-image, hosted TLS/Auth, actual Supabase CLI history-runner atomicity, backup and
+Cloud catalog validation remain unverified. No Cloud execution or migration is approved
+by these local results or by merging this PR. No provider request or hosted mutation ran.

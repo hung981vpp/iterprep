@@ -1,6 +1,6 @@
 # Deployed API c09bb7e: six-migration compatibility assessment
 
-Status: **conditional static compatibility; runtime rehearsal NOT_RUN; rollout NO-GO**.
+Status: **source-based synthetic rehearsal PASS; exact image NOT_RUN; Cloud rollout NO-GO**.
 This assessment supplements the [rollout plan](cloud-migration-rollout-plan.md) and
 [immutable-input manifest](cloud-migration-rollout-manifest.json). It is not migration,
 backup, role-provisioning, image-pull/restart or deployment authorization.
@@ -134,7 +134,7 @@ zero-downtime and actual old-image/Cloud compatibility remain **NOT_VERIFIED**. 
 apply migrations based solely on source ancestry or the healthy container observation.
 
 
-## Follow-up validation actually run
+## Original static follow-up validation (historical)
 
 Static checks: 18/18 baseline Git blobs identical; 6/6 pending migration hashes/lengths
 and BEGIN/COMMIT envelopes verified; 9/9 selected old-source hashes verified; approved
@@ -143,3 +143,16 @@ are unchanged. 71 local documentation links resolved across the plan, this asses
 and implementation status. Ruff check and format check passed (207 unchanged Python
 files); git diff whitespace/scope checks passed. No application, database, DDL lock or
 actual-image runtime test was run in this documentation-only follow-up.
+
+
+## Authorized native synthetic rehearsal update
+
+[Dashboard guide and evidence](cloud-rollout-dashboard-guide.md) now add native PG17.12
+and vector0.8.2 source-based validation: baseline18 plus six committed prefixes PASS,
+35 HTTP projections, receipt replay and old candidate sink at all seven states, six
+pre-COMMIT fault rollbacks, history-gap detection and restricted grant checks. All
+25 generated operator blocks ran READ ONLY locally. Held-open A3 DDL caused a real old
+service DB timeout, confirming the availability risk. These are synthetic principal/
+provider/credential-free fixtures; exact Docker image and live Supabase Auth/TLS are
+NOT_RUN. Production compatibility and migration approval are still pending the other
+rollout gates. Earlier static-only observations above are retained as historical evidence.
