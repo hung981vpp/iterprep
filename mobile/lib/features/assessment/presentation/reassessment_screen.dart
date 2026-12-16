@@ -2,17 +2,22 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/auth_providers.dart';
 import '../../career/career.dart';
 import '../../learning/presentation/learning_controller.dart';
-import '../../learning/presentation/learning_screen.dart' show taskStatus;
+import '../../learning/presentation/learning_screen.dart'
+    show taskStatus, taskTone;
 import '../domain/reassessment.dart';
 import '../reassessment_providers.dart';
 import 'assessment_screen.dart'
-    show AssessmentQuestionCard, AssessmentResultsCard;
+    show AssessmentQuestionCard, AssessmentResultsCard, SessionHeader;
 import 'comparison_card.dart';
 import 'reassessment_controller.dart';
+
+const _gap = SizedBox(height: AppSpacing.md);
+const _gapLg = SizedBox(height: AppSpacing.lg);
 
 class ReassessmentScreen extends ConsumerWidget {
   const ReassessmentScreen({
@@ -39,6 +44,7 @@ class ReassessmentScreen extends ConsumerWidget {
       children.add(
         const Notice(
           'Chưa xác minh được mục tiêu và bài đánh giá gốc của nhiệm vụ. Hãy mở lại từ lộ trình hiện tại.',
+          tone: NoticeTone.error,
         ),
       );
     } else {
@@ -53,14 +59,21 @@ class ReassessmentScreen extends ConsumerWidget {
           view.needsSync ||
           view.checkpoint.pending != null;
       if (view.loading || view.busy) {
-        children.add(const Center(child: CupertinoActivityIndicator()));
+        children.addAll([
+          const Center(child: CupertinoActivityIndicator()),
+          _gap,
+        ]);
       }
-      if (view.error != null) children.add(Notice(view.error!));
+      if (view.error != null) {
+        children.addAll([Notice(view.error!, tone: NoticeTone.error), _gap]);
+      }
       if (view.checkpoint.pending != null) {
         children.addAll([
           const Notice(
             'Có yêu cầu chưa xác nhận được kết quả. Thử lại giữ nguyên yêu cầu; không mở một bài khác để thay thế.',
+            tone: NoticeTone.warning,
           ),
+          _gap,
           ActionButton(
             view.checkpoint.attempts >= 3
                 ? 'Đã đạt giới hạn 3 lần gửi'
@@ -73,46 +86,76 @@ class ReassessmentScreen extends ConsumerWidget {
                 ? null
                 : controller.retry,
           ),
+          _gapLg,
         ]);
       }
       if (b != null) {
         children.addAll([
           PaperCard(
+            color: AppColors.paper,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  b.task.title,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
+                Wrap(
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Kicker('Cột mốc đánh giá lại'),
+                    StatusBadge(
+                      taskStatus(b.task.status),
+                      tone: taskTone(b.task.status),
+                    ),
+                  ],
+                ),
+                _gap,
+                Text(b.task.title, style: heading(20, context: context)),
+                const SizedBox(height: AppSpacing.sm),
+                Text(b.task.content, style: AppTypography.body(context)),
+                _gap,
+                InsetPanel(
+                  color: AppColors.surface,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tiêu chí: ${b.task.criteria}',
+                        style: AppTypography.bodyStrong(context)
+                            .copyWith(fontSize: 14),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      const MutedText('Đã ghim bài đánh giá gốc của lộ trình.'),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(b.task.content),
-                const SizedBox(height: 8),
-                Text('Tiêu chí: ${b.task.criteria}'),
-                MutedText(taskStatus(b.task.status)),
-                const MutedText('Đã ghim bài đánh giá gốc của lộ trình.'),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          _gapLg,
           const Notice(
             'Đây là đánh giá lại độc lập. Câu đã xem khi đánh giá hoặc luyện tập được loại theo quy định; lượt luyện tập không được đưa vào ước lượng năng lực.',
           ),
-          if (!b.plan.usable || b.plan.status != 'ACTIVE')
+          if (!b.plan.usable || b.plan.status != 'ACTIVE') ...[
+            _gap,
             const Notice(
               'Lộ trình không còn đang sử dụng được. Bạn vẫn có thể xem kết quả lịch sử; quay lại lộ trình để kiểm tra bước phục hồi.',
+              tone: NoticeTone.warning,
             ),
-          if (!b.prerequisitesMet)
+          ],
+          if (!b.prerequisitesMet) ...[
+            _gap,
             const Notice(
               'Hãy hoàn thành các nhiệm vụ học bắt buộc và kiểm tra đúng lộ trình đang hoạt động trước khi đánh giá lại.',
+              tone: NoticeTone.warning,
             ),
+          ],
           if (b.foreignSession) ...[
+            _gap,
             const Notice(
               'Bạn có một phiên khác đang mở. Không thay phiên đó bằng đánh giá lại của nhiệm vụ này.',
+              tone: NoticeTone.warning,
             ),
+            _gap,
             ActionButton(
               'Xem phiên đang mở',
               secondary: true,
@@ -123,9 +166,9 @@ class ReassessmentScreen extends ConsumerWidget {
         final record = b.record, s = record?.session;
         if (record != null) {
           children.addAll([
-            const SizedBox(height: 16),
+            const Hairline(space: AppSpacing.xl),
             const MutedText('Phiên đánh giá lại đã xác minh đúng bài gốc'),
-            const SizedBox(height: 12),
+            _gap,
           ]);
           if (s!.terminal) {
             children.add(AssessmentResultsCard(session: s, names: b.names));
@@ -135,11 +178,17 @@ class ReassessmentScreen extends ConsumerWidget {
               );
             }
             if (record.comparisonCode != null) {
-              children.add(Notice(reassessmentMessage(record.comparisonCode)));
+              children.addAll([
+                _gap,
+                Notice(
+                  reassessmentMessage(record.comparisonCode),
+                  tone: NoticeTone.warning,
+                ),
+              ]);
             }
             if (s.status == 'COMPLETED') {
               children.addAll([
-                const SizedBox(height: 16),
+                _gapLg,
                 ActionButton(
                   'Xác nhận nhiệm vụ đánh giá lại',
                   onPressed:
@@ -153,10 +202,11 @@ class ReassessmentScreen extends ConsumerWidget {
                           ReassessmentAction.complete,
                         ),
                 ),
+                const SizedBox(height: AppSpacing.sm),
                 const MutedText(
                   'Kết quả có thể hợp lệ để đo năng lực nhưng chưa đủ điều kiện cho nhiệm vụ học này. Thời điểm và bằng chứng do máy chủ kiểm tra.',
                 ),
-                const SizedBox(height: 12),
+                _gap,
                 ActionButton(
                   'Xem hồ sơ năng lực hiện tại',
                   secondary: true,
@@ -165,11 +215,14 @@ class ReassessmentScreen extends ConsumerWidget {
               ]);
             }
           } else {
-            children.add(
-              MutedText(
-                'Đã trả lời ${s.answeredCount} câu · ${s.status == 'PAUSED' ? 'Tạm dừng' : 'Đang đánh giá lại'}',
+            children.addAll([
+              SessionHeader(
+                openLabel: 'Đang đánh giá lại',
+                paused: s.status == 'PAUSED',
+                answered: s.answeredCount,
               ),
-            );
+              _gapLg,
+            ]);
             if (s.status == 'ACTIVE' && s.question != null) {
               children.add(
                 AssessmentQuestionCard(
@@ -181,41 +234,51 @@ class ReassessmentScreen extends ConsumerWidget {
                 ),
               );
             }
-            for (final entry in [
+            final lifecycle = [
               (ReassessmentAction.pause, 'Tạm dừng đánh giá lại'),
               (ReassessmentAction.resume, 'Tiếp tục đánh giá lại'),
               (ReassessmentAction.next, 'Nhận câu đánh giá tiếp theo'),
               (ReassessmentAction.finish, 'Kết thúc khi đủ điều kiện'),
               (ReassessmentAction.cancel, 'Hủy phiên đánh giá lại'),
-            ]) {
-              if (controller.allowed(b, entry.$1)) {
-                children.addAll([
-                  const SizedBox(height: 10),
-                  ActionButton(
-                    entry.$2,
-                    secondary: true,
-                    onPressed: disabled
-                        ? null
-                        : () {
-                            if ({
-                              ReassessmentAction.cancel,
-                              ReassessmentAction.finish,
-                            }.contains(entry.$1)) {
-                              _confirm(context, ref, scope, entry.$1);
-                            } else {
-                              controller.act(entry.$1);
-                            }
-                          },
-                  ),
-                ]);
-              }
+            ].where((entry) => controller.allowed(b, entry.$1));
+            if (lifecycle.isNotEmpty) {
+              children.addAll([
+                const Hairline(space: AppSpacing.xl),
+                const Kicker('Điều khiển phiên'),
+                _gap,
+              ]);
+            }
+            for (final entry in lifecycle) {
+              children.addAll([
+                ActionButton(
+                  entry.$2,
+                  secondary: true,
+                  onPressed: disabled
+                      ? null
+                      : () {
+                          if ({
+                            ReassessmentAction.cancel,
+                            ReassessmentAction.finish,
+                          }.contains(entry.$1)) {
+                            _confirm(context, ref, scope, entry.$1);
+                          } else {
+                            controller.act(entry.$1);
+                          }
+                        },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ]);
             }
           }
         }
         if (s == null || s.terminal) {
           children.addAll([
-            const SizedBox(height: 16),
-            Notice(reassessmentMessage(b.readinessCode)),
+            _gapLg,
+            Notice(
+              reassessmentMessage(b.readinessCode),
+              tone: b.ready ? NoticeTone.info : NoticeTone.warning,
+            ),
+            _gap,
             ActionButton(
               s?.status == 'COMPLETED'
                   ? 'Bắt đầu lần đánh giá lại mới'
@@ -229,10 +292,12 @@ class ReassessmentScreen extends ConsumerWidget {
         }
         if (b.task.status == 'COMPLETED' && b.task.reassessmentId != null) {
           children.addAll([
-            const SizedBox(height: 16),
+            _gapLg,
             const Notice(
               'Máy chủ đã xác nhận nhiệm vụ đánh giá lại. Bạn có thể yêu cầu bản nháp điều chỉnh ở lộ trình; bản mới chỉ kích hoạt sau khi bạn xác nhận.',
+              tone: NoticeTone.success,
             ),
+            _gap,
             ActionButton(
               'Về lộ trình để điều chỉnh',
               onPressed: () {
@@ -242,25 +307,28 @@ class ReassessmentScreen extends ConsumerWidget {
             ),
           ]);
         }
-        final previous = b.history.where(
-          (r) => r.mode == 'REASSESS' && r.baselineId == scope.baselineId,
-        );
+        final previous = b.history
+            .where(
+              (r) => r.mode == 'REASSESS' && r.baselineId == scope.baselineId,
+            )
+            .toList();
         if (previous.isNotEmpty) {
           children.add(const SectionTitle('Các lần đánh giá lại cùng bài gốc'));
         }
         for (final row in previous) {
-          children.add(
+          children.addAll([
             ActionButton(
               'Xem đánh giá lại ngày ${row.createdAt.day}/${row.createdAt.month}/${row.createdAt.year}',
               key: ValueKey('reassessment-history-${row.id}'),
               secondary: true,
               onPressed: disabled ? null : () => controller.select(row.id),
             ),
-          );
+            const SizedBox(height: AppSpacing.sm),
+          ]);
         }
       }
       children.addAll([
-        const SizedBox(height: 16),
+        const Hairline(space: AppSpacing.xl),
         ActionButton(
           'Tải lại đánh giá lại',
           secondary: true,
@@ -274,13 +342,13 @@ class ReassessmentScreen extends ConsumerWidget {
       ]);
     }
     children.addAll([
-      const SizedBox(height: 16),
+      _gap,
       ActionButton(
         'Lịch sử đánh giá',
         secondary: true,
         onPressed: () => context.push('/history'),
       ),
-      const SizedBox(height: 12),
+      _gap,
       ActionButton(
         'Về lộ trình học',
         secondary: true,

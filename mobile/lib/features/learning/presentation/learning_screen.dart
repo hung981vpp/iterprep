@@ -2,12 +2,18 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../assessment/presentation/assessment_screen.dart'
+    show GoalContextCard;
 import '../../auth/auth_providers.dart';
 import '../../career/career.dart';
 import '../domain/learning_plan.dart';
 import '../learning_providers.dart';
 import 'learning_controller.dart';
+
+const _gap = SizedBox(height: AppSpacing.md);
+const _gapLg = SizedBox(height: AppSpacing.lg);
 
 String planStatus(String status) => switch (status) {
   'DRAFT' => 'Bản nháp',
@@ -23,6 +29,25 @@ String taskStatus(String status) => switch (status) {
   'PENDING' => 'Chưa bắt đầu',
   'SKIPPED' => 'Đã bỏ qua',
   _ => 'Chưa có trạng thái',
+};
+
+StatusTone planTone(String status) => switch (status) {
+  'DRAFT' => StatusTone.accent,
+  'ACTIVE' || 'COMPLETED' => StatusTone.success,
+  _ => StatusTone.neutral,
+};
+StatusTone taskTone(String status) => switch (status) {
+  'COMPLETED' => StatusTone.success,
+  'IN_PROGRESS' => StatusTone.accent,
+  _ => StatusTone.neutral,
+};
+StatusTone _jobTone(String status) => switch (status) {
+  'QUEUED' => StatusTone.info,
+  'RUNNING' => StatusTone.accent,
+  'SUCCEEDED' => StatusTone.success,
+  'FALLBACK' => StatusTone.warning,
+  'FAILED' => StatusTone.error,
+  _ => StatusTone.neutral,
 };
 
 class LearningScreen extends ConsumerWidget {
@@ -65,20 +90,22 @@ class LearningScreen extends ConsumerWidget {
       children.add(
         const Notice(
           'Chưa xác minh được mục tiêu hiện tại. Tải lại trước khi tiếp tục.',
+          tone: NoticeTone.error,
         ),
       );
     } else if (goal == null) {
       children.addAll([
         const Notice('Chọn mục tiêu nghề nghiệp trước khi xem lộ trình.'),
-        const SizedBox(height: 16),
+        _gapLg,
         ActionButton('Chọn mục tiêu', onPressed: () => context.push('/goal')),
       ]);
     } else if (sourceMismatch) {
       children.addAll([
         const Notice(
           'Liên kết này thuộc mục tiêu hoặc kết quả đánh giá trước. Không tạo lộ trình từ bằng chứng đã thay đổi.',
+          tone: NoticeTone.warning,
         ),
-        const SizedBox(height: 16),
+        _gapLg,
         ActionButton(
           'Xem không gian học hiện tại',
           onPressed: () => context.go(agent ? '/ai' : '/learning'),
@@ -86,39 +113,37 @@ class LearningScreen extends ConsumerWidget {
       ]);
     } else {
       children.addAll([
-        PaperCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        GoalContextCard(
+          kicker: agent ? 'Phạm vi trợ lý AI' : 'Mục tiêu học tập',
+          goal: goal,
+          extra: [
+            if (b?.readiness.assessmentId != null) ...[
+              const Hairline(),
               Text(
-                goal.role,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
+                'Bằng chứng đánh giá: ${b!.readiness.assessmentId}',
+                style: AppTypography.tabular(AppTypography.caption(context)),
               ),
-              const SizedBox(height: 8),
-              MutedText('${goal.level} · ${goal.technology}'),
             ],
-          ),
+          ],
         ),
-        const SizedBox(height: 18),
+        _gapLg,
       ]);
       if (view.busy) {
         children.addAll([
           const Center(child: CupertinoActivityIndicator()),
-          const SizedBox(height: 12),
+          _gap,
         ]);
       }
       if (view.error != null) {
-        children.addAll([Notice(view.error!), const SizedBox(height: 12)]);
+        children.addAll([Notice(view.error!, tone: NoticeTone.error), _gap]);
       }
       if (view.checkpoint.pending != null) {
         children.addAll([
           const Notice(
             'Chưa xác nhận được thao tác vừa gửi. Thử lại giữ nguyên yêu cầu; mở app hoặc tải lại không tự gửi thêm.',
+            tone: NoticeTone.warning,
           ),
-          const SizedBox(height: 12),
+          _gap,
           ActionButton(
             view.checkpoint.attempts >= 3
                 ? 'Đã đạt giới hạn 3 lần gửi'
@@ -131,61 +156,87 @@ class LearningScreen extends ConsumerWidget {
                 ? null
                 : controller.retry,
           ),
-          const SizedBox(height: 18),
+          _gapLg,
         ]);
       }
       if (b != null) {
+        final ready = b.readiness.ready;
         children.addAll([
-          Notice(learningMessage(b.readiness.code)),
-          const SizedBox(height: 12),
+          Notice(
+            learningMessage(b.readiness.code),
+            tone: ready ? NoticeTone.info : NoticeTone.warning,
+          ),
+          _gap,
         ]);
-        if (b.readiness.assessmentId != null) {
-          children.add(
-            MutedText('Bằng chứng đánh giá: ${b.readiness.assessmentId}'),
-          );
-        }
         if (b.job != null) {
           final job = b.job!;
           children.addAll([
             const SectionTitle('Yêu cầu AI'),
             PaperCard(
+              padding: AppSpacing.lg,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(switch (job.status) {
-                    'QUEUED' => 'Đang chờ xử lý',
-                    'RUNNING' => 'Đang xây dựng bản nháp',
-                    'SUCCEEDED' => 'Đã xử lý yêu cầu',
-                    'FALLBACK' => 'Phương án thay thế',
-                    'FAILED' => 'Chưa thể tạo bản nháp',
-                    _ => 'Chưa có trạng thái',
-                  }, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  MutedText('Mã yêu cầu: ${job.id}'),
-                  if (view.checkpoint.assessmentId != null)
-                    MutedText(
-                      'Đánh giá đã ghim: ${view.checkpoint.assessmentId}',
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      StatusBadge(switch (job.status) {
+                        'QUEUED' => 'Đang chờ xử lý',
+                        'RUNNING' => 'Đang xây dựng bản nháp',
+                        'SUCCEEDED' => 'Đã xử lý yêu cầu',
+                        'FALLBACK' => 'Phương án thay thế',
+                        'FAILED' => 'Chưa thể tạo bản nháp',
+                        _ => 'Chưa có trạng thái',
+                      }, tone: _jobTone(job.status)),
+                    ],
+                  ),
+                  _gap,
+                  Text(
+                    'Mã yêu cầu: ${job.id}',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
                     ),
-                  if (job.running)
+                  ),
+                  if (view.checkpoint.assessmentId != null)
+                    Text(
+                      'Đánh giá đã ghim: ${view.checkpoint.assessmentId}',
+                      style: AppTypography.tabular(
+                        AppTypography.caption(context),
+                      ),
+                    ),
+                  if (job.running) ...[
+                    const SizedBox(height: AppSpacing.sm),
                     const MutedText(
                       'Bạn có thể rời màn hình rồi quay lại kiểm tra. Không cần gửi yêu cầu khác.',
                     ),
-                  if (job.errorCode != null) ...[
-                    const SizedBox(height: 10),
-                    Text(learningMessage(job.errorCode)),
                   ],
-                  if (job.status == 'FALLBACK')
-                    const Text(
+                  if (job.errorCode != null) ...[
+                    _gap,
+                    Notice(
+                      learningMessage(job.errorCode),
+                      tone: NoticeTone.error,
+                    ),
+                  ],
+                  if (job.status == 'FALLBACK') ...[
+                    _gap,
+                    const Notice(
                       'Đây không phải lộ trình cá nhân hóa đã được tạo thành công. Không kích hoạt nội dung thay thế như bản nháp cá nhân hóa.',
+                      tone: NoticeTone.warning,
                     ),
-                  if (job.status == 'SUCCEEDED' && !job.hasDraft)
-                    const Text(
+                  ],
+                  if (job.status == 'SUCCEEDED' && !job.hasDraft) ...[
+                    _gap,
+                    const Notice(
                       'Kết quả hiện không còn đủ điều kiện sử dụng như bản nháp. Hãy tải lại bằng chứng và nguồn.',
+                      tone: NoticeTone.warning,
                     ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            _gap,
           ]);
           if (job.hasDraft && b.selected?.runId != job.id) {
             children.add(
@@ -202,10 +253,12 @@ class LearningScreen extends ConsumerWidget {
           children.add(_PlanCard(plan: active, names: b.names));
           if (adjustmentEvidence(active) != null) {
             children.addAll([
-              const SizedBox(height: 12),
+              _gap,
               const Notice(
                 'Nhiệm vụ đánh giá lại đã được xác nhận. Bạn có thể yêu cầu bản nháp điều chỉnh; lộ trình hiện tại chỉ được thay thế khi bạn xác nhận bản mới.',
+                tone: NoticeTone.success,
               ),
+              _gap,
               ActionButton(
                 'Yêu cầu điều chỉnh lộ trình',
                 onPressed:
@@ -222,15 +275,18 @@ class LearningScreen extends ConsumerWidget {
 
           if (!active.usable) {
             children.addAll([
-              const SizedBox(height: 12),
-              Notice(learningMessage(active.unavailableReason)),
-              const SizedBox(height: 10),
+              _gap,
+              Notice(
+                learningMessage(active.unavailableReason),
+                tone: NoticeTone.warning,
+              ),
+              _gap,
               Notice(learningMessage(b.recovery?.code)),
-              const SizedBox(height: 12),
+              _gap,
               const MutedText(
                 'Lộ trình cũ vẫn được giữ trong lịch sử. Bản thay thế không tự kích hoạt và không tự chuyển tiến độ cũ.',
               ),
-              const SizedBox(height: 12),
+              _gap,
               ActionButton(
                 'Yêu cầu bản nháp thay thế',
                 onPressed:
@@ -255,34 +311,46 @@ class LearningScreen extends ConsumerWidget {
           children.add(_PlanCard(plan: selected, names: b.names));
           if (selected.status == 'DRAFT') {
             children.addAll([
-              const SizedBox(height: 12),
-              const Notice(
-                'Chỉ khi bạn xác nhận, bản nháp này mới trở thành lộ trình đang học. Nếu có lộ trình cũ, server sẽ thay thế trong cùng giao dịch.',
-              ),
-              const SizedBox(height: 12),
-              ActionButton(
-                'Xác nhận lộ trình',
-                onPressed: disabled || !selected.usable
-                    ? null
-                    : () => _confirm(
-                        context,
-                        ref,
-                        selected,
-                        LearningCommand.confirm,
-                      ),
-              ),
-              const SizedBox(height: 10),
-              ActionButton(
-                'Từ chối bản nháp',
-                secondary: true,
-                onPressed: disabled
-                    ? null
-                    : () => _confirm(
-                        context,
-                        ref,
-                        selected,
-                        LearningCommand.reject,
-                      ),
+              _gapLg,
+              PaperCard(
+                color: AppColors.paper,
+                borderColor: AppColors.borderStrong,
+                padding: AppSpacing.lg,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Kicker('Xác nhận của người học'),
+                    _gap,
+                    const Notice(
+                      'Chỉ khi bạn xác nhận, bản nháp này mới trở thành lộ trình đang học. Nếu có lộ trình cũ, server sẽ thay thế trong cùng giao dịch.',
+                    ),
+                    _gapLg,
+                    ActionButton(
+                      'Xác nhận lộ trình',
+                      onPressed: disabled || !selected.usable
+                          ? null
+                          : () => _confirm(
+                              context,
+                              ref,
+                              selected,
+                              LearningCommand.confirm,
+                            ),
+                    ),
+                    _gap,
+                    ActionButton(
+                      'Từ chối bản nháp',
+                      secondary: true,
+                      onPressed: disabled
+                          ? null
+                          : () => _confirm(
+                              context,
+                              ref,
+                              selected,
+                              LearningCommand.reject,
+                            ),
+                    ),
+                  ],
+                ),
               ),
             ]);
           }
@@ -293,7 +361,7 @@ class LearningScreen extends ConsumerWidget {
             const Notice(
               'AI đề xuất mục tiêu học, nhiệm vụ và nguồn tham khảo từ bằng chứng đủ điều kiện. Bạn xem và xác nhận trước khi học.',
             ),
-            const SizedBox(height: 16),
+            _gapLg,
             ActionButton(
               'Yêu cầu tạo lộ trình AI',
               onPressed:
@@ -312,15 +380,33 @@ class LearningScreen extends ConsumerWidget {
             const MutedText('Chưa có phiên bản lộ trình nào.'),
           for (final item in b.history) ...[
             PaperCard(
+              padding: AppSpacing.lg,
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Phiên bản ${item.version} · ${planStatus(item.status)}',
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Phiên bản ${item.version}',
+                        style: AppTypography.bodyStrong(context),
+                      ),
+                      StatusBadge(
+                        planStatus(item.status),
+                        tone: planTone(item.status),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  MutedText('Bằng chứng: ${item.assessmentId}'),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Bằng chứng: ${item.assessmentId}',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
+                    ),
+                  ),
+                  _gap,
                   ActionButton(
                     'Xem phiên bản ${item.version}',
                     secondary: true,
@@ -331,7 +417,7 @@ class LearningScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            _gap,
           ],
           if (view.more)
             ActionButton(
@@ -341,11 +427,11 @@ class LearningScreen extends ConsumerWidget {
             ),
         ]);
         children.addAll([
-          const SizedBox(height: 16),
+          _gapLg,
           const MutedText(
             'Tiến độ lấy từ server. Hoàn thành nhiệm vụ học không đồng nghĩa đã đạt năng lực; kết quả đánh giá vẫn được đo riêng.',
           ),
-          const SizedBox(height: 16),
+          _gapLg,
           ActionButton(
             'Xem hồ sơ năng lực',
             secondary: true,
@@ -355,7 +441,7 @@ class LearningScreen extends ConsumerWidget {
       }
     }
     children.addAll([
-      const SizedBox(height: 20),
+      const Hairline(space: AppSpacing.xl),
       ActionButton(
         'Tải lại trạng thái học',
         secondary: true,
@@ -440,97 +526,195 @@ class _PlanCard extends ConsumerWidget {
   final LearningPlan plan;
   final Map<String, String> names;
   @override
+  Widget build(BuildContext context, WidgetRef ref) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      PaperCard(
+        borderColor: plan.status == 'DRAFT'
+            ? AppColors.choiceSelectedBorder
+            : AppColors.line,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Phiên bản ${plan.version}',
+                  style: AppTypography.cardTitle(context),
+                ),
+                StatusBadge(
+                  planStatus(plan.status),
+                  tone: planTone(plan.status),
+                ),
+              ],
+            ),
+            _gap,
+            Text(plan.summary, style: AppTypography.body(context)),
+            _gap,
+            Text(
+              'Mã lộ trình: ${plan.id}',
+              style: AppTypography.tabular(AppTypography.caption(context)),
+            ),
+            Text(
+              'Dựa trên đánh giá: ${plan.assessmentId}',
+              style: AppTypography.tabular(AppTypography.caption(context)),
+            ),
+            if (!plan.usable) ...[
+              _gap,
+              const Notice(
+                'Nội dung lịch sử chưa đủ điều kiện sử dụng hiện tại. Không dùng các nhiệm vụ dưới đây như chỉ dẫn đang có hiệu lực.',
+                tone: NoticeTone.warning,
+              ),
+            ],
+          ],
+        ),
+      ),
+      for (final (index, task) in plan.tasks.indexed) ...[
+        _gap,
+        _TaskCard(index: index, plan: plan, task: task, names: names),
+      ],
+    ],
+  );
+}
+
+class _TaskCard extends ConsumerWidget {
+  const _TaskCard({
+    required this.index,
+    required this.plan,
+    required this.task,
+    required this.names,
+  });
+  final int index;
+  final LearningPlan plan;
+  final LearningTask task;
+  final Map<String, String> names;
+  @override
   Widget build(BuildContext context, WidgetRef ref) => PaperCard(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Phiên bản ${plan.version} · ${planStatus(plan.status)}',
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Kicker('Nhiệm vụ ${index + 1}'),
+            StatusBadge(taskStatus(task.status), tone: taskTone(task.status)),
+          ],
         ),
-        const SizedBox(height: 10),
-        Text(plan.summary),
-        const SizedBox(height: 10),
-        MutedText('Mã lộ trình: ${plan.id}'),
-        MutedText('Dựa trên đánh giá: ${plan.assessmentId}'),
-        if (!plan.usable) ...[
-          const SizedBox(height: 12),
-          const Notice(
-            'Nội dung lịch sử chưa đủ điều kiện sử dụng hiện tại. Không dùng các nhiệm vụ dưới đây như chỉ dẫn đang có hiệu lực.',
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          '${names[task.skillId] ?? 'Kỹ năng chưa xác minh'} · ${switch (task.type) {
+            'STUDY' => 'Đọc và tìm hiểu',
+            'PRACTICE' => 'Luyện tập',
+            'REASSESS' => 'Đánh giá lại',
+            _ => 'Nhiệm vụ',
+          }}',
+          style: AppTypography.caption(context).copyWith(
+            fontWeight: FontWeight.w600,
+            color: AppColors.resolve(context, AppColors.primary),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(task.title, style: AppTypography.cardTitle(context)),
+        const SizedBox(height: AppSpacing.sm),
+        Text(task.content, style: AppTypography.body(context)),
+        if (task.carriedFromId != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const MutedText(
+            'Tiến độ kế thừa từ nhiệm vụ trước đã được máy chủ xác nhận.',
           ),
         ],
-        for (final task in plan.tasks) ...[
-          const SizedBox(height: 24),
-          Text(
-            task.title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+        _gap,
+        InsetPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mục đích: ${task.reason}',
+                style: AppTypography.body(context).copyWith(fontSize: 14),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Tiêu chí hoàn thành: ${task.criteria}',
+                style: AppTypography.bodyStrong(context).copyWith(fontSize: 14),
+              ),
+              if (plan.status == 'ACTIVE' && task.type == 'PRACTICE') ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Server ghi nhận: ${task.answered} lượt luyện tập · ${task.qualifying} lượt đủ tiêu chí · ${task.correct} lượt đúng',
+                  style: AppTypography.tabular(AppTypography.caption(context)),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 8),
-          MutedText(
-            '${names[task.skillId] ?? 'Kỹ năng chưa xác minh'} · ${switch (task.type) {
-              'STUDY' => 'Đọc và tìm hiểu',
-              'PRACTICE' => 'Luyện tập',
-              'REASSESS' => 'Đánh giá lại',
-              _ => 'Nhiệm vụ',
-            }}',
+        ),
+        _gap,
+        InsetPanel(
+          color: AppColors.codeSurface,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.book,
+                    size: 15,
+                    color: AppColors.resolve(context, AppColors.kickerInk),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Nguồn tham khảo',
+                      style: AppTypography.bodyStrong(context),
+                    ),
+                  ),
+                ],
+              ),
+              if (task.sources.isEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                const MutedText('Chưa có trích dẫn nguồn để hiển thị.'),
+              ],
+              for (final source in task.sources) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  source.locator,
+                  style: AppTypography.bodyStrong(context)
+                      .copyWith(fontSize: 13.5),
+                ),
+                MutedText('Phiên bản nguồn: ${source.versionId}'),
+                MutedText('Trích đoạn: ${source.chunkId}'),
+              ],
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(task.content),
-          if (task.carriedFromId != null)
-            const MutedText(
-              'Tiến độ kế thừa từ nhiệm vụ trước đã được máy chủ xác nhận.',
-            ),
-          const SizedBox(height: 10),
-          Text('Mục đích: ${task.reason}'),
-          const SizedBox(height: 10),
-          Text('Tiêu chí hoàn thành: ${task.criteria}'),
-          const SizedBox(height: 8),
-          MutedText(taskStatus(task.status)),
-          if (plan.status == 'ACTIVE' && task.type == 'PRACTICE') ...[
-            const SizedBox(height: 8),
-            MutedText(
-              'Server ghi nhận: ${task.answered} lượt luyện tập · ${task.qualifying} lượt đủ tiêu chí · ${task.correct} lượt đúng',
-            ),
-          ],
-          if ({'ACTIVE', 'COMPLETED', 'SUPERSEDED'}.contains(plan.status)) ...[
-            const SizedBox(height: 12),
-            ActionButton(
-              plan.status != 'ACTIVE'
-                  ? 'Xem lịch sử nhiệm vụ'
-                  : task.type == 'REASSESS'
-                  ? 'Xem bước đánh giá lại'
-                  : 'Mở nhiệm vụ học',
-              secondary: true,
-              onPressed: () async {
-                await context.push(
-                  Uri(
-                    path: task.type == 'REASSESS'
-                        ? '/reassessment/${plan.id}/${task.id}'
-                        : '/practice/${plan.id}/${task.id}',
-                    queryParameters: {
-                      'goal': plan.goalId,
-                      if (task.type == 'REASSESS')
-                        'baseline': plan.assessmentId,
-                    },
-                  ).toString(),
-                );
-                if (context.mounted) ref.invalidate(learningControllerProvider);
-              },
-            ),
-          ],
-          const SizedBox(height: 12),
-          const Text(
-            'Nguồn tham khảo',
-            style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        if ({'ACTIVE', 'COMPLETED', 'SUPERSEDED'}.contains(plan.status)) ...[
+          _gapLg,
+          ActionButton(
+            plan.status != 'ACTIVE'
+                ? 'Xem lịch sử nhiệm vụ'
+                : task.type == 'REASSESS'
+                ? 'Xem bước đánh giá lại'
+                : 'Mở nhiệm vụ học',
+            secondary: true,
+            onPressed: () async {
+              await context.push(
+                Uri(
+                  path: task.type == 'REASSESS'
+                      ? '/reassessment/${plan.id}/${task.id}'
+                      : '/practice/${plan.id}/${task.id}',
+                  queryParameters: {
+                    'goal': plan.goalId,
+                    if (task.type == 'REASSESS') 'baseline': plan.assessmentId,
+                  },
+                ).toString(),
+              );
+              if (context.mounted) ref.invalidate(learningControllerProvider);
+            },
           ),
-          if (task.sources.isEmpty)
-            const MutedText('Chưa có trích dẫn nguồn để hiển thị.'),
-          for (final source in task.sources) ...[
-            const SizedBox(height: 8),
-            Text(source.locator),
-            MutedText('Phiên bản nguồn: ${source.versionId}'),
-            MutedText('Trích đoạn: ${source.chunkId}'),
-          ],
         ],
       ],
     ),

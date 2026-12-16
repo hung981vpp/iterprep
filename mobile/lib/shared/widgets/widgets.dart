@@ -10,4 +10,5 @@ export 'notice.dart';
 export 'status_badge.dart';
 export 'code_panel.dart';
 export 'choice_card.dart';
+export 'inset_panel.dart';
 export 'show_message.dart';
