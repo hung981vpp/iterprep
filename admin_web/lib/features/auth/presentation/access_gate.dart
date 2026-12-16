@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/admin_api.dart';
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../shared/widgets/admin_theme_selector.dart';
 import '../account_provider.dart';
 import '../auth_providers.dart';
 import '../domain/admin_auth.dart';
@@ -20,6 +21,7 @@ class AccessGate extends ConsumerWidget {
       return CupertinoPageScaffold(
         child: SafeArea(
           child: AdminPage(
+            eyebrow: 'ITERPREP · XÁC THỰC QUẢN TRỊ',
             title: 'Không gian quản trị.',
             subtitle: 'Đăng nhập bằng tài khoản được cấp quyền quản trị hoặc chuyên gia.',
             children: [
@@ -66,6 +68,13 @@ class AccessGate extends ConsumerWidget {
                         const SizedBox(height: 16),
                         Text(message),
                       ],
+                      const SizedBox(height: 8),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: AdminThemeSelector(
+                          key: ValueKey('admin-gate-theme-selector'),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -82,6 +91,7 @@ class AccessGate extends ConsumerWidget {
       return CupertinoPageScaffold(
         child: SafeArea(
           child: AdminPage(
+            eyebrow: 'ITERPREP · KIỂM TRA QUYỀN',
             title: 'Kiểm tra quyền truy cập.',
             children: [
               FeedbackPanel(
@@ -109,6 +119,9 @@ class AccessGate extends ConsumerWidget {
                     busy: action.busy,
                     onPressed: () =>
                         ref.read(authActionProvider.notifier).signOut(),
+                  ),
+                  const AdminThemeSelector(
+                    key: ValueKey('admin-gate-theme-selector'),
                   ),
                 ],
               ),

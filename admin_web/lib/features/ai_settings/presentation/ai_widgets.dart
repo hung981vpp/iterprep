@@ -13,13 +13,12 @@ abstract final class AiColors {
   static bool dark(BuildContext c) =>
       CupertinoTheme.brightnessOf(c) == Brightness.dark;
   static Color paper(BuildContext c) =>
-      dark(c) ? const Color(0xFF292722) : const Color(0xFFFFFCF7);
-  static Color line(BuildContext c) =>
-      dark(c) ? const Color(0xFF51493D) : const Color(0xFFDED8CD);
+      AdminColors.resolve(c, AdminColors.paper);
+  static Color line(BuildContext c) => AdminColors.resolve(c, AdminColors.line);
   static Color muted(BuildContext c) =>
-      dark(c) ? const Color(0xFFC2B5A4) : const Color(0xFF70685D);
+      AdminColors.resolve(c, AdminColors.muted);
   static Color accent(BuildContext c) =>
-      dark(c) ? const Color(0xFFF1B38C) : const Color(0xFF8C492D);
+      AdminColors.resolve(c, AdminColors.primary);
 }
 
 String aiLabel(String code) =>
@@ -73,12 +72,12 @@ class AiCard extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
-    margin: const EdgeInsets.only(bottom: 16),
+    padding: const EdgeInsets.all(AdminSpacing.xl),
+    margin: const EdgeInsets.only(bottom: AdminSpacing.lg),
     decoration: BoxDecoration(
       color: AiColors.paper(context),
       border: Border.all(color: AiColors.line(context)),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AdminRadius.card),
     ),
     child: child,
   );
@@ -90,38 +89,64 @@ class AiButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool primary;
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    color: primary ? AiColors.accent(context) : AiColors.paper(context),
-    onPressed: onPressed,
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: math.max(
-          80,
-          math.min(
-            320,
-            MediaQuery.sizeOf(context).width -
-                (MediaQuery.sizeOf(context).width < 900 ? 128 : 420),
+  Widget build(BuildContext context) {
+    final disabled = onPressed == null;
+    final fill = AdminColors.resolve(
+      context,
+      disabled
+          ? AdminColors.disabledFill
+          : primary
+          ? AdminColors.interactivePrimary
+          : AdminColors.interactiveSecondary,
+    );
+    final foreground = AdminColors.resolve(
+      context,
+      disabled
+          ? AdminColors.disabledInk
+          : primary
+          ? AdminColors.onInteractivePrimary
+          : AdminColors.onInteractiveSecondary,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AdminRadius.input),
+        border: primary && !disabled
+            ? null
+            : Border.all(
+                color: AdminColors.resolve(
+                  context,
+                  disabled
+                      ? AdminColors.disabledBorder
+                      : AdminColors.interactiveSecondaryBorder,
+                ),
+              ),
+      ),
+      child: CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        color: fill,
+        disabledColor: fill,
+        borderRadius: BorderRadius.circular(AdminRadius.input),
+        onPressed: onPressed,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: math.max(
+              80,
+              math.min(
+                320,
+                MediaQuery.sizeOf(context).width -
+                    (MediaQuery.sizeOf(context).width < 900 ? 128 : 420),
+              ),
+            ),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: AdminTypography.button(foreground).copyWith(fontSize: 14),
           ),
         ),
       ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: onPressed == null
-              ? AiColors.muted(context)
-              : primary
-              ? (AiColors.dark(context)
-                    ? const Color(0xFF302D28)
-                    : const Color(0xFFFFFCF7))
-              : AiColors.accent(context),
-        ),
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class AiStatus extends StatelessWidget {
@@ -215,53 +240,19 @@ class AiPageFrame extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'ITERPREP / CẤU HÌNH AI',
-                style: TextStyle(
-                  fontSize: 12,
-                  letterSpacing: 1.2,
-                  color: AiColors.accent(context),
-                ),
+                'ITERPREP · CẤU HÌNH AI',
+                style: AdminTypography.kicker(context),
               ),
               const SizedBox(height: 12),
               Semantics(
                 header: true,
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
-                  ),
-                ),
+                child: Text(title, style: AdminTypography.display(context)),
               ),
               const SizedBox(height: 20),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  AiButton(
-                    'Giao diện',
-                    onPressed: () async {
-                      final choice = await chooseValue(
-                        context,
-                        'Giao diện',
-                        const {
-                          'system': 'Theo hệ thống',
-                          'light': 'Sáng',
-                          'dark': 'Tối',
-                        },
-                      );
-                      if (choice != null) {
-                        ref.read(adminBrightnessProvider.notifier).set(
-                          switch (choice) {
-                            'light' => Brightness.light,
-                            'dark' => Brightness.dark,
-                            _ => null,
-                          },
-                        );
-                      }
-                    },
-                  ),
                   for (final e in const {
                     '/settings/ai': 'Tổng quan',
                     '/settings/ai/providers': 'Provider',
@@ -306,7 +297,7 @@ class AiAsync<T> extends StatelessWidget {
         children: [
           CupertinoActivityIndicator(),
           SizedBox(width: 12),
-          Text('Đang tải cấu hình…'),
+          Expanded(child: Text('Đang tải cấu hình…')),
         ],
       ),
     ),

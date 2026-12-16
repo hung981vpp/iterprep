@@ -2,4 +2,6 @@
 <resources>
     <color name="launch_background">#8C492D</color>
     <color name="ic_launcher_background">#8C492D</color>
+    <!-- Behind the Flutter view once the intro is gone: AppColors.background. -->
+    <color name="app_background">#F6F1E7</color>
 </resources>

@@ -29,9 +29,8 @@ class OnboardingLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppColors.resolve(context, AppColors.navy);
+    final ink = AppColors.resolve(context, AppColors.headingInk);
     final paper = AppColors.resolve(context, AppColors.paper);
-    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
     final compact =
         MediaQuery.sizeOf(context).height < 500 ||
         MediaQuery.textScalerOf(context).scale(14) > 23;
@@ -68,9 +67,6 @@ class OnboardingLayout extends StatelessWidget {
     return GlassScaffold(
       key: const ValueKey('career-onboarding'),
       backgroundColor: paper,
-      statusBarStyle: dark
-          ? GlassStatusBarStyle.light
-          : GlassStatusBarStyle.dark,
       edgeFade: false,
       extendBody: false,
       bottomBarHeight: buttonHeight + 24,
@@ -208,13 +204,14 @@ class _StepButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final ink = AppColors.resolve(context, AppColors.navy);
-    final paper = AppColors.resolve(context, AppColors.paper);
-    final foreground = primary
-        ? paper
-        : enabled
-        ? ink
-        : AppColors.resolve(context, AppColors.muted).withValues(alpha: .6);
+    final foreground = AppColors.resolve(
+      context,
+      !enabled
+          ? AppColors.disabledInk
+          : primary
+          ? AppColors.onInteractivePrimary
+          : AppColors.onInteractiveSecondary,
+    );
 
     return GlassButton.custom(
       key: buttonKey,
@@ -225,7 +222,14 @@ class _StepButton extends StatelessWidget {
       height: height,
       quality: GlassQuality.standard,
       shape: const LiquidRoundedSuperellipse(borderRadius: 28),
-      tintColor: primary ? ink : AppColors.resolve(context, AppColors.surface),
+      tintColor: AppColors.resolve(
+        context,
+        !enabled
+            ? AppColors.disabledFill
+            : primary
+            ? AppColors.interactivePrimary
+            : AppColors.interactiveSecondary,
+      ),
       style: primary ? GlassButtonStyle.prominent : GlassButtonStyle.filled,
       settings: const LiquidGlassSettings(
         bodyMode: GlassBodyMode.clear,

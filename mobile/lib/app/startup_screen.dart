@@ -97,10 +97,15 @@ class _StartupScreenState extends State<StartupScreen>
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light.copyWith(
-      statusBarColor: StartupScreen.background,
-      systemNavigationBarColor: StartupScreen.background,
-      systemNavigationBarDividerColor: StartupScreen.background,
+    value: const SystemUiOverlayStyle(
+      statusBarColor: Color(0x00000000),
+      systemStatusBarContrastEnforced: false,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Color(0x00000000),
+      systemNavigationBarDividerColor: Color(0x00000000),
+      systemNavigationBarContrastEnforced: false,
+      systemNavigationBarIconBrightness: Brightness.light,
     ),
     child: CupertinoPageScaffold(
       backgroundColor: StartupScreen.background,

@@ -64,6 +64,9 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
     }
 
     return AdminPage(
+      eyebrow: widget.reviewQueue
+          ? 'ITERPREP · KIỂM DUYỆT'
+          : 'ITERPREP · NGÂN HÀNG CÂU HỎI',
       title: widget.reviewQueue ? 'Kiểm duyệt' : 'Ngân hàng câu hỏi',
       subtitle: widget.reviewQueue
           ? 'Xem nội dung, nguồn và họ câu hỏi trước khi quyết định.'

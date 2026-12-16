@@ -1,18 +1,85 @@
-# Warm Editorial
+# Warm Editorial × Midnight Navy
+
+Hệ thống thiết kế thống nhất cho `mobile/` (`AppColors`, `AppTypography`, `AppSpacing`, `AppRadius`, `AppMotion`) và `admin_web/` (`AdminColors`, `AdminTypography`, `AdminSpacing`, `AdminRadius`, `AdminMotion`). Hai app vẫn build độc lập, giữ bản font riêng, dùng Cupertino UI và **Be Vietnam Pro** cho mọi chữ (kể cả tiêu đề). Nguồn giá trị là `mobile/lib/core/theme/app_theme.dart` và `admin_web/lib/core/theme/admin_theme.dart`.
+
+## Token (Stage 1)
+
+Màu chia thành 5 vai trò tách biệt, không dùng một token đảo màu cho mục đích khác. Luôn gọi `AppColors.resolve(context, token)` / `AdminColors.resolve(context, token)` trước khi đưa vào `BoxDecoration`, `Border` hoặc `TextStyle`; token chưa resolve sẽ không theo theme tối.
+
+| Nhóm | Token chính | Quy tắc |
+| --- | --- | --- |
+| Brand | `brandNavy`, `brandNavySurface`, `brandNavyBorder`, `brandCream`, `onBrandNavyMuted`, `brandTerracotta` | Midnight Navy luôn tối ở cả hai theme; không dùng làm màu chữ. |
+| Surface / Border | `background`, `paper`, `surface`, `sidebar` (admin), `tint`, `inputSurface`, `codeSurface`, `line`, `borderStrong` | Chỉ làm nền và viền. |
+| Foreground | `headingInk`, `ink`, `muted`, `kickerInk`, `codeInk`, `disabledInk` | Chỉ cho chữ/icon, không làm nền. |
+| Interactive | `interactivePrimary`/`onInteractivePrimary`, `interactiveSecondary`/`onInteractiveSecondary`, `interactiveSecondaryBorder`, `primary`/`onPrimary`, `tabSelected`, `tabUnselected`, `tabIndicator`, `choiceSelectedFill`, `choiceSelectedBorder`, `disabledFill`, `disabledBorder` | Nút, tab, lựa chọn và trạng thái khóa; trạng thái khóa luôn khác trạng thái bật. |
+| Semantic | `info`, `success`, `warning`, `error` (mỗi loại có `*Surface`, `*Border`) | Chữ/nền/viền phản hồi, đủ tương phản trên nền của chính nó. |
+
+Màu chủ đạo sáng: nền kem `#F6F1E7`, giấy `#FFFCF7`, navy `#182338`, đất nung `#8C492D`. Theme tối: nền `#0F1623`, bề mặt `#182336`, primary `#E8AE8A`/`#EDB592`.
+
+- **Typography**: `display` 30, `section` 20, `cardTitle` 17–18, `body`/`bodyStrong` 15, `code` 13.5, `caption` 12.5, `kicker` 11 (in hoa, giãn chữ 1.4), `button` 15; trọng lượng 400/600/700. Font đóng gói offline, giấy phép OFL.
+- **Spacing**: bội số 4 (`xs 4`, `sm 8`, `md 12`, `lg 16`, `xl 20`, `xxl 24`, `section 28`, `page 32`).
+- **Radius**: `sm 10`, `input 12`, `control 14`, `card 16`, `hero 20`, `pill 999`.
+- **Motion**: `fast 160 ms`, `regular 220 ms`, `easeOutCubic`. `AppMotion.resolve` / `AdminMotion.resolve` trả `Duration.zero` khi bật Reduce Motion.
+
+## Thành phần dùng chung
+
+| Mobile | Admin Web | Ghi chú |
+| --- | --- | --- |
+| `PreviewLabel` (emblem navy + wordmark `IterPrep`) | `AdminMasthead` | Thống nhất nhận diện; không còn nhãn “BẢN MẪU”. |
+| `PaperCard` | `Paper` | Thẻ giấy, theo theme sáng/tối. |
+| `ActionButton` | `AdminButton` | Primary, secondary, disabled, busy. |
+| `Notice` (`NoticeTone`) | `FeedbackPanel` (`AdminNoticeTone`) | Info/success/warning/error. |
+| `appFieldDecoration` | `adminFieldDecoration`, `LabeledField` | Ô nhập bật/khóa. |
+| `StatusBadge` | `AdminStatusBadge` | Giữ nguyên chữ hoa/thường, không `toUpperCase()`. |
+| `CodePanel` | `AdminCodeBlock` | Khối mã/truy vấn. |
+| `ChoiceCard` | `AdminChoiceCard` | Chọn/chưa chọn/khóa, có semantics. |
+| — | `AdminThemeSelector` | Hệ thống → Sáng → Tối, mỗi lần nhấn đổi một mức. Dùng cho Admin, Content Expert và cổng đăng nhập/kiểm tra quyền. Không mở sheet vì `AccessGate` nằm trên Navigator của router. |
+
+Admin Web theo `adminBrightnessProvider` (`null` = theo hệ thống); các thẻ, thanh bên và màn AI đều resolve token nên không còn thẻ trắng trong theme tối.
+
+## Trợ năng và kiểm chứng
+
+`design_system_test.dart` ở cả hai app kiểm tra tự động: tương phản WCAG AA (≥ 4.5:1 cho chữ, nút, khối mã và phản hồi; ≥ 3:1 cho viền chọn và chữ khóa); navy brand không đảo sáng; trạng thái khóa khác trạng thái bật; chữ phóng 2.0× không tràn ở 320–390 px và 1280 px; Reduce Motion cho `Duration.zero`. Ảnh chụp chỉ ghi ra khi đặt `ITERPREP_CAPTURE_SCREENSHOTS=1`, vào `tmp/stage1-screenshots/after` (đã bị gitignore). Các kiểm tra widget không thay thế thử TalkBack/VoiceOver, Dynamic Type và hiệu năng trên thiết bị thật.
+
+## Thanh hệ thống Android (edge-to-edge)
+
+Ứng dụng vẽ phía sau status bar và navigation bar, cả điều hướng cử chỉ lẫn ba nút.
+`bootstrap.dart` bật `SystemUiMode.edgeToEdge`; `MainActivity.kt` gọi
+`setDecorFitsSystemWindows(false)` ngay từ `onCreate` để không mất edge-to-edge khi
+activity được tạo lại. `NormalTheme` (sáng và `values-night`) dùng thanh trong suốt và
+nền cửa sổ `@color/app_background` (`#F6F1E7` / `#0F1623`), nên không còn dải nâu của
+launch theme. `appSystemOverlayStyle(brightness)` chọn màu icon theo theme (tối trên nền
+kem, sáng trên nền navy) và tắt contrast enforcement; `IterPrepApp` áp dụng ở gốc, splash
+dùng icon sáng trên nền đất nung. `GlassScaffold` để `statusBarStyle` mặc định (`none`)
+vì `GlassPage` ghi đè `SystemUiOverlayStyle` bằng thanh điều hướng đen đặc.
+
+## Home: chưa có dữ liệu khác với máy chủ không khả dụng
+
+`HomeScreen` chỉ kết luận "Chưa có đánh giá / Chưa có dữ liệu / Bạn muốn trở thành ai?"
+khi máy chủ đã trả lời rỗng (hoặc chưa đăng nhập). Khi `goalRefreshProvider` lỗi 5xx hoặc
+mất kết nối, trang hiện huy hiệu "Máy chủ tạm ngưng (503)" hoặc "Máy chủ chưa khả dụng",
+thẻ hero "Chưa kiểm tra được mục tiêu" kèm "Thử kết nối lại", và hai chỉ số ghi "Máy chủ
+chưa khả dụng". Trong lúc đang kiểm tra, các thẻ ghi "Đang kiểm tra…". Chỉ thay đổi phần
+hiển thị; controller, repository và provider giữ nguyên.
+
+## Đồng bộ Stage 2 (sau khi Phase 9B.5 merge)
+
+Stage 1 không đụng các màn đang phát triển. Sau khi 9B.5 vào `main`, đồng bộ sang token/thành phần trên: Assessment, Competency, Learning / AI Agent, Practice, Reassessment, Comparison và History. Giữ nguyên controller, repository, journal, CAS, single-flight, idempotency và các trạng thái loading/empty/insufficient/stale/error/unavailable; không thêm số liệu giả.
 
 ## Thanh điều hướng dưới
 
 5 tab giữ thứ tự Trang chủ / Đánh giá / Ôn tập / AI Agent / Cá nhân. Ở cỡ chữ
-thông thường, dùng `GlassTabBar.bottom` dạng pill nổi (cao 64, lề ngang 16),
-icon mục đang chọn tô đầy và màu đất nung; theme tối dùng màu primary sáng.
-Nhìn xuyên nền qua blur nhẹ, chất lượng `standard`; không thêm hiệu ứng kính
-vào thẻ nội dung. `GlassScaffold` quản lý lớp kính, GoRouter vẫn giữ state từng nhánh.
+thông thường, dùng `GlassTabBar.bottom` dạng pill nổi (cao 64, lề ngang 16);
+mục đang chọn dùng `tabSelected`, mục nghỉ dùng `tabUnselected`, nền chỉ báo
+dùng `tabIndicator`, status bar đồng bộ theo theme. Nhìn xuyên nền qua blur nhẹ,
+chất lượng `standard`; không thêm hiệu ứng kính vào thẻ nội dung. `GlassScaffold`
+quản lý lớp kính, GoRouter vẫn giữ state từng nhánh.
 
 Có khoảng trống dưới nội dung và safe area để không che thao tác cuối trang.
 Nhãn của package chỉ có một dòng; khi text scale trên khoảng 1.45, chuyển sang
-CupertinoTabBar cho phép nhãn xuống dòng thay vì thu nhỏ chữ trợ năng. Respect
-Reduce Motion/High Contrast của package, theme bridge giữ tiếng Việt/sáng tối.
-Chưa có benchmark profile để kết luận FPS hoặc mức dùng GPU.
+`CupertinoTabBar` (có viền trên mảnh) cho phép nhãn xuống dòng thay vì thu nhỏ
+chữ trợ năng. Respect Reduce Motion/High Contrast của package. Chưa có benchmark
+profile để kết luận FPS hoặc mức dùng GPU.
 
 ## Màn mở đầu khi launch
 
@@ -35,39 +102,14 @@ thuộc feature Auth. Launch screen native chỉ tĩnh; animation chạy bằng 
 Tham khảo [Flutter launch screen](https://docs.flutter.dev/platform-integration/ios/launch-screen)
 và [xcross app resources](https://xcross.sh/docs/app-resources/).
 
-Người dùng chọn hướng Warm Editorial tông ấm trong phiên làm việc ngày 08/12/2026.
-Màu xanh lam trong ảnh UI/UX v1.0 không khóa giao diện hiện thực. Mã màn hình và
-quy tắc nghiệp vụ vẫn được giữ để truy vết.
-
-| Vai trò | Theme sáng | Theme tối mobile |
-| --- | --- | --- |
-| Nền | `#F7F4EE` | `#1D201C` |
-| Bề mặt | `#FFFCF7` | `#282D26` |
-| Chữ chính | `#302D28` | `#F6F0E5` |
-| Chữ phụ | `#70685D` | `#C3BCAD` |
-| Hành động chính | `#8C492D` | `#EDB592` |
-| Thẻ mục tiêu | `#394B3F` | `#394B3F` |
-
-Toàn bộ giao diện chỉ dùng **Be Vietnam Pro**, gồm cả tiêu đề, nội dung và nút;
-phân cấp bằng cỡ chữ và các trọng lượng 400/600/700. Font đóng gói offline, có giấy phép OFL.
-Hai app giữ bản font riêng để build độc lập. Chưa tạo shared package cho toàn bộ UI.
-
-Khoảng cách theo bội số 4/8; nội dung mobile giới hạn độ rộng; dùng SafeArea, cuộn dọc,
-nhãn cho nút và trạng thái bằng chữ. Điều khiển dùng Cupertino. Nội dung tính năng chưa
-triển khai phải thể hiện trạng thái trống rõ ràng.
-
-Theme tối hiện áp dụng cho mobile; admin khởi đầu với theme sáng. Các kiểm tra widget
-không thay thế thử TalkBack/VoiceOver, Dynamic Type và thiết bị Android/iOS thực tế.
-
 ## Màn chào mừng / đăng nhập
 
 Theo ảnh tham chiếu người dùng cung cấp, màn `/login` có bố cục riêng: nền kem
 `#F5F0E7`, minh họa lập trình viên với laptop và màn hình code trong căn phòng
-có cửa sổ, ánh nắng, tường kem và cây xanh,
-tiêu đề sans đậm và mô tả căn giữa,
+có cửa sổ, ánh nắng, tường kem và cây xanh, tiêu đề sans đậm và mô tả căn giữa,
 hai nút Google/GitHub dạng pill ở phía dưới. Không đưa viền chọn/dotted grid của
-công cụ thiết kế trong ảnh mẫu vào app. Heading dùng Be Vietnam Pro 28;
-các màn khác cũng thống nhất dùng Be Vietnam Pro theo lựa chọn mới nhất của người dùng.
+công cụ thiết kế trong ảnh mẫu vào app. Heading dùng Be Vietnam Pro 28; các màn
+khác cũng thống nhất dùng Be Vietnam Pro.
 
 Minh họa và logo đóng gói tại `mobile/assets/auth/` để dùng offline. Nguồn logo và
 prompt imagegen được ghi ở README trong thư mục asset. Đây là tài nguyên giao diện

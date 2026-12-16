@@ -40,8 +40,8 @@ class AppShell extends StatelessWidget {
     if (MediaQuery.textScalerOf(context).scale(11) > 16) {
       return _largeTextLayout(context);
     }
-    final primary = AppColors.resolve(context, AppColors.primary);
-    final muted = AppColors.resolve(context, AppColors.muted);
+    final selected = AppColors.resolve(context, AppColors.tabSelected);
+    final unselected = AppColors.resolve(context, AppColors.tabUnselected);
     const barHeight = 64.0;
     final media = MediaQuery.of(context);
     return GlassScaffold(
@@ -65,20 +65,13 @@ class AppShell extends StatelessWidget {
         verticalPadding: 12,
         barHeight: barHeight,
         iconSize: 24,
-        selectedIconColor: primary,
-        selectedLabelColor: primary,
-        unselectedIconColor: muted,
-        unselectedLabelColor: muted,
-        indicatorColor: AppColors.resolve(context, AppColors.tint),
-        selectedLabelStyle: const TextStyle(
-          fontFamily: 'BeVietnamPro',
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontFamily: 'BeVietnamPro',
-          fontSize: 11,
-        ),
+        selectedIconColor: selected,
+        selectedLabelColor: selected,
+        unselectedIconColor: unselected,
+        unselectedLabelColor: unselected,
+        indicatorColor: AppColors.resolve(context, AppColors.tabIndicator),
+        selectedLabelStyle: AppTypography.tabLabel(selected, selected: true),
+        unselectedLabelStyle: AppTypography.tabLabel(unselected),
         glowOpacity: 0,
         tabs: [
           for (var index = 0; index < _labels.length; index++)
@@ -97,21 +90,31 @@ class AppShell extends StatelessWidget {
     child: Column(
       children: [
         Expanded(child: shell),
-        CupertinoTabBar(
-          key: const ValueKey('main-accessible-tabs'),
-          height: _tabBarHeight(context),
-          currentIndex: shell.currentIndex,
-          activeColor: AppColors.resolve(context, AppColors.primary),
-          inactiveColor: AppColors.resolve(context, AppColors.muted),
-          backgroundColor: AppColors.resolve(context, AppColors.surface),
-          onTap: _select,
-          items: [
-            for (var index = 0; index < _labels.length; index++)
-              BottomNavigationBarItem(
-                icon: Icon(_icons[index]),
-                label: _labels[index],
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: AppColors.resolve(context, AppColors.line),
               ),
-          ],
+            ),
+          ),
+          child: CupertinoTabBar(
+            key: const ValueKey('main-accessible-tabs'),
+            height: _tabBarHeight(context),
+            currentIndex: shell.currentIndex,
+            activeColor: AppColors.resolve(context, AppColors.tabSelected),
+            inactiveColor: AppColors.resolve(context, AppColors.tabUnselected),
+            backgroundColor: AppColors.resolve(context, AppColors.surface),
+            border: const Border(),
+            onTap: _select,
+            items: [
+              for (var index = 0; index < _labels.length; index++)
+                BottomNavigationBarItem(
+                  icon: Icon(_icons[index]),
+                  label: _labels[index],
+                ),
+            ],
+          ),
         ),
       ],
     ),
