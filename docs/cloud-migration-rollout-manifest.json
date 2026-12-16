@@ -1,0 +1,202 @@
+{
+  "label": "ROLLOUT_PLAN_NOT_AUTHORIZATION",
+  "target_project": "yfckoueypahwxajjhqmb",
+  "database": "postgres",
+  "approved_source_commit": "0f24c8a88471868a08586dfd606ff0b9335f3651",
+  "source_migration_count": 24,
+  "operator_reported_remote_count": 18,
+  "byte_convention": "Exact git blob LF bytes; no newline conversion permitted for chosen rollout artifact",
+  "migrations": [
+    {
+      "version": "20261211142752",
+      "file": "supabase/migrations/20261211142752_ai_provider_configuration.sql",
+      "bytes": 45913,
+      "sha256_git_lf": "6a40aed0993d02f9bdc2a05fcef7d90d9e2f2288e34f9c7dbb91150c74f2775d",
+      "creates_roles": [
+        "tn_ai_config_owner",
+        "tn_ai_registry_owner",
+        "tn_ai_policy_operator",
+        "tn_operations_api",
+        "tn_ai_policy_operator_api"
+      ],
+      "creates_tables_literal": [
+        "app_private.ai_operator_policy_heads",
+        "app_private.ai_provider_credentials",
+        "app_private.ai_provider_versions",
+        "app_private.ai_admin_jobs"
+      ],
+      "creates_or_replaces_functions": [
+        "app_private.ai_configuration_command",
+        "app_private.ai_configuration_immutable",
+        "app_private.ai_configuration_impact",
+        "app_private.ai_credential_metadata",
+        "app_private.ai_expire_admin_jobs",
+        "app_private.ai_operation_epochs",
+        "app_private.ai_operator_command",
+        "app_private.ai_operator_read",
+        "app_private.ai_v2_activation_guard"
+      ],
+      "creates_tables_dynamic": [
+        "app_private.ai_security_policies",
+        "app_private.ai_budget_policies"
+      ]
+    },
+    {
+      "version": "20261215021153",
+      "file": "supabase/migrations/20261215021153_ai_provider_review_guards.sql",
+      "bytes": 45132,
+      "sha256_git_lf": "1ecd9b9eaed88bf4095911399399d233daf15b78f0eec560a95658867b5e55ea",
+      "creates_roles": [],
+      "creates_tables_literal": [],
+      "creates_or_replaces_functions": [
+        "app_private.ai_configuration_audit_ref",
+        "app_private.ai_configuration_command",
+        "app_private.ai_configuration_impact",
+        "app_private.ai_expire_admin_jobs",
+        "app_private.ai_operator_command",
+        "app_private.ai_permit_revision_guard",
+        "app_private.ai_v2_activation_guard",
+        "app_private.ai_validate_rollback_source",
+        "app_private.ai_validate_test_admission"
+      ]
+    },
+    {
+      "version": "20261215041037",
+      "file": "supabase/migrations/20261215041037_ai_provider_runtime.sql",
+      "bytes": 48098,
+      "sha256_git_lf": "2ad22fae5fb1d29977e0b88d5390ed682b92e7e02b7e215ef4ebdeafcc5e3a6b",
+      "creates_roles": [
+        "tn_provider_runtime_owner",
+        "tn_provider_admin_worker",
+        "tn_provider_admin_worker_api"
+      ],
+      "creates_tables_literal": [
+        "app_private.ai_runtime_calls"
+      ],
+      "creates_or_replaces_functions": [
+        "app_private.ai_cancel_provider_test",
+        "app_private.ai_configuration_immutable",
+        "app_private.ai_configuration_impact",
+        "app_private.ai_provider_job_reason",
+        "app_private.ai_provider_runtime_audit",
+        "app_private.ai_provider_worker",
+        "app_private.ai_queue_provider_test",
+        "app_private.ai_run_provider_pin_guard",
+        "app_private.ai_runtime_call_immutable",
+        "app_private.ai_validate_test_admission"
+      ]
+    },
+    {
+      "version": "20261215053458",
+      "file": "supabase/migrations/20261215053458_rag_derived_indexes.sql",
+      "bytes": 159927,
+      "sha256_git_lf": "ea525c3f7844bdd3ac0e5449cd8ede64f645d0af24c1adaae55feaff3fdd2d90",
+      "creates_roles": [
+        "tn_rag_index_owner"
+      ],
+      "creates_tables_literal": [
+        "app_private.embedding_space_equivalences",
+        "app_private.rag_indexes",
+        "app_private.rag_index_sources",
+        "app_private.rag_chunk_embeddings"
+      ],
+      "creates_or_replaces_functions": [
+        "app_private.ai_configuration_immutable",
+        "app_private.ai_permit_revision_guard",
+        "app_private.ai_provider_job_reason",
+        "app_private.ai_provider_worker",
+        "app_private.ai_run_provider_pin_guard",
+        "app_private.ai_v2_activation_guard",
+        "app_private.ai_validate_test_admission",
+        "app_private.persist_ai_candidate",
+        "app_private.rag_ai",
+        "app_private.rag_ai_context",
+        "app_private.rag_audit",
+        "app_private.rag_authorize_call",
+        "app_private.rag_binding",
+        "app_private.rag_build_context",
+        "app_private.rag_build_invalid",
+        "app_private.rag_catalog",
+        "app_private.rag_catalog_internal",
+        "app_private.rag_config",
+        "app_private.rag_copyable",
+        "app_private.rag_draft",
+        "app_private.rag_equivalent",
+        "app_private.rag_fail_ingestion",
+        "app_private.rag_guards",
+        "app_private.rag_history_config",
+        "app_private.rag_immutable",
+        "app_private.rag_index_usable",
+        "app_private.rag_ingest",
+        "app_private.rag_ingestion",
+        "app_private.rag_lineage",
+        "app_private.rag_lock_run",
+        "app_private.rag_manifest",
+        "app_private.rag_operator",
+        "app_private.rag_original_lineage",
+        "app_private.rag_pin_valid",
+        "app_private.rag_policy",
+        "app_private.rag_provider",
+        "app_private.rag_provider_history",
+        "app_private.rag_quota",
+        "app_private.rag_retrieve",
+        "app_private.rag_run_scope",
+        "app_private.rag_sha",
+        "app_private.rag_space",
+        "app_private.rag_space_ref",
+        "app_private.rag_usage",
+        "app_private.rag_vector_sha",
+        "app_private.rag_worker"
+      ]
+    },
+    {
+      "version": "20261215101000",
+      "file": "supabase/migrations/20261215101000_ai_verification_activation.sql",
+      "bytes": 70768,
+      "sha256_git_lf": "6912d40a9a1b81e1c5c1f56e64571992bd1389e9baa8c4fffd3b0178e3b73c29",
+      "creates_roles": [],
+      "creates_tables_literal": [
+        "app_private.ai_provider_verifications"
+      ],
+      "creates_or_replaces_functions": [
+        "app_private.ai_acceptance_evidence",
+        "app_private.ai_acceptance_read",
+        "app_private.ai_activate_operation",
+        "app_private.ai_activation_read",
+        "app_private.ai_activation_scope",
+        "app_private.ai_complete_draft_guard",
+        "app_private.ai_config_verifications",
+        "app_private.ai_configuration_command",
+        "app_private.ai_configuration_immutable",
+        "app_private.ai_index_verification_policies",
+        "app_private.ai_lease_guard",
+        "app_private.ai_v2_activation_guard",
+        "app_private.ai_verification",
+        "app_private.ai_verification_read",
+        "app_private.ai_verify_provider",
+        "app_private.ai_window_quota",
+        "app_private.rag_ai_context",
+        "app_private.rag_config",
+        "app_private.rag_config_core",
+        "app_private.rag_draft",
+        "app_private.rag_guards",
+        "app_private.rag_history_config",
+        "app_private.rag_original_lineage",
+        "app_private.rag_provider",
+        "app_private.rag_provider_history"
+      ]
+    },
+    {
+      "version": "20261216040000",
+      "file": "supabase/migrations/20261216040000_admin_console.sql",
+      "bytes": 13451,
+      "sha256_git_lf": "1bc1e30c96fd2559078aede278d7a164e0eab907d97066c286d5a11f526a4283",
+      "creates_roles": [],
+      "creates_tables_literal": [],
+      "creates_or_replaces_functions": [
+        "app_private.console_command",
+        "app_private.console_read"
+      ]
+    }
+  ]
+}

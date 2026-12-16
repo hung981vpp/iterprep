@@ -1097,3 +1097,21 @@ optimized-CI or infrastructure change.
 Runtime local verification: 99 Auth/resolver/CLI/API PASS + 25 activation/ingestion PASS
 + 2 read-only SQL fixture PASS = 126 distinct targeted PASS, 0 FAIL, 0 SKIP. No Cloud
 inspection or live provider/worker execution claimed. Full PR CI remains review gate.
+
+
+### Cloud Migration Rollout Plan — preparation only
+
+[Rollout plan](cloud-migration-rollout-plan.md) consumes operator-reported READ ONLY
+inventory: 18/24 recorded, six pending A2/A2-review/A3/A4/A6.1/Admin migrations; 3 LOGIN,
+4 NOLOGIN, 3 absent API roles; legacy schema/security metadata incomplete. Readiness was
+not run due to missing schema. The plan pins exact Git/LF hashes from approved main
+0f24c8a88471868a08586dfd606ff0b9335f3651, identifies 9 created roles/12 created tables,
+nullable legacy additions, named constraint/rename/owner conflicts and per-file recovery.
+Supplemental catalog preflight/postflight SQL is prepared, not executed on Cloud.
+
+Priority is local Auth/Identity/Learning using operator-authorized configuration, then
+compatibility/backup/rehearsal gates, formal migration/history runner and separate
+NOLOGIN provisioning. Current VPS digest, full predicate/column-grant equivalence and
+restore-tested backup remain blockers. No hosted mutation, real-data backup, provisioning,
+password change, provider request, new migration, runtime/UI/Gemini/.vscode/CI change.
+Local restoration and actual VPS compatibility are NOT_RUN, not inferred from old health.
