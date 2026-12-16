@@ -55,3 +55,112 @@ def test_operator_queries_are_read_only_and_execute_against_current_schema(filen
             assert all(not r["rolsuper"] and not r["rolbypassrls"] for r in logins)
     finally:
         db.close()
+
+
+def test_cloud_rollout_scope_is_derived_from_unchanged_migrations():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from cloud_rollout_catalog import source_scope
+
+    scope = source_scope()
+    assert len(scope["function_names"]) == 80
+    assert "rag_ingest" in scope["function_names"]
+    assert {r["to"] for r in scope["renames"]} == {
+        "persist_ai_candidate_legacy",
+        "rag_config_core",
+        "rag_provider_legacy",
+        "rag_provider_history_legacy",
+        "rag_guards_core",
+        "rag_original_lineage_core",
+    }
+    assert {(r["from"], r["to"]) for r in scope["renames"]} == {
+        ("persist_ai_candidate", "persist_ai_candidate_legacy"),
+        ("rag_config", "rag_config_core"),
+        ("rag_provider", "rag_provider_legacy"),
+        ("rag_provider_history", "rag_provider_history_legacy"),
+        ("rag_guards", "rag_guards_core"),
+        ("rag_original_lineage", "rag_original_lineage_core"),
+    }
+    assert all(";" not in r["arguments"] for r in scope["renames"])
+    assert len(scope["explicit_index_names"]) == 71
+
+
+def test_cloud_rollout_rehearsal_rejects_non_disposable_or_external_targets():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from cloud_rollout_rehearsal import validate_target
+
+    for dsn, disposable in [
+        ("postgresql://postgres@db.yfckoueypahwxajjhqmb.supabase.co:5432/postgres", True),
+        ("postgresql://postgres@127.0.0.1:5432/postgres", True),
+        ("postgresql://postgres@127.0.0.1:55434/postgres", False),
+        ("postgresql://postgres:secret@127.0.0.1:55434/postgres", True),
+        ("postgresql://postgres@127.0.0.1:55434/postgres?host=example.com", True),
+    ]:
+        with pytest.raises(ValueError, match="Only disposable"):
+            validate_target(dsn, disposable)
+    validate_target("postgresql://postgres@127.0.0.1:55434/postgres", True)
+
+
+def test_generated_cloud_blocks_match_catalog_and_stay_read_only():
+    import json
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from cloud_rollout_catalog import CATALOG, generate
+
+    generated = generate(json.loads(CATALOG.read_text(encoding="utf-8")))
+    for filename, text in generated.items():
+        assert (ROOT / filename).read_text(encoding="utf-8") == text
+        blocks = text.split("-- BLOCK ")[1:]
+        assert len(blocks) == (13 if filename.endswith("preflight.sql") else 12)
+        for block in blocks:
+            assert "-- EXPECT:" in block and "-- STOP:" in block
+            commands = block[block.index("begin isolation") :].split(";")
+            commands = [c.strip() for c in commands if c.strip()]
+            assert commands[0] == "begin isolation level repeatable read read only"
+            assert commands[1] == "set local statement_timeout='10s'"
+            assert commands[-1] == "rollback"
+            assert all(
+                c.split(maxsplit=1)[0].lower() in {"begin", "set", "select", "with", "rollback"}
+                for c in commands
+            )
+
+
+def test_catalog_rejects_missing_created_or_renamed_function():
+    import copy
+    import json
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from cloud_rollout_catalog import CATALOG, generate
+
+    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    changed = copy.deepcopy(catalog)
+    changed["final"]["functions"] = [
+        row
+        for row in changed["final"]["functions"]
+        if not row["key"].startswith("app_private.rag_ingest(")
+    ]
+    with pytest.raises(ValueError, match="omits a created or renamed"):
+        generate(changed)
+
+
+def test_cloud_rollout_evidence_manifest_matches_safe_artifacts():
+    import hashlib
+    import json
+
+    manifest = json.loads(
+        (ROOT / "docs/operations/cloud-rollout-evidence-manifest.json").read_text()
+    )
+    for filename, expected in manifest["files"].items():
+        content = (ROOT / filename).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(content).hexdigest() == expected, filename
+    report = json.loads((ROOT / "docs/operations/cloud-rollout-rehearsal-report.json").read_text())
+    assert report["result"] == "PASS" and len(report["stages"]) == 7
+    assert report["preflight_blocks_executed"] == 13
+    assert report["postflight_blocks_executed"] == 12
+    assert report["exact_image"].startswith("NOT_RUN")
+    assert report["live_provider_calls"] == report["hosted_connections"] == 0

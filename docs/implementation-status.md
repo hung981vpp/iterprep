@@ -1097,3 +1097,54 @@ optimized-CI or infrastructure change.
 Runtime local verification: 99 Auth/resolver/CLI/API PASS + 25 activation/ingestion PASS
 + 2 read-only SQL fixture PASS = 126 distinct targeted PASS, 0 FAIL, 0 SKIP. No Cloud
 inspection or live provider/worker execution claimed. Full PR CI remains review gate.
+
+
+### Cloud Migration Rollout Plan — preparation only
+
+[Rollout plan](cloud-migration-rollout-plan.md) consumes operator-reported READ ONLY
+inventory: 18/24 recorded, six pending A2/A2-review/A3/A4/A6.1/Admin migrations; 3 LOGIN,
+4 NOLOGIN, 3 absent API roles; legacy schema/security metadata incomplete. Readiness was
+not run due to missing schema. The plan pins exact Git/LF hashes from approved main
+0f24c8a88471868a08586dfd606ff0b9335f3651, identifies 9 created roles/12 created tables,
+nullable legacy additions, named constraint/rename/owner conflicts and per-file recovery.
+Supplemental catalog preflight/postflight SQL is prepared, not executed on Cloud.
+
+Priority is local Auth/Identity/Learning using operator-authorized configuration, then
+compatibility/backup/rehearsal gates, formal migration/history runner and separate
+NOLOGIN provisioning. Current VPS image/source identity is now operator-reported; full
+predicate/column-grant equivalence and restore-tested backup remain blockers. No hosted
+mutation, real-data backup, provisioning,
+password change, provider request, new migration, runtime/UI/Gemini/.vscode/CI change.
+Local restoration and actual VPS compatibility are NOT_RUN, not inferred from old health.
+
+
+### Exact deployed source compatibility — static review only
+
+Operator reports one healthy API at c09bb7e4609b03d8a1ef2548515ea0ba39ff66e5, digest
+sha256:d6f973b7fb908f5090edd6c5605e767c752525955986d151b311ac8624a34583,
+and no observed worker/timer. Its 18 migration blobs match the approved baseline exactly.
+[Compatibility matrix and recovery](vps-c09bb7e-compatibility.md) cover all six additions,
+legacy ai-v1/NULL pins, receipt writes, RAG source policy and preserved sink wrapper.
+Conditional static compatibility does not establish runtime success or zero downtime;
+DDL can exceed old API's five-second DB timeout. Current module configuration is unknown.
+Exact-image/schema rehearsal, queue inspection, backup and catalog/grant checks remain
+NOT_RUN or pending operator approval. No .env/credentials, VPS, Cloud or user UI changes.
+
+
+### Supplemental rollout checks and authorized synthetic rehearsal
+
+[Dashboard guide](cloud-rollout-dashboard-guide.md) documents 13 independent READ ONLY
+preflight / 12 postflight blocks with explicit EXPECT/STOP, exact catalog fingerprints,
+owners/security/grants and ingestion/job/private-media-marker aggregate counts. Inventory
+is derived automatically from unchanged migration blobs: 80 function names, 6 rename
+targets, 71 explicit / 90 actual new indexes. Source-derived metadata fixture has no
+business data. scripts/cloud_rollout_catalog.py regenerates/checks both SQL documents.
+
+scripts/cloud_rollout_rehearsal.py ran deployed c09bb7e source on isolated PostgreSQL
+17.12 + vector0.8.2: 7/7 committed states, 35 HTTP projections, receipt replay and legacy
+sink checks at every stage, 6 rollback/history-gap cases and 25 READ ONLY blocks PASS.
+Native DDL reproduced the old five-second DB timeout. Synthetic authentication/fake
+provider only; no activation trigger bypass. Exact image, production TLS/Auth, actual
+CLI history-runner atomicity and hosted operations remain NOT_RUN. See sanitized
+[report](operations/cloud-rollout-rehearsal-report.json). No business/migration/CI/UI/
+Gemini/.vscode changes, real-data backup, role provisioning or hosted/provider mutation.
