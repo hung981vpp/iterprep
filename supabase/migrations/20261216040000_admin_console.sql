@@ -87,8 +87,14 @@ declare actor uuid:=auth.uid(); cap text:=current_setting('role'); op text:='con
 begin
  if actor is null or target is null or request_key is null or payload is null
  or jsonb_typeof(payload)<>'object' or octet_length(payload::text)>16384 then raise exception 'console_invalid' using errcode='22023';end if;
- -- Global identity fence precedes role check and row locks, including last-admin triggers.
- if action in ('account_status','account_role') then perform pg_advisory_xact_lock(247,2);end if;
+ -- Identity admission precedes receipt, withdrawal and row locks. Shared Expert commands
+ -- may run concurrently, but must commit/rollback before exclusive lock/revoke takes effect.
+ -- Recheck CURRENT authorization under this transaction-held fence, including replay.
+ if action in ('account_status','account_role') then
+   perform pg_advisory_xact_lock(247,2);
+ else
+   perform pg_advisory_xact_lock_shared(247,2);
+ end if;
  perform pg_advisory_xact_lock(hashtextextended('console:'||actor||':'||request_key,0));
  if action in ('account_status','account_role') then
    if cap<>'tn_operations' or not app_private.has_app_role('admin') then

@@ -1045,3 +1045,13 @@ After integrating the independently merged Design System main, full Admin Web:
 Flutter analyze, Ruff check/format and diff checks PASS. Shared theme/component source
 remains identical to main. Final-head CI is reported on Draft PR #30; local SKIP is not
 reported as concurrency PASS. No physical-device or live-provider acceptance claimed.
+
+
+Phase 9B.6 final review F01: Expert console commands now acquire the existing identity
+fence shared before current authorization and receipt lookup; account lock/revoke retains
+exclusive acquisition. Ordered SQL-only fencing covers downstream source/report waits,
+atomic audit and immutable replay. Eight controlled real-connection PostgreSQL regressions
+were added to the existing native shard. No frontend/shared UI, grant, engine, hosted
+resource or optimized-CI change. Focused local console integration: 9 PASS; database/RLS:
+76 PASS; Ruff check/format PASS. Native concurrency must be verified in CI (local Docker
+daemon unavailable); final-head CI evidence is recorded in PR #30.

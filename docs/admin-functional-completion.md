@@ -75,10 +75,14 @@ metadata and fixed commands to tn_operations/tn_content. Every call checks actua
 capability plus active server-owned role grant; anon/authenticated/service_role/learner/
 worker capabilities cannot execute these routines.
 
-Account changes take the existing identity fence (247,2) before role recheck/row locks,
-retaining guard_last_admin and existing identity audit triggers. Content commands have a
-per-actor/key receipt fence. Source retirement takes existing withdrawal fence (247,8)
-before source row locking; active-source immutability and historical provenance remain.
+All privileged console commands take the existing identity fence (247,2) before
+authorization, receipt lookup, withdrawal or row locks. Account changes hold it exclusively;
+Expert source/report commands hold it shared until commit/rollback. Authorization is
+rechecked after admission under the fence, including receipt replay. This preserves
+guard_last_admin and identity audit triggers without serializing independent Expert
+commands against each other. The lock order is identity -> per-actor/key receipt ->
+source withdrawal (247,8), when applicable -> target row. Active-source immutability
+and historical provenance remain.
 No lock or transaction crosses provider/storage I/O. Existing RAG ingestion handles that I/O.
 
 Each command validates bounded inputs, compares current state, writes business state,
@@ -156,3 +160,27 @@ console error/permission state cards were adapted to existing Paper contracts. N
 Design System test assertion, shared component or theme implementation was changed.
 Private fixtures, live contexts, credentials and answers from research banks are absent
 from this diff. Final SHA and final-head CI status are in the Draft PR handoff.
+
+
+## Final review F01 — concurrent identity withdrawal
+
+The identity fence is the serialization boundary. If revocation/account locking commits
+first, a waiting Expert command checks the new authorization and fails before business
+mutation, successful command audit or receipt. If an authorized command has the shared
+identity fence first, later revocation must wait until that command commits/rolls back,
+even while the command waits on the source-withdrawal fence or report row. There is no
+claim that revocation cancels an already-serialized command. Historical receipts remain
+immutable; replay after revocation/locking is denied by current authorization. Explicit
+authorized restoration permits the same original receipt without another mutation.
+
+Eight deterministic native PostgreSQL cases cover source retirement and report
+resolution, each against role revocation and account locking, in both serialization
+orders. Commands use independent restricted tn_content_api/tn_operations_api connections;
+three distinct backend PIDs and pg_blocking_pids prove the downstream-resource ->
+authorized-command -> revocation wait graph. Negative cases check unchanged business
+state and zero successful command audits/receipts; positive cases check exactly one
+mutation/audit/receipt and denial/restoration of immutable replay.
+
+The existing unmerged console migration is amended in place; no new table, grant,
+runtime identity, API, UI or hosted migration is added. All locks are transaction-scoped
+and confined to SQL commands; none spans network, storage or provider I/O.
