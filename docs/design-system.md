@@ -53,15 +53,18 @@ kem, sáng trên nền navy) và tắt contrast enforcement; `IterPrepApp` áp d
 dùng icon sáng trên nền đất nung. `GlassScaffold` để `statusBarStyle` mặc định (`none`)
 vì `GlassPage` ghi đè `SystemUiOverlayStyle` bằng thanh điều hướng đen đặc.
 
-## Home: chưa có dữ liệu khác với máy chủ không khả dụng
+## Home: chỉ nói điều API mục tiêu chứng minh được
 
-`HomeScreen` chỉ kết luận "Chưa có đánh giá / Chưa có dữ liệu / Bạn muốn trở thành ai?"
-khi máy chủ đã trả lời rỗng (hoặc chưa đăng nhập). Khi `goalRefreshProvider` lỗi 5xx hoặc
-mất kết nối, trang hiện huy hiệu "Máy chủ tạm ngưng (503)" hoặc "Máy chủ chưa khả dụng",
-thẻ hero "Chưa kiểm tra được mục tiêu" kèm "Thử kết nối lại", và hai chỉ số ghi "Máy chủ
-chưa khả dụng". Trong lúc đang kiểm tra, các thẻ ghi "Đang kiểm tra…". Chỉ thay đổi phần
-hiển thị; controller, repository và provider giữ nguyên.
+Home chỉ đọc mục tiêu đã lưu (goalRefreshProvider). API này không cho biết kết quả đánh
+giá hay tiến độ học đang rỗng, nên Home không còn thẻ chỉ số tĩnh "—" / "Chưa có đánh giá" /
+"Chưa có dữ liệu". Thay vào đó có hai thẻ điều hướng trung tính: **Hồ sơ năng lực** và
+**Lộ trình học**, mô tả việc màn đích làm, không nêu kết quả. Mỗi màn đích tự tải và tự hiển
+thị trạng thái của mình.
 
+Trạng thái của mục tiêu vẫn tách rõ: đang đồng bộ ("Đang đồng bộ mục tiêu"), máy chủ trả
+503 ("Máy chủ tạm ngưng (503)"), lỗi kết nối hoặc 5xx khác ("Lỗi kết nối máy chủ"), phiên cần
+xác thực lại, và chỉ khi server trả danh sách rỗng mới hiện "Bạn muốn trở thành ai?". Chỉ đổi
+phần hiển thị; controller, repository và provider giữ nguyên.
 ## Đồng bộ Stage 2 (sau khi Phase 9B.5 merge)
 
 Stage 1 không đụng các màn đang phát triển. Sau khi 9B.5 vào `main`, đồng bộ sang token/thành phần trên: Assessment, Competency, Learning / AI Agent, Practice, Reassessment, Comparison và History. Giữ nguyên controller, repository, journal, CAS, single-flight, idempotency và các trạng thái loading/empty/insufficient/stale/error/unavailable; không thêm số liệu giả.
