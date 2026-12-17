@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
 from psycopg import Connection, Error
@@ -63,6 +64,14 @@ class ModuleDatabase:
         ):
             raise ValueError("Unsupported API capability")
         self.role = role
+        # Server-supplied DSNs may select an isolated development CA. Keep
+        # verify-full and the production CA default; never honor sslmode downgrades.
+        roots = parse_qs(urlsplit(database_url).query).get("sslrootcert", [])
+        if len(roots) > 1:
+            raise ValueError("Specify exactly one database CA file")
+        ca = roots[0] if roots else str(Path(__file__).parent / "certs/supabase-prod-ca-2021.crt")
+        if not Path(ca).is_file():
+            raise ValueError("Database CA file is unavailable")
         self.pool = ConnectionPool(
             database_url,
             min_size=0,
@@ -78,7 +87,7 @@ class ModuleDatabase:
                 "prepare_threshold": None,
                 "application_name": f"tn247-{role}",
                 "sslmode": "verify-full",
-                "sslrootcert": str(Path(__file__).parent / "certs/supabase-prod-ca-2021.crt"),
+                "sslrootcert": ca,
             },
             configure=lambda connection: _check_module_connection(connection, f"{role}_api", role),
         )

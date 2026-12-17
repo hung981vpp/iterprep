@@ -65,8 +65,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/backend-dependencies
-      - run: python -m ruff check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py ../scripts/ai_policy_operator.py
-      - run: python -m ruff format --check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py ../scripts/ai_policy_operator.py
+      - run: python -m ruff check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py ../scripts/ai_policy_operator.py ../scripts/dev
+      - run: python -m ruff format --check . ../research/simulation ../research/evaluation ../research/tools ../scripts/import_questions.py ../scripts/ai_worker.py ../scripts/ai_policy_operator.py ../scripts/dev
       - run: node --test ../.github/scripts/ghcr-visibility.test.cjs
       - run: python -m ruff check --config pyproject.toml ../.github/scripts/check_backend_image.py
       - run: python -m ruff format --check --config pyproject.toml ../.github/scripts/check_backend_image.py

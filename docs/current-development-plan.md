@@ -1,0 +1,56 @@
+# Kế hoạch phát triển hiện hành — IterPrep
+
+Deadline nộp đồ án cá nhân là **22/02/2027**. Bản rà soát ngày 17/12/2026 là
+kế hoạch hiện hành. Ưu tiên hoàn thành các đoạn người dùng thao tác được,
+thuật toán thích ứng, AI Agent, UI/UX và thực nghiệm.
+
+## Nguyên tắc và ưu tiên
+
+Tận dụng kiến trúc và chức năng đã có. Chỉ bổ sung cơ chế mới khi cần giải quyết
+một yêu cầu thực tế. Blocker phải ảnh hưởng trực tiếp tới tính đúng đắn nghiệp vụ,
+bảo mật, toàn vẹn dữ liệu hoặc khả năng vận hành của công việc liên quan.
+
+| Mức | Phạm vi |
+| --- | --- |
+| MUST HAVE | Một môi trường demo ổn định; một track Backend Python/Fresher có nội dung đủ điều kiện; Auth và mục tiêu; Assessment → hồ sơ năng lực → AI plan → xác nhận → practice → reassessment → ADJUST; AI/RAG thật có ngân sách; thực nghiệm, báo cáo và bản demo |
+| SHOULD HAVE | Hoàn thiện UX cùng Gemini, thử khả dụng, đo latency/chi phí AI và bổ sung nội dung thiếu |
+| DEFERRED | HA/đa vùng/autoscaling, mở rộng ngành/provider, crawler/PDF phức tạp, automatic CD, nền tảng pilot đầy đủ khi đề cương không bắt buộc |
+
+Giữ đầy đủ bảo mật và điều kiện phát hành đã hoàn thành. Dữ liệu DEV ONLY và
+synthetic phải được ghi nhãn; phép đo chính thức vẫn cần evidence hợp lệ. Việc
+migrate Cloud phụ thuộc backup/recovery và quyền được cấp riêng. Gate của một
+công việc chỉ chặn công việc đó. Scope pilot/calibration theo đề cương cần được
+đối chiếu với giảng viên trước khi lập thực nghiệm người học thật.
+
+## Lịch làm việc đến ngày nộp
+
+| Thời gian | Kết quả ưu tiên |
+| --- | --- |
+| 17–27/12 | Backend local, Auth thật, lưu mục tiêu; chốt nội dung/AI và yêu cầu đề cương |
+| 28/12–10/01 | AI/RAG thật được cấp quyền, review nội dung và nối các đoạn nghiệp vụ |
+| 11–24/01 | Hoàn tất vòng học trên thiết bị và Admin/Expert, sửa lỗi cản trở sử dụng |
+| 25/01–07/02 | Thực nghiệm, đánh giá AI/RAG, tổng hợp kết quả và giới hạn |
+| 08–14/02 | Hoàn thiện UX, báo cáo, hướng dẫn, bản cài và video; đóng phạm vi |
+| 15–21/02 | Dự phòng lỗi nghiêm trọng, kiểm tra bản nộp và tập bảo vệ |
+| 22/02 | Nộp đồ án |
+
+Viết báo cáo song song. Những khả năng đã xây dựng tiếp tục được giữ và sử dụng.
+
+## M1 — Auth thật và lưu mục tiêu
+
+**Chức năng PASS trên Pixel API33.** Người dùng đăng nhập Google thật, lưu
+Backend Developer / Intern / Python (DEV ONLY), xem hồ sơ, đóng hẳn rồi mở lại
+vẫn đúng mục tiêu. Backend xác minh một subject xuyên request và đọc lại đúng
+một goal hiện hành qua restricted login/TLS.
+
+Checkout `codex/m1-auth-goal`, API loopback port8017 và PostgreSQL loopback riêng.
+Cloud Auth được dùng để xác minh tài khoản thử; hồ sơ mirror và goal chỉ lưu
+trong database phát triển. Assessment/AI nằm ngoài M1.
+
+CI ở source HEAD `8b4688698d91552b7aca593e2b92e2306d7a530e` đã **16/16 SUCCESS**,
+run [50065707691](https://github.com/hung981vpp/iterprep/actions/runs/50065707691).
+Bản cập nhật tài liệu sau source HEAD này tiếp tục phải vượt Checks trên exact
+HEAD mới. Theo dõi [Draft PR #35](https://github.com/hung981vpp/iterprep/pull/35)
+để xác minh gate merge hiện hành. M1 được bàn giao sau khi exact HEAD cuối PASS.
+
+Cách chạy và bằng chứng ở [Nghiệm thu M1](m1-development-acceptance.md).
