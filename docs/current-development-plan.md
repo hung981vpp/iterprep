@@ -1,29 +1,56 @@
 # Kế hoạch phát triển hiện hành — IterPrep
 
-Chốt ngày 17/12/2026 theo yêu cầu người dùng, dựa trên bản rà soát
-product-acceptance-readiness.md và runtime-readiness.md. Ưu tiên các đoạn người
-dùng thao tác được, không mở lại một đợt rà soát kiến trúc.
+Deadline nộp đồ án cá nhân là **22/02/2027**. Bản rà soát ngày 17/12/2026 là
+kế hoạch hiện hành. Ưu tiên hoàn thành các đoạn người dùng thao tác được,
+thuật toán thích ứng, AI Agent, UI/UX và thực nghiệm.
 
-## M1: Đăng nhập và lưu mục tiêu — IN_PROGRESS
+## Nguyên tắc và ưu tiên
 
-Một tài khoản thử dùng Auth thật trên Android emulator, kết nối backend phát
-triển, tải đúng /v1/me và danh mục, chọn/lưu mục tiêu, đóng hẳn và mở lại app
-vẫn đọc đúng mục tiêu từ backend. Nghiệm thu phải có thao tác thiết bị thật/
-emulator, bằng chứng danh tính xuyên request và kiểm thử/CI bắt buộc.
+Tận dụng kiến trúc và chức năng đã có. Chỉ bổ sung cơ chế mới khi cần giải quyết
+một yêu cầu thực tế. Blocker phải ảnh hưởng trực tiếp tới tính đúng đắn nghiệp vụ,
+bảo mật, toàn vẹn dữ liệu hoặc khả năng vận hành của công việc liên quan.
 
-Dùng checkout codex/m1-auth-goal, backend port8017 và PostgreSQL loopback riêng.
-Giữ Riverpod/GoRouter/Dio, các repository, endpoint và màn hình đã có.
-Không thay database Cloud có dữ liệu, không copy DSN Cloud, không triển khai
-VPS/CD/R2, không gọi AI trả phí, không đổi publication/scoring/RLS/TLS guards,
-không merge main. Các gate Cloud/migration/phát hành vẫn độc lập và giữ nguyên.
+| Mức | Phạm vi |
+| --- | --- |
+| MUST HAVE | Một môi trường demo ổn định; một track Backend Python/Fresher có nội dung đủ điều kiện; Auth và mục tiêu; Assessment → hồ sơ năng lực → AI plan → xác nhận → practice → reassessment → ADJUST; AI/RAG thật có ngân sách; thực nghiệm, báo cáo và bản demo |
+| SHOULD HAVE | Hoàn thiện UX cùng Gemini, thử khả dụng, đo latency/chi phí AI và bổ sung nội dung thiếu |
+| DEFERRED | HA/đa vùng/autoscaling, mở rộng ngành/provider, crawler/PDF phức tạp, automatic CD, nền tảng pilot đầy đủ khi đề cương không bắt buộc |
 
-## Trạng thái
+Giữ đầy đủ bảo mật và điều kiện phát hành đã hoàn thành. Dữ liệu DEV ONLY và
+synthetic phải được ghi nhãn; phép đo chính thức vẫn cần evidence hợp lệ. Việc
+migrate Cloud phụ thuộc backup/recovery và quyền được cấp riêng. Gate của một
+công việc chỉ chặn công việc đó. Scope pilot/calibration theo đề cương cần được
+đối chiếu với giảng viên trước khi lập thực nghiệm người học thật.
 
-- Source nền: main `457602f`; main và worktree Gemini được giữ nguyên.
-- M1 chức năng: PASS trên Pixel API33, ngày 17/12/2026. Người dùng đăng nhập
-  Google thật, lưu Backend Developer / Intern / Python (DEV ONLY), xem hồ sơ,
-  đóng hẳn và mở lại vẫn đúng mục tiêu.
-- Backend xác minh cùng subject ở các request; đọc lại DB qua login Identity /
-  Learning bị giới hạn xác nhận hồ sơ ACTIVE và đúng một mục tiêu hiện hành.
-- CI cho thay đổi M1: PENDING, chưa được chốt hoàn tất mốc hoặc merge.
-- Cách chạy và bằng chứng: [Nghiệm thu M1](m1-development-acceptance.md).
+## Lịch làm việc đến ngày nộp
+
+| Thời gian | Kết quả ưu tiên |
+| --- | --- |
+| 17–27/12 | Backend local, Auth thật, lưu mục tiêu; chốt nội dung/AI và yêu cầu đề cương |
+| 28/12–10/01 | AI/RAG thật được cấp quyền, review nội dung và nối các đoạn nghiệp vụ |
+| 11–24/01 | Hoàn tất vòng học trên thiết bị và Admin/Expert, sửa lỗi cản trở sử dụng |
+| 25/01–07/02 | Thực nghiệm, đánh giá AI/RAG, tổng hợp kết quả và giới hạn |
+| 08–14/02 | Hoàn thiện UX, báo cáo, hướng dẫn, bản cài và video; đóng phạm vi |
+| 15–21/02 | Dự phòng lỗi nghiêm trọng, kiểm tra bản nộp và tập bảo vệ |
+| 22/02 | Nộp đồ án |
+
+Viết báo cáo song song. Những khả năng đã xây dựng tiếp tục được giữ và sử dụng.
+
+## M1 — Auth thật và lưu mục tiêu
+
+**Chức năng PASS trên Pixel API33.** Người dùng đăng nhập Google thật, lưu
+Backend Developer / Intern / Python (DEV ONLY), xem hồ sơ, đóng hẳn rồi mở lại
+vẫn đúng mục tiêu. Backend xác minh một subject xuyên request và đọc lại đúng
+một goal hiện hành qua restricted login/TLS.
+
+Checkout `codex/m1-auth-goal`, API loopback port8017 và PostgreSQL loopback riêng.
+Cloud Auth được dùng để xác minh tài khoản thử; hồ sơ mirror và goal chỉ lưu
+trong database phát triển. Assessment/AI nằm ngoài M1.
+
+CI ở source HEAD `8b4688698d91552b7aca593e2b92e2306d7a530e` đã **16/16 SUCCESS**,
+run [50065707691](https://github.com/hung981vpp/iterprep/actions/runs/50065707691).
+Bản cập nhật tài liệu sau source HEAD này tiếp tục phải vượt Checks trên exact
+HEAD mới. Theo dõi [Draft PR #35](https://github.com/hung981vpp/iterprep/pull/35)
+để xác minh gate merge hiện hành. M1 được bàn giao sau khi exact HEAD cuối PASS.
+
+Cách chạy và bằng chứng ở [Nghiệm thu M1](m1-development-acceptance.md).

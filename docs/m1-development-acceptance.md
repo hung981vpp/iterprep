@@ -1,7 +1,9 @@
 # M1 — Auth thật và lưu mục tiêu trên Pixel
 
 Ngày 17/12/2026. Branch `codex/m1-auth-goal`, nền main `457602f`.
-Trạng thái: chức năng PASS, CI PENDING. Không phải nghiệm thu phát hành.
+Trạng thái chức năng PASS. Source HEAD `8b4688698d91552b7aca593e2b92e2306d7a530e`
+đã đạt Checks 16/16 SUCCESS. Mọi commit tài liệu sau đó được kiểm tra bằng run
+riêng trên exact HEAD tại PR #35. Đây là nghiệm thu phát triển của M1.
 
 ## Thao tác và bằng chứng
 
@@ -79,7 +81,9 @@ Không xóa AVD/data để sửa launcher. Sau cold reopen đã gắn lại Flut
 - Career/Learning integration: 31 PASS trên PGlite fixture.
 - Database checks: 76 PASS trên PGlite fixture.
 - Mobile analyze: PASS; mobile tests: 606 PASS; APK debug: PASS.
-- Ruff: PASS. CI toàn repo: PENDING, cập nhật sau run đúng commit.
+- Ruff: PASS. [Checks source HEAD 8b46886](https://github.com/hung981vpp/iterprep/actions/runs/50065707691): 16/16 SUCCESS, gồm native PostgreSQL, full backend inventory, database/RLS, Mobile/Admin, offline transport/research, assets, deployment fixtures và image smoke.
+- Full source CI: **1328 backend PASS**, gồm **128 native PostgreSQL**; **76 database/RLS PASS**, **606 Mobile PASS**, **108 Admin PASS**. Các shard được gate backend đối soát đầy đủ, không lặp test.
+- Theo dõi [PR #35](https://github.com/hung981vpp/iterprep/pull/35) cho CI exact HEAD mới nhất. Bản cập nhật tài liệu không đổi code đã được nghiệm thu trên Pixel.
 
 Hai test backend ban đầu thiếu dependency PGlite trong checkout mới; sau
 npm ci --ignore-scripts, 503 test đều PASS. Fixture không thay bằng chứng Pixel.
