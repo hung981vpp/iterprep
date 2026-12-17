@@ -47,10 +47,23 @@ Checkout `codex/m1-auth-goal`, API loopback port8017 và PostgreSQL loopback ri�
 Cloud Auth được dùng để xác minh tài khoản thử; hồ sơ mirror và goal chỉ lưu
 trong database phát triển. Assessment/AI nằm ngoài M1.
 
-CI ở source HEAD `8b4688698d91552b7aca593e2b92e2306d7a530e` đã **16/16 SUCCESS**,
-run [50065707691](https://github.com/hung981vpp/iterprep/actions/runs/50065707691).
-Bản cập nhật tài liệu sau source HEAD này tiếp tục phải vượt Checks trên exact
-HEAD mới. Theo dõi [Draft PR #35](https://github.com/hung981vpp/iterprep/pull/35)
-để xác minh gate merge hiện hành. M1 được bàn giao sau khi exact HEAD cuối PASS.
+M1 đã được duyệt tại exact HEAD `1fb783e99579bca9a87491a689641ff39f30a006`
+và merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`.
+[Main Checks 50075571963](https://github.com/hung981vpp/iterprep/actions/runs/50075571963)
+PASS. Bốn evidence gốc M1 giữ nguyên SHA-256 sau khi chuẩn bị M2.
 
 Cách chạy và bằng chứng ở [Nghiệm thu M1](m1-development-acceptance.md).
+
+## M2 — Assessment và hồ sơ năng lực
+
+**Chức năng PASS trên Pixel API33 bằng dữ liệu SYNTHETIC / DEV ONLY.**
+Từ mục tiêu M1 đã lưu, app mở INITIAL GACAT, trả lời sáu câu, khôi phục giữa
+phiên sau khi đóng/mở app, hoàn thành và điều hướng tới hồ sơ năng lực.
+TEST/EXPLORATORY với tham số PROVISIONAL trả INSUFFICIENT và không công bố
+ước lượng năng lực. Tiếp tục giữ publication guards đã nghiệm thu.
+
+Launcher phát triển bổ sung Assessment bằng login riêng, TLS verify-full trên
+chính PostgreSQL M1 loopback. Engine/API/UI hiện có được tái sử dụng. CI đầy đủ
+được đối chiếu theo exact HEAD của PR M2 trước bàn giao.
+
+Cách chạy, kết quả và giới hạn ở [Nghiệm thu M2](m2-development-acceptance.md).

@@ -1,12 +1,14 @@
 # Trạng thái khung phát triển
 
-Kế hoạch hiện hành: [M1 Auth thật và lưu mục tiêu trên Android](current-development-plan.md).
-Trạng thái: M1 chức năng PASS trên Pixel; source HEAD `8b46886` đạt CI 16/16 SUCCESS.
-Gate merge lấy theo exact HEAD/run mới nhất của [PR #35](https://github.com/hung981vpp/iterprep/pull/35).
-Bằng chứng và giới hạn: [Nghiệm thu M1](m1-development-acceptance.md).
-P2 startup: M1 dùng factory không có side effect app mặc định; ba regression
-process mới và startup Uvicorn local qua environment/.env sai PASS. Required CI
-của bản sửa được ghi theo exact HEAD tại PR #35.
+Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
+M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.
+M2 chức năng PASS trên Pixel với INITIAL GACAT sáu câu synthetic, restore giữa
+phiên, hoàn thành và mở hồ sơ INSUFFICIENT đúng guard TEST/EXPLORATORY.
+Không công bố theta hoặc kết luận MET/BELOW cho dữ liệu thử chưa hiệu chuẩn.
+
+[Nghiệm thu M2](m2-development-acceptance.md) ghi lại launcher local, dữ liệu,
+regression, bằng chứng và giới hạn. CI M2 đầy đủ lấy theo exact HEAD PR bàn giao.
+Bốn evidence gốc M1 giữ nguyên SHA-256, dữ liệu nghiệm thu được bảo toàn.
 
 Các mục theo phase bên dưới ghi lại snapshot của từng lần bàn giao; xem mục A6.1
 cuối file cho trạng thái gate hiện tại, không suy live PASS từ fixture TEST.
