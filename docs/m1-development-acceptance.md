@@ -35,6 +35,8 @@ không được chia sẻ/commit; Git không chứa email, token hay mật khẩ
   CA Supabase mặc định. CA thiếu/lặp bị từ chối, guard hạn quyền giữ nguyên.
 - `scripts/dev/m1_runtime.py`: PostgreSQL loopback riêng, migration gốc, catalog
   DEV ONLY. Ba login runtime riêng, không superuser/BYPASSRLS/INHERIT.
+- Tool chỉ đọc init settings đã kiểm tra, không kế thừa DSN hoặc provider key
+  từ environment/.env của terminal; không bật module ngoài M1.
 - Hai request đầu trả 403 vì DB mới chưa có hồ sơ. Lệnh seed-user mirror subject
   đã được Auth thật xác minh vào auth.users local; trigger gốc tạo learner.
 - Android debug launcher gọi SDK trực tiếp sau portable-env, tránh flutter.cmd
@@ -73,7 +75,7 @@ Không xóa AVD/data để sửa launcher. Sau cold reopen đã gắn lại Flut
 
 ## Regression và ranh giới
 
-- Backend unit/security: 503 PASS; thêm 8 guard M1 PASS.
+- Backend unit/security: 503 PASS; thêm 10 guard M1 PASS.
 - Career/Learning integration: 31 PASS trên PGlite fixture.
 - Database checks: 76 PASS trên PGlite fixture.
 - Mobile analyze: PASS; mobile tests: 606 PASS; APK debug: PASS.

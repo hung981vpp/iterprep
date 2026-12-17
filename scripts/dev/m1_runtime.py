@@ -37,6 +37,8 @@ def config():
         "learning_database_url": "tn_learning_api",
         "content_database_url": "tn_content_api",
     }
+    if set(settings) - (set(expected) | {"supabase_url", "app_name"}):
+        raise ValueError("Refuse settings outside M1 scope")
     for key, login in expected.items():
         parsed = urlsplit(settings[key])
         query = parse_qs(parsed.query)
@@ -302,13 +304,27 @@ def seed_user():
     )
 
 
+def development_settings():
+    from app.core.settings import Settings
+
+    class InitOnlySettings(Settings):
+        @classmethod
+        def settings_customise_sources(
+            cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
+        ):
+            # Even unrelated Cloud DSNs/provider keys in the parent shell or .env
+            # must not enable another module in this isolated development process.
+            return (init_settings,)
+
+    return InitOnlySettings(_env_file=None, **config()["settings"])
+
+
 def serve():
     import uvicorn
 
-    from app.core.settings import Settings
     from app.main import create_app
 
-    app = create_app(Settings(_env_file=None, **config()["settings"]))
+    app = create_app(development_settings())
 
     @app.middleware("http")
     async def evidence(request, call_next):

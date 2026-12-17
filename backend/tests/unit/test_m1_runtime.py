@@ -63,3 +63,30 @@ def test_initialization_never_resets_retained_data(tmp_path, monkeypatch):
     monkeypatch.setattr(runtime, "docker", lambda *a: pytest.fail("Docker invoked"))
     with pytest.raises(ValueError, match="retained data is not reset"):
         runtime.initialize()
+
+
+def test_shell_and_dotenv_cannot_enable_cloud_modules_or_provider_keys(tmp_path, monkeypatch):
+    value = fixture_config(tmp_path, monkeypatch)
+    write_config(tmp_path, value)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("ASSESSMENT_DATABASE_URL", "cloud-must-never-be-loaded")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "not-a-real-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "not-a-real-key")
+    (tmp_path / ".env").write_text("RAG_DATABASE_URL=cloud-must-never-be-loaded\n")
+    settings = runtime.development_settings()
+    assert settings.database_url.get_secret_value() == value["settings"]["database_url"]
+    for name in (
+        "assessment_database_url",
+        "rag_database_url",
+        "supabase_service_role_key",
+        "openai_api_key",
+    ):
+        assert getattr(settings, name).get_secret_value() == ""
+
+
+def test_config_cannot_enable_unrelated_module(tmp_path, monkeypatch):
+    value = fixture_config(tmp_path, monkeypatch)
+    value["settings"]["assessment_database_url"] = "unrelated"
+    write_config(tmp_path, value)
+    with pytest.raises(ValueError, match="outside M1 scope"):
+        runtime.development_settings()
