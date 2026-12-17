@@ -322,7 +322,7 @@ def development_settings():
 def serve():
     import uvicorn
 
-    from app.main import create_app
+    from app.factory import create_app
 
     app = create_app(development_settings())
 

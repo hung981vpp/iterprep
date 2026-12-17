@@ -91,3 +91,33 @@ Assessment/AI/live bank nằm ngoài M1. Khi mở đánh giá, endpoint assessme
 503 vì module chưa cấu hình; không nới guard hay dựng kết quả giả để che lỗi.
 Catalog DEV ONLY chỉ thử chọn/lưu goal, không công bố lên Cloud. Các gate
 migration/Cloud/phát hành trước đó vẫn độc lập. Không merge, deploy hay SQL Cloud.
+
+
+## P2 — Cô lập ngay từ đường startup
+
+Review tại HEAD `0cd816b` phát hiện import `app.main` dựng app mặc định trước
+khi M1 áp dụng settings riêng. Environment hoặc .env không hợp lệ có thể khiến
+serve thất bại ngay ở import.
+
+Thân `create_app` được chuyển nguyên vẹn sang `app.factory`. M1 import factory
+này trực tiếp. `app.main` tiếp tục re-export `create_app` và dựng `app` mặc định
+cho entry point ASGI hiện có. Việc tạo settings mặc định vẫn thuộc caller cần
+nó; import factory không tự tạo ứng dụng hoặc đọc get_settings.
+
+Ba regression dùng process Python mới với environment sai, .env sai và cả hai.
+Chúng gọi `serve`, dựng app thật, chạy lifespan qua TestClient và kiểm tra health,
+401 chưa xác thực, ba repository M1, các module/provider ngoài M1 đều tắt và
+`app.main` chưa được import. Chỉ bước bind Uvicorn được thay bằng hook kiểm tra;
+network guard giữ các kết nối database/provider bên ngoài test bị chặn. Windows
+asyncio vẫn được phép tạo socketpair loopback nội bộ.
+
+Trước sửa, cả 3 case thất bại tại `app.main → create_app → get_settings`. Sau sửa,
+**111/111 targeted tests PASS**, gồm startup, settings, Auth, TLS, health và worker
+CLI regression. Ruff check/format PASS. Full required Checks cho bản sửa lấy theo
+exact HEAD/run mới nhất tại PR #35.
+
+Startup local được kiểm tra riêng bằng process Uvicorn thật tại port8017, cwd có
+.env sai và environment sai. Health trả200, đọc hồ sơ ACTIVE và một goal hiện hành
+qua hai login restricted/TLS thành công. Hash hai file evidence M1 gốc giữ nguyên.
+Evidence mới ở `tmp/m1-development/p2-startup/result.json` và
+`tmp/m1-p2-{before-fix,targeted}.log`; không lưu token hoặc mật khẩu vào báo cáo.

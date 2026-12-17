@@ -2,6 +2,10 @@
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
+import textwrap
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -90,3 +94,112 @@ def test_config_cannot_enable_unrelated_module(tmp_path, monkeypatch):
     write_config(tmp_path, value)
     with pytest.raises(ValueError, match="outside M1 scope"):
         runtime.development_settings()
+
+
+@pytest.mark.parametrize("ambient_source", ["environment", "dotenv", "both"])
+def test_serve_starts_in_a_fresh_process_with_unrelated_invalid_settings(
+    tmp_path, monkeypatch, ambient_source
+):
+    value = fixture_config(tmp_path, monkeypatch)
+    value["settings"]["supabase_url"] = "https://m1-auth.example.test"
+    write_config(tmp_path, value)
+    certs = tmp_path / "certs"
+    certs.mkdir()
+    (certs / "ca.pem").write_bytes(
+        (ROOT / "backend/app/core/certs/supabase-prod-ca-2021.crt").read_bytes()
+    )
+    poison = {
+        "SUPABASE_URL": "not-an-https-origin",
+        "DATABASE_URL": "outside-m1-invalid-database",
+        "ASSESSMENT_DATABASE_URL": "outside-m1-invalid-assessment",
+        "RAG_DATABASE_URL": "outside-m1-invalid-rag",
+        "OPERATIONS_DATABASE_URL": "outside-m1-invalid-operations",
+        "OPENAI_API_KEY": "SYNTHETIC_UNRELATED_KEY_MUST_NOT_BE_USED",
+        "CORS_ORIGINS": "not-json",
+    }
+    env = {
+        key: os.environ[key]
+        for key in ("PATH", "PATHEXT", "SystemRoot", "SYSTEMROOT", "WINDIR", "TEMP", "TMP")
+        if key in os.environ
+    }
+    env["PYTHONUTF8"] = "1"
+    if ambient_source in ("environment", "both"):
+        env.update(poison)
+    if ambient_source in ("dotenv", "both"):
+        (tmp_path / ".env").write_text(
+            "\n".join(f"{key}={v}" for key, v in poison.items()), encoding="utf-8"
+        )
+    code = textwrap.dedent(
+        """
+        import importlib.util
+        import socket
+        import sys
+        from pathlib import Path
+
+        script, output = map(Path, sys.argv[1:])
+        spec = importlib.util.spec_from_file_location("m1_startup_regression", script)
+        runtime = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runtime)
+        runtime.OUT = output
+
+        # Windows asyncio creates a loopback socket pair during lifespan startup.
+        # Permit that OS mechanism while rejecting database and external sockets.
+        original_connect = socket.socket.connect
+        original_connect_ex = socket.socket.connect_ex
+
+        def check_destination(address):
+            assert isinstance(address, tuple)
+            assert address[0] in ("127.0.0.1", "::1")
+            assert address[1] != runtime.PORT
+
+        def guarded_connect(sock, address):
+            check_destination(address)
+            return original_connect(sock, address)
+
+        def guarded_connect_ex(sock, address):
+            check_destination(address)
+            return original_connect_ex(sock, address)
+
+        socket.socket.connect = guarded_connect
+        socket.socket.connect_ex = guarded_connect_ex
+        import uvicorn
+        from fastapi.testclient import TestClient
+
+        calls = []
+        def verify_startup(app, **options):
+            calls.append(options)
+            assert app.title == "IterPrep API"
+            assert app.state.token_verifier.issuer == "https://m1-auth.example.test/auth/v1"
+            assert app.state.account_repository is not None
+            assert app.state.career_repository is not None
+            assert app.state.content_repository is not None
+            assert app.state.assessment_service is None
+            assert app.state.ai_service is None
+            assert app.state.rag_service is None
+            assert app.state.rag_index_storage is None
+            assert app.state.provider_resolver.legacy is None
+            with TestClient(app) as client:
+                assert client.get("/health").status_code == 200
+                assert client.get("/v1/me").status_code == 401
+                assert client.get("/v1/goals").status_code == 401
+            assert "app.main" not in sys.modules
+
+        uvicorn.run = verify_startup
+        runtime.serve()
+        assert calls == [{"host": "127.0.0.1", "port": 8017, "access_log": False}]
+        assert not (output / "private/verified-subject.json").exists()
+        print("Fresh M1 serve startup and lifespan PASS")
+        """
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(ROOT / "scripts/dev/m1_runtime.py"), str(tmp_path)],
+        cwd=tmp_path,
+        env=env,
+        text=True,
+        capture_output=True,
+        timeout=45,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Fresh M1 serve startup and lifespan PASS" in result.stdout
+    assert poison["OPENAI_API_KEY"] not in result.stdout + result.stderr
