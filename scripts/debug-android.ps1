@@ -12,7 +12,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $mobileRoot = Join-Path $projectRoot 'mobile'
-$flutterLauncher = 'E:\DATN\xcross\flutter.cmd'
+# environment.cmd in flutter.cmd changes cwd to E: for C: worktrees.
+# The portable environment below is already loaded; invoke its SDK directly.
+$flutterLauncher = 'E:\DATN\xcross\tools\flutter\bin\flutter.bat'
 $portableEnvironment = 'E:\DATN\xcross\portable-env.ps1'
 $adbPath = Join-Path $AndroidSdk 'platform-tools\adb.exe'
 

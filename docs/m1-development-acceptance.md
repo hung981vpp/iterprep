@@ -1,0 +1,87 @@
+# M1 — Auth thật và lưu mục tiêu trên Pixel
+
+Ngày 17/12/2026. Branch `codex/m1-auth-goal`, nền main `457602f`.
+Trạng thái: chức năng PASS, CI PENDING. Không phải nghiệm thu phát hành.
+
+## Thao tác và bằng chứng
+
+Người dùng thao tác trên `IterPrep_Pixel5_API33` (`emulator-5554`), đăng nhập
+Google thật qua Supabase Auth hiện có. Chọn Backend Developer → Intern →
+Python (DEV ONLY), lưu và mở Cá nhân → Tài khoản. Người dùng xác nhận đã lưu,
+xem được hồ sơ và vẫn đúng mục tiêu sau khi đóng app khỏi đa nhiệm rồi mở lại.
+Công cụ UI bị chặn do nhận nhầm emulator là Codex; không có ảnh do agent chụp.
+Xác nhận UI của người thao tác được đối chiếu với PID và request trực tiếp:
+
+| Bằng chứng, UTC | Kết quả |
+| --- | --- |
+| 13:26:56 GET /v1/catalog/roles | 200 |
+| 13:27:05 GET /v1/catalog/frameworks | 200 |
+| 13:27:08 POST /v1/goals, GET /v1/goals | 200 / 200 |
+| 13:27:15 GET /v1/me | 200 |
+| Cold reopen: Android PID 6402 → 6682 | Tiến trình app thay đổi |
+| 13:28:10 GET /v1/goals; 13:28:17 GET /v1/me | 200 / 200 sau mở lại |
+| Subject các request | Cùng hash `93c53cc34ee5…`, không ghi token/body |
+| Đọc lại DB qua tn_identity_api → tn_identity | Hồ sơ ACTIVE, khớp subject Auth |
+| Đọc lại qua tn_learning_api → tn_learning | Một goal hiện hành, INTERN / backend_developer / Python (DEV ONLY), khớp subject |
+| Hai kết nối module khi đọc lại | TLS, verify-full và guard quyền login còn nguyên |
+
+Bằng chứng ignored trên máy: `tmp/m1-development/requests.jsonl` và
+`acceptance.json`. File private/verified-subject.json và private/runtime.json
+không được chia sẻ/commit; Git không chứa email, token hay mật khẩu thử.
+
+## Sửa lỗi và cấu hình
+
+- ModuleDatabase nhận CA riêng qua DSN server-side, vẫn ép verify-full và giữ
+  CA Supabase mặc định. CA thiếu/lặp bị từ chối, guard hạn quyền giữ nguyên.
+- `scripts/dev/m1_runtime.py`: PostgreSQL loopback riêng, migration gốc, catalog
+  DEV ONLY. Ba login runtime riêng, không superuser/BYPASSRLS/INHERIT.
+- Hai request đầu trả 403 vì DB mới chưa có hồ sơ. Lệnh seed-user mirror subject
+  đã được Auth thật xác minh vào auth.users local; trigger gốc tạo learner.
+- Android debug launcher gọi SDK trực tiếp sau portable-env, tránh flutter.cmd
+  chuyển cwd worktree ổ C sang ổ E.
+- APK build PASS khi tắt incremental Kotlin riêng lần build local; đã phục hồi
+  Gradle properties. Không đổi dependency/lockfile.
+- Pixel boot bằng loader cô lập; không đổi nội dung binary SDK hay xóa AVD.
+
+## Chạy lại trên máy phát triển
+
+Backend Python dùng venv/lock hiện có, Flutter portable 3.50.2. Public config
+ignored `mobile/config/development.json`: API_BASE_URL=http://localhost:8017/v1.
+Không copy DSN Cloud. Container `iterprep-m1-pg`, volume `iterprep-m1-data`,
+chỉ publish 127.0.0.1:55441. Init dùng image local đã có
+`iterprep-gate-i-pg17:synthetic-20261217` và ICU/timezone tại
+`E:/DATN/InterPrep/tmp/pr34-pg17-rootfs/usr/share/`; không tự pull image.
+Tool từ chối init khi đã có config để giữ dữ liệu. Cert dev hết hạn sau 7 ngày.
+
+```powershell
+# Chỉ lần đầu, checkout cô lập mới với image/rootfs local đã chuẩn bị:
+python scripts/dev/m1_runtime.py init
+# Lần sau, giữ nguyên volume và config:
+docker start iterprep-m1-pg
+python scripts/dev/m1_runtime.py serve
+# Terminal khác, Pixel đã boot và app đã cài:
+./scripts/debug-android.ps1 -DeviceId emulator-5554 -Attach
+# Chỉ sau request từ tài khoản thử đã được Auth thật xác minh:
+python scripts/dev/m1_runtime.py seed-user
+```
+
+Pixel đang dùng loader cô lập
+`E:/DATN/InterPrep/tmp/pixel-m1-sdk/emulator/emulator.exe`, tham số
+`-avd IterPrep_Pixel5_API33 -gpu auto -no-boot-anim`, portable-env đã nạp,
+ANDROID_AVD_HOME=E:/DATN/android-avd, ANDROID_USER_HOME dưới profile portable.
+Không xóa AVD/data để sửa launcher. Sau cold reopen đã gắn lại Flutter debug.
+
+## Regression và ranh giới
+
+- Backend unit/security: 503 PASS; thêm 8 guard M1 PASS.
+- Career/Learning integration: 31 PASS trên PGlite fixture.
+- Database checks: 76 PASS trên PGlite fixture.
+- Mobile analyze: PASS; mobile tests: 606 PASS; APK debug: PASS.
+- Ruff: PASS. CI toàn repo: PENDING, cập nhật sau run đúng commit.
+
+Hai test backend ban đầu thiếu dependency PGlite trong checkout mới; sau
+npm ci --ignore-scripts, 503 test đều PASS. Fixture không thay bằng chứng Pixel.
+Assessment/AI/live bank nằm ngoài M1. Khi mở đánh giá, endpoint assessment trả
+503 vì module chưa cấu hình; không nới guard hay dựng kết quả giả để che lỗi.
+Catalog DEV ONLY chỉ thử chọn/lưu goal, không công bố lên Cloud. Các gate
+migration/Cloud/phát hành trước đó vẫn độc lập. Không merge, deploy hay SQL Cloud.

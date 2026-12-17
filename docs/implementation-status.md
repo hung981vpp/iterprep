@@ -1,5 +1,9 @@
 # Trạng thái khung phát triển
 
+Kế hoạch hiện hành: [M1 Auth thật và lưu mục tiêu trên Android](current-development-plan.md).
+Trạng thái: M1 chức năng PASS trên Pixel; CI PENDING, không thay Cloud DB.
+Bằng chứng và giới hạn: [Nghiệm thu M1](m1-development-acceptance.md).
+
 Các mục theo phase bên dưới ghi lại snapshot của từng lần bàn giao; xem mục A6.1
 cuối file cho trạng thái gate hiện tại, không suy live PASS từ fixture TEST.
 
