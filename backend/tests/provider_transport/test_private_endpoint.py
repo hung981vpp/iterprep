@@ -40,7 +40,7 @@ def grant(**overrides):
     [
         {"base_url": "https://provider.example/v1"},
         {"base_url": "https://synthetic-node.synthetic-tailnet.ts.net/v2/../v1"},
-        {"purpose": "GENERATION"},
+        {"purpose": "INGESTION"},
         {"peer_addresses": ["100.64.0.0/10"]},
         {"peer_addresses": ["127.0.0.1"]},
         {"peer_addresses": ["192.168.1.1"]},
@@ -50,7 +50,7 @@ def grant(**overrides):
         {"peer_addresses": [PEER, PEER]},
     ],
 )
-def test_only_exact_tailscale_embedding_peers_can_be_signed(bad):
+def test_only_exact_tailscale_provider_peers_can_be_signed(bad):
     with pytest.raises((ValidationError, ProviderError)):
         grant(**bad)
 
@@ -233,3 +233,24 @@ def test_binding_checks_all_denials_and_public_defaults_without_decryption():
         ProviderResolver(Keys(), None).bind(
             context, [({"id": allowed.ref.id}, security), ({}, SimpleNamespace(kind="BUDGET"))]
         )
+
+
+@pytest.mark.parametrize("purpose", ["GENERATION", "EMBEDDING"])
+def test_private_grant_is_explicit_and_independent_per_purpose(purpose):
+    from app.agents.provider_configuration.crypto import ControlError
+    from app.agents.provider_runtime.resolver import runtime_private_endpoint
+
+    base = policy()
+    endpoint = grant(purpose=purpose)
+    allowed = SecurityPolicy(
+        **(base.model_dump() | {"allowed_base_urls": (URL,), "private_endpoints": (endpoint,)})
+    )
+    other_purpose = "EMBEDDING" if purpose == "GENERATION" else "GENERATION"
+    assert runtime_private_endpoint(URL, purpose, [allowed, allowed]) == endpoint
+    with pytest.raises(ControlError, match="private_endpoint_unavailable"):
+        runtime_private_endpoint(URL, other_purpose, [allowed])
+    with pytest.raises(ControlError, match="private_endpoint_unavailable"):
+        runtime_private_endpoint(URL, purpose, [allowed, base])
+    denied = allowed.model_copy(update={"denied_networks": ("100.64.0.7/32",)})
+    with pytest.raises(ControlError, match="private_endpoint_unavailable"):
+        runtime_private_endpoint(URL, purpose, [allowed, denied])

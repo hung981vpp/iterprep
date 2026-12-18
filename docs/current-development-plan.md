@@ -71,14 +71,15 @@ Cách chạy, kết quả và giới hạn ở [Nghiệm thu M2](m2-development-
 
 ## M3 — AI Agent và RAG
 
-Chuẩn bị Generation Xingchi / gpt-6-luna theo phạm vi owner duyệt có điều kiện,
-hai probe, tổng 0,10 USD. Live NOT_RUN vì backend/auth/data-use và hard cap chưa
-được xác minh. Embedding ưu tiên kiểm tra 9router/OpenRouter hiện có; model và phạm vi live
+Owner chọn 9router cho Generation và Embedding. Live NOT_RUN, đang chốt exact
+base URL/model/credential, route/account, quota và quyền data-use. Phạm vi
+Xingchi trước đó dừng theo lựa chọn mới, ngân sách chưa được chuyển tự động. Embedding ưu tiên kiểm tra 9router/OpenRouter hiện có; model và phạm vi live
 chưa được chọn. Đề xuất Qwen local đã được loại bỏ.
 Tái sử dụng provider runtime, LangGraph, RAG và worker hiện có.
 
 Sáu ghi chú Backend Python/Fresher, tám chunk và 12 query đối chứng đã được chuẩn
 bị với provenance synthetic/unreviewed. Offline acceptance và AI/RAG integration
-76 test PASS; evaluation fake chạy hai lượt khớp bytes. Phép đo M2 vẫn INSUFFICIENT.
+76 test PASS; evaluation fake chạy hai lượt khớp bytes. Transport/private runtime
+237 test PASS sau khi thêm purpose GENERATION vào exact signed grant hiện có. Phép đo M2 vẫn INSUFFICIENT.
 
 [Phạm vi, bằng chứng và blocker M3](m3-ai-rag-acceptance.md).

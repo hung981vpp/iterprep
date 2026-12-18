@@ -291,3 +291,20 @@ ports in a separate private leased provider-test worker and injects the exact re
 into API/legacy worker composition. See [A3 runtime contract](ai-provider-runtime.md).
 Queued intent is not live acceptance; ai-v2 index admission/promotion remain unavailable
 until their A4/A6 gates. No historical keys, capability evidence or jobs are backfilled.
+
+
+## M3 — Purpose-scoped private gateway grants
+
+The owner selected the existing Tailscale 9router gateway for both Generation and
+Embedding. PrivateEndpoint now permits either GENERATION or EMBEDDING, with a
+separate exact-purpose grant for each. This extends the earlier embedding-only
+contract without installing a grant, changing public-only defaults, or modifying
+runtime routing. The signed registry and every pinned/admission/current policy
+must agree on canonical destination, purpose and exact peer addresses.
+
+An Embedding grant still cannot authorize Generation. Missing, wrong-purpose,
+withdrawn, mismatched and denied peers reject before credential decryption and
+again at INSPECT/finalization. DNS pins, peer/TLS hostname verification and source/
+policy history remain unchanged. Offline regressions cover both purposes and the
+Linux isolated TLS fixture exercises both HTTP paths. See the M3 acceptance
+report for actual runs and outstanding live prerequisites.

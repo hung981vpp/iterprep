@@ -1,7 +1,8 @@
 # Lựa chọn Embedding cho M3
 
-Trạng thái **chuẩn bị dùng 9router sẵn có; live NOT_RUN**. Owner hiện có API
-9router. Đề xuất Qwen local đã được loại bỏ, chưa có tải/cài/inference.
+Trạng thái **chuẩn bị dùng 9router sẵn có; live NOT_RUN**.
+Owner chọn base URL https://laptop-hwungg.taild9f745.ts.net/v1 cho cả hai purpose. Owner chọn API
+9router cho cả Generation và Embedding. Đề xuất Qwen local đã được loại bỏ, chưa có tải/cài/inference.
 
 ## Kết quả kiểm tra 9router local
 
@@ -49,8 +50,8 @@ và [Voyage](https://docs.voyageai.com/docs/pricing).
 
 SINGLE một chuỗi và BATCH hai chuỗi fixed synthetic, tổng hai call, concurrency 1,
 30 giây/call. Cần exact model/auth/dimensions/dimensions mode, quyền backend,
-data-use và budget riêng cho Embedding. Trần 0,10 USD của Generation chưa cấp
-quyền gọi Embedding. Hai probe dùng worker/runtime và adapter đã có.
+data-use và budget riêng cho Embedding. Phạm vi chi phí/quota phải được owner xác nhận riêng cho hai purpose qua
+9router; ngân sách Xingchi trước đó không tự chuyển sang gateway mới. Hai probe dùng worker/runtime và adapter đã có.
 
 Kiểm tra count/index, float32 finite/nonzero, usage_known và response. Registry
 chỉ pin dimension sau khi xác minh. Ingest/query corpus tám chunk và 12 query

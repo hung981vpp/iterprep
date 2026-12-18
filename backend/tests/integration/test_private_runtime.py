@@ -19,17 +19,21 @@ URL = "https://synthetic-node.synthetic-tailnet.ts.net/v1"
 PEERS = ["100.64.0.7", "fd7a:115c:a1e0::7"]
 
 
-def security(f, version=2, change=None):
+def security(f, version=2, change=None, purpose="EMBEDDING"):
     doc = copy.deepcopy(f.security)
     doc.update(
         id=str(uuid4()),
         version=version,
         allowed_base_urls=[URL],
         allowed_profiles=["STANDARD_V1"],
-        private_endpoints=[{"base_url": URL, "purpose": "EMBEDDING", "peer_addresses": PEERS}],
+        private_endpoints=[{"base_url": URL, "purpose": purpose, "peer_addresses": PEERS}],
     )
     if change in ("missing", "withdrawn"):
         doc["private_endpoints"] = []
+    elif change == "wrong-purpose":
+        doc["private_endpoints"][0]["purpose"] = (
+            "EMBEDDING" if purpose == "GENERATION" else "GENERATION"
+        )
     elif change == "mismatched":
         doc["private_endpoints"][0]["peer_addresses"] = ["100.64.0.8"]
     elif change == "destination":
@@ -44,8 +48,8 @@ def security(f, version=2, change=None):
     return doc
 
 
-def queue(f, *, original_change=None):
-    doc = security(f, change=original_change)
+def queue(f, *, original_change=None, purpose="EMBEDDING"):
+    doc = security(f, change=original_change, purpose=purpose)
     space = "SYNTHETIC-private-" + uuid4().hex
     f.db.execute(
         "insert into app_private.embedding_models(id,provider,model_name,dimensions) "
@@ -70,6 +74,15 @@ def queue(f, *, original_change=None):
             "environment": f.environment,
         },
     )
+    if purpose == "GENERATION":
+        body.update(
+            purpose="GENERATION",
+            adapter="OPENAI_RESPONSES_V1",
+            model="SYNTHETIC-model",
+            dimensions=None,
+            dimensions_mode=None,
+            embedding_space_id=None,
+        )
     pid = UUID(
         f.service.mutate(
             f.admin, "CREATE_PROVIDER", uuid4(), ProviderDraft.model_validate_json(json.dumps(body))
@@ -81,17 +94,21 @@ def queue(f, *, original_change=None):
         budget_overrides={"unit_definition_id": PROBE_UNIT},
         permit_overrides={"unit_definition_id": PROBE_UNIT},
     )
-    probe = request(budget, permit).model_copy(update={"probe_kind": "EMBEDDING_SINGLE"})
+    probe = request(budget, permit).model_copy(
+        update={"probe_kind": "PLAN" if purpose == "GENERATION" else "EMBEDDING_SINGLE"}
+    )
     return f.service.mutate(f.admin, "QUEUE_TEST", uuid4(), probe, identity=pid)["id"]
 
 
 @pytest.mark.parametrize(
-    "change", ["missing", "withdrawn", "mismatched", "destination", "deny-v4", "deny-v6"]
+    "change",
+    ["missing", "withdrawn", "wrong-purpose", "mismatched", "destination", "deny-v4", "deny-v6"],
 )
-def test_private_preflight_rejects_before_decryption_and_call(f, monkeypatch, change):
-    job = queue(f, original_change="missing" if change == "missing" else None)
+@pytest.mark.parametrize("purpose", ["GENERATION", "EMBEDDING"])
+def test_private_preflight_rejects_before_decryption_and_call(f, monkeypatch, change, purpose):
+    job = queue(f, original_change="missing" if change == "missing" else None, purpose=purpose)
     if change != "missing":
-        security(f, version=3, change=change)
+        security(f, version=3, change=change, purpose=purpose)
     decryptions = []
     monkeypatch.setattr(
         f.keys,
@@ -114,13 +131,18 @@ def test_private_preflight_rejects_before_decryption_and_call(f, monkeypatch, ch
     )
 
 
-@pytest.mark.parametrize("change", ["withdrawn", "mismatched", "destination", "deny-v4", "deny-v6"])
-def test_private_policy_change_during_fake_call_blocks_inspect_and_result(f, monkeypatch, change):
-    job = queue(f)
+@pytest.mark.parametrize(
+    "change", ["withdrawn", "wrong-purpose", "mismatched", "destination", "deny-v4", "deny-v6"]
+)
+@pytest.mark.parametrize("purpose", ["GENERATION", "EMBEDDING"])
+def test_private_policy_change_during_fake_call_blocks_inspect_and_result(
+    f, monkeypatch, change, purpose
+):
+    job = queue(f, purpose=purpose)
     before = f.db.execute(
         "select pins from app_private.ai_admin_jobs where id=%s", (job,)
     ).fetchone()["pins"]
-    factory = SyntheticFactory(hook=lambda: security(f, version=3, change=change))
+    factory = SyntheticFactory(hook=lambda: security(f, version=3, change=change, purpose=purpose))
     real_decrypt = f.keys.decrypt
     decryptions = []
 
@@ -140,5 +162,21 @@ def test_private_policy_change_during_fake_call_blocks_inspect_and_result(f, mon
     ).fetchone()
     assert saved["pins"] == before and saved["provider_calls"] == 1 and saved["usage_known"]
     assert saved["result_report"]["outcome"] == "provider_failed"
+    assert saved["result_report"]["evidence_class"] == "SYNTHETIC_CONTRACT"
+    assert w.work_once(f.admin) is None
+
+
+@pytest.mark.parametrize("purpose", ["GENERATION", "EMBEDDING"])
+def test_explicit_private_grant_admits_one_synthetic_call_without_live_evidence(f, purpose):
+    job = queue(f, purpose=purpose)
+    w, factory = worker(f, lambda db, role: Database(db, role))
+    outcome = w.work_once(f.admin)
+    assert outcome["status"] == "FAILED"
+    assert outcome["result_code"] == "synthetic_contract_only"
+    assert len(factory.calls) == 1
+    saved = f.db.execute(
+        "select provider_calls,result_report from app_private.ai_admin_jobs where id=%s", (job,)
+    ).fetchone()
+    assert saved["provider_calls"] == 1
     assert saved["result_report"]["evidence_class"] == "SYNTHETIC_CONTRACT"
     assert w.work_once(f.admin) is None
