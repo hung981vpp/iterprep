@@ -9,6 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, m
 
 from app.agents.provider import Generated, ProviderError
 
+# Cloudflare model IDs are JSON body values; URL and credential rules stay separate.
+MODEL_ID_PATTERN = r"^(?:[A-Za-z0-9][A-Za-z0-9_.:/-]*|@cf/[A-Za-z0-9_-]+/[A-Za-z0-9_.:-]+)$"
+
 
 class Frozen(BaseModel):
     model_config = ConfigDict(
@@ -139,7 +142,7 @@ class ProviderSpec(Frozen):
     profile: Literal["STANDARD_V1", "XINGCHI_RESPONSES_V1"]
     bearer_mode: Literal["REQUIRED", "OPTIONAL", "PROHIBITED"]
     base_url: str
-    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$")
+    model: str = Field(pattern=MODEL_ID_PATTERN, max_length=200)
     dimensions: int | None = Field(default=None, ge=1, le=16000)
     dimensions_mode: Literal["EXPLICIT", "NATIVE"] | None = None
     embedding_space: VersionRef | None = None

@@ -604,3 +604,57 @@ def test_a6_verification_requires_explicit_scoped_contract_without_promotion(f):
         ).fetchone()["n"]
         == 0
     )
+
+
+def test_cloudflare_embedding_draft_persists_exact_namespace_under_restricted_role(f):
+    space = "synthetic-cf-bge-m3-" + uuid4().hex
+    f.db.execute(
+        "insert into app_private.embedding_models(id,provider,model_name,dimensions) "
+        "values(%s,'TEST','@cf/baai/bge-m3',1024)",
+        (space,),
+    )
+    base_url = "https://api.cloudflare.com/client/v4/accounts/" + "0" * 32 + "/ai/v1"
+    security = {
+        **f.security,
+        "id": str(uuid4()),
+        "version": 2,
+        "allowed_base_urls": [base_url],
+        "allowed_profiles": ["STANDARD_V1"],
+    }
+    signed = f.signed(security)
+    f.command("REGISTER_SECURITY", signed)
+    f.command("HEAD_SECURITY", {"id": security["id"]})
+    draft = ProviderDraft.model_validate_json(
+        json.dumps(
+            {
+                **f.body,
+                "purpose": "EMBEDDING",
+                "base_url": base_url,
+                "adapter": "OPENAI_EMBEDDINGS_V1",
+                "profile": "STANDARD_V1",
+                "model": "@cf/baai/bge-m3",
+                "credential": {"mode": "replace", "bearer": CANARY},
+                "embedding_space_id": space,
+                "dimensions": 1024,
+                "dimensions_mode": "NATIVE",
+                "security_policy_ref": {
+                    "id": security["id"],
+                    "version": 2,
+                    "sha256": signed["sha256"],
+                    "environment": f.environment,
+                },
+            }
+        )
+    )
+    created = f.service.mutate(f.admin, "CREATE_PROVIDER", uuid4(), draft)
+    row = f.db.execute(
+        "select config->>'model' as model,purpose,(config->>'dimensions')::integer as "
+        "dimensions,state from app_private.ai_provider_versions where id=%s",
+        (created["id"],),
+    ).fetchone()
+    assert row == {
+        "model": "@cf/baai/bge-m3",
+        "purpose": "EMBEDDING",
+        "dimensions": 1024,
+        "state": "DRAFT",
+    }

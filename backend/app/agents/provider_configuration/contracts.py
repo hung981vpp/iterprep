@@ -5,7 +5,13 @@ from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 
-from app.agents.provider_transport.contracts import Frozen, Limits, ProviderSpec, SecurityPolicyRef
+from app.agents.provider_transport.contracts import (
+    MODEL_ID_PATTERN,
+    Frozen,
+    Limits,
+    ProviderSpec,
+    SecurityPolicyRef,
+)
 from app.agents.provider_transport.urls import canonical_url
 
 
@@ -76,7 +82,7 @@ class ProviderDraft(RequestModel):
     adapter: Literal["OPENAI_RESPONSES_V1", "OPENAI_CHAT_COMPLETIONS_V1", "OPENAI_EMBEDDINGS_V1"]
     profile: Literal["STANDARD_V1", "XINGCHI_RESPONSES_V1"]
     bearer_mode: Literal["REQUIRED", "OPTIONAL", "PROHIBITED"]
-    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$")
+    model: str = Field(pattern=MODEL_ID_PATTERN, max_length=200)
     credential: Annotated[NewCredential | ReuseCredential, Field(discriminator="mode")]
     security_policy_ref: SecurityPolicyRef
     limits: Limits
