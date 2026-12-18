@@ -13,8 +13,8 @@ Bốn evidence gốc M1 giữ nguyên SHA-256, dữ liệu nghiệm thu được
 M2 đã merge PR #36 tại `619f1dab2f072fa12e92eac6f424daaebe000d1f`, main CI PASS.
 M3 chuẩn bị corpus Python/Fresher và provider acceptance nhỏ, offline 76 test PASS.
 Generation có owner scope tối đa hai call/0,10 USD với điều kiện backend/data-use/
-hard cap được xác minh. Live vẫn NOT_RUN. Embedding API đang chờ lựa chọn, chưa
-có inference hoặc credential thật. Xem [bàn giao M3](m3-ai-rag-acceptance.md).
+hard cap được xác minh. Live vẫn NOT_RUN. Embedding đang kiểm tra route 9router và connection OpenRouter hiện có, chưa
+chốt model/dimensions hoặc thực thi live. Xem [bàn giao M3](m3-ai-rag-acceptance.md).
 
 Các mục theo phase bên dưới ghi lại snapshot của từng lần bàn giao; xem mục A6.1
 cuối file cho trạng thái gate hiện tại, không suy live PASS từ fixture TEST.

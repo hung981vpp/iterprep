@@ -1,43 +1,59 @@
 # Lựa chọn Embedding cho M3
 
-Trạng thái **chờ owner chọn API, live NOT_RUN**. Đề xuất Qwen local đã được owner
-loại bỏ. Chưa tải binary/model, cài inference, tạo credential hoặc gọi endpoint.
+Trạng thái **chuẩn bị dùng 9router sẵn có; live NOT_RUN**. Owner hiện có API
+9router. Đề xuất Qwen local đã được loại bỏ, chưa có tải/cài/inference.
 
-## Các API phù hợp để xem xét
+## Kết quả kiểm tra 9router local
+
+Bản 0.5.128 đã cài có route /api/v1/embeddings, rewrite /v1/embeddings, handler
+OpenRouter và một connection OpenRouter đang active. Kết quả này lấy từ package/
+route manifest và SQLite read-only, chỉ project trường capability. Không đọc
+key, OAuth token, email/tên tài khoản hoặc gọi model endpoint.
+
+Nguồn public của 9router mô tả POST /v1/embeddings theo OpenAI shape, hỗ trợ
+model prefix của các upstream. Handler Embedding trong bản local không có
+adapter Codex; tài khoản chat Codex đang đăng nhập chưa chứng minh có quyền
+Embedding. [Contract 9router](https://github.com/decolua/9router/blob/master/skills/9router-embeddings/SKILL.md)
+
+Ứng viên có thể tận dụng connection OpenRouter hiện có là
+openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free. Provider niêm yết miễn phí
+và ghi rõ lưu input/output để cải thiện dịch vụ, chỉ dùng thử. Chỉ dữ liệu
+synthetic public có thể được đề xuất ở lượt M3 này, cần owner chấp thuận điều
+kiện data-use. Model/dimensions/availability và quyền thật qua connection này
+chưa được kiểm chứng. [Thông tin provider](https://openrouter.ai/nvidia/llama-nemotron-embed-vl-1b-v2/providers)
+
+Không suy free từ nhãn model để bỏ guard phí/quota. Phải pin đúng variant miễn
+phí, kiểm tra router không fallback sang model/route trả phí, và chốt tối đa hai
+call synthetic trước khi execution. Code router có logic thử account khác sau
+lỗi, cần đối chiếu để giữ call-budget/không retry đúng phạm vi được cấp.
+Không thay cấu hình 9router hoặc lấy upstream key ra khỏi router trong bước này.
+
+Hostname laptop-hwungg.taild9f745.ts.net đang chuyển tới 127.0.0.1:20128 và
+Funnel còn bật, cổng 20128 hiện chưa có listener. Cần operator xác nhận phương
+án private HTTPS được phép trước khi dùng endpoint với IterPrep. Chưa start
+9router hoặc đổi Serve/Funnel/ACL. Transport IterPrep giữ TLS, DNS pinning,
+private peer grants và credential isolation hiện có.
+
+## Các API độc lập nếu owner có quyền dùng
 
 | Ứng viên | Giá công bố / 1 triệu input tokens | Tích hợp |
 | --- | --- | --- |
-| OpenAI text-embedding-3-small | 0,02 USD | OPENAI_EMBEDDINGS_V1, STANDARD_V1; native 1536 chiều, hỗ trợ dimensions explicit |
-| Voyage AI voyage-4-lite | 0,02 USD | Phải kiểm chứng tương thích wire/usage/schema và dimensions với adapter trước khi chọn |
+| OpenAI text-embedding-3-small | 0,02 USD | OPENAI_EMBEDDINGS_V1, STANDARD_V1; native 1536 chiều |
+| Voyage AI voyage-4-lite | 0,02 USD | Kiểm chứng wire/usage/schema/dimensions trước khi dùng adapter |
 
-Giá được xem ngày 18/12/2026, là thông tin công bố. Chi phí thực tế phụ thuộc
-số token, billing và điều kiện tài khoản. Owner cần cấp ngân sách riêng cho
-Embedding; trần 0,10 USD của Generation không cấp quyền gọi Embedding.
-[Tài liệu OpenAI](https://developers.openai.com/api/docs/guides/embeddings),
-[giá OpenAI](https://developers.openai.com/api/docs/models/text-embedding-3-small),
-[giá Voyage](https://docs.voyageai.com/docs/pricing),
-[contract Voyage](https://docs.voyageai.com/reference/embeddings-api).
+Giá xem ngày 18/12/2026. Các phương án này chưa được owner chọn/cấp credential.
+Nguồn giá ở [OpenAI](https://developers.openai.com/api/docs/models/text-embedding-3-small)
+và [Voyage](https://docs.voyageai.com/docs/pricing).
 
-OpenAI là đề xuất để tận dụng adapter hiện có. Cần owner chọn provider/model,
-backend/data-use permission, auth, dimensions, dimensions mode và giới hạn phí
-thực sự trước execution. Endpoint trực tiếp dự kiến https://api.openai.com/v1.
-Giữ secret ngoài Git và tạo revision/credential mã hóa theo cơ chế hiện có.
+## Phạm vi thử nhỏ cần chốt
 
-## Phạm vi thử nhỏ sau khi được duyệt
+SINGLE một chuỗi và BATCH hai chuỗi fixed synthetic, tổng hai call, concurrency 1,
+30 giây/call. Cần exact model/auth/dimensions/dimensions mode, quyền backend,
+data-use và budget riêng cho Embedding. Trần 0,10 USD của Generation chưa cấp
+quyền gọi Embedding. Hai probe dùng worker/runtime và adapter đã có.
 
-SINGLE một chuỗi và BATCH hai chuỗi fixed synthetic; tổng hai call, concurrency 1,
-30 giây/call, không retry hoặc đổi model. SINGLE/BATCH kiểm tra count/index,
-model/dimension, float32 finite/nonzero, usage và citations metadata của registry.
-Probe chưa xác nhận chất lượng retrieval hay tương đương semantic space.
-
-Sau hai probe, ingestion/query trên corpus tám chunk và 12 query cần ngân sách
-và permit riêng. Native dimensions phải được khai báo chính xác trong registry.
+Kiểm tra count/index, float32 finite/nonzero, usage_known và response. Registry
+chỉ pin dimension sau khi xác minh. Ingest/query corpus tám chunk và 12 query
+cần phạm vi riêng. Chưa có đo chất lượng retrieval hoặc semantic equivalence.
 Đổi provider/model/dimensions/preprocessing tạo revision và index mới hoặc
 verified equivalence theo hợp đồng đã có.
-
-## Endpoint self-hosted trước đây
-
-Hostname laptop-hwungg.taild9f745.ts.net hiện chuyển tới 127.0.0.1:20128 và Funnel
-đang bật. Không có listener inference/model được xác minh tại cổng này. Endpoint
-này giữ trạng thái chưa đủ điều kiện sử dụng. Không có thay đổi cấu hình mạng
-trong M3. Phương án tự host có thể xem lại nếu owner chọn sau.

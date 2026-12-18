@@ -110,7 +110,8 @@ Khi ingest, lookup skill/framework UUID từ DB cô lập, không tự đổi go
 fixture hoặc tạo framework thật. Review nội dung và source activation giữ luồng
 Expert hiện có. Dữ liệu RAG tham khảo được xử lý là untrusted data.
 
-Embedding đang chờ quyết định API theo
+Owner hiện có 9router, đã xác minh route Embeddings và connection OpenRouter
+qua metadata local. Model/auth/dimensions/data-use/quota live vẫn chưa chốt. Xem
 [các lựa chọn đã đối chiếu](m3-embedding-options.md). Đề xuất Qwen local đã bị
 owner loại bỏ; không có tải/cài/inference. Endpoint Tailscale cũ giữ NOT_RUN.
 
@@ -143,8 +144,8 @@ Evidence ở tmp/m3-development, chỉ allowlist report/manifest/JUnit được 
 
 Cần bằng chứng vendor về quyền backend/auth/data-use và hard spending cap,
 credential riêng đúng vai trò, giới hạn input token được kiểm chứng, actor/
-validity window và signed policy/permit refs trên DB local. Embedding API/model,
-credential và ngân sách riêng đang chờ owner chọn. Sau đó chạy đúng hai probe
+validity window và signed policy/permit refs trên DB local. Embedding qua 9router cần chốt model, private endpoint, credential và ngân sách
+riêng. Connection OpenRouter hiện có là ứng viên, chưa chứng minh live capability. Sau đó chạy đúng hai probe
 Generation đã được duyệt; phần corpus retrieval/generation có scope chi phí
 riêng dựa trên kết quả probe.
 
