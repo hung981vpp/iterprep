@@ -1,8 +1,23 @@
-# M3 — AI Agent và RAG qua 9router
+# M3 — AI Agent 9router và RAG Cloudflare BGE-M3
 
-Trạng thái **chuẩn bị và offline regression PASS; live NOT_RUN**. Owner đã chọn
-https://laptop-hwungg.taild9f745.ts.net/v1 cho Generation và Embedding, dùng
-provider runtime, LangGraph, RAG và worker hiện có.
+Trạng thái **chuẩn bị và offline regression PASS; live NOT_RUN**. Owner chọn
+9router cho Generation, Cloudflare Workers AI `@cf/baai/bge-m3` cho Embedding.
+Tái sử dụng provider runtime, LangGraph, RAG và worker hiện có.
+[Exact configuration và credential setup](m3-embedding-options.md).
+
+PR #37 đã merge tại `827db6844904c4105dca2406071721ef666ff7db`,
+[main Checks 50310993707](https://github.com/hung981vpp/iterprep/actions/runs/50310993707)
+PASS; deployment SKIPPED. 9router đang chạy, private Tailscale HTTPS đã xác minh
+TLS 1.3/hostname/peer. Funnel tắt. Proxy key M3 riêng đang inactive/deny-all.
+Metadata trước/sau và 15 evidence M1/M2 được giữ trong tmp local.
+
+Generation giữ `cx/gpt-6-luna`; owner chấp nhận `cx/gpt-5.6-luna` như lựa chọn
+thay thế. Cả hai có trong catalog local, chưa xác minh capability/quyền backend
+thật và không tự fallback. Cloudflare Account ID/file token đã được cấp ở local ngoài Git; quyền execution
+còn chờ chốt. Quota Free do owner báo, chưa kiểm chứng account.
+
+Phần kiểm tra 9router bên dưới là snapshot trước PR #37, không thay trạng thái
+provider/live hiện hành ở trên.
 
 PR #36 đã merge tại `619f1dab2f072fa12e92eac6f424daaebe000d1f`.
 [Main Checks 50303539394](https://github.com/hung981vpp/iterprep/actions/runs/50303539394)
@@ -49,7 +64,7 @@ chiếu theo exact HEAD Draft PR #37. [Transport contract](ai-provider-transport
 | Purpose | Đề xuất để owner xác nhận trước execution |
 | --- | --- |
 | Generation | PLAN 1 call + GENERATE 1 call, input tối đa 4096 tokens/call gồm schema, output 512, concurrency 1, deadline 30 giây/call |
-| Embedding | SINGLE 1 call + BATCH 1 call, một/hai chuỗi synthetic, concurrency 1, deadline 30 giây/call, exact model/dimensions/auth cần chốt |
+| Embedding | Cloudflare BGE-M3, native 1024 chiều cần kiểm chứng; SINGLE 1 + BATCH 1, tối đa 128 input tokens/call, concurrency 1, deadline 30 giây, chờ token/Account ID và quyền execution |
 | Dữ liệu | Fixed synthetic-only, không hồ sơ learner hoặc ngân hàng thật |
 | Retry/fallback | Không tự retry, đổi model, đổi account hoặc dùng client impersonation |
 | Chi phí/quota | Cần xác nhận riêng theo upstream 9router và cơ chế giới hạn thật |

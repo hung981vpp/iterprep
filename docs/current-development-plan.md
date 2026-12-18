@@ -71,10 +71,12 @@ Cách chạy, kết quả và giới hạn ở [Nghiệm thu M2](m2-development-
 
 ## M3 — AI Agent và RAG
 
-Owner chọn 9router cho Generation và Embedding. Live NOT_RUN, đang chốt exact
-base URL/model/credential, route/account, quota và quyền data-use. Phạm vi
-Xingchi trước đó dừng theo lựa chọn mới, ngân sách chưa được chuyển tự động. Embedding ưu tiên kiểm tra 9router/OpenRouter hiện có; model và phạm vi live
-chưa được chọn. Đề xuất Qwen local đã được loại bỏ.
+Owner chọn Cloudflare Workers AI BGE-M3 cho Embedding, 9router cho Generation.
+Live NOT_RUN. Embedding native 1024 chiều dùng adapter hiện có; Account ID và
+file token Workers AI đã cấp riêng ở local, chờ xác nhận execution/quota Free. Generation giữ
+ứng viên cx/gpt-6-luna, owner chấp nhận cx/gpt-5.6-luna; cần pin một model/account
+và chứng minh không retry/fallback trước probe. Không dùng lại ngân sách Xingchi
+hoặc tự chuyển model.
 Tái sử dụng provider runtime, LangGraph, RAG và worker hiện có.
 
 Sáu ghi chú Backend Python/Fresher, tám chunk và 12 query đối chứng đã được chuẩn

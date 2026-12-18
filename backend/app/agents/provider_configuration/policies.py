@@ -11,7 +11,13 @@ from uuid import UUID
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from pydantic import Field, model_validator
 
-from app.agents.provider_transport.contracts import Frozen, Limits, PrivateEndpoint, ProviderRef
+from app.agents.provider_transport.contracts import (
+    MODEL_ID_PATTERN,
+    Frozen,
+    Limits,
+    PrivateEndpoint,
+    ProviderRef,
+)
 from app.agents.provider_transport.urls import canonical_url
 
 from .crypto import ControlError, canonical, decode
@@ -35,7 +41,7 @@ class Permit(Frozen):
     provider_id: UUID
     candidate_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     environment: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")
-    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}$")
+    model: str = Field(pattern=MODEL_ID_PATTERN, max_length=200)
     actor_scope: ActorScope
     evidence_class: Literal["LIVE_COMPATIBILITY"]
     valid_from: int = Field(gt=0)

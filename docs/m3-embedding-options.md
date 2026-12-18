@@ -1,60 +1,89 @@
-# Lựa chọn Embedding cho M3
+# Embedding M3 — Cloudflare BGE-M3
 
-Trạng thái **chuẩn bị dùng 9router sẵn có; live NOT_RUN**.
-Owner chọn base URL https://laptop-hwungg.taild9f745.ts.net/v1 cho cả hai purpose. Owner chọn API
-9router cho cả Generation và Embedding. Đề xuất Qwen local đã được loại bỏ, chưa có tải/cài/inference.
+Owner đã chọn **Cloudflare Workers AI BGE-M3** thay các ứng viên OpenRouter/Nemotron.
+Generation tiếp tục dùng 9router. Trạng thái live của cả hai purpose: **NOT_RUN**.
+Không gọi provider hoặc thay đổi cấu hình Cloud trong bước chuẩn bị.
 
-## Kết quả kiểm tra 9router local
+## Cấu hình đã chọn
 
-Bản 0.5.128 đã cài có route /api/v1/embeddings, rewrite /v1/embeddings, handler
-OpenRouter và một connection OpenRouter đang active. Kết quả này lấy từ package/
-route manifest và SQLite read-only, chỉ project trường capability. Không đọc
-key, OAuth token, email/tên tài khoản hoặc gọi model endpoint.
-
-Nguồn public của 9router mô tả POST /v1/embeddings theo OpenAI shape, hỗ trợ
-model prefix của các upstream. Handler Embedding trong bản local không có
-adapter Codex; tài khoản chat Codex đang đăng nhập chưa chứng minh có quyền
-Embedding. [Contract 9router](https://github.com/decolua/9router/blob/master/skills/9router-embeddings/SKILL.md)
-
-Ứng viên có thể tận dụng connection OpenRouter hiện có là
-openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free. Provider niêm yết miễn phí
-và ghi rõ lưu input/output để cải thiện dịch vụ, chỉ dùng thử. Chỉ dữ liệu
-synthetic public có thể được đề xuất ở lượt M3 này, cần owner chấp thuận điều
-kiện data-use. Model/dimensions/availability và quyền thật qua connection này
-chưa được kiểm chứng. [Thông tin provider](https://openrouter.ai/nvidia/llama-nemotron-embed-vl-1b-v2/providers)
-
-Không suy free từ nhãn model để bỏ guard phí/quota. Phải pin đúng variant miễn
-phí, kiểm tra router không fallback sang model/route trả phí, và chốt tối đa hai
-call synthetic trước khi execution. Code router có logic thử account khác sau
-lỗi, cần đối chiếu để giữ call-budget/không retry đúng phạm vi được cấp.
-Không thay cấu hình 9router hoặc lấy upstream key ra khỏi router trong bước này.
-
-Hostname laptop-hwungg.taild9f745.ts.net đang chuyển tới 127.0.0.1:20128 và
-Funnel còn bật, cổng 20128 hiện chưa có listener. Cần operator xác nhận phương
-án private HTTPS được phép trước khi dùng endpoint với IterPrep. Chưa start
-9router hoặc đổi Serve/Funnel/ACL. Transport IterPrep giữ TLS, DNS pinning,
-private peer grants và credential isolation hiện có.
-
-## Các API độc lập nếu owner có quyền dùng
-
-| Ứng viên | Giá công bố / 1 triệu input tokens | Tích hợp |
+| Trường | Embedding | Generation |
 | --- | --- | --- |
-| OpenAI text-embedding-3-small | 0,02 USD | OPENAI_EMBEDDINGS_V1, STANDARD_V1; native 1536 chiều |
-| Voyage AI voyage-4-lite | 0,02 USD | Kiểm chứng wire/usage/schema/dimensions trước khi dùng adapter |
+| Provider | Cloudflare Workers AI trực tiếp | 9router hiện có |
+| Base URL | `https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1` | `https://laptop-hwungg.taild9f745.ts.net/v1` |
+| Model | `@cf/baai/bge-m3` | `cx/gpt-6-luna`; owner chấp nhận thêm `cx/gpt-5.6-luna`, chưa tự chuyển hoặc fallback |
+| Adapter/profile | OPENAI_EMBEDDINGS_V1 / STANDARD_V1 | OPENAI_RESPONSES_V1 / STANDARD_V1 |
+| Auth | Bearer token Workers AI của đúng account | Bearer proxy key riêng, upstream account cần pin |
+| Dimensions | 1024 theo BAAI; phải kiểm chứng response thật | Không áp dụng |
+| Dimensions mode | NATIVE, không gửi dimensions override | Không áp dụng |
+| Encoding | float, kiểm tra float32 finite/nonzero hiện có | Strict structured output hiện có |
 
-Giá xem ngày 18/12/2026. Các phương án này chưa được owner chọn/cấp credential.
-Nguồn giá ở [OpenAI](https://developers.openai.com/api/docs/models/text-embedding-3-small)
-và [Voyage](https://docs.voyageai.com/docs/pricing).
+Thay ACCOUNT_ID bằng ID thực trước khi canonicalize/pin URL. Mỗi purpose dùng
+credential, security/budget policy, permit, revision và usage độc lập. Không gửi
+Cloudflare token tới 9router hoặc dùng R2 token cho Workers AI. Không cần thêm
+gateway, Worker deployment, adapter mới hay migration.
 
-## Phạm vi thử nhỏ cần chốt
+## Chuẩn bị credential và quota
 
-SINGLE một chuỗi và BATCH hai chuỗi fixed synthetic, tổng hai call, concurrency 1,
-30 giây/call. Cần exact model/auth/dimensions/dimensions mode, quyền backend,
-data-use và budget riêng cho Embedding. Phạm vi chi phí/quota phải được owner xác nhận riêng cho hai purpose qua
-9router; ngân sách Xingchi trước đó không tự chuyển sang gateway mới. Hai probe dùng worker/runtime và adapter đã có.
+Owner báo Workers Free; Account ID và file token local đã được cung cấp.
+File token đã kiểm tra tồn tại/không rỗng, ACL chỉ current user + SYSTEM; chưa
+đọc hoặc sử dụng token gọi API. Dashboard → Workers
+AI → Use REST API → Create a Workers AI API Token. Quyền Workers AI Read và Edit,
+Account Resources giới hạn đúng một account. Lưu token vào file local riêng:
 
-Kiểm tra count/index, float32 finite/nonzero, usage_known và response. Registry
-chỉ pin dimension sau khi xác minh. Ingest/query corpus tám chunk và 12 query
-cần phạm vi riêng. Chưa có đo chất lượng retrieval hoặc semantic equivalence.
-Đổi provider/model/dimensions/preprocessing tạo revision và index mới hoặc
-verified equivalence theo hợp đồng đã có.
+```text
+%LOCALAPPDATA%\IterPrep\secrets\cloudflare-workers-ai.key
+```
+
+Không đưa token vào chat, Git, lệnh shell hoặc log. Nạp qua cơ chế envelope
+encryption/AAD hiện có trước khi admit job; không dùng token trực tiếp trong UI.
+Account ID được lưu trong cấu hình local ngoài Git; chưa xác minh authentication
+hoặc quota thực tế của account bằng request có token.
+
+Workers Free có 10.000 Neurons/ngày, hết quota bị từ chối; Workers Paid có thể
+tính phí vượt mức. Owner cần xác nhận đúng Workers Free và hạn mức còn lại trước
+lượt thử. Không bật Paid, billing hoặc sử dụng vượt ngân sách để hoàn tất probe.
+
+## Phạm vi execution chờ owner duyệt
+
+Embedding đề xuất SINGLE một chuỗi và BATCH hai chuỗi fixed synthetic, tổng
+hai call, tối đa 128 input tokens/call, concurrency 1, deadline 30 giây/call,
+không retry/fallback. Ngân sách đề xuất 0 USD trên Free; chưa có quyền execution.
+Model selection và token creation không thay thế quyền gọi thật.
+
+Generation đề xuất PLAN một call và GENERATE một call, tối đa 4096 input tokens
+gồm schema, 512 output tokens, concurrency 1, deadline 30 giây/call. Cần pin một
+model và một upstream account được phép dùng backend, chốt quota/chi phí.
+9router 0.5.128 hiện dùng Codex round-robin; fixed-account/no-retry chưa được
+chứng minh, không thay account strategy toàn cục hoặc mặc định một client call
+là một upstream call. Budget Xingchi trước đó không tự chuyển sang 9router.
+
+## Tương thích và evidence
+
+Chỉ mở rộng grammar model ID tại draft, signed permit và runtime spec để nhận
+namespace `@cf/vendor/model`, tối đa 200 ký tự. URL canonicalization, DNS/TLS,
+destination-bound credentials, schema/output và publication guards giữ nguyên.
+Offline fixture kiểm tra cả SINGLE/BATCH 1024 chiều qua adapter hiện có, không
+phải Cloudflare compatibility hoặc đánh giá chất lượng RAG thật.
+
+Cloudflare model alias chưa chứng minh immutable weights revision. Chưa xác
+minh returned dimensions/usage và semantic space; không tự reuse vector của
+OpenRouter, Nemotron hoặc legacy index. Dùng workflow index/version hiện có sau
+khi được phép; không tự reindex corpus. Corpus Python/Fresher và evidence M1/M2
+giữ nguyên. Không dùng kết quả INSUFFICIENT M2 làm năng lực chính thức.
+
+## Kiểm thử thực tế cho bản chuẩn bị Cloudflare
+
+- 335 transport/unit regression PASS, bao gồm 50 case mới cho namespace, giới hạn
+  model ID, draft/permit/runtime và wire SINGLE/BATCH với synthetic vector 1024.
+- 33 configuration integration PASS trên PGlite, bao gồm registry/policy v2 và
+  CREATE_PROVIDER qua tn_operations cho DRAFT; không bypass trigger hoặc giả
+  live verification. Đây không phải native PostgreSQL concurrency.
+- Ruff check/format PASS. Full CI theo exact HEAD PR mới, không suy từ PR #37.
+
+## Nguồn đối chiếu ngày 18/12/2026
+
+- [Cloudflare OpenAI compatibility](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/).
+- [Cloudflare BGE-M3](https://developers.cloudflare.com/workers-ai/models/bge-m3/).
+- [BAAI BGE-M3, native 1024 dimensions](https://huggingface.co/BAAI/bge-m3).
+- [Workers AI quota/pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+- [Workers AI token/account setup](https://developers.cloudflare.com/workers-ai/get-started/rest-api/).
