@@ -1,6 +1,6 @@
 # M3 — AI Agent 9router và RAG Cloudflare BGE-M3
 
-Trạng thái **Embedding live SINGLE/BATCH PASS; Generation/retrieval NOT_RUN**. Owner chọn
+Trạng thái **Embedding live SINGLE/BATCH PASS; Generation và retrieval BGE-M3 thật NOT_RUN**. Owner chọn
 9router cho Generation, Cloudflare Workers AI `@cf/baai/bge-m3` cho Embedding.
 Tái sử dụng provider runtime, LangGraph, RAG và worker hiện có.
 [Exact configuration và credential setup](m3-embedding-options.md).
@@ -26,6 +26,28 @@ PR #36 đã merge tại `619f1dab2f072fa12e92eac6f424daaebe000d1f`.
 PASS 16/16, local main fast-forward. Mười lăm evidence M1/M2 được pin trước merge
 và giữ nguyên SHA-256. Kết quả M2 vẫn INSUFFICIENT, chưa dùng làm năng lực chính
 thức hoặc evidence cho personalized plan.
+
+## Phương án hiện hành — 9router nguyên bản và vòng học độc lập
+
+Owner chốt API Responses hiện có của 9router tại private HTTPS
+`https://laptop-hwungg.taild9f745.ts.net/v1`, model **`cx/gpt-5.6-luna`**,
+load balancing trên account pool đủ quyền. Không cài patch gateway đã chuẩn bị,
+không tạo gateway/adapter/migration mới. PLAN và GENERATE vẫn **NOT_RUN** cho đến
+khi xác nhận quyền backend của upstream và chi phí/quota thực tế của pool.
+Quyền 0,10 USD cũ của Xingchi không được chuyển sang 9router.
+
+Phía IterPrep giữ nguyên một lần dispatch, deadline và structured validation.
+Gateway nguyên bản có thể retry/failover nội bộ và có thể bỏ giới hạn
+`max_output_tokens`; một request vào gateway **không chứng minh** chỉ có một
+invocation upstream hoặc output tối đa 512 token. Owner chấp nhận các giới hạn
+kỹ thuật này; không được báo chúng là giới hạn upstream đã được cưỡng chế.
+Không tự fallback model hoặc impersonate client. Chưa bật proxy key để execution.
+
+Embedding live SINGLE/BATCH đã PASS trước đây; usage UNKNOWN, billing chưa xác
+minh, budget REVOKED, provider DRAFT. Không chạy lại Embedding. Corpus/retrieval
+và vòng học được kiểm chứng độc lập bằng fixture rõ nhãn, không dùng kết quả M2
+INSUFFICIENT như năng lực chính thức. [Kết quả vòng học M3](m3-learning-loop.md).
+Các phần dưới giữ lịch sử các proposal và kết quả trước quyết định này.
 
 ## 9router đã kiểm tra bằng metadata read-only
 

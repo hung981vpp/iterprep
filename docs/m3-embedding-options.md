@@ -127,17 +127,17 @@ giữ nguyên. Không dùng kết quả INSUFFICIENT M2 làm năng lực chính 
 
 ## Generation và retrieval kế tiếp
 
-Generation chưa được cấp quyền execution. Đề xuất pin **`cx/gpt-5.6-luna`**,
-đã được owner chấp nhận như lựa chọn thay thế; không cài fallback sang 6-luna.
-Cần exact upstream account có quyền backend và data-use, no-retry/fallback
-routing đã chứng minh, hạn mức/validity và cơ chế chặn chi phí. Metadata local
-đối chiếu lại: 9router 0.5.128, catalog có gpt-5.6-luna, 14 Codex connection active,
-strategy round-robin/sticky 1. Đây là cấu hình hiện có, chưa phải route M3 được
-phép thực thi. Không in account identity hoặc upstream secrets. Proxy key M3 giữ inactive/deny-all cho tới khi đủ phạm vi được duyệt.
-Không tự đổi chiến lược/account của các client khác hoặc tạo gateway mới.
+Owner chốt model **`cx/gpt-5.6-luna`**, gateway 9router hiện có và load balancing
+trên toàn bộ account pool đủ quyền. Không cài patch local, không tạo gateway mới.
+Owner chấp nhận rằng retry/failover nội bộ và output-token cap không được gateway
+nguyên bản bảo đảm. IterPrep không tự retry/fallback; không suy một gateway call
+thành đúng một upstream call. Vẫn cần xác nhận quyền backend/data-use của upstream
+và chi phí/quota thật trước hai request PLAN/GENERATE. Proxy key giữ inactive/deny-all.
+Không tự chuyển ngân sách Xingchi sang 9router, không giả mạo client.
 
-Chỉ sau Generation PASS mới chuẩn bị nghiệm thu retrieval trên corpus Python/
-Fresher **6 nguồn, 8 chunk**. Phải lập scope execution riêng cho embedding chunk
-và query, tổng call/input budget, activation/provenance và expected citations/
-no-source cases bằng workflow đã có. Hai probe ở trên không cấp quyền ingest,
-query corpus hoặc reindex. Không dùng M2 INSUFFICIENT làm năng lực chính thức.
+Corpus **6 nguồn, 8 chunk** được kiểm thử RAG/citations và vòng học độc lập bằng
+fixture offline, không cần đợi Generation. Retrieval BGE-M3 thật cần phạm vi execution
+riêng cho embedding chunk/query, tổng call/input budget và nguồn được review/activate
+bằng workflow hiện có. Hai probe Embedding đã PASS không cấp quyền ingest, query
+hoặc reindex thật; không chạy lại probe. M2 INSUFFICIENT không được dùng làm năng lực
+chính thức. [Phương án hiện hành và giới hạn](m3-ai-rag-acceptance.md).
