@@ -13,8 +13,10 @@ Bốn evidence gốc M1 giữ nguyên SHA-256, dữ liệu nghiệm thu được
 M2 đã merge PR #36 tại `619f1dab2f072fa12e92eac6f424daaebe000d1f`, main CI PASS.
 M3 chuẩn bị corpus Python/Fresher và provider acceptance nhỏ, offline 76 test PASS.
 Owner chọn 9router cho Generation và Cloudflare Workers AI BGE-M3 cho Embedding.
-Live NOT_RUN. Account ID/file token Workers AI đã cấp local; chờ quyền
-execution/quota và route Generation cố định. PR #37 merge 827db68, main CI PASS, deployment SKIPPED.
+Embedding live SINGLE/BATCH PASS đúng 2 call/3 vector 1024 chiều qua worker và
+restricted native PostgreSQL. Usage UNKNOWN; Dashboard owner: 0,03/10.000 Neurons, billing chưa xác minh,
+budget REVOKED, provider DRAFT. Generation/retrieval NOT_RUN; chờ quyền upstream,
+model, fixed-account/no-retry routing và ngân sách riêng trước Generation. PR #37 merge 827db68, main CI PASS, deployment SKIPPED.
 Draft/permit/runtime nhận model ID @cf/vendor/model qua grammar giới hạn;
 adapter, DNS/TLS, credential isolation và publication guards giữ nguyên.
 Xem [cấu hình M3](m3-embedding-options.md) và [bàn giao M3](m3-ai-rag-acceptance.md).

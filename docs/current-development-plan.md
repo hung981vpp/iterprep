@@ -72,8 +72,10 @@ Cách chạy, kết quả và giới hạn ở [Nghiệm thu M2](m2-development-
 ## M3 — AI Agent và RAG
 
 Owner chọn Cloudflare Workers AI BGE-M3 cho Embedding, 9router cho Generation.
-Live NOT_RUN. Embedding native 1024 chiều dùng adapter hiện có; Account ID và
-file token Workers AI đã cấp riêng ở local, chờ xác nhận execution/quota Free. Generation giữ
+Embedding live SINGLE/BATCH PASS đúng 2 call, 3 vector native 1024 chiều;
+usage UNKNOWN; ảnh Dashboard: 0,03/10.000 Neurons, billing chưa xác minh.
+Budget REVOKED, provider DRAFT.
+Generation và retrieval NOT_RUN; không chạy lại Embedding. Generation giữ
 ứng viên cx/gpt-6-luna, owner chấp nhận cx/gpt-5.6-luna; cần pin một model/account
 và chứng minh không retry/fallback trước probe. Không dùng lại ngân sách Xingchi
 hoặc tự chuyển model.

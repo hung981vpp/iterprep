@@ -1,6 +1,6 @@
 # M3 — AI Agent 9router và RAG Cloudflare BGE-M3
 
-Trạng thái **chuẩn bị và offline regression PASS; live NOT_RUN**. Owner chọn
+Trạng thái **Embedding live SINGLE/BATCH PASS; Generation/retrieval NOT_RUN**. Owner chọn
 9router cho Generation, Cloudflare Workers AI `@cf/baai/bge-m3` cho Embedding.
 Tái sử dụng provider runtime, LangGraph, RAG và worker hiện có.
 [Exact configuration và credential setup](m3-embedding-options.md).
@@ -13,8 +13,10 @@ Metadata trước/sau và 15 evidence M1/M2 được giữ trong tmp local.
 
 Generation giữ `cx/gpt-6-luna`; owner chấp nhận `cx/gpt-5.6-luna` như lựa chọn
 thay thế. Cả hai có trong catalog local, chưa xác minh capability/quyền backend
-thật và không tự fallback. Cloudflare Account ID/file token đã được cấp ở local ngoài Git; quyền execution
-còn chờ chốt. Quota Free do owner báo, chưa kiểm chứng account.
+thật và không tự fallback. Cloudflare SINGLE/BATCH đã chạy đúng hai call owner duyệt, 3 vector 1024 chiều;
+usage UNKNOWN; ảnh Dashboard owner cho thấy 0,03/10.000 Neurons, billing vẫn
+chưa xác minh. Budget REVOKED, provider DRAFT.
+[Biên bản và giới hạn live](m3-embedding-options.md). Không có quyền chạy lại probe.
 
 Phần kiểm tra 9router bên dưới là snapshot trước PR #37, không thay trạng thái
 provider/live hiện hành ở trên.
@@ -64,7 +66,7 @@ chiếu theo exact HEAD Draft PR #37. [Transport contract](ai-provider-transport
 | Purpose | Đề xuất để owner xác nhận trước execution |
 | --- | --- |
 | Generation | PLAN 1 call + GENERATE 1 call, input tối đa 4096 tokens/call gồm schema, output 512, concurrency 1, deadline 30 giây/call |
-| Embedding | Cloudflare BGE-M3, native 1024 chiều cần kiểm chứng; SINGLE 1 + BATCH 1, tối đa 128 input tokens/call, concurrency 1, deadline 30 giây, chờ token/Account ID và quyền execution |
+| Embedding | Cloudflare BGE-M3 SINGLE 1 + BATCH 1 đã PASS, 1024 chiều; đúng 2 call, không retry; usage UNKNOWN, billing chưa xác minh, budget REVOKED, provider DRAFT |
 | Dữ liệu | Fixed synthetic-only, không hồ sơ learner hoặc ngân hàng thật |
 | Retry/fallback | Không tự retry, đổi model, đổi account hoặc dùng client impersonation |
 | Chi phí/quota | Cần xác nhận riêng theo upstream 9router và cơ chế giới hạn thật |
@@ -88,7 +90,8 @@ tn_provider_admin_worker_api với TLS verify-full. Không cần ACTIVE AI opera
 config hoặc assessment giả để admit provider tests.
 
 Admit từng job qua POST /v1/admin/ai/provider-versions/{id}/tests với key ổn định.
-Worker hiện có chạy một tick sau khi owner duyệt, **chưa chạy live**.
+Generation worker chỉ chạy khi có quyền riêng; Embedding worker đã hoàn tất
+hai probe được duyệt. Không chạy lại lệnh này để lặp probe đã dùng hết quota.
 
 ```powershell
 python scripts/provider_worker.py --allow-live-provider-cost --batch-size 1 --concurrency 1
