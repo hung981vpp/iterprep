@@ -56,7 +56,7 @@ class PrivateEndpoint(Frozen):
     """Exact signed Tailscale destination; no CIDRs or arbitrary private-network grants."""
 
     base_url: str
-    purpose: Literal["EMBEDDING"]
+    purpose: Literal["GENERATION", "EMBEDDING"]
     peer_addresses: tuple[str, ...] = Field(min_length=1, max_length=8)
 
     @model_validator(mode="after")

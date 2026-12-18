@@ -63,7 +63,23 @@ TEST/EXPLORATORY với tham số PROVISIONAL trả INSUFFICIENT và không công
 ước lượng năng lực. Tiếp tục giữ publication guards đã nghiệm thu.
 
 Launcher phát triển bổ sung Assessment bằng login riêng, TLS verify-full trên
-chính PostgreSQL M1 loopback. Engine/API/UI hiện có được tái sử dụng. CI đầy đủ
-được đối chiếu theo exact HEAD của PR M2 trước bàn giao.
+chính PostgreSQL M1 loopback. Engine/API/UI hiện có được tái sử dụng. PR #36 đã được nghiệm thu tại `fbc2674dbd8d915ae05c3032ba4ab80b47eb8277`,
+merge tại `619f1dab2f072fa12e92eac6f424daaebe000d1f`. Main CI
+[50303539394](https://github.com/hung981vpp/iterprep/actions/runs/50303539394) PASS.
 
 Cách chạy, kết quả và giới hạn ở [Nghiệm thu M2](m2-development-acceptance.md).
+
+## M3 — AI Agent và RAG
+
+Owner chọn 9router cho Generation và Embedding. Live NOT_RUN, đang chốt exact
+base URL/model/credential, route/account, quota và quyền data-use. Phạm vi
+Xingchi trước đó dừng theo lựa chọn mới, ngân sách chưa được chuyển tự động. Embedding ưu tiên kiểm tra 9router/OpenRouter hiện có; model và phạm vi live
+chưa được chọn. Đề xuất Qwen local đã được loại bỏ.
+Tái sử dụng provider runtime, LangGraph, RAG và worker hiện có.
+
+Sáu ghi chú Backend Python/Fresher, tám chunk và 12 query đối chứng đã được chuẩn
+bị với provenance synthetic/unreviewed. Offline acceptance và AI/RAG integration
+76 test PASS; evaluation fake chạy hai lượt khớp bytes. Transport/private runtime
+237 test PASS sau khi thêm purpose GENERATION vào exact signed grant hiện có. Phép đo M2 vẫn INSUFFICIENT.
+
+[Phạm vi, bằng chứng và blocker M3](m3-ai-rag-acceptance.md).

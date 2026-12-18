@@ -299,13 +299,16 @@ def test_real_http_error_keeps_only_safe_optional_provider_id(tmp_path, caplog):
         assert error.value.args == ("provider_rate_limit",) and len(server.requests) == 1
 
 
-def test_real_private_embedding_pin_tls_and_unexpected_dns(tmp_path):
+@pytest.mark.parametrize("purpose", ["GENERATION", "EMBEDDING"])
+def test_real_private_provider_pin_tls_and_unexpected_dns(tmp_path, purpose):
     from app.agents.provider_transport.contracts import PrivateEndpoint, SecurityPolicy
 
     host = "synthetic-node.synthetic-tailnet.ts.net"
     url = "https://" + host + "/v1"
     with TLSServer(tmp_path, address="100.64.0.7", port=443, hostname=host) as server:
-        s = spec(adapter="OPENAI_EMBEDDINGS_V1", base_url=url)
+        adapter = "OPENAI_RESPONSES_V1" if purpose == "GENERATION" else "OPENAI_EMBEDDINGS_V1"
+        path = "responses" if purpose == "GENERATION" else "embeddings"
+        s = spec(adapter=adapter, base_url=url)
         p = policy(s)
         p = SecurityPolicy(
             **(
@@ -313,7 +316,7 @@ def test_real_private_embedding_pin_tls_and_unexpected_dns(tmp_path):
                 | {
                     "private_endpoints": (
                         PrivateEndpoint(
-                            base_url=url, purpose="EMBEDDING", peer_addresses=("100.64.0.7",)
+                            base_url=url, purpose=purpose, peer_addresses=("100.64.0.7",)
                         ),
                     )
                 }
@@ -321,10 +324,10 @@ def test_real_private_embedding_pin_tls_and_unexpected_dns(tmp_path):
         )
         dns = DNS(("100.64.0.7",))
         t = SecureTransport(p, resolver=dns, ssl_context=server.client_context)
-        t.post(s, credentials(s), "embeddings", {"input": ["SYNTHETIC"]}, budget())
+        t.post(s, credentials(s), path, {"input": ["SYNTHETIC"]}, budget())
         assert server.sni == [host] and len(server.requests) == 1
         assert b"Host: " + host.encode() in server.requests[0][0]
         dns.values = ("100.64.0.7", "93.184.216.34")
         with pytest.raises(ProviderError, match="provider_dns_rejected"):
-            t.post(s, credentials(s), "embeddings", {}, budget())
+            t.post(s, credentials(s), path, {}, budget())
         assert len(server.requests) == 1
