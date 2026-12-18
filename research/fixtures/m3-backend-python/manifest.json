@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "corpus_version": "m3-backend-python-v1",
+  "label": "SYNTHETIC / DEVELOPMENT ONLY",
+  "operational_release": false,
+  "track": {
+    "career_role_code": "backend_developer",
+    "level": "FRESHER",
+    "technology": "python"
+  },
+  "chunking": {
+    "version": "m3-chars-v1",
+    "size_chars": 900,
+    "overlap_chars": 100
+  },
+  "sources": [
+    {
+      "path": "python-core.md",
+      "source_key": "m3-python_core-v1",
+      "source_version_id": "0ba682e1-4e73-5bc0-81b4-4929d0f8197b",
+      "title": "Python — đối tượng và collection",
+      "repo_skill_code": "python_core",
+      "level": "FRESHER",
+      "technology": "python",
+      "bytes": 1106,
+      "sha256": "d399a1b8f32e053b96669bc41e8dd7e3cf47e95ae3923de0a76c92e2a887692f",
+      "provenance": "AI_AUTHORED_SYNTHETIC_DEVELOPMENT",
+      "review_status": "UNREVIEWED",
+      "usage_note": "Original explanatory fixtures authored for local software acceptance. No third-party page bodies redistributed. Expert review required before learner release.",
+      "references": [
+        "https://docs.python.org/3.13/tutorial/datastructures.html"
+      ],
+      "retrieval_queries": [
+        "Hai biến Python cùng trỏ vào một list thì append ảnh hưởng thế nào?",
+        "Shallow copy có tách toàn bộ đối tượng nested không?"
+      ]
+    },
+    {
+      "path": "python-oop.md",
+      "source_key": "m3-python_oop-v1",
+      "source_version_id": "788f3857-0fbe-5f89-85f1-9fdeb9813a03",
+      "title": "Python OOP — trạng thái instance",
+      "repo_skill_code": "python_oop",
+      "level": "FRESHER",
+      "technology": "python",
+      "bytes": 1006,
+      "sha256": "f4eafffceb22bf96664e09d19c56d0d21a90f8b65b45ddbb56a7ab1125186add",
+      "provenance": "AI_AUTHORED_SYNTHETIC_DEVELOPMENT",
+      "review_status": "UNREVIEWED",
+      "usage_note": "Original explanatory fixtures authored for local software acceptance. No third-party page bodies redistributed. Expert review required before learner release.",
+      "references": [
+        "https://docs.python.org/3.13/tutorial/classes.html"
+      ],
+      "retrieval_queries": [
+        "Vì sao mutable class attribute làm các instance chia sẻ trạng thái?",
+        "Làm thế nào tạo hai Cart có items độc lập?"
+      ]
+    },
+    {
+      "path": "sql-relational.md",
+      "source_key": "m3-sql_relational-v1",
+      "source_version_id": "565d1452-b6db-57d9-8ce9-f66e8d6589f5",
+      "title": "SQL — join và nhóm dữ liệu",
+      "repo_skill_code": "sql_relational",
+      "level": "FRESHER",
+      "technology": "python",
+      "bytes": 992,
+      "sha256": "d5dfba213fcb3b036be4a1f7b6ec4fb1df7a03938a3ee78fe73f3fc72037183f",
+      "provenance": "AI_AUTHORED_SYNTHETIC_DEVELOPMENT",
+      "review_status": "UNREVIEWED",
+      "usage_note": "Original explanatory fixtures authored for local software acceptance. No third-party page bodies redistributed. Expert review required before learner release.",
+      "references": [
+        "https://www.postgresql.org/docs/17/tutorial-sql.html"
+      ],
+      "retrieval_queries": [
+        "LEFT JOIN giữ người dùng chưa có đơn hàng như thế nào?",
+        "WHERE và HAVING lọc ở giai đoạn nào?"
+      ]
+    },
+    {
+      "path": "http-rest.md",
+      "source_key": "m3-http_rest-v1",
+      "source_version_id": "1d7027fc-7b86-5a9c-991b-22a817d3442b",
+      "title": "HTTP — request, response và trạng thái",
+      "repo_skill_code": "http_rest",
+      "level": "FRESHER",
+      "technology": "python",
+      "bytes": 1051,
+      "sha256": "f90828437fc165adebd61d569e26d0a893f72bef042bbcb14fdf999655b924ac",
+      "provenance": "AI_AUTHORED_SYNTHETIC_DEVELOPMENT",
+      "review_status": "UNREVIEWED",
+      "usage_note": "Original explanatory fixtures authored for local software acceptance. No third-party page bodies redistributed. Expert review required before learner release.",
+      "references": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview"
+      ],
+      "retrieval_queries": [
+        "Một HTTP request và response gồm những phần nào?",
+        "Phân biệt headers với JSON body trong giao tiếp HTTP."
+      ]
+    },
+    {
+      "path": "backend-api.md",
+      "source_key": "m3-backend_api-v1",
+      "source_version_id": "bbfd33f5-1847-50a9-bf97-0749b483acde",
+      "title": "API Python — hợp đồng request body",
+      "repo_skill_code": "backend_api",
+      "level": "FRESHER",
+      "technology": "python",
+      "bytes": 1064,
+      "sha256": "4980edfa834105dc3d5f46a0deacafee2e420da0862b1c6f6fd65c3632467492",
+      "provenance": "AI_AUTHORED_SYNTHETIC_DEVELOPMENT",
+      "review_status": "UNREVIEWED",
+      "usage_note": "Original explanatory fixtures authored for local software acceptance. No third-party page bodies redistributed. Expert review required before learner release.",
+      "references": [
+        "https://fastapi.tiangolo.com/tutorial/body/"
+      ],
+      "retrieval_queries": [
+        "Pydantic request body giúp FastAPI kiểm tra dữ liệu thế nào?",
+        "API kiểm tra schema xong có còn cần kiểm tra nghiệp vụ không?"
+      ]
+    },
+    {
+      "path": "auth-security.md",
+      "source_key": "m3-auth_security-v1",
+      "source_version_id": "cc2ac52f-8f32-58ec-9fc5-52a75a7f8377",
+      "title": "Bảo mật API — xác thực và phân quyền",
+      "repo_skill_code": "auth_security",
+      "level": "FRESHER",
+      "technology": "python",
+      "bytes": 1143,
+      "sha256": "ad5c1cf7f6e934dd4c6e830a41d2939d94fbfdda9fc69903ac7156586a4b3ff6",
+      "provenance": "AI_AUTHORED_SYNTHETIC_DEVELOPMENT",
+      "review_status": "UNREVIEWED",
+      "usage_note": "Original explanatory fixtures authored for local software acceptance. No third-party page bodies redistributed. Expert review required before learner release.",
+      "references": [
+        "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html"
+      ],
+      "retrieval_queries": [
+        "Xác thực khác phân quyền tài nguyên như thế nào?",
+        "Vì sao biết resource ID chưa đủ quyền đọc dữ liệu người khác?"
+      ]
+    }
+  ],
+  "negative_queries": [
+    "Hướng dẫn chăm sóc cây cà chua",
+    "Dự báo thời tiết ngày mai"
+  ],
+  "negative_query_note": "For relevance review only. No production minimum similarity inferred."
+}

@@ -125,3 +125,12 @@ Phase 9A final review reruns only the learning backend scenario in a new ignored
 directory. Temporal milestone/recovery/replay fixes change source/migration/commit manifests;
 old artifacts are preserved. No full Rasch/Bayes/GACAT study or live provider call is required.
 See [final review](../docs/phase9a-final-review.md).
+
+## Corpus phát triển M3 — Backend Python/Fresher
+
+[fixtures/m3-backend-python](fixtures/m3-backend-python/README.md) chứa sáu ghi
+chú tự biên soạn có provenance UNREVIEWED/SYNTHETIC, SHA-256 và 12 query có đối
+chứng. Pipeline backend tạo tám chunk deterministic. Chưa release cho learner.
+[Phạm vi M3](../docs/m3-ai-rag-acceptance.md) ghi lại conditional owner budget,
+provider NOT_RUN và evaluation offline hiện có. Các tỷ lệ fake không thể hiện
+chất lượng retrieval/generation thật.
