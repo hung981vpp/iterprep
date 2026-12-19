@@ -13,9 +13,9 @@ staging, gateway, provider adapter hoặc hệ thống quản trị.
 | Repository/CD | Repository private. `ITERPREP_CD_ENABLED` không được đặt khi kiểm tra; giữ CD tắt, rollout thủ công bằng script hiện có |
 | Cloud | Project `yfckoueypahwxajjhqmb`, PostgreSQL 17.12, vector 0.8.2, pgcrypto 1.3. Ba login Identity/Learning/Content kết nối TLS verify-full, restricted flags và SELECT rỗng của module PASS; không đọc hồ sơ/nội dung/đáp án |
 | Login | Assessment/Agents/RAG/Maintenance hiện NOLOGIN; Operations/Provider Worker/Policy Operator chưa tồn tại. Không thay role, password hoặc grants trong lần kiểm tra |
-| Schema | Không có chín bảng provider/index trong danh sách inventory cũ. Ba runtime login không có quyền xem migration history; số 18/24 là evidence Dashboard đã duyệt trước đây, chưa xác minh lại registry bằng privileged connection |
+| Schema | Đã xác minh registry bằng credential postgres được owner đặt lại: đúng 18 migration đầu, sáu version sau chưa apply. Không tạo role hoặc sửa history; ba runtime login vẫn dùng mật khẩu cũ, role/membership khớp mốc trước reset |
 | VPS | VPS cũ đã bỏ. VPS mới Ubuntu 24.04.5/amd64, 2 vCPU, RAM 3812 MiB, root 29 GiB; SSH key hoạt động. Docker 29.1.3/Compose 2.40.3 từ Ubuntu repository; runtime mới chạy image main, container healthy và /health HTTP 200, chỉ bind 127.0.0.1:8000. Chưa có .env/Cloud/provider connection; không coi health là module readiness |
-| Local tools | Docker Desktop daemon chưa reachable; cần bật khi thực hiện restore. Không tạo target/staging hosted |
+| Backup/recovery | Backup full database bằng pg_dump 17.12 + shared snapshot, roles không chứa password; mã hóa age ngoài Git. Restore kiểm chứng trên PG17.12/vector0.8.2/Vault0.3.2 trong container tạm network=none, no published ports, tmpfs. Hai container tạm đã dọn; không dựng staging |
 | Embedding | BGE-M3 SINGLE/BATCH đã live PASS đúng hai call; usage UNKNOWN, billing chưa xác minh, budget REVOKED, provider DRAFT. Không chạy lại probe |
 | Generation | 9router nguyên bản, `cx/gpt-5.6-luna`, account pool. Quyền backend upstream và ngân sách/quota còn cần xác nhận; không cài patch hoặc giả mạo client |
 | Nội dung/measurement | Dry-run gói Muse riêng tư bằng importer hiện tại PASS: 72 câu/48 family, không mở DB; vẫn là ứng viên RESEARCH, UNREVIEWED, IRT null. M2 INSUFFICIENT và corpus sáu nguồn/tám chunk test không phải evidence đo/nội dung đã được chuyên gia chấp nhận |
@@ -32,11 +32,11 @@ hoặc business rows. Biên bản và ZIP M1/M2/M3/Gate I/C-R cũ giữ nguyên.
 
 | Blocker | Ảnh hưởng | Việc cần làm tối thiểu |
 | --- | --- | --- |
-| Thiếu kết nối backup/migration hợp lệ | Chưa thể backup/migrate Cloud hoặc nạp dữ liệu thật | Owner chỉ định credential file/service riêng; không gửi secret vào chat. Runtime VPS mới đã bootstrap độc lập, chưa nối database |
-| Chưa có backup khôi phục được | Không sửa schema/data Cloud | Logical export mã hóa ngoài repo và restore kiểm chứng trên local disposable; không yêu cầu nâng gói/PITR hoặc hệ thống backup mới |
+| Chuyển credential runtime sang VPS | API chưa kết nối database thật | Credential quản trị đã xác minh, backup/restore đã PASS. Bước sao chép đúng ba DSN runtime từ tmp/staging.env sang .env VPS bị automatic approval review chặn vì cần authorization đích/secret egress cụ thể; chưa thực thi |
+| Backup đã phục hồi được | Không còn là blocker cho bước chuẩn bị tiếp theo | Giữ archive/manifest và recovery key riêng; refresh backup gần cửa sổ migration nếu dữ liệu đã thay đổi. Không coi bản backup cũ là snapshot tại thời điểm rollout |
 | CLI/schema-history atomicity và owner authority | Sáu pending migration chưa được phép chạy mù | Áp dụng đúng remediation đã chứng minh trong C-R, chọn một runner với TLS verify-full, kiểm tra quyền chuyển owner; không chạy lại cả nghiên cứu synthetic |
 | Login/module/schema thiếu | Assessment/AI/Admin mới chưa hoạt động đầy đủ | Apply migration theo thứ tự, provision đúng login cần dùng; không cấp superuser/BYPASSRLS cho runtime |
-| DNS/HTTPS/client/Auth | Mobile/Admin chưa kết nối production | Owner chọn tracnghiem247.click; dùng api.tracnghiem247.click và admin.tracnghiem247.click. Hai tên chưa resolve khi kiểm tra. Cần A record tới VPS mới, inbound 80/443, certificate, CORS và OAuth callbacks; giữ nguyên root/assets |
+| Auth/client operational readiness | HTTPS đã sẵn sàng; đăng nhập và business API chưa nghiệm thu | API/Admin đã trỏ VPS và có TLS hợp lệ. Admin release 43/43 file SHA khớp build; API health 200, CORS đúng Admin origin, origin khác bị chặn, /me anonymous 401. Cần kết nối runtime DB và kiểm callback/role bằng tài khoản thật; giữ nguyên root/assets |
 | Quyền/quota provider và vận hành worker chưa hoàn tất | Chưa gọi Generation/index thật | Xác nhận quyền upstream, chi phí/quota có thể thực thi; import policy/config đã có, provision credential mã hóa, chạy worker bounded |
 | Nội dung và measurement evidence chưa hợp lệ | Chặn phát hành nội dung/đo chính thức liên quan | Expert review thật, nguồn có quyền sử dụng; scale/framework/parameters đúng điều kiện. Không calibration giả hoặc công bố dựa trên fixture |
 
@@ -44,6 +44,33 @@ Auth/goal, đọc danh mục và review nội dung có thể vận hành trướ
 chưa sẵn sàng không được khiến API lõi bắt buộc có OPENAI_API_KEY. Không hiển thị
 plan/điểm giả để lấp phần chưa sẵn sàng. Nếu chưa có assessment đủ điều kiện,
 personalized PLAN tiếp tục bị readiness chặn; không dùng kết quả M2 để vượt qua.
+
+## Backup/restore thực tế ngày 19/12/2026
+
+- Destination riêng ngoài repository: `E:/IterPrep-Backups/`, archive mã hóa bằng
+  age v1.4.0; khóa ở local secrets với ACL owner/SYSTEM, không gửi lên VPS/Git.
+- `database.dump.age`: 841.940 bytes; `roles.sql.age`: 13.202 bytes. Export và
+  encryption exit 0; giải mã/hash plaintext khớp. File gốc được giữ nguyên.
+- Snapshot gồm 78 bảng và 18 history versions. Restore **78/78 aggregate table
+  counts**, **18/18 version/name/statements hashes**, extension versions và **9/9
+  nhóm catalog** khớp hoàn toàn với snapshot. Functions 69, tables 36, indexes 130,
+  columns 313, constraints 275, policies 99, column grants 17, triggers 87,
+  identities 15; zero mismatch sau khi dùng cùng search_path=pg_catalog.
+- Ba role runtime được kiểm SELECT rỗng trên database restore; không đưa Cloud
+  password vào container. Đây là kiểm quyền/schema, không phải kiểm phục hồi mật khẩu.
+  Role dump cố ý không chứa password; custody credential hiện có giữ riêng.
+- Restore thử đầu với bootstrap role khác thất bại tại GRANTED BY supabase_admin.
+  Lần tiếp theo dùng bootstrap supabase_admin đúng bối cảnh, chỉ bỏ CREATE ROLE
+  trùng của bootstrap role trong bản replay; giữ nguyên toàn bộ GRANT và archive.
+  Biên bản lỗi gốc và mọi lần đối chiếu được giữ, không sửa fixture để che mismatch.
+- Container restore dùng PG17.12/vector0.8.2/Vault0.3.2, network none, không port,
+  data/tmpfs; không chạy API/worker/provider. Hai container thử đã xóa sau nghiệm thu.
+- R2 object bytes, mật khẩu custom role, Auth project settings và khóa ứng dụng không
+  được suy là đã nằm trong database dump. Vault không có row khi backup. Restore này
+  không chứng minh OAuth/email trên project mới, hoặc cho phép restore đè Cloud.
+- Backup/migration authority đã có (postgres NOSUPERUSER, CREATEROLE), nhưng sáu
+  pending migration vẫn **NOT_RUN**. Không thay dữ liệu/grants/login trên Cloud
+  ngoài thao tác password postgres do chính owner thực hiện trước đó.
 
 ## Backup và migration
 

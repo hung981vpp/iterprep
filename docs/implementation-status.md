@@ -4,14 +4,17 @@ Kế hoạch hiện hành: **Production First**, theo quyết định owner ngà
 [roadmap](current-development-plan.md) và [checklist triển khai](production-first-rollout.md).
 PR #41 đã merge tại `7155ae05a81fc5dabd25abbf9f26ff2768d6d4be`; các phần bên dưới
 là snapshot lịch sử, không được suy local/fixture PASS thành vận hành production.
-Kiểm tra Cloud READ ONLY mới: ba login Identity/Learning/Content kết nối TLS verify-full;
-bốn login Assessment/Agents/RAG/Maintenance còn NOLOGIN, ba login mới chưa tồn tại,
-không thấy chín bảng provider/index đã liệt kê trong inventory. Runtime login không có
-quyền migration history; chưa chứng nhận lại số version remote. VPS cũ đã bỏ; VPS mới
-đã cài Docker/Compose và bootstrap image main `7155ae0`, container healthy, /health 200
-trên loopback. Không có .env/Cloud/provider credential trong runtime mới. Cloud backup,
-migration và deploy có kết nối dữ liệu **chưa chạy**. API/Admin dùng subdomain dưới
-tracnghiem247.click, đang chờ DNS/HTTPS và cấu hình hợp lệ.
+Cloud credential postgres mới đã được xác minh qua TLS verify-full; registry đúng
+18/24 migration. Ba runtime login Identity/Learning/Content dùng mật khẩu cũ vẫn
+PASS, role/membership không đổi. Backup mã hóa ngoài Git và restore disposable
+PG17.12 đã PASS: 78 table counts, 18 version/name/history hashes, extension versions
+và 9 nhóm catalog/security khớp. Hai container restore network-none/tmpfs đã dọn;
+R2 object bytes/custom-role passwords/Auth project settings không thuộc dump.
+VPS mới chạy main image 7155ae0; API/Admin HTTPS 200, Admin build/upload 43/43 hashes
+khớp, CORS/anonymous access guards PASS. Chưa nghiệm thu đăng nhập nghiệp vụ thật.
+Bước nạp ba DSN runtime sang VPS bị automatic approval review chặn, chưa thực thi;
+không chuyển credential quản trị hoặc provider lên server. Sáu migration pending,
+provisioning, provider calls và vòng học production chưa chạy.
 Chỉ các thiếu hụt quyền/kết nối, backup/recovery, migration atomicity/authority,
 provider authorization/budget và evidence nội dung/đo thực có mới chặn phần liên quan.
 Không thêm staging/gateway hoặc mở rộng quản trị.
