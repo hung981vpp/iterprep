@@ -14,7 +14,7 @@ staging, gateway, provider adapter hoặc hệ thống quản trị.
 | Cloud | Project `yfckoueypahwxajjhqmb`, PostgreSQL 17.12, vector 0.8.2, pgcrypto 1.3. Ba login Identity/Learning/Content kết nối TLS verify-full, restricted flags và SELECT rỗng của module PASS; không đọc hồ sơ/nội dung/đáp án |
 | Login | Assessment/Agents/RAG/Maintenance hiện NOLOGIN; Operations/Provider Worker/Policy Operator chưa tồn tại. Không thay role, password hoặc grants trong lần kiểm tra |
 | Schema | Đã xác minh registry bằng credential postgres được owner đặt lại: đúng 18 migration đầu, sáu version sau chưa apply. Không tạo role hoặc sửa history; ba runtime login vẫn dùng mật khẩu cũ, role/membership khớp mốc trước reset |
-| VPS | VPS cũ đã bỏ. VPS mới Ubuntu 24.04.5/amd64, 2 vCPU, RAM 3812 MiB, root 29 GiB; SSH key hoạt động. Docker 29.1.3/Compose 2.40.3 từ Ubuntu repository; runtime mới chạy image main, container healthy và /health HTTP 200, chỉ bind 127.0.0.1:8000. Chưa có .env/Cloud/provider connection; không coi health là module readiness |
+| VPS | VPS cũ đã bỏ. VPS mới Ubuntu 24.04.5/amd64, 2 vCPU, RAM 3812 MiB, root 29 GiB; SSH key hoạt động. Docker 29.1.3/Compose 2.40.3 từ Ubuntu repository; runtime mới chạy image main, container healthy và /health HTTP 200, chỉ bind 127.0.0.1:8000. Sau khi owner cho phép đích cụ thể, đã nạp đúng ba DSN Identity/Learning/Content; restricted/TLS/module checks 3/3 PASS. Chưa cấu hình các module mới/provider hoặc nghiệm thu đăng nhập nghiệp vụ thật |
 | Backup/recovery | Backup full database bằng pg_dump 17.12 + shared snapshot, roles không chứa password; mã hóa age ngoài Git. Restore kiểm chứng trên PG17.12/vector0.8.2/Vault0.3.2 trong container tạm network=none, no published ports, tmpfs. Hai container tạm đã dọn; không dựng staging |
 | Embedding | BGE-M3 SINGLE/BATCH đã live PASS đúng hai call; usage UNKNOWN, billing chưa xác minh, budget REVOKED, provider DRAFT. Không chạy lại probe |
 | Generation | 9router nguyên bản, `cx/gpt-5.6-luna`, account pool. Quyền backend upstream và ngân sách/quota còn cần xác nhận; không cài patch hoặc giả mạo client |
@@ -23,7 +23,8 @@ staging, gateway, provider adapter hoặc hệ thống quản trị.
 Image main đã pull đúng `sha256:15c74bb4bb77dc029c0492dcafdc88efa5ec670ae51e50a2844d3b6566a4a78a`,
 RepoDigest/source label/linux-amd64 khớp receipt. Token GHCR chỉ qua stdin và Docker
 config tạm đã dọn. Chỉ Compose, receipt và hai script deploy/module-check được chuyển
-lên VPS; hash khớp source main. Không chuyển .env hoặc credentials Cloud.
+lên VPS; hash khớp source main. Bước bootstrap ban đầu không chuyển Cloud credentials;
+sau đó owner cho phép chuyển riêng ba runtime DSN như biên bản bên dưới.
 
 Metadata kiểm tra local được giữ ở `tmp/production-first/`, không chứa credential
 hoặc business rows. Biên bản và ZIP M1/M2/M3/Gate I/C-R cũ giữ nguyên.
@@ -32,7 +33,7 @@ hoặc business rows. Biên bản và ZIP M1/M2/M3/Gate I/C-R cũ giữ nguyên.
 
 | Blocker | Ảnh hưởng | Việc cần làm tối thiểu |
 | --- | --- | --- |
-| Chuyển credential runtime sang VPS | API chưa kết nối database thật | Credential quản trị đã xác minh, backup/restore đã PASS. Bước sao chép đúng ba DSN runtime từ tmp/staging.env sang .env VPS bị automatic approval review chặn vì cần authorization đích/secret egress cụ thể; chưa thực thi |
+| Runtime lõi đã kết nối Cloud | Không còn là blocker của Identity/Learning/Content | Owner đã xác nhận chuyển đúng ba DSN; cập nhật nguyên tử .env600 và recreate cùng image PASS, restricted login/TLS/module probes 3/3 PASS; backup cấu hình cũ còn nguyên |
 | Backup đã phục hồi được | Không còn là blocker cho bước chuẩn bị tiếp theo | Giữ archive/manifest và recovery key riêng; refresh backup gần cửa sổ migration nếu dữ liệu đã thay đổi. Không coi bản backup cũ là snapshot tại thời điểm rollout |
 | CLI/schema-history atomicity và owner authority | Sáu pending migration chưa được phép chạy mù | Áp dụng đúng remediation đã chứng minh trong C-R, chọn một runner với TLS verify-full, kiểm tra quyền chuyển owner; không chạy lại cả nghiên cứu synthetic |
 | Login/module/schema thiếu | Assessment/AI/Admin mới chưa hoạt động đầy đủ | Apply migration theo thứ tự, provision đúng login cần dùng; không cấp superuser/BYPASSRLS cho runtime |
@@ -71,6 +72,29 @@ personalized PLAN tiếp tục bị readiness chặn; không dùng kết quả M
 - Backup/migration authority đã có (postgres NOSUPERUSER, CREATEROLE), nhưng sáu
   pending migration vẫn **NOT_RUN**. Không thay dữ liệu/grants/login trên Cloud
   ngoài thao tác password postgres do chính owner thực hiện trước đó.
+
+## Kết nối ba module runtime — owner-authorized
+
+Owner xác nhận rõ nguồn `tmp/staging.env`, đúng ba trường `DATABASE_URL`,
+`LEARNING_DATABASE_URL`, `CONTENT_DATABASE_URL` và đích `.env` tại VPS mới.
+Không chuyển toàn bộ file, credential postgres, service-role hoặc khóa AI.
+
+- SSH `StrictHostKeyChecking=yes`, allowlist và project/login từng DSN được xác minh.
+- Giữ byte của mọi biến môi trường khác; `.env` và bản trước cập nhật đều quyền 600.
+  Bản rollback được giữ trong `.deploy-state/`; dùng cùng deployment lock hiện có.
+- Recreate cùng image digest đã publish, giữ Compose nguyên trạng; không pull/build,
+  đổi Caddy hoặc mở cổng 8000 ra public.
+- API healthy và HTTPS `/health` 200. Ba module kiểm session_user/capability đúng,
+  không superuser/BYPASSRLS/CREATEROLE/CREATEDB/INHERIT hoặc role thừa; TLS verify-full,
+  READ ONLY, SELECT rỗng và ROLLBACK đều PASS từ chính container API trên VPS.
+- Admin HTTPS vẫn 200. Không coi kiểm tra kết nối là nghiệm thu `/me` bằng tài khoản
+  thật, role Admin/Expert hoặc end-to-end học tập.
+- Thao tác có nhánh khôi phục file env và API cũ nếu health/module probe thất bại.
+  Không cần chạy nhánh rollback trong lần này vì tất cả postflight PASS; không
+  tuyên bố đã fault-inject rollback production.
+- Chưa chạy sáu migration Cloud, provision login, đổi mật khẩu runtime hoặc gọi provider.
+  Lần bị automatic approval review chặn trước đó chưa thực thi; lần này chỉ tiến
+  hành sau xác nhận nguồn/đích/allowlist cụ thể của owner.
 
 ## Backup và migration
 

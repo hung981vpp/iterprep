@@ -12,9 +12,12 @@ và 9 nhóm catalog/security khớp. Hai container restore network-none/tmpfs đ
 R2 object bytes/custom-role passwords/Auth project settings không thuộc dump.
 VPS mới chạy main image 7155ae0; API/Admin HTTPS 200, Admin build/upload 43/43 hashes
 khớp, CORS/anonymous access guards PASS. Chưa nghiệm thu đăng nhập nghiệp vụ thật.
-Bước nạp ba DSN runtime sang VPS bị automatic approval review chặn, chưa thực thi;
-không chuyển credential quản trị hoặc provider lên server. Sáu migration pending,
-provisioning, provider calls và vòng học production chưa chạy.
+Sau owner authorization cụ thể, ba DSN Identity/Learning/Content đã được chuyển
+qua SSH verified, giữ byte các biến khác và env/rollback backup mode600. API recreate
+cùng image PASS; ba restricted module probes TLS verify-full/READ ONLY/ROLLBACK đều
+PASS từ container VPS, health/Admin HTTPS200. Không chuyển credential postgres,
+service-role hoặc AI; chưa nghiệm thu `/me`/role bằng tài khoản thật. Sáu migration
+pending, provisioning, provider calls và vòng học production chưa chạy.
 Chỉ các thiếu hụt quyền/kết nối, backup/recovery, migration atomicity/authority,
 provider authorization/budget và evidence nội dung/đo thực có mới chặn phần liên quan.
 Không thêm staging/gateway hoặc mở rộng quản trị.
