@@ -3,7 +3,8 @@ param(
     [string]$DeviceId = '127.0.0.1:5555',
     [string]$AndroidSdk = 'E:\DATN\android-sdk',
     [string]$JavaRoot = 'E:\DATN\android-tools\jdk-21.0.13.1+2',
-    [string]$Route = '/login',
+    [string]$Route = '/start',
+    [string]$ConfigPath = 'config\production.json',
     [string]$DebugUrl,
     [switch]$Attach,
     [switch]$SoftwareRendering
@@ -34,18 +35,34 @@ $env:PATH = "$JavaRoot\bin;$AndroidSdk\platform-tools;$env:PATH"
 # Gradle's Windows wrapper echoes every argument when DEBUG is set by the host.
 # Flutter's debug mode is selected explicitly below; keep wrapper logging quiet.
 $env:DEBUG = $null
+# Kotlin incremental caches cannot relativize SDK/plugin paths across Windows drives.
+# Apply only to this launcher process when a C: worktree uses the portable E: SDK.
+if ([System.IO.Path]::GetPathRoot($mobileRoot) -ne [System.IO.Path]::GetPathRoot($AndroidSdk)) {
+    $env:GRADLE_OPTS = "$env:GRADLE_OPTS -Dorg.gradle.project.kotlin.incremental=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process"
+}
 
 Push-Location $mobileRoot
 try {
-    $configPath = Join-Path $mobileRoot 'config\development.json'
-    if (!(Test-Path -LiteralPath $configPath)) { throw 'Create mobile/config/development.json first.' }
+    $configPath = if ([System.IO.Path]::IsPathRooted($ConfigPath)) {
+        $ConfigPath
+    } else {
+        Join-Path $mobileRoot $ConfigPath
+    }
+    if (!(Test-Path -LiteralPath $configPath)) {
+        throw 'Create mobile/config/production.json from its example, or pass -ConfigPath config/development.json explicitly.'
+    }
     if ($DeviceId -match '^127\.0\.0\.1:\d+$') {
         & $adbPath connect $DeviceId
         if ($LASTEXITCODE -ne 0) { throw 'Cannot connect to the selected Android device.' }
     }
     $publicConfig = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json
-    $apiBase = if ($publicConfig.API_BASE_URL) { $publicConfig.API_BASE_URL } else { 'http://localhost:8000/v1' }
-    $apiUri = [Uri]$apiBase
+    $apiUri = $null
+    if (![Uri]::TryCreate([string]$publicConfig.API_BASE_URL, [UriKind]::Absolute, [ref]$apiUri) -or
+        !$apiUri.Host -or $apiUri.UserInfo -or $apiUri.Query -or $apiUri.Fragment -or
+        (!$apiUri.IsLoopback -and $apiUri.Scheme -ne 'https') -or
+        ($apiUri.IsLoopback -and $apiUri.Scheme -notin @('http', 'https'))) {
+        throw 'API_BASE_URL must be explicit HTTPS, or an explicit loopback HTTP development endpoint, without credentials/query/fragment.'
+    }
     if ($apiUri.IsLoopback) {
         # Emulator localhost is its own device; forward only local development APIs.
         & $adbPath -s $DeviceId reverse "tcp:$($apiUri.Port)" "tcp:$($apiUri.Port)"

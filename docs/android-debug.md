@@ -89,7 +89,7 @@ Bộ công cụ portable trên máy này:
 Từ repository root, khởi chạy debug:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/debug-android.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/debug-android.ps1 -DeviceId emulator-5554
 ```
 
 Giữ terminal này mở, dùng `r` để hot reload và `R` để hot restart. Không chạy lại
@@ -101,12 +101,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/debug-android.ps1 -A
 ```
 
 Script chỉ cấu hình SDK/JDK trong process hiện tại; không sửa JAVA_HOME/PATH toàn máy.
+Nếu worktree và Android SDK ở hai ổ khác nhau, launcher tắt Kotlin incremental và
+chọn compiler in-process qua GRADLE_OPTS của riêng process để tránh cache C:/E:.
+Không thay Gradle global hoặc SDK; không dừng daemon của worktree khác.
 Nếu vị trí bộ công cụ thay đổi, truyền `-AndroidSdk`, `-JavaRoot`, `-DeviceId` tương ứng.
 `-SoftwareRendering` dùng khi cần chẩn đoán renderer của máy ảo, không bật mặc định.
 
-Supabase dùng file local `mobile/config/development.json` được Git bỏ qua. Callback
-OAuth Android vẫn là `vn.tracnghiem247.app://login-callback`, cùng allowlist đã dùng
-trên iPhone. Xem `auth-setup.md`.
+Launcher hiện mặc định `mobile/config/production.json` (Git ignored), API thật
+`https://api.tracnghiem247.click/v1`, entrypoint `lib/main.dart`, route `/start`.
+Tạo file từ `mobile/config/production.example.json`, chỉ dùng public client config.
+Không khởi động backend local/ADB reverse khi API dùng HTTPS production. Chọn rõ
+`-ConfigPath config/development.json` để quay lại môi trường phát triển; không có
+fallback ngầm. Không dùng entrypoint fixture để thay dữ liệu production.
+
+Callback OAuth Android là `click.hwungg.iterprep://login-callback`; xem
+[Auth setup](auth-setup.md). Không đổi app ID, namespace Auth hoặc journal; update
+APK cùng signing key và giữ dữ liệu app. Full luồng production chỉ được ghi PASS
+khi thao tác bằng tài khoản thật; thiếu framework/bank/provider trả readiness thật.
 
 Thiết lập Android lần đầu cần tải SDK/JDK và cache Gradle/engine. Từ các lần sau,
 ưu tiên giữ phiên debug/attach. Chạy trên BlueStacks không thay thế kiểm thử Android

@@ -1,5 +1,23 @@
 # Trạng thái khung phát triển
 
+Mobile đang chuyển sang runtime production `https://api.tracnghiem247.click/v1`.
+Launcher Android chọn rõ `config/production.json`, app thật `lib/main.dart` và
+`/start`; file thật ignored, chỉ public Supabase/OAuth config. Các feature giữ
+chung authenticated ApiClient, không fake override hoặc client-side scoring.
+Cấu hình dev/evidence cũ giữ nguyên và có thể chọn rõ bằng `-ConfigPath`.
+[VPS/backup rollout riêng](https://github.com/hung981vpp/iterprep/pull/42) đã kết nối
+ba module Identity/Learning/Content; không suy readiness của Assessment/AI hoặc
+nội dung đo từ health200. Xem [Mobile](../mobile/README.md). Nghiệm thu Pixel và
+các giới hạn của lần chuyển production được cập nhật theo kết quả thực tế.
+Pixel đã chạy app thật trên API HTTPS, khôi phục phiên Auth và nhận GET /v1/goals,
+GET /v1/catalog/roles HTTP200 từ VPS; chưa lưu mục tiêu hoặc nghiệm thu vòng học thật.
+Theo yêu cầu owner, chỉ hai file presentation login được trả về bố cục trước polish
+PR #41, không đổi Auth logic. Full Mobile sau hoàn nguyên: 626 PASS/0 FAIL/0 SKIP;
+analyze/format PASS. APK production không chứa entrypoint fixture, cùng signing
+certificate với app đang cài và update -r giữ dữ liệu. Các module thiếu readiness
+hoặc Cloud chưa có câu hỏi không được thay bằng fixture.
+
+
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
 M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.
 M2 chức năng PASS trên Pixel với INITIAL GACAT sáu câu synthetic, restore giữa
