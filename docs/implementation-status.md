@@ -15,8 +15,9 @@ M3 chuẩn bị corpus Python/Fresher và provider acceptance nhỏ, offline 76 
 Owner chọn 9router cho Generation và Cloudflare Workers AI BGE-M3 cho Embedding.
 Embedding live SINGLE/BATCH PASS đúng 2 call/3 vector 1024 chiều qua worker và
 restricted native PostgreSQL. Usage UNKNOWN; Dashboard owner: 0,03/10.000 Neurons, billing chưa xác minh,
-budget REVOKED, provider DRAFT. Generation/retrieval NOT_RUN; chờ quyền upstream,
-model, fixed-account/no-retry routing và ngân sách riêng trước Generation. PR #37 merge 827db68, main CI PASS, deployment SKIPPED.
+budget REVOKED, provider DRAFT. Generation/retrieval thật NOT_RUN; owner chốt `cx/gpt-5.6-luna`,
+account pool và gateway nguyên bản, chấp nhận retry/output-cap limitations; còn chờ
+quyền backend upstream và chi phí/quota trước Generation. PR #37 merge 827db68, main CI PASS, deployment SKIPPED.
 Draft/permit/runtime nhận model ID @cf/vendor/model qua grammar giới hạn;
 adapter, DNS/TLS, credential isolation và publication guards giữ nguyên.
 Xem [cấu hình M3](m3-embedding-options.md) và [bàn giao M3](m3-ai-rag-acceptance.md).
@@ -1169,3 +1170,12 @@ provider only; no activation trigger bypass. Exact image, production TLS/Auth, a
 CLI history-runner atomicity and hosted operations remain NOT_RUN. See sanitized
 [report](operations/cloud-rollout-rehearsal-report.json). No business/migration/CI/UI/
 Gemini/.vscode changes, real-data backup, role provisioning or hosted/provider mutation.
+
+
+## M3 — RAG và vòng học độc lập Generation
+
+Tái sử dụng toàn bộ API/UI/engine hiện có. Tooling nghiệm thu dùng database và
+learner synthetic riêng, fake provider, không phải kết quả năng lực M1/M2 hoặc
+AI thật. Corpus sáu nguồn/tám chunk đã kiểm tra retrieval và citations qua RAG
+SQL hiện có; không phải đánh giá chất lượng BGE-M3. Xem
+[mốc M3 và cách tái lập](m3-learning-loop.md). Không có thay đổi Cloud hoặc gateway.

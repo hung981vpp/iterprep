@@ -134,3 +134,14 @@ chứng. Pipeline backend tạo tám chunk deterministic. Chưa release cho lear
 [Phạm vi M3](../docs/m3-ai-rag-acceptance.md) ghi lại conditional owner budget,
 provider NOT_RUN và evaluation offline hiện có. Các tỷ lệ fake không thể hiện
 chất lượng retrieval/generation thật.
+
+
+### M3 corpus retrieval và citations — offline
+
+`python research/evaluation/m3_corpus_evaluation.py --output tmp/m3-corpus-NEW`
+chạy đúng 6 nguồn/8 chunk qua ingestion, activation và SQL pgvector retrieval
+của backend, với TF-IDF lexical fixture. Vocabulary không nhìn query labels.
+12 query có ground truth; valid/unknown/wrong-skill citation và negative scope
+được kiểm tra bằng validator hiện có. Kết quả này không phải Cloudflare retrieval
+quality hay AI quality. Script từ chối ghi đè evidence. Vòng học end-to-end dùng
+lại `learning_backend_scenario.py`; không cần chạy lại các nghiên cứu IRT/Bayes/GACAT.
