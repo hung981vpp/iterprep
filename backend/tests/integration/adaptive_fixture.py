@@ -10,7 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from research.simulation.gacat_synthetic import policy  # noqa: E402
 
 
-def install_adaptive(e, strategy="GACAT_V1", *, targets=None, transform=None):
+def install_adaptive(
+    e, strategy="GACAT_V1", *, targets=None, transform=None, measurement_mode="CALIBRATED"
+):
     settings = deepcopy(e.settings)
     minimum = settings["assessment_service"]["stop"]["min_per_skill"]
     p = policy(
@@ -32,8 +34,14 @@ def install_adaptive(e, strategy="GACAT_V1", *, targets=None, transform=None):
     cfg = e.db.execute(
         """insert into app_private.assessment_configs
         (version,algorithm_version,scale_key,measurement_mode,settings,created_by)
-        values(%s,%s,'synthetic-test-scale','CALIBRATED',%s,%s) returning id""",
-        (version, settings["assessment_service"]["engine_version"], Jsonb(settings), e.expert),
+        values(%s,%s,'synthetic-test-scale',%s,%s,%s) returning id""",
+        (
+            version,
+            settings["assessment_service"]["engine_version"],
+            measurement_mode,
+            Jsonb(settings),
+            e.expert,
+        ),
     ).fetchone()["id"]
     e.db.execute("update app_private.assessment_configs set status='PUBLISHED' where id=%s", (cfg,))
     e.config, e.settings = cfg, settings

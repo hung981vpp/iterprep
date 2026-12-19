@@ -3723,3 +3723,49 @@ def test_console_native_authorized_waiter_finishes_before_revocation(console_ide
     e.repo.command(e.admin, "accounts", restore_action, e.expert, restore_body, uuid4())
     assert e.repo.command(e.expert, e.section, e.action, e.target, e.body, e.key) == result
     console_identity_assert(e, changed=True)
+
+
+@pytest.mark.parametrize("mode", ["EXPLORATORY", "CALIBRATED"])
+def test_native_reviewed_ai_research_is_only_usable_for_provisional_exploration(fresh_native, mode):
+    from copy import deepcopy
+
+    from adaptive_fixture import install_adaptive
+
+    e = SimpleNamespace(**vars(fresh_native))
+    e.settings = deepcopy(e.settings)
+    kind = "PROVISIONAL" if mode == "EXPLORATORY" else "CALIBRATED"
+    e.settings["assessment_service"]["parameter_kind"] = kind
+    questions = add_synthetic_questions(
+        e.db,
+        e.skills,
+        e.expert,
+        parameter_kind=kind,
+        question_scope="RESEARCH",
+        question_origin="AI",
+    )
+    install_adaptive(e, measurement_mode=mode)
+    if mode == "EXPLORATORY":
+        s = e.service.start(e.user, e.goal, uuid4())
+        assert s.measurement_mode == mode
+        while s.status == "ACTIVE":
+            s = e.service.answer(e.user, s.id, s.current_item.item_id, "A", uuid4())
+        assert not s.result_available and all(x.theta_hat is None for x in s.results)
+        assert all(x.status == "INSUFFICIENT" for x in s.results)
+    else:
+        # Direct restricted SQL cannot place a reviewed/calibrated RESEARCH item in
+        # a formal session, even though the same user also has operational items.
+        q, parameter = questions[0]
+        with pytest.raises(DatabaseUnavailable) as error:
+            with e.repository.transaction(e.user) as c:
+                assessment = c.execute(
+                    """insert into app_private.assessments
+                    (goal_id,config_id,mode,scope_snapshot,expires_at)
+                    values(%s,%s,'INITIAL','{}',now()+interval '1 hour') returning id""",
+                    (e.goal, e.config),
+                ).fetchone()["id"]
+                c.execute(
+                    """insert into app_private.assessment_candidates
+                    select %s,id,%s,family_key from app_private.question_versions where id=%s""",
+                    (assessment, parameter, q),
+                )
+        assert error.value.__cause__.sqlstate == "23514"
