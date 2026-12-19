@@ -75,7 +75,7 @@ class CompetencyScreen extends ConsumerWidget {
             }
             final below = data.skills.where((s) => s.status == 'BELOW');
             return [
-              const Notice(
+              const MutedText(
                 'Kết quả đã công bố cho mục tiêu hiện tại. Điểm trên thang năng lực không phải phần trăm trả lời đúng.',
               ),
               const SectionTitle('Theo từng kỹ năng'),
@@ -83,38 +83,10 @@ class CompetencyScreen extends ConsumerWidget {
                 _SkillCard(skill: skill),
                 _gapLg,
               ],
-              const SectionTitle('Kỹ năng cần củng cố'),
-              for (final skill in below) ...[
-                PaperCard(
-                  color: AppColors.warningSurface,
-                  borderColor: AppColors.warningBorder,
-                  padding: AppSpacing.lg,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        CupertinoIcons.exclamationmark_triangle,
-                        size: 20,
-                        color: AppColors.resolve(context, AppColors.warning),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              skill.name,
-                              style: AppTypography.bodyStrong(context),
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            const MutedText(
-                              'Kết quả công bố: chưa đạt mục tiêu của kỹ năng này.',
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+              if (below.isNotEmpty) ...[
+                const SectionTitle('Kỹ năng cần củng cố'),
+                MutedText(
+                  'Cần củng cố: ${below.map((skill) => skill.name).join(', ')}.',
                 ),
                 _gap,
               ],
@@ -132,12 +104,23 @@ class CompetencyScreen extends ConsumerWidget {
               else if (data.skills.isEmpty)
                 const Notice('Chưa có kết quả kỹ năng để kết luận.'),
               _gapLg,
-              const MutedText(
-                'Hồ sơ hiện cho biết kỹ năng cần củng cố, chưa có nhận định cụ thể về kiến thức bạn có thể hiểu sai.',
-              ),
-              const SectionTitle('Hiểu độ bất định'),
-              const Notice(
-                'SD cho biết mức độ chưa chắc chắn của ước lượng. SD lớn hơn nghĩa là cần thận trọng hơn khi diễn giải; không phải điểm số hay mức độ hoàn thành.',
+              CupertinoExpansionTile(
+                title: Text(
+                  'Cách đọc kết quả',
+                  style: AppTypography.bodyStrong(context),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const MutedText(
+                      'Hồ sơ hiện cho biết kỹ năng cần củng cố, chưa có nhận định cụ thể về kiến thức bạn có thể hiểu sai.',
+                    ),
+                    const SectionTitle('Hiểu độ bất định'),
+                    const Notice(
+                      'SD cho biết mức độ chưa chắc chắn của ước lượng. SD lớn hơn nghĩa là cần thận trọng hơn khi diễn giải; không phải điểm số hay mức độ hoàn thành.',
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.xl),
               ActionButton(
@@ -162,8 +145,8 @@ class CompetencyScreen extends ConsumerWidget {
       ];
     }
     return AppPage(
-      title: 'Hiểu rõ\nnăng lực của bạn.',
-      eyebrow: 'Hồ sơ năng lực',
+      title: 'Hồ sơ năng lực',
+      compact: true,
       back: true,
       subtitle: 'Nhìn vào bằng chứng để biết mình cần củng cố điều gì.',
       children: [
@@ -261,39 +244,37 @@ class _SkillCard extends StatelessWidget {
             child: StatusBadge(label, tone: tone),
           ),
           _gap,
-          InsetPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Mục tiêu đã công bố: ${skill.target.toStringAsFixed(2)}',
+                style: AppTypography.tabular(AppTypography.caption(context)),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              if (hasEstimate) ...[
                 Text(
-                  'Mục tiêu đã công bố: ${skill.target.toStringAsFixed(2)}',
-                  style: AppTypography.tabular(AppTypography.caption(context)),
+                  'Ước lượng hiện tại: ${skill.theta!.toStringAsFixed(2)}',
+                  style: figures.copyWith(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: AppSpacing.xs),
-                if (hasEstimate) ...[
+                if (skill.sd != null)
                   Text(
-                    'Ước lượng hiện tại: ${skill.theta!.toStringAsFixed(2)}',
-                    style: figures.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  if (skill.sd != null)
-                    Text(
-                      'Độ bất định (SD): ${skill.sd!.toStringAsFixed(2)}',
-                      style: AppTypography.tabular(
-                        AppTypography.caption(context),
-                      ),
-                    )
-                  else
-                    const MutedText('Chưa có độ bất định để hiển thị.'),
-                ] else
-                  const MutedText('Chưa công bố ước lượng năng lực.'),
-                const Hairline(space: AppSpacing.sm),
-                Text(
-                  '${skill.evidenceCount} lượt trả lời làm bằng chứng',
-                  style: AppTypography.tabular(AppTypography.caption(context)),
-                ),
-              ],
-            ),
+                    'Độ bất định (SD): ${skill.sd!.toStringAsFixed(2)}',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
+                    ),
+                  )
+                else
+                  const MutedText('Chưa có độ bất định để hiển thị.'),
+              ] else
+                const MutedText('Chưa công bố ước lượng năng lực.'),
+              const Hairline(space: AppSpacing.sm),
+              Text(
+                '${skill.evidenceCount} lượt trả lời làm bằng chứng',
+                style: AppTypography.tabular(AppTypography.caption(context)),
+              ),
+            ],
           ),
         ],
       ),

@@ -97,7 +97,49 @@ Future<void> tap(WidgetTester t, String label) async {
   await t.pumpAndSettle();
 }
 
+Future<void> expandTask(WidgetTester t, String id) async {
+  final title = find.descendant(
+    of: find.byKey(ValueKey('task-details-$id')),
+    matching: find.textContaining('Lý do & nguồn'),
+  );
+  await t.ensureVisible(title);
+  await t.pumpAndSettle();
+  await t.tap(title);
+  await t.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('provenance disclosure preserves exact IDs without mutations', (
+    t,
+  ) async {
+    final r = LearningFake()..selected = planFixture();
+    await mount(t, r);
+    await t.pumpAndSettle();
+    final task = r.selected!.tasks.first,
+        source = r.selected!.tasks.first.sources.first;
+    expect(find.text('Phiên bản nguồn: ${source.versionId}'), findsNothing);
+    expect(find.text('Tiêu chí hoàn thành: ${task.criteria}'), findsOneWidget);
+    await expandTask(t, task.id);
+    expect(find.text('Phiên bản nguồn: ${source.versionId}'), findsOneWidget);
+    expect(find.text('Trích đoạn: ${source.chunkId}'), findsOneWidget);
+    expect(find.text(source.locator), findsOneWidget);
+    expect(r.commands, isEmpty);
+    expect(r.writes, isEmpty);
+  });
+  testWidgets(
+    'AI summary links to active tasks without duplicating or invoking AI',
+    (t) async {
+      final r = LearningFake()..active = planFixture(state: 'ACTIVE');
+      await mount(t, r, route: '/ai');
+      await t.pumpAndSettle();
+      expect(find.text('Lộ trình phiên bản 1'), findsOneWidget);
+      expect(find.text('Hiểu phạm vi biến Python'), findsNothing);
+      await tap(t, 'Lộ trình phiên bản 1');
+      expect(find.text('Hiểu phạm vi biến Python'), findsOneWidget);
+      expect(r.commands, isEmpty);
+    },
+  );
+
   testWidgets(
     'generation is explicit; opening or refreshing performs no mutation',
     (t) async {
@@ -149,6 +191,8 @@ void main() {
           );
         await mount(t, r);
         await t.pumpAndSettle();
+        expect(find.text('Mã yêu cầu: ${fixtureId(11)}'), findsNothing);
+        await tap(t, 'Chi tiết yêu cầu');
         expect(find.text('Mã yêu cầu: ${fixtureId(11)}'), findsOneWidget);
         expect(r.commands, isEmpty);
         if (status == 'FALLBACK') {
@@ -183,6 +227,9 @@ void main() {
       expect(r.active, isNull);
       expect(find.text('Hiểu phạm vi biến Python'), findsOneWidget);
       expect(find.textContaining('Tiêu chí hoàn thành:'), findsNWidgets(2));
+      for (final task in r.selected!.tasks) {
+        await expandTask(t, task.id);
+      }
       expect(
         find.text('Tài liệu tổng hợp được phép dùng · mục 2.1'),
         findsNWidgets(2),
@@ -368,7 +415,7 @@ void main() {
     final r = LearningFake();
     await mount(t, r, route: '/ai');
     await t.pumpAndSettle();
-    expect(find.text('TRỢ LÝ HỌC TẬP AI'), findsOneWidget);
+    expect(find.text('Trợ lý học tập'), findsOneWidget);
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(r.commands, isEmpty);
   });
@@ -396,6 +443,7 @@ void main() {
       r.histories.add(LearningHistory(fixtureId(10), 1, 'DRAFT', fixtureId(1)));
       await mount(t, r);
       await t.pumpAndSettle();
+      await tap(t, 'Các phiên bản lộ trình');
       await tap(t, 'Xem phiên bản 1');
       expect(r.checkpoints[goal.id]!.planId, fixtureId(10));
       expect(r.commands, isEmpty);

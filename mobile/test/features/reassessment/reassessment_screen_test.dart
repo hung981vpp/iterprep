@@ -115,7 +115,7 @@ void main() {
       final h = await loopHarness();
       await mountLoop(t, h, route: '/learning');
       await tapLoop(t, 'Xem bước đánh giá lại');
-      expect(find.text('ĐÁNH GIÁ LẠI ĐỘC LẬP'), findsOneWidget);
+      expect(find.text('Đánh giá lại'), findsOneWidget);
       expect(h.posts, isEmpty);
       await tapLoop(t, 'Bắt đầu đánh giá lại');
       expect(h.starts, 1);

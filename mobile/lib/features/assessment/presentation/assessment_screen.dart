@@ -27,14 +27,12 @@ class GoalContextCard extends StatelessWidget {
   final CareerGoal goal;
   final List<Widget> extra;
   @override
-  Widget build(BuildContext context) => PaperCard(
-    color: AppColors.paper,
-    padding: AppSpacing.lg,
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: kicker,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Kicker(kicker),
-        const SizedBox(height: AppSpacing.sm),
         Text(goal.role, style: AppTypography.cardTitle(context)),
         const SizedBox(height: AppSpacing.xs),
         MutedText('${goal.level} · ${goal.technology}'),
@@ -56,24 +54,20 @@ class SessionHeader extends StatelessWidget {
   final bool paused;
   final int answered;
   @override
-  Widget build(BuildContext context) => PaperCard(
-    color: AppColors.paper,
-    padding: AppSpacing.lg,
-    child: Wrap(
-      spacing: AppSpacing.md,
-      runSpacing: AppSpacing.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        StatusBadge(
-          paused ? 'Đang tạm dừng' : openLabel,
-          tone: paused ? StatusTone.warning : StatusTone.accent,
-        ),
-        Text(
-          'Đã trả lời $answered câu',
-          style: AppTypography.tabular(AppTypography.bodyStrong(context)),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => Wrap(
+    spacing: AppSpacing.md,
+    runSpacing: AppSpacing.sm,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      StatusBadge(
+        paused ? 'Đang tạm dừng' : openLabel,
+        tone: paused ? StatusTone.warning : StatusTone.accent,
+      ),
+      Text(
+        'Đã trả lời $answered câu',
+        style: AppTypography.tabular(AppTypography.bodyStrong(context)),
+      ),
+    ],
   );
 }
 
@@ -119,9 +113,9 @@ class AssessmentScreen extends ConsumerWidget {
         view.busy || view.loading || view.retryPending || view.needsSync;
     final paused = session?.status == 'PAUSED';
     return AppPage(
-      title: 'Biết mình\nđang ở đâu.',
-      eyebrow: 'Đánh giá thích ứng',
-      subtitle: 'Chọn phương án phù hợp nhất. Kết quả được tổng hợp khi phiên kết thúc.',
+      title: 'Đánh giá',
+      compact: true,
+      subtitle: 'Chọn phương án phù hợp nhất.',
       children: [
         if (goal != null) ...[
           GoalContextCard(kicker: 'Mục tiêu đánh giá', goal: goal),

@@ -543,7 +543,13 @@ void main() {
       expect(find.text('XÁC NHẬN CỦA NGƯỜI HỌC'), findsOneWidget);
       expect(find.text('Từ chối bản nháp'), findsOneWidget);
       expect(find.text('NGUỒN THAM KHẢO'), findsNothing);
-      expect(find.text('Nguồn tham khảo'), findsWidgets);
+      final details = find.textContaining('Lý do & nguồn').first;
+      await t.ensureVisible(details);
+      await t.pumpAndSettle();
+      await t.tap(details);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Phiên bản nguồn:'), findsWidgets);
+      expect(find.textContaining('Trích đoạn:'), findsWidgets);
     });
   });
 

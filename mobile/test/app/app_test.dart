@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:iterprep/app/app.dart';
+import 'package:iterprep/features/home/presentation/home_screen.dart';
 import 'package:iterprep/app/router.dart';
 import 'package:iterprep/core/storage/preferences_provider.dart';
 import 'package:iterprep/features/career/career.dart';
@@ -83,7 +84,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final container = await mountApp(tester);
-      expect(find.text('IterPrep'), findsOneWidget);
+      expect(find.byType(HomeScreen), findsOneWidget);
       await Scrollable.ensureVisible(
         tester.element(find.text('Chọn mục tiêu nghề nghiệp')),
         alignment: 0.4,

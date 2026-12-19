@@ -116,15 +116,6 @@ class LearningScreen extends ConsumerWidget {
         GoalContextCard(
           kicker: agent ? 'Phạm vi trợ lý AI' : 'Mục tiêu học tập',
           goal: goal,
-          extra: [
-            if (b?.readiness.assessmentId != null) ...[
-              const Hairline(),
-              Text(
-                'Bằng chứng đánh giá: ${b!.readiness.assessmentId}',
-                style: AppTypography.tabular(AppTypography.caption(context)),
-              ),
-            ],
-          ],
         ),
         _gapLg,
       ]);
@@ -162,10 +153,10 @@ class LearningScreen extends ConsumerWidget {
       if (b != null) {
         final ready = b.readiness.ready;
         children.addAll([
-          Notice(
-            learningMessage(b.readiness.code),
-            tone: ready ? NoticeTone.info : NoticeTone.warning,
-          ),
+          if (!ready)
+            Notice(learningMessage(b.readiness.code), tone: NoticeTone.warning)
+          else if (b.active == null && b.selected?.status != 'DRAFT')
+            MutedText(learningMessage(b.readiness.code)),
           _gap,
         ]);
         if (b.job != null) {
@@ -193,19 +184,31 @@ class LearningScreen extends ConsumerWidget {
                     ],
                   ),
                   _gap,
-                  Text(
-                    'Mã yêu cầu: ${job.id}',
-                    style: AppTypography.tabular(
-                      AppTypography.caption(context),
+                  CupertinoExpansionTile(
+                    key: ValueKey('learning-job-details-${job.id}'),
+                    title: Text(
+                      'Chi tiết yêu cầu',
+                      style: AppTypography.bodyStrong(context),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Mã yêu cầu: ${job.id}',
+                          style: AppTypography.tabular(
+                            AppTypography.caption(context),
+                          ),
+                        ),
+                        if (view.checkpoint.assessmentId != null)
+                          Text(
+                            'Đánh giá đã ghim: ${view.checkpoint.assessmentId}',
+                            style: AppTypography.tabular(
+                              AppTypography.caption(context),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (view.checkpoint.assessmentId != null)
-                    Text(
-                      'Đánh giá đã ghim: ${view.checkpoint.assessmentId}',
-                      style: AppTypography.tabular(
-                        AppTypography.caption(context),
-                      ),
-                    ),
                   if (job.running) ...[
                     const SizedBox(height: AppSpacing.sm),
                     const MutedText(
@@ -250,7 +253,17 @@ class LearningScreen extends ConsumerWidget {
         final active = b.active, selected = b.selected;
         if (active != null) {
           children.add(const SectionTitle('Lộ trình đang học'));
-          children.add(_PlanCard(plan: active, names: b.names));
+          children.add(
+            agent
+                ? LinkRow(
+                    icon: CupertinoIcons.book,
+                    title: 'Lộ trình phiên bản ${active.version}',
+                    subtitle:
+                        '${planStatus(active.status)} · Xem nhiệm vụ và tiến độ',
+                    onTap: () => context.go('/learning'),
+                  )
+                : _PlanCard(plan: active, names: b.names),
+          );
           if (adjustmentEvidence(active) != null) {
             children.addAll([
               _gap,
@@ -321,7 +334,7 @@ class LearningScreen extends ConsumerWidget {
                   children: [
                     const Kicker('Xác nhận của người học'),
                     _gap,
-                    const Notice(
+                    const MutedText(
                       'Chỉ khi bạn xác nhận, bản nháp này mới trở thành lộ trình đang học. Nếu có lộ trình cũ, server sẽ thay thế trong cùng giao dịch.',
                     ),
                     _gapLg,
@@ -374,58 +387,69 @@ class LearningScreen extends ConsumerWidget {
             ),
           ]);
         }
-        children.addAll([
-          const SectionTitle('Các phiên bản lộ trình'),
-          if (b.history.isEmpty)
-            const MutedText('Chưa có phiên bản lộ trình nào.'),
-          for (final item in b.history) ...[
-            PaperCard(
-              padding: AppSpacing.lg,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.xs,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        'Phiên bản ${item.version}',
-                        style: AppTypography.bodyStrong(context),
-                      ),
-                      StatusBadge(
-                        planStatus(item.status),
-                        tone: planTone(item.status),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    'Bằng chứng: ${item.assessmentId}',
-                    style: AppTypography.tabular(
-                      AppTypography.caption(context),
+        children.add(
+          CupertinoExpansionTile(
+            key: ValueKey('learning-history-${goal.id}'),
+            title: Text(
+              'Các phiên bản lộ trình',
+              style: AppTypography.bodyStrong(context),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (b.history.isEmpty)
+                  const MutedText('Chưa có phiên bản lộ trình nào.'),
+                for (final item in b.history) ...[
+                  PaperCard(
+                    padding: AppSpacing.lg,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Phiên bản ${item.version}',
+                              style: AppTypography.bodyStrong(context),
+                            ),
+                            StatusBadge(
+                              planStatus(item.status),
+                              tone: planTone(item.status),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Bằng chứng: ${item.assessmentId}',
+                          style: AppTypography.tabular(
+                            AppTypography.caption(context),
+                          ),
+                        ),
+                        _gap,
+                        ActionButton(
+                          'Xem phiên bản ${item.version}',
+                          secondary: true,
+                          onPressed: disabled
+                              ? null
+                              : () => controller.selectPlan(item.id),
+                        ),
+                      ],
                     ),
                   ),
                   _gap,
-                  ActionButton(
-                    'Xem phiên bản ${item.version}',
-                    secondary: true,
-                    onPressed: disabled
-                        ? null
-                        : () => controller.selectPlan(item.id),
-                  ),
                 ],
-              ),
+                if (view.more)
+                  ActionButton(
+                    'Tải thêm phiên bản',
+                    secondary: true,
+                    onPressed: disabled ? null : controller.moreHistory,
+                  ),
+              ],
             ),
-            _gap,
-          ],
-          if (view.more)
-            ActionButton(
-              'Tải thêm phiên bản',
-              secondary: true,
-              onPressed: disabled ? null : controller.moreHistory,
-            ),
-        ]);
+          ),
+        );
         children.addAll([
           _gapLg,
           const MutedText(
@@ -449,11 +473,9 @@ class LearningScreen extends ConsumerWidget {
       ),
     ]);
     return AppPage(
-      title: agent
-          ? 'Lộ trình có nguồn,\nbạn là người quyết định.'
-          : 'Từng chút một,\nvững vàng hơn.',
-      eyebrow: agent ? 'Trợ lý học tập AI' : 'Không gian học',
-      subtitle: 'Từ bằng chứng đến việc học cụ thể, theo nhịp của bạn.',
+      title: agent ? 'Trợ lý học tập' : 'Lộ trình học',
+      compact: true,
+      subtitle: agent ? 'Đề xuất có nguồn, bạn là người quyết định.' : null,
       children: children,
     );
   }
@@ -554,13 +576,28 @@ class _PlanCard extends ConsumerWidget {
             _gap,
             Text(plan.summary, style: AppTypography.body(context)),
             _gap,
-            Text(
-              'Mã lộ trình: ${plan.id}',
-              style: AppTypography.tabular(AppTypography.caption(context)),
-            ),
-            Text(
-              'Dựa trên đánh giá: ${plan.assessmentId}',
-              style: AppTypography.tabular(AppTypography.caption(context)),
+            CupertinoExpansionTile(
+              title: Text(
+                'Thông tin phiên bản',
+                style: AppTypography.bodyStrong(context),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Mã lộ trình: ${plan.id}',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
+                    ),
+                  ),
+                  Text(
+                    'Dựa trên đánh giá: ${plan.assessmentId}',
+                    style: AppTypography.tabular(
+                      AppTypography.caption(context),
+                    ),
+                  ),
+                ],
+              ),
             ),
             if (!plan.usable) ...[
               _gap,
@@ -574,7 +611,28 @@ class _PlanCard extends ConsumerWidget {
       ),
       for (final (index, task) in plan.tasks.indexed) ...[
         _gap,
-        _TaskCard(index: index, plan: plan, task: task, names: names),
+        if (plan.status == 'ACTIVE' && task.status == 'COMPLETED')
+          CupertinoExpansionTile(
+            key: ValueKey('completed-task-${task.id}'),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(task.title, style: AppTypography.bodyStrong(context)),
+                Text(
+                  taskStatus(task.status),
+                  style: AppTypography.caption(context),
+                ),
+              ],
+            ),
+            child: _TaskCard(
+              index: index,
+              plan: plan,
+              task: task,
+              names: names,
+            ),
+          )
+        else
+          _TaskCard(index: index, plan: plan, task: task, names: names),
       ],
     ],
   );
@@ -593,6 +651,7 @@ class _TaskCard extends ConsumerWidget {
   final Map<String, String> names;
   @override
   Widget build(BuildContext context, WidgetRef ref) => PaperCard(
+    padding: AppSpacing.lg,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -613,78 +672,48 @@ class _TaskCard extends ConsumerWidget {
             'REASSESS' => 'Đánh giá lại',
             _ => 'Nhiệm vụ',
           }}',
-          style: AppTypography.caption(context).copyWith(
-            fontWeight: FontWeight.w600,
-            color: AppColors.resolve(context, AppColors.primary),
-          ),
+          style: AppTypography.caption(context),
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(task.title, style: AppTypography.cardTitle(context)),
         const SizedBox(height: AppSpacing.sm),
         Text(task.content, style: AppTypography.body(context)),
+        _gap,
+        Text(
+          'Tiêu chí hoàn thành: ${task.criteria}',
+          style: AppTypography.bodyStrong(context),
+        ),
         if (task.carriedFromId != null) ...[
           const SizedBox(height: AppSpacing.sm),
           const MutedText(
             'Tiến độ kế thừa từ nhiệm vụ trước đã được máy chủ xác nhận.',
           ),
         ],
-        _gap,
-        InsetPanel(
+        if (plan.status == 'ACTIVE' && task.type == 'PRACTICE') ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Server ghi nhận: ${task.answered} lượt luyện tập · ${task.qualifying} lượt đủ tiêu chí · ${task.correct} lượt đúng',
+            style: AppTypography.tabular(AppTypography.caption(context)),
+          ),
+        ],
+        CupertinoExpansionTile(
+          key: ValueKey('task-details-${task.id}'),
+          title: Text(
+            'Lý do & nguồn (${task.sources.length})',
+            style: AppTypography.bodyStrong(context),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Mục đích: ${task.reason}',
-                style: AppTypography.body(context).copyWith(fontSize: 14),
+                style: AppTypography.body(context),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Tiêu chí hoàn thành: ${task.criteria}',
-                style: AppTypography.bodyStrong(context).copyWith(fontSize: 14),
-              ),
-              if (plan.status == 'ACTIVE' && task.type == 'PRACTICE') ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Server ghi nhận: ${task.answered} lượt luyện tập · ${task.qualifying} lượt đủ tiêu chí · ${task.correct} lượt đúng',
-                  style: AppTypography.tabular(AppTypography.caption(context)),
-                ),
-              ],
-            ],
-          ),
-        ),
-        _gap,
-        InsetPanel(
-          color: AppColors.codeSurface,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    CupertinoIcons.book,
-                    size: 15,
-                    color: AppColors.resolve(context, AppColors.kickerInk),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      'Nguồn tham khảo',
-                      style: AppTypography.bodyStrong(context),
-                    ),
-                  ),
-                ],
-              ),
-              if (task.sources.isEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
+              if (task.sources.isEmpty)
                 const MutedText('Chưa có trích dẫn nguồn để hiển thị.'),
-              ],
               for (final source in task.sources) ...[
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  source.locator,
-                  style: AppTypography.bodyStrong(context)
-                      .copyWith(fontSize: 13.5),
-                ),
+                Text(source.locator, style: AppTypography.bodyStrong(context)),
                 MutedText('Phiên bản nguồn: ${source.versionId}'),
                 MutedText('Trích đoạn: ${source.chunkId}'),
               ],

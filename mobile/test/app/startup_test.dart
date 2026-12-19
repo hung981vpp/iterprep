@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:iterprep/app/startup.dart';
+import 'package:iterprep/features/home/presentation/home_screen.dart';
 import 'package:iterprep/app/router.dart';
 import 'package:iterprep/app/startup_screen.dart';
 import 'package:iterprep/app/startup_services.dart';
@@ -133,7 +134,7 @@ void main() {
     expect(find.byType(StartupScreen), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.byType(StartupScreen), findsNothing);
-    expect(find.text('IterPrep'), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

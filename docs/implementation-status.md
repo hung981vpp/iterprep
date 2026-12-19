@@ -22,6 +22,14 @@ Draft/permit/runtime nhận model ID @cf/vendor/model qua grammar giới hạn;
 adapter, DNS/TLS, credential isolation và publication guards giữ nguyên.
 Xem [cấu hình M3](m3-embedding-options.md) và [bàn giao M3](m3-ai-rag-acceptance.md).
 
+PR #39 synthetic learning-loop acceptance đã merge tại `a379d1b`, main Checks
+50450971431 PASS; evidence M1/M2/M3 giữ nguyên. UI mobile đang review riêng:
+header Cupertino gọn cho sáu màn ưu tiên, card phẳng, disclosure cho provenance và
+lịch sử; backend/API/logic đo không đổi. Local Mobile 615 PASS, analyze/format/Ruff
+và Android debug build PASS. [Audit Pixel và handoff Gemini](mobile-ui-audit.md)
+ghi rõ ảnh light/dark synthetic, phạm vi source/widget và phần chưa kiểm tra lại.
+Generation/retrieval live vẫn NOT_RUN; không suy nghiệm thu live từ ảnh fixture.
+
 Các mục theo phase bên dưới ghi lại snapshot của từng lần bàn giao; xem mục A6.1
 cuối file cho trạng thái gate hiện tại, không suy live PASS từ fixture TEST.
 
