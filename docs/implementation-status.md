@@ -7,8 +7,11 @@ là snapshot lịch sử, không được suy local/fixture PASS thành vận h�
 Kiểm tra Cloud READ ONLY mới: ba login Identity/Learning/Content kết nối TLS verify-full;
 bốn login Assessment/Agents/RAG/Maintenance còn NOLOGIN, ba login mới chưa tồn tại,
 không thấy chín bảng provider/index đã liệt kê trong inventory. Runtime login không có
-quyền migration history; chưa chứng nhận lại số version remote. VPS Tailscale
-được owner chỉ định hiện offline/SSH timeout. Backup, migration và deploy **chưa chạy**.
+quyền migration history; chưa chứng nhận lại số version remote. VPS cũ đã bỏ; VPS mới
+đã cài Docker/Compose và bootstrap image main `7155ae0`, container healthy, /health 200
+trên loopback. Không có .env/Cloud/provider credential trong runtime mới. Cloud backup,
+migration và deploy có kết nối dữ liệu **chưa chạy**. API/Admin dùng subdomain dưới
+tracnghiem247.click, đang chờ DNS/HTTPS và cấu hình hợp lệ.
 Chỉ các thiếu hụt quyền/kết nối, backup/recovery, migration atomicity/authority,
 provider authorization/budget và evidence nội dung/đo thực có mới chặn phần liên quan.
 Không thêm staging/gateway hoặc mở rộng quản trị.

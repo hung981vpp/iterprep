@@ -9,16 +9,21 @@ staging, gateway, provider adapter hoặc hệ thống quản trị.
 
 | Phần | Kết quả và giới hạn |
 | --- | --- |
-| Source | PR #41 exact `8e6c717c77c8c2d613ffc59c734e615fca7a0a3c`, Checks 16/16 SUCCESS; merge `7155ae05a81fc5dabd25abbf9f26ff2768d6d4be`; main CI đối chiếu riêng |
+| Source | PR #41 exact `8e6c717c77c8c2d613ffc59c734e615fca7a0a3c`, Checks 16/16 SUCCESS; merge `7155ae05a81fc5dabd25abbf9f26ff2768d6d4be`; main Checks 50461636371 PASS, publication 50462166582 PASS, CD SKIPPED |
 | Repository/CD | Repository private. `ITERPREP_CD_ENABLED` không được đặt khi kiểm tra; giữ CD tắt, rollout thủ công bằng script hiện có |
 | Cloud | Project `yfckoueypahwxajjhqmb`, PostgreSQL 17.12, vector 0.8.2, pgcrypto 1.3. Ba login Identity/Learning/Content kết nối TLS verify-full, restricted flags và SELECT rỗng của module PASS; không đọc hồ sơ/nội dung/đáp án |
 | Login | Assessment/Agents/RAG/Maintenance hiện NOLOGIN; Operations/Provider Worker/Policy Operator chưa tồn tại. Không thay role, password hoặc grants trong lần kiểm tra |
 | Schema | Không có chín bảng provider/index trong danh sách inventory cũ. Ba runtime login không có quyền xem migration history; số 18/24 là evidence Dashboard đã duyệt trước đây, chưa xác minh lại registry bằng privileged connection |
-| VPS | Owner cung cấp địa chỉ Tailscale. SSH timeout; peer báo offline. Source `c09bb7e` và digest `d6f973b7…a34583` là lần kiểm tra VPS trước, chưa xác nhận lại container hiện tại |
+| VPS | VPS cũ đã bỏ. VPS mới Ubuntu 24.04.5/amd64, 2 vCPU, RAM 3812 MiB, root 29 GiB; SSH key hoạt động. Docker 29.1.3/Compose 2.40.3 từ Ubuntu repository; runtime mới chạy image main, container healthy và /health HTTP 200, chỉ bind 127.0.0.1:8000. Chưa có .env/Cloud/provider connection; không coi health là module readiness |
 | Local tools | Docker Desktop daemon chưa reachable; cần bật khi thực hiện restore. Không tạo target/staging hosted |
 | Embedding | BGE-M3 SINGLE/BATCH đã live PASS đúng hai call; usage UNKNOWN, billing chưa xác minh, budget REVOKED, provider DRAFT. Không chạy lại probe |
 | Generation | 9router nguyên bản, `cx/gpt-5.6-luna`, account pool. Quyền backend upstream và ngân sách/quota còn cần xác nhận; không cài patch hoặc giả mạo client |
 | Nội dung/measurement | Dry-run gói Muse riêng tư bằng importer hiện tại PASS: 72 câu/48 family, không mở DB; vẫn là ứng viên RESEARCH, UNREVIEWED, IRT null. M2 INSUFFICIENT và corpus sáu nguồn/tám chunk test không phải evidence đo/nội dung đã được chuyên gia chấp nhận |
+
+Image main đã pull đúng `sha256:15c74bb4bb77dc029c0492dcafdc88efa5ec670ae51e50a2844d3b6566a4a78a`,
+RepoDigest/source label/linux-amd64 khớp receipt. Token GHCR chỉ qua stdin và Docker
+config tạm đã dọn. Chỉ Compose, receipt và hai script deploy/module-check được chuyển
+lên VPS; hash khớp source main. Không chuyển .env hoặc credentials Cloud.
 
 Metadata kiểm tra local được giữ ở `tmp/production-first/`, không chứa credential
 hoặc business rows. Biên bản và ZIP M1/M2/M3/Gate I/C-R cũ giữ nguyên.
@@ -27,11 +32,11 @@ hoặc business rows. Biên bản và ZIP M1/M2/M3/Gate I/C-R cũ giữ nguyên.
 
 | Blocker | Ảnh hưởng | Việc cần làm tối thiểu |
 | --- | --- | --- |
-| VPS offline, thiếu kết nối backup/migration hợp lệ | Chưa thể backup/deploy hoặc chứng nhận trạng thái đang chạy | Owner khôi phục kết nối Tailscale/SSH hiện có và chỉ định credential file/service riêng; không gửi secret vào chat |
+| Thiếu kết nối backup/migration hợp lệ | Chưa thể backup/migrate Cloud hoặc nạp dữ liệu thật | Owner chỉ định credential file/service riêng; không gửi secret vào chat. Runtime VPS mới đã bootstrap độc lập, chưa nối database |
 | Chưa có backup khôi phục được | Không sửa schema/data Cloud | Logical export mã hóa ngoài repo và restore kiểm chứng trên local disposable; không yêu cầu nâng gói/PITR hoặc hệ thống backup mới |
 | CLI/schema-history atomicity và owner authority | Sáu pending migration chưa được phép chạy mù | Áp dụng đúng remediation đã chứng minh trong C-R, chọn một runner với TLS verify-full, kiểm tra quyền chuyển owner; không chạy lại cả nghiên cứu synthetic |
 | Login/module/schema thiếu | Assessment/AI/Admin mới chưa hoạt động đầy đủ | Apply migration theo thứ tự, provision đúng login cần dùng; không cấp superuser/BYPASSRLS cho runtime |
-| Endpoint HTTPS/client/Auth chưa chốt | Mobile/Admin chưa kết nối production | Dùng domain/certificate hiện có nếu có; chốt API/Admin origin, CORS và OAuth callbacks |
+| DNS/HTTPS/client/Auth | Mobile/Admin chưa kết nối production | Owner chọn tracnghiem247.click; dùng api.tracnghiem247.click và admin.tracnghiem247.click. Hai tên chưa resolve khi kiểm tra. Cần A record tới VPS mới, inbound 80/443, certificate, CORS và OAuth callbacks; giữ nguyên root/assets |
 | Quyền/quota provider và vận hành worker chưa hoàn tất | Chưa gọi Generation/index thật | Xác nhận quyền upstream, chi phí/quota có thể thực thi; import policy/config đã có, provision credential mã hóa, chạy worker bounded |
 | Nội dung và measurement evidence chưa hợp lệ | Chặn phát hành nội dung/đo chính thức liên quan | Expert review thật, nguồn có quyền sử dụng; scale/framework/parameters đúng điều kiện. Không calibration giả hoặc công bố dựa trên fixture |
 
