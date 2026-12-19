@@ -22,6 +22,9 @@ khi ẩn và hiện dần từ dưới lên. Ảnh minh họa cùng footer cố 
 chuyển ngay; logic chọn/lưu mục tiêu và eligibility không đổi.
 Trạng thái thiếu khung năng lực dùng minh họa vector cuốn sổ/kính lúp và thông báo
 canh giữa, nút tải lại riêng; lỗi mạng vẫn được phân biệt. Không đổi publication guard.
+Lỗi tải danh mục vị trí/công nghệ dùng cùng minh họa canh giữa, tiêu đề lỗi riêng;
+bố cục compact/chữ lớn và retry trở về đầu danh sách. Full Mobile: 631 PASS;
+không dùng danh mục trống thay cho lỗi tải và không thay đổi dữ liệu/backend.
 
 
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).

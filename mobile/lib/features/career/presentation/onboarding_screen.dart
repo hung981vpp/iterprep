@@ -83,7 +83,7 @@ class CareerOnboardingScreen extends ConsumerWidget {
               child: Center(child: CupertinoActivityIndicator()),
             )
           else if (roles.hasError)
-            _CatalogNotice(
+            OnboardingCatalogEmpty.loadFailure(
               message: 'Chưa tải được danh sách vị trí. Bạn thử lại nhé.',
               onRetry: () => ref.invalidate(careerRolesProvider),
             )
@@ -126,7 +126,7 @@ class CareerOnboardingScreen extends ConsumerWidget {
               child: Center(child: CupertinoActivityIndicator()),
             )
           else if (remote.hasError)
-            _CatalogNotice(
+            OnboardingCatalogEmpty.loadFailure(
               message: 'Chưa tải được công nghệ phù hợp. Bạn thử lại nhé.',
               onRetry: () => ref.invalidate(publishedCatalogProvider),
             )

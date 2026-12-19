@@ -2,26 +2,51 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 
-/// An empty published catalog is different from a failed network request.
+/// A centered catalog notice; loading failures never imply an empty catalog.
 class OnboardingCatalogEmpty extends StatelessWidget {
-  const OnboardingCatalogEmpty({super.key, required this.onRetry});
+  const OnboardingCatalogEmpty({super.key, required this.onRetry})
+    : message =
+          'Chưa có khung năng lực được công bố cho mục tiêu này. '
+          'Bạn có thể chọn cấp độ khác hoặc quay lại sau.',
+      loadFailed = false;
+
+  const OnboardingCatalogEmpty.loadFailure({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  }) : loadFailed = true;
 
   final VoidCallback onRetry;
+  final String message;
+  final bool loadFailed;
 
   @override
   Widget build(BuildContext context) {
     final ink = AppColors.resolve(context, AppColors.headingInk);
     final muted = AppColors.resolve(context, AppColors.muted);
+    final largeText = MediaQuery.textScalerOf(context).scale(13) > 20;
+    final compact = MediaQuery.sizeOf(context).height < 700 || largeText;
     return Padding(
-      key: const ValueKey('onboarding-catalog-empty'),
-      padding: const EdgeInsets.fromLTRB(12, 28, 12, 28),
+      key: ValueKey(
+        loadFailed ? 'onboarding-catalog-error' : 'onboarding-catalog-empty',
+      ),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        compact ? 12 : 28,
+        12,
+        compact ? 12 : 28,
+      ),
       child: Column(
         children: [
           ExcludeSemantics(
             child: SizedBox(
-              key: const ValueKey('onboarding-catalog-illustration'),
-              width: 216,
-              height: 160,
+              key: ValueKey(
+                loadFailed
+                    ? 'onboarding-error-illustration'
+                    : 'onboarding-catalog-illustration',
+              ),
+              width: compact ? (largeText ? 108 : 144) : 216,
+              height: compact ? (largeText ? 80 : 106) : 160,
               child: CustomPaint(
                 painter: _CatalogIllustration(
                   ink: ink,
@@ -33,25 +58,30 @@ class OnboardingCatalogEmpty extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: compact ? 12 : 24),
           Text(
-            'Mục tiêu này chưa sẵn sàng',
+            loadFailed
+                ? 'Chưa tải được danh mục'
+                : 'Mục tiêu này chưa sẵn sàng',
             textAlign: TextAlign.center,
             style: heading(19).copyWith(color: ink),
           ),
           const SizedBox(height: 12),
           Text(
-            'Chưa có khung năng lực được công bố cho mục tiêu này. '
-            'Bạn có thể chọn cấp độ khác hoặc quay lại sau.',
+            message,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, height: 1.7, color: muted),
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: compact ? 12 : 20),
           CupertinoButton(
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
             color: AppColors.resolve(context, AppColors.interactiveSecondary),
             borderRadius: BorderRadius.circular(24),
-            onPressed: onRetry,
+            onPressed: () {
+              // A long notice may have scrolled; reveal the refreshed catalog at its start.
+              Scrollable.maybeOf(context)?.position.jumpTo(0);
+              onRetry();
+            },
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

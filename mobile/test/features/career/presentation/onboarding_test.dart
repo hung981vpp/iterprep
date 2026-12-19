@@ -155,6 +155,15 @@ void main() {
         find.text('Chưa tải được danh sách vị trí. Bạn thử lại nhé.'),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('onboarding-error-illustration')),
+        findsOneWidget,
+      );
+      expect(find.text('Chưa tải được danh mục'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('onboarding-catalog-empty')),
+        findsNothing,
+      );
       expect(find.text('Frontend Developer'), findsNothing);
       expect(tester.widget<GlassButton>(next).enabled, isFalse);
       career.failRoles = false;
@@ -180,6 +189,73 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final dark in [false, true]) {
+    testWidgets('Catalog load error illustration stays usable dark=$dark', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(375, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = dark ? 2 : 1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final career = FakeOnboardingRepository()..failRoles = true;
+      final container = await mount(tester, career, dark: dark);
+      final art = find.byKey(const ValueKey('onboarding-error-illustration'));
+      expect(art, findsOneWidget);
+      expect(tester.getCenter(art).dx, closeTo(375 / 2, .01));
+      final message = find.text(
+        'Chưa tải được danh sách vị trí. Bạn thử lại nhé.',
+      );
+      expect(tester.widget<Text>(message).textAlign, TextAlign.center);
+      expect(find.textContaining('Chưa có khung năng lực'), findsNothing);
+      expect(tester.takeException(), isNull);
+      career.failRoles = false;
+      await tapChoice(tester, 'Tải lại');
+      expect(art, findsNothing);
+      expect(find.text('Frontend Developer'), findsOneWidget);
+      await tapChoice(tester, 'Backend Developer');
+      expect(container.read(onboardingProvider).role?.id, 'backend-role');
+      expect(career.saves, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Technology load error retries without losing role and level', (
+    tester,
+  ) async {
+    final career = _FailingCatalogRepository();
+    final container = await mount(tester, career);
+    await tapChoice(tester, 'Backend Developer');
+    await tapChoice(tester, 'Tiếp tục');
+    await tapChoice(tester, 'Intern');
+    await tapChoice(tester, 'Tiếp tục');
+    expect(
+      find.text('Chưa tải được công nghệ phù hợp. Bạn thử lại nhé.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('onboarding-error-illustration')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Chưa có khung năng lực'), findsNothing);
+    expect(
+      tester
+          .widget<GlassButton>(
+            find.byKey(const ValueKey('onboarding-continue')),
+          )
+          .enabled,
+      isFalse,
+    );
+    career.failCatalog = false;
+    await tapChoice(tester, 'Tải lại');
+    expect(find.text('Python'), findsOneWidget);
+    expect(container.read(onboardingProvider).role?.id, 'backend-role');
+    expect(container.read(onboardingProvider).level, 'Intern');
+    expect(career.saves, 0);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Empty active-role catalog cannot advance or invent choices', (
     tester,
@@ -563,5 +639,15 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+}
+
+class _FailingCatalogRepository extends FakeOnboardingRepository {
+  bool failCatalog = true;
+
+  @override
+  Future<CareerCatalog> fetchCatalog() async {
+    if (failCatalog) throw StateError('Synthetic catalog network failure');
+    return super.fetchCatalog();
   }
 }
