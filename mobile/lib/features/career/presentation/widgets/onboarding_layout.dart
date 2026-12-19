@@ -83,6 +83,23 @@ class OnboardingLayout extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (!compact) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Mục tiêu học tập',
+                                style: AppTypography.bodyStrong(context),
+                              ),
+                            ),
+                            Text(
+                              '${step + 1}/3',
+                              style: AppTypography.caption(context),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                      ],
                       if (compact) ...[
                         Semantics(
                           header: true,

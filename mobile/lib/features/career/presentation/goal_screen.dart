@@ -48,6 +48,7 @@ class GoalScreen extends ConsumerWidget {
     if (draft == null || remote.isLoading || remote.hasError) {
       return AppPage(
         title: 'Mục tiêu nghề nghiệp',
+        compact: true,
         back: true,
         children: [
           if (remote.isLoading)
@@ -77,8 +78,8 @@ class GoalScreen extends ConsumerWidget {
       );
     }
     return AppPage(
-      title: 'Bắt đầu từ\nđiểm đến.',
-      eyebrow: 'Mục tiêu nghề nghiệp',
+      title: 'Mục tiêu nghề nghiệp',
+      compact: true,
       back: true,
       subtitle: 'Chọn hướng đi phù hợp với chặng đường hiện tại của bạn.',
       children: [

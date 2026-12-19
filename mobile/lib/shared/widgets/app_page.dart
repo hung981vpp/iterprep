@@ -15,12 +15,14 @@ class AppPage extends StatelessWidget {
     this.subtitle,
     this.back = false,
     this.compact = false,
+    this.onRefresh,
   });
   final String title;
   final String? eyebrow, subtitle;
   final List<Widget> children;
   final bool back;
   final bool compact;
+  final Future<void> Function()? onRefresh;
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
     navigationBar: compact
@@ -49,7 +51,14 @@ class AppPage extends StatelessWidget {
         : null,
     child: SafeArea(
       child: CustomScrollView(
+        physics: onRefresh == null
+            ? null
+            : const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
         slivers: [
+          if (onRefresh != null)
+            CupertinoSliverRefreshControl(onRefresh: onRefresh),
           SliverToBoxAdapter(
             child: Center(
               child: ConstrainedBox(

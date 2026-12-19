@@ -30,6 +30,13 @@ và Android debug build PASS. [Audit Pixel và handoff Gemini](mobile-ui-audit.m
 ghi rõ ảnh light/dark synthetic, phạm vi source/widget và phần chưa kiểm tra lại.
 Generation/retrieval live vẫn NOT_RUN; không suy nghiệm thu live từ ảnh fixture.
 
+PR #40 UI refresh đã merge tại `11e2eb1`, main Checks 50456835640 PASS.
+Lượt polish tiếp theo dùng nhiệm vụ thật của active plan ở Home, các bước học,
+biểu đồ mô tả ±1 SD, focus câu/feedback, trạng thái đánh giá lại gọn và login/onboarding.
+Không thay backend, publication, palette, typography hoặc design system.
+Xem [Mobile learning polish](mobile-learning-polish.md); ảnh Pixel dùng fixture
+synthetic, không phải AI/Auth live hoặc dữ liệu đo năng lực thật.
+
 Các mục theo phase bên dưới ghi lại snapshot của từng lần bàn giao; xem mục A6.1
 cuối file cho trạng thái gate hiện tại, không suy live PASS từ fixture TEST.
 

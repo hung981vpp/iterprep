@@ -237,8 +237,8 @@ class HistoryScreen extends ConsumerWidget {
       ),
     ]);
     return AppPage(
-      title: 'Nhìn lại\nhành trình học.',
-      eyebrow: 'Lịch sử đánh giá',
+      title: 'Lịch sử đánh giá',
+      compact: true,
       back: true,
       children: children,
     );

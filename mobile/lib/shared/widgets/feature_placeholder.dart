@@ -18,6 +18,7 @@ class FeaturePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppPage(
     title: title,
+    compact: true,
     eyebrow: eyebrow,
     back: back,
     children: [Notice(message, icon: icon)],

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,6 +28,7 @@ class CompetencyScreen extends ConsumerWidget {
       ref.invalidate(goalRefreshProvider);
     }
 
+    var profileFailed = false;
     List<Widget> body;
     if (sync.isLoading) {
       body = [const Center(child: CupertinoActivityIndicator())];
@@ -46,6 +49,7 @@ class CompetencyScreen extends ConsumerWidget {
       body = _unavailable(context, CompetencyAvailability.stale);
     } else {
       final profile = ref.watch(competencyProfileProvider);
+      profileFailed = profile.hasError;
       body = [
         GoalContextCard(kicker: 'Mục tiêu nghề nghiệp', goal: goal),
         const SizedBox(height: AppSpacing.xl),
@@ -116,6 +120,9 @@ class CompetencyScreen extends ConsumerWidget {
                       'Hồ sơ hiện cho biết kỹ năng cần củng cố, chưa có nhận định cụ thể về kiến thức bạn có thể hiểu sai.',
                     ),
                     const SectionTitle('Hiểu độ bất định'),
+                    const MutedText(
+                      'Điểm tròn là ước lượng, vạch đứng là mục tiêu. Đoạn ngang thể hiện ±1 SD, không phải khoảng tin cậy. Mỗi kỹ năng dùng trục logit riêng có nhãn giá trị; không so chiều dài giữa các trục.',
+                    ),
                     const Notice(
                       'SD cho biết mức độ chưa chắc chắn của ước lượng. SD lớn hơn nghĩa là cần thận trọng hơn khi diễn giải; không phải điểm số hay mức độ hoàn thành.',
                     ),
@@ -147,16 +154,22 @@ class CompetencyScreen extends ConsumerWidget {
     return AppPage(
       title: 'Hồ sơ năng lực',
       compact: true,
+      onRefresh: sync.isLoading
+          ? null
+          : () async {
+              refresh();
+            },
       back: true,
-      subtitle: 'Nhìn vào bằng chứng để biết mình cần củng cố điều gì.',
       children: [
         ...body,
-        const Hairline(space: AppSpacing.xl),
-        ActionButton(
-          'Tải lại hồ sơ',
-          secondary: true,
-          onPressed: sync.isLoading ? null : refresh,
-        ),
+        if (sync.hasError || profileFailed)
+          const Hairline(space: AppSpacing.xl),
+        if (sync.hasError || profileFailed)
+          ActionButton(
+            'Tải lại hồ sơ',
+            secondary: true,
+            onPressed: sync.isLoading ? null : refresh,
+          ),
       ],
     );
   }
@@ -244,6 +257,12 @@ class _SkillCard extends StatelessWidget {
             child: StatusBadge(label, tone: tone),
           ),
           _gap,
+          if (hasEstimate && skill.sd != null)
+            _AbilityRange(
+              theta: skill.theta!,
+              sd: skill.sd!,
+              target: skill.target,
+            ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -280,4 +299,133 @@ class _SkillCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A descriptive one-SD whisker on a labelled local logit axis, not a confidence
+/// interval or a new ability estimate. Publication/scale eligibility is upstream.
+class _AbilityRange extends StatelessWidget {
+  const _AbilityRange({
+    required this.theta,
+    required this.sd,
+    required this.target,
+  });
+  final double theta, sd, target;
+  @override
+  Widget build(BuildContext context) {
+    final lower = theta - sd, upper = theta + sd;
+    final lo = math.min(lower, target), hi = math.max(upper, target);
+    final padding = hi == lo ? 1.0 : (hi - lo) * .2;
+    final min = lo - padding, max = hi + padding;
+    if (![lower, upper, min, max, max - min].every((v) => v.isFinite) ||
+        sd < 0 ||
+        max <= min) {
+      return const SizedBox.shrink();
+    }
+    return Semantics(
+      label:
+          'Thang năng lực logit. Ước lượng ${theta.toStringAsFixed(2)}, độ bất định SD ${sd.toStringAsFixed(2)}, mục tiêu ${target.toStringAsFixed(2)}. Nét ngang là cộng trừ một SD, không phải khoảng tin cậy.',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 44,
+              child: CustomPaint(
+                key: const ValueKey('ability-uncertainty-plot'),
+                painter: _AbilityPainter(
+                  theta: theta,
+                  lower: lower,
+                  upper: upper,
+                  target: target,
+                  min: min,
+                  max: max,
+                  ink: AppColors.resolve(context, AppColors.ink),
+                  accent: AppColors.resolve(context, AppColors.kickerInk),
+                  track: AppColors.resolve(context, AppColors.line),
+                ),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  min.toStringAsFixed(2),
+                  style: AppTypography.tabular(AppTypography.caption(context)),
+                ),
+                Text(
+                  max.toStringAsFixed(2),
+                  style: AppTypography.tabular(AppTypography.caption(context)),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const MutedText('Điểm: ước lượng · Vạch: mục tiêu · ±1 SD'),
+            _gap,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AbilityPainter extends CustomPainter {
+  const _AbilityPainter({
+    required this.theta,
+    required this.lower,
+    required this.upper,
+    required this.target,
+    required this.min,
+    required this.max,
+    required this.ink,
+    required this.accent,
+    required this.track,
+  });
+  final double theta, lower, upper, target, min, max;
+  final Color ink, accent, track;
+  @override
+  void paint(Canvas canvas, Size size) {
+    double x(double v) => 8 + (v - min) / (max - min) * (size.width - 16);
+    final y = size.height / 2;
+    canvas.drawLine(
+      Offset(8, y),
+      Offset(size.width - 8, y),
+      Paint()
+        ..color = track
+        ..strokeWidth = 2,
+    );
+    final range = Paint()
+      ..color = ink.withValues(alpha: .5)
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(x(lower), y), Offset(x(upper), y), range);
+    for (final v in [lower, upper]) {
+      canvas.drawLine(
+        Offset(x(v), y - 5),
+        Offset(x(v), y + 5),
+        Paint()
+          ..color = ink
+          ..strokeWidth = 2,
+      );
+    }
+    canvas.drawLine(
+      Offset(x(target), y - 15),
+      Offset(x(target), y + 15),
+      Paint()
+        ..color = accent
+        ..strokeWidth = 3,
+    );
+    canvas.drawCircle(Offset(x(theta), y), 6, Paint()..color = ink);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AbilityPainter old) =>
+      old.theta != theta ||
+      old.lower != lower ||
+      old.upper != upper ||
+      old.target != target ||
+      old.min != min ||
+      old.max != max ||
+      old.ink != ink ||
+      old.accent != accent ||
+      old.track != track;
 }

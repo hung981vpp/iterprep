@@ -108,6 +108,11 @@ Future<ProviderContainer> mountHome(
   if (signedIn) auth.signedIn();
   final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
     ..httpClientAdapter = ApiAdapter((request) {
+      expect(
+        request.method,
+        'GET',
+        reason: 'Home reads must not dispatch mutations',
+      );
       requestLog.add(request.uri.path);
       return respond(request);
     });
@@ -188,23 +193,25 @@ void main() {
         await capture(tester, 'fixture-mobile-home-empty-$mode');
       });
 
-      testWidgets('a saved goal never triggers or implies assessment, '
-          'competency or learning reads ($mode)', (tester) async {
-        await mountHome(tester, goalServer(), dark: dark);
-        expect(find.text('Backend Developer'), findsWidgets);
-        expect(find.text('Intern · Python'), findsOneWidget);
-        expect(find.text('Xem điều kiện đánh giá'), findsOneWidget);
-        expect(find.text('Máy chủ tạm ngưng (503)'), findsNothing);
-        expectNeutralShortcuts();
-        expect(requestLog, isNotEmpty);
-        expect(
-          requestLog.every((path) => path.endsWith('/goals')),
-          isTrue,
-          reason: 'Home may read goals only, saw $requestLog',
-        );
-        expect(tester.takeException(), isNull);
-        await capture(tester, 'fixture-mobile-home-goal-$mode');
-      });
+      testWidgets(
+        'a saved goal keeps neutral shortcuts when optional learning reads fail ($mode)',
+        (tester) async {
+          await mountHome(tester, goalServer(), dark: dark);
+          expect(find.text('Backend Developer'), findsWidgets);
+          expect(find.text('Intern · Python'), findsOneWidget);
+          expect(find.text('Xem điều kiện đánh giá'), findsOneWidget);
+          expect(find.text('Máy chủ tạm ngưng (503)'), findsNothing);
+          expectNeutralShortcuts();
+          expect(requestLog, isNotEmpty);
+          expect(
+            requestLog,
+            ['/v1/goals', '/v1/catalog/frameworks/f1'],
+            reason: 'Optional learning lookup fails closed without assessment, competency or provider dispatch',
+          );
+          expect(tester.takeException(), isNull);
+          await capture(tester, 'fixture-mobile-home-goal-$mode');
+        },
+      );
 
       testWidgets('loading says "checking", not "no data" ($mode)', (
         tester,

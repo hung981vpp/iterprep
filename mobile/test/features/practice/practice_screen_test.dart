@@ -6,6 +6,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/pull_refresh.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:iterprep/core/network/api_client.dart';
 import 'package:iterprep/core/storage/preferences_provider.dart';
@@ -87,6 +90,10 @@ mount(
 }
 
 Future<void> tap(WidgetTester t, String label) async {
+  if (label == 'Tải lại nhiệm vụ' && find.text(label).evaluate().isEmpty) {
+    await pullRefresh(t);
+    return;
+  }
   final finder = find.text(label);
   await t.ensureVisible(finder);
   await t.pumpAndSettle();
@@ -95,6 +102,44 @@ Future<void> tap(WidgetTester t, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'server-completed task still focuses its permitted answered feedback',
+    (t) async {
+      final h = await harness();
+      await h.seed(state: 'ANSWERED');
+      h.plan['tasks'][1]['status'] = 'COMPLETED';
+      await mount(t, h);
+      expect(
+        find.text('Đã ghi nhận: trả lời đúng').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Đáp án: Giá trị 6'), findsOneWidget);
+      expect(find.text('Nhận câu luyện tập'), findsNothing);
+      expect(find.text('Yêu cầu sinh câu AI'), findsNothing);
+      expect(h.posts, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'new issued item and feedback take focus without a second request',
+    (t) async {
+      final h = await harness();
+      await mount(t, h);
+      await tap(t, 'Nhận câu luyện tập');
+      expect(find.text('SELECT 3 * 2;').hitTestable(), findsOneWidget);
+      expect(h.issueCount, 1);
+      await tap(t, 'Giá trị 3');
+      await tap(t, 'Gửi đáp án luyện tập');
+      expect(
+        find.text('Đã ghi nhận: trả lời chưa đúng').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Đáp án: Giá trị 6'), findsOneWidget);
+      expect(h.answerCount, 1);
+      expect(h.issueCount, 1);
+    },
+  );
+
   testWidgets(
     'active plan links to exact task/goal and does not issue automatically',
     (t) async {
@@ -120,7 +165,7 @@ void main() {
       await tap(t, 'Nhận câu luyện tập');
       expect(find.text('SELECT 3 * 2;'), findsOneWidget);
       expect(find.text('Giá trị 6'), findsOneWidget);
-      expect(find.textContaining('Đáp án được server xác nhận'), findsNothing);
+      expect(find.textContaining('Đáp án:'), findsNothing);
       expect(
         find.text(h.f['answered']['feedback']['explanation'] as String),
         findsNothing,
@@ -137,11 +182,8 @@ void main() {
       await tap(t, 'Giá trị 3');
       await tap(t, 'Gửi đáp án luyện tập');
       expect(h.posts.single.data, {'option_id': 'stable-three'});
-      expect(find.text('Server ghi nhận: trả lời chưa đúng'), findsOneWidget);
-      expect(
-        find.text('Đáp án được server xác nhận: Giá trị 6'),
-        findsOneWidget,
-      );
+      expect(find.text('Đã ghi nhận: trả lời chưa đúng'), findsOneWidget);
+      expect(find.text('Đáp án: Giá trị 6'), findsOneWidget);
       expect(
         find.text(h.f['answered']['feedback']['explanation'] as String),
         findsOneWidget,
@@ -330,7 +372,7 @@ void main() {
       h.items[fixtureId(60)]!['evidence_current'] = false;
       await mount(t, h);
       expect(find.textContaining('chỉ là lịch sử'), findsOneWidget);
-      expect(find.text('Server ghi nhận: trả lời đúng'), findsOneWidget);
+      expect(find.text('Đã ghi nhận: trả lời đúng'), findsOneWidget);
       expect(h.posts, isEmpty);
     },
   );

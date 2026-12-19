@@ -25,13 +25,10 @@ class AuthWelcomeLayout extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, viewport) {
           final imageSize = math.min(
-            320.0,
-            math.min(viewport.maxWidth - 48, viewport.maxHeight * 0.4),
+            220.0,
+            math.min(viewport.maxWidth - 48, viewport.maxHeight * 0.28),
           );
-          final topSpace = math.max(
-            24.0,
-            (viewport.maxHeight - imageSize - 290) / 2,
-          );
+          const topSpace = 24.0;
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
@@ -70,7 +67,7 @@ class AuthWelcomeLayout extends StatelessWidget {
                                   fit: BoxFit.contain,
                                 ),
                               ),
-                              const SizedBox(height: 28),
+                              const SizedBox(height: 20),
                               Semantics(
                                 header: true,
                                 child: Text(
@@ -111,8 +108,7 @@ class AuthWelcomeLayout extends StatelessWidget {
                       ),
                     ),
                   ),
-                  SliverFillRemaining(
-                    hasScrollBody: false,
+                  SliverToBoxAdapter(
                     child: Align(
                       alignment: Alignment.bottomCenter,
                       child: ConstrainedBox(

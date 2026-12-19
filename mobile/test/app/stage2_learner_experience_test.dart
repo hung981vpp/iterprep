@@ -368,7 +368,7 @@ final scenarios = <Scenario>[
     'learning-active',
     3000,
     () => learning((f) => f.active = l.planFixture(state: 'ACTIVE')),
-    marker: () => find.text('Lộ trình đang học'),
+    marker: () => find.text('Các bước học'),
   ),
   Scenario(
     'ai-agent',
@@ -392,7 +392,7 @@ final scenarios = <Scenario>[
     'practice-feedback',
     2400,
     () => practice(state: 'ANSWERED'),
-    marker: () => find.text('Feedback luyện tập'),
+    marker: () => find.text('Kết quả luyện tập'),
   ),
   Scenario(
     'reassessment-active',

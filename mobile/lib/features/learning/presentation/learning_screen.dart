@@ -78,9 +78,9 @@ class LearningScreen extends ConsumerWidget {
         (sourceAssessment != null &&
             b != null &&
             b.readiness.assessmentId != sourceAssessment);
-    void refresh() {
+    Future<void> refresh() async {
       ref.invalidate(goalRefreshProvider);
-      controller.refresh();
+      await controller.refresh();
     }
 
     final children = <Widget>[];
@@ -252,7 +252,7 @@ class LearningScreen extends ConsumerWidget {
         }
         final active = b.active, selected = b.selected;
         if (active != null) {
-          children.add(const SectionTitle('Lộ trình đang học'));
+          if (agent) children.add(const SectionTitle('Lộ trình đang học'));
           children.add(
             agent
                 ? LinkRow(
@@ -335,7 +335,7 @@ class LearningScreen extends ConsumerWidget {
                     const Kicker('Xác nhận của người học'),
                     _gap,
                     const MutedText(
-                      'Chỉ khi bạn xác nhận, bản nháp này mới trở thành lộ trình đang học. Nếu có lộ trình cũ, server sẽ thay thế trong cùng giao dịch.',
+                      'Chỉ khi bạn xác nhận, bản nháp mới trở thành lộ trình đang học và thay thế phiên bản cũ, nếu có.',
                     ),
                     _gapLg,
                     ActionButton(
@@ -453,7 +453,7 @@ class LearningScreen extends ConsumerWidget {
         children.addAll([
           _gapLg,
           const MutedText(
-            'Tiến độ lấy từ server. Hoàn thành nhiệm vụ học không đồng nghĩa đã đạt năng lực; kết quả đánh giá vẫn được đo riêng.',
+            'Hoàn thành việc học không đồng nghĩa đã đạt năng lực. Kết quả đánh giá được đo riêng.',
           ),
           _gapLg,
           ActionButton(
@@ -464,18 +464,25 @@ class LearningScreen extends ConsumerWidget {
         ]);
       }
     }
-    children.addAll([
-      const Hairline(space: AppSpacing.xl),
-      ActionButton(
-        'Tải lại trạng thái học',
-        secondary: true,
-        onPressed: sync.isLoading || view.busy || view.loading ? null : refresh,
-      ),
-    ]);
+    if (sync.hasError || view.error != null || view.needsSync) {
+      children.addAll([
+        const Hairline(space: AppSpacing.xl),
+        ActionButton(
+          'Tải lại trạng thái học',
+          secondary: true,
+          onPressed: sync.isLoading || view.busy || view.loading
+              ? null
+              : refresh,
+        ),
+      ]);
+    }
     return AppPage(
       title: agent ? 'Trợ lý học tập' : 'Lộ trình học',
+      onRefresh: sync.isLoading || view.busy || view.loading ? null : refresh,
       compact: true,
-      subtitle: agent ? 'Đề xuất có nguồn, bạn là người quyết định.' : null,
+      subtitle: agent
+          ? 'Đề xuất việc học từ bằng chứng và nguồn tham khảo. Bạn luôn là người xác nhận lộ trình.'
+          : null,
       children: children,
     );
   }
@@ -552,6 +559,7 @@ class _PlanCard extends ConsumerWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       PaperCard(
+        padding: AppSpacing.lg,
         borderColor: plan.status == 'DRAFT'
             ? AppColors.choiceSelectedBorder
             : AppColors.line,
@@ -573,8 +581,10 @@ class _PlanCard extends ConsumerWidget {
                 ),
               ],
             ),
-            _gap,
-            Text(plan.summary, style: AppTypography.body(context)),
+            if (plan.status != 'ACTIVE') ...[
+              _gap,
+              Text(plan.summary, style: AppTypography.body(context)),
+            ],
             _gap,
             CupertinoExpansionTile(
               title: Text(
@@ -584,6 +594,10 @@ class _PlanCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (plan.status == 'ACTIVE') ...[
+                    Text(plan.summary, style: AppTypography.body(context)),
+                    _gap,
+                  ],
                   Text(
                     'Mã lộ trình: ${plan.id}',
                     style: AppTypography.tabular(
@@ -609,30 +623,89 @@ class _PlanCard extends ConsumerWidget {
           ],
         ),
       ),
+      if (plan.tasks.isNotEmpty) const SectionTitle('Các bước học'),
       for (final (index, task) in plan.tasks.indexed) ...[
-        _gap,
-        if (plan.status == 'ACTIVE' && task.status == 'COMPLETED')
-          CupertinoExpansionTile(
-            key: ValueKey('completed-task-${task.id}'),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(task.title, style: AppTypography.bodyStrong(context)),
-                Text(
-                  taskStatus(task.status),
-                  style: AppTypography.caption(context),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              label: 'Bước ${index + 1}: ${taskStatus(task.status)}',
+              child: Container(
+                key: ValueKey('learning-step-${task.id}'),
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.resolve(
+                    context,
+                    task.status == 'COMPLETED'
+                        ? AppColors.successSurface
+                        : AppColors.tint,
+                  ),
                 ),
-              ],
+                child: ExcludeSemantics(
+                  child: task.status == 'COMPLETED'
+                      ? Icon(
+                          CupertinoIcons.check_mark,
+                          size: 15,
+                          color: AppColors.resolve(context, AppColors.success),
+                        )
+                      : Text(
+                          '${index + 1}',
+                          style: AppTypography.caption(context),
+                        ),
+                ),
+              ),
             ),
-            child: _TaskCard(
-              index: index,
-              plan: plan,
-              task: task,
-              names: names,
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: plan.status == 'ACTIVE' && task.status == 'COMPLETED'
+                  ? CupertinoExpansionTile(
+                      key: ValueKey('completed-task-${task.id}'),
+                      title: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.title,
+                            style: AppTypography.bodyStrong(context),
+                          ),
+                          Text(
+                            taskStatus(task.status),
+                            style: AppTypography.caption(context),
+                          ),
+                        ],
+                      ),
+                      child: _TaskCard(
+                        index: index,
+                        plan: plan,
+                        task: task,
+                        names: names,
+                      ),
+                    )
+                  : _TaskCard(
+                      index: index,
+                      plan: plan,
+                      task: task,
+                      names: names,
+                    ),
+            ),
+          ],
+        ),
+        if (index < plan.tasks.length - 1)
+          Padding(
+            padding: const EdgeInsets.only(left: 13, top: 8, bottom: 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 2,
+                height: 16,
+                color: AppColors.resolve(context, AppColors.line),
+              ),
             ),
           )
         else
-          _TaskCard(index: index, plan: plan, task: task, names: names),
+          _gap,
       ],
     ],
   );
@@ -660,7 +733,6 @@ class _TaskCard extends ConsumerWidget {
           runSpacing: AppSpacing.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Kicker('Nhiệm vụ ${index + 1}'),
             StatusBadge(taskStatus(task.status), tone: taskTone(task.status)),
           ],
         ),
@@ -692,7 +764,7 @@ class _TaskCard extends ConsumerWidget {
         if (plan.status == 'ACTIVE' && task.type == 'PRACTICE') ...[
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Server ghi nhận: ${task.answered} lượt luyện tập · ${task.qualifying} lượt đủ tiêu chí · ${task.correct} lượt đúng',
+            'Đã ghi nhận: ${task.answered} lượt luyện tập · ${task.qualifying} lượt đủ tiêu chí · ${task.correct} lượt đúng',
             style: AppTypography.tabular(AppTypography.caption(context)),
           ),
         ],
