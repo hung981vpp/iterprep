@@ -113,55 +113,79 @@ class ReassessmentScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.sm),
                 Text(b.task.content, style: AppTypography.body(context)),
                 _gap,
-                InsetPanel(
-                  color: AppColors.surface,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tiêu chí: ${b.task.criteria}',
-                        style: AppTypography.bodyStrong(context)
-                            .copyWith(fontSize: 14),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      const MutedText('Đã ghim bài đánh giá gốc của lộ trình.'),
-                    ],
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tiêu chí: ${b.task.criteria}',
+                      style: AppTypography.bodyStrong(context)
+                          .copyWith(fontSize: 14),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    const MutedText('Đối chiếu với bài đánh giá ban đầu.'),
+                  ],
                 ),
               ],
             ),
           ),
           _gapLg,
-          const Notice(
-            'Đây là đánh giá lại độc lập. Câu đã xem khi đánh giá hoặc luyện tập được loại theo quy định; lượt luyện tập không được đưa vào ước lượng năng lực.',
+          const MutedText(
+            'Đánh giá lại dùng câu hỏi độc lập. Luyện tập không thay thế bằng chứng năng lực.',
           ),
-          if (!b.plan.usable || b.plan.status != 'ACTIVE') ...[
-            _gap,
-            const Notice(
-              'Lộ trình không còn đang sử dụng được. Bạn vẫn có thể xem kết quả lịch sử; quay lại lộ trình để kiểm tra bước phục hồi.',
-              tone: NoticeTone.warning,
+          _gap,
+          PaperCard(
+            padding: AppSpacing.lg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  b.task.status == 'COMPLETED' && b.task.reassessmentId != null
+                      ? 'Đã xác nhận cột mốc'
+                      : !b.plan.usable ||
+                            b.plan.status != 'ACTIVE' ||
+                            !b.prerequisitesMet ||
+                            b.foreignSession
+                      ? 'Cần hoàn tất trước khi đánh giá lại'
+                      : b.record?.session.terminal == false
+                      ? 'Đang đánh giá lại'
+                      : b.ready
+                      ? 'Sẵn sàng đánh giá lại'
+                      : 'Chưa sẵn sàng đánh giá lại',
+                  style: AppTypography.bodyStrong(context),
+                ),
+                _gap,
+                if (!b.plan.usable || b.plan.status != 'ACTIVE')
+                  const MutedText(
+                    'Lộ trình không còn đang sử dụng được. Bạn vẫn có thể xem kết quả lịch sử; quay lại lộ trình để kiểm tra bước phục hồi.',
+                  ),
+                if (!b.prerequisitesMet)
+                  const MutedText(
+                    'Hãy hoàn thành các nhiệm vụ học bắt buộc và kiểm tra đúng lộ trình đang hoạt động trước khi đánh giá lại.',
+                  ),
+                if (b.foreignSession) ...[
+                  const MutedText(
+                    'Bạn có một phiên khác đang mở. Không thay phiên đó bằng đánh giá lại của nhiệm vụ này.',
+                  ),
+                  _gap,
+                  ActionButton(
+                    'Xem phiên đang mở',
+                    secondary: true,
+                    onPressed: () => context.push('/assessment'),
+                  ),
+                ],
+                if (b.task.status == 'COMPLETED' &&
+                    b.task.reassessmentId != null)
+                  const MutedText(
+                    'Máy chủ đã xác nhận nhiệm vụ đánh giá lại. Bạn có thể yêu cầu bản nháp điều chỉnh ở lộ trình; bản mới chỉ kích hoạt sau khi bạn xác nhận.',
+                  )
+                else if (b.plan.usable &&
+                    b.plan.status == 'ACTIVE' &&
+                    b.prerequisitesMet &&
+                    !b.foreignSession)
+                  MutedText(reassessmentMessage(b.readinessCode)),
+              ],
             ),
-          ],
-          if (!b.prerequisitesMet) ...[
-            _gap,
-            const Notice(
-              'Hãy hoàn thành các nhiệm vụ học bắt buộc và kiểm tra đúng lộ trình đang hoạt động trước khi đánh giá lại.',
-              tone: NoticeTone.warning,
-            ),
-          ],
-          if (b.foreignSession) ...[
-            _gap,
-            const Notice(
-              'Bạn có một phiên khác đang mở. Không thay phiên đó bằng đánh giá lại của nhiệm vụ này.',
-              tone: NoticeTone.warning,
-            ),
-            _gap,
-            ActionButton(
-              'Xem phiên đang mở',
-              secondary: true,
-              onPressed: () => context.push('/assessment'),
-            ),
-          ],
+          ),
         ]);
         final record = b.record, s = record?.session;
         if (record != null) {
@@ -274,11 +298,6 @@ class ReassessmentScreen extends ConsumerWidget {
         if (s == null || s.terminal) {
           children.addAll([
             _gapLg,
-            Notice(
-              reassessmentMessage(b.readinessCode),
-              tone: b.ready ? NoticeTone.info : NoticeTone.warning,
-            ),
-            _gap,
             ActionButton(
               s?.status == 'COMPLETED'
                   ? 'Bắt đầu lần đánh giá lại mới'
@@ -293,11 +312,6 @@ class ReassessmentScreen extends ConsumerWidget {
         if (b.task.status == 'COMPLETED' && b.task.reassessmentId != null) {
           children.addAll([
             _gapLg,
-            const Notice(
-              'Máy chủ đã xác nhận nhiệm vụ đánh giá lại. Bạn có thể yêu cầu bản nháp điều chỉnh ở lộ trình; bản mới chỉ kích hoạt sau khi bạn xác nhận.',
-              tone: NoticeTone.success,
-            ),
-            _gap,
             ActionButton(
               'Về lộ trình để điều chỉnh',
               onPressed: () {

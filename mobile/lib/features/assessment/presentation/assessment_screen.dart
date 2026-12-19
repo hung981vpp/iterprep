@@ -86,6 +86,7 @@ class AssessmentScreen extends ConsumerWidget {
     if (session != null && view.identity == null) {
       return AppPage(
         title: 'Đang xác minh loại phiên.',
+        compact: true,
         children: [
           const Notice(
             'Tải lại để xác minh phiên trước khi tiếp tục.',

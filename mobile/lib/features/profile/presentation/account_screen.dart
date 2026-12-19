@@ -15,7 +15,8 @@ class AccountScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(accountProfileProvider);
     return AppPage(
-      title: 'Tài khoản\ncủa bạn.',
+      title: 'Tài khoản',
+      compact: true,
       back: true,
       children: profile.when(
         loading: () => [const Text('Đang tải tài khoản…')],

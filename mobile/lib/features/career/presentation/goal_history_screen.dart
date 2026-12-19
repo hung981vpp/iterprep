@@ -12,8 +12,8 @@ class GoalHistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(goalHistoryProvider);
     return AppPage(
-      title: 'Những hướng đi\nđã chọn.',
-      eyebrow: 'Mục tiêu đã lưu',
+      title: 'Mục tiêu đã lưu',
+      compact: true,
       back: true,
       children: [
         ...history.when(

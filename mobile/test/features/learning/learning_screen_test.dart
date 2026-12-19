@@ -7,6 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/pull_refresh.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:iterprep/core/network/api_client.dart';
 import 'package:iterprep/core/theme/app_theme.dart';
@@ -90,6 +93,11 @@ mount(
 }
 
 Future<void> tap(WidgetTester t, String label) async {
+  if (label == 'Tải lại trạng thái học' &&
+      find.text(label).evaluate().isEmpty) {
+    await pullRefresh(t);
+    return;
+  }
   final f = find.text(label);
   await t.ensureVisible(f);
   await t.pumpAndSettle();
@@ -239,7 +247,8 @@ void main() {
       await t.tap(find.text('Đồng ý kích hoạt'));
       await t.pumpAndSettle();
       expect(r.commands.last.command, LearningCommand.confirm);
-      expect(find.text('Lộ trình đang học'), findsOneWidget);
+      expect(r.active?.status, 'ACTIVE');
+      expect(find.text('Đang học'), findsOneWidget);
     },
   );
   testWidgets('reject requires confirmation and preserves historical draft', (
@@ -305,11 +314,11 @@ void main() {
       final r = LearningFake()..active = planFixture(state: 'ACTIVE');
       await mount(t, r);
       await t.pumpAndSettle();
-      expect(find.text('Lộ trình đang học'), findsOneWidget);
+      expect(find.text('Đang học'), findsOneWidget);
       expect(find.text('SQL quan hệ · Luyện tập'), findsOneWidget);
       expect(
         find.text(
-          'Server ghi nhận: 4 lượt luyện tập · 2 lượt đủ tiêu chí · 3 lượt đúng',
+          'Đã ghi nhận: 4 lượt luyện tập · 2 lượt đủ tiêu chí · 3 lượt đúng',
         ),
         findsOneWidget,
       );

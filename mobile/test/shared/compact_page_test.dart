@@ -1,9 +1,33 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/pull_refresh.dart';
+
 import 'package:iterprep/core/theme/app_theme.dart';
 import 'package:iterprep/shared/widgets/widgets.dart';
 
 void main() {
+  testWidgets('native refresh performs only the explicit refresh gesture', (
+    t,
+  ) async {
+    var reads = 0;
+    await t.pumpWidget(
+      CupertinoApp(
+        home: AppPage(
+          title: 'Lộ trình học',
+          compact: true,
+          onRefresh: () async {
+            reads++;
+          },
+          children: const [Text('Nội dung đã tải')],
+        ),
+      ),
+    );
+    expect(reads, 0);
+    await pullRefresh(t);
+    expect(reads, 1);
+  });
+
   for (final dark in [false, true]) {
     testWidgets('compact back remains legible dark=$dark', (t) async {
       await t.pumpWidget(

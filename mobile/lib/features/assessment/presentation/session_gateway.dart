@@ -194,14 +194,16 @@ class _SessionGatewayState extends ConsumerState<SessionGateway> {
     return route.when(
       loading: () => const AppPage(
         title: 'Đang xác minh phiên.',
+        compact: true,
         eyebrow: 'Đánh giá lại độc lập',
         children: [Center(child: CupertinoActivityIndicator())],
       ),
       error: (_, _) => AppPage(
         title: 'Chưa xác minh được phiên.',
+        compact: true,
         children: [
           const Notice(
-            'Không thực hiện đánh giá từ loại phiên hoặc scope chưa xác minh.',
+            'Không thực hiện đánh giá từ loại phiên hoặc phạm vi chưa xác minh.',
             tone: NoticeTone.error,
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -222,7 +224,8 @@ class _SessionGatewayState extends ConsumerState<SessionGateway> {
           );
         }
         return AppPage(
-          title: 'Phục hồi\nphiên đánh giá lại.',
+          title: 'Phục hồi đánh giá lại',
+          compact: true,
           eyebrow: 'Phiên khác mục tiêu hoặc lộ trình',
           children: [
             const Notice(

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../career/career.dart';
+import '../../learning/presentation/learning_controller.dart';
 import '../../../core/network/api_client.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -14,9 +15,8 @@ class HomeScreen extends ConsumerWidget {
     final goal = ref.watch(goalProvider);
     final sync = ref.watch(goalRefreshProvider);
     final userId = ref.watch(apiUserIdProvider);
-    // The only data Home reads is the saved goal. Assessment results and
-    // learning progress are loaded by their own screens, so Home never claims
-    // they are empty. It only tells "answered" apart from "could not ask".
+    // Reuse the authenticated learning projection; never infer a missing plan
+    // from a failed load or calculate competency from task completion.
     final failure = sync.error is ApiFailure ? sync.error as ApiFailure : null;
     final signedOut = userId == null || failure?.code == 'session_changed';
     final syncFailed = !signedOut && sync.hasError;
@@ -24,7 +24,7 @@ class HomeScreen extends ConsumerWidget {
     final backendUnavailable =
         syncFailed && (failure == null || !failure.isDefinitiveRejection);
     final checking = !signedOut && goal == null && sync.isLoading;
-    final (heroKicker, heroTitle, heroSubtitle, heroAction) = goal != null
+    var (heroKicker, heroTitle, heroSubtitle, heroAction) = goal != null
         ? (
             'Điểm đến của bạn',
             goal.role,
@@ -53,13 +53,95 @@ class HomeScreen extends ConsumerWidget {
             'Bắt đầu bằng một mục tiêu nghề nghiệp.',
             'Chọn mục tiêu nghề nghiệp',
           );
-    final VoidCallback? heroTap = goal != null
+    VoidCallback? heroTap = goal != null
         ? () => context.push('/assessment')
         : syncFailed
         ? () => ref.invalidate(goalRefreshProvider)
         : checking
         ? null
         : () => context.push('/onboarding');
+    final learning =
+        !signedOut && goal?.id != null && !syncFailed && !sync.isLoading
+        ? ref.watch(learningControllerProvider)
+        : null;
+    final bundle = learning?.bundle;
+    final active = bundle?.active;
+    if (learning?.checkpoint.pending != null) {
+      heroKicker = 'Yêu cầu đang chờ xác minh';
+      heroTitle = 'Tiếp tục từ đúng bước đang làm';
+      heroSubtitle = 'Xem kết quả yêu cầu trước khi thực hiện thao tác khác.';
+      heroAction = 'Xem trạng thái học';
+      heroTap = () => context.go('/learning');
+    } else if (active != null &&
+        active.goalId == goal?.id &&
+        active.status == 'ACTIVE') {
+      final remaining = active.tasks.where(
+        (task) =>
+            {'PENDING', 'IN_PROGRESS'}.contains(task.status) &&
+            {'STUDY', 'PRACTICE', 'REASSESS'}.contains(task.type),
+      );
+      if (!active.usable) {
+        heroKicker = 'Lộ trình cần cập nhật';
+        heroTitle = 'Kiểm tra bước học hiện tại';
+        heroSubtitle = 'Bằng chứng hoặc nguồn học đã thay đổi. Xem hướng khôi phục trước khi tiếp tục.';
+        heroAction = 'Xem lộ trình';
+        heroTap = () => context.go('/learning');
+      } else if (remaining.isNotEmpty) {
+        final task = remaining.first;
+        heroKicker = 'Bước học tiếp theo';
+        heroTitle = task.title;
+        heroSubtitle =
+            '${goal!.role} · ${switch (task.type) {
+              'STUDY' => 'Đọc & tìm hiểu',
+              'PRACTICE' => 'Luyện tập áp dụng',
+              'REASSESS' => 'Đánh giá lại',
+              _ => 'Nhiệm vụ học',
+            }}';
+        heroAction = 'Tiếp tục học';
+        heroTap = () => context.push(
+          Uri(
+            path:
+                '/${task.type == 'REASSESS' ? 'reassessment' : 'practice'}/${active.id}/${task.id}',
+            queryParameters: {
+              'goal': active.goalId,
+              if (task.type == 'REASSESS') 'baseline': active.assessmentId,
+            },
+          ).toString(),
+        );
+      } else {
+        final allDone =
+            active.tasks.isNotEmpty &&
+            active.tasks.every((task) => task.status == 'COMPLETED');
+        heroKicker = allDone
+            ? 'Các bước học đã hoàn thành'
+            : 'Xem lại lộ trình';
+        heroTitle = allDone
+            ? 'Nhìn lại hành trình của bạn'
+            : 'Kiểm tra bước học hiện tại';
+        heroSubtitle = 'Xem lộ trình và kết quả đã được xác nhận.';
+        heroAction = 'Xem lộ trình';
+        heroTap = () => context.go('/learning');
+      }
+    } else if (bundle?.selected?.status == 'DRAFT' &&
+        bundle!.selected!.goalId == goal?.id) {
+      heroKicker = 'Lộ trình đang chờ bạn';
+      heroTitle = 'Xem bản nháp học tập';
+      heroSubtitle = 'Bạn xem và xác nhận trước khi bắt đầu học.';
+      heroAction = 'Xem bản nháp';
+      heroTap = () => context.go('/learning');
+    } else if (bundle?.job?.running == true) {
+      heroKicker = 'Trợ lý đang chuẩn bị';
+      heroTitle = 'Lộ trình của bạn đang được xử lý';
+      heroSubtitle = 'Bạn có thể xem trạng thái yêu cầu, không cần gửi thêm.';
+      heroAction = 'Xem yêu cầu';
+      heroTap = () => context.go('/ai');
+    } else if (bundle?.readiness.ready == true) {
+      heroKicker = 'Bước học tiếp theo';
+      heroTitle = 'Chuẩn bị lộ trình của bạn';
+      heroSubtitle = 'Dùng kết quả đủ điều kiện để đề xuất việc học phù hợp.';
+      heroAction = 'Đến trợ lý học tập';
+      heroTap = () => context.go('/ai');
+    }
     return AppPage(
       title: 'Trang chủ',
       compact: true,
@@ -91,12 +173,6 @@ class HomeScreen extends ConsumerWidget {
           ] else
             Notice(failure?.message ?? 'Chưa tải được mục tiêu đã lưu.'),
           const SizedBox(height: 12),
-          ActionButton(
-            'Tải lại mục tiêu',
-            secondary: true,
-            onPressed: () => ref.invalidate(goalRefreshProvider),
-          ),
-          const SizedBox(height: 16),
         ],
         Container(
           padding: const EdgeInsets.all(AppSpacing.xl),

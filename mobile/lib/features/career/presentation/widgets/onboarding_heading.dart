@@ -20,12 +20,12 @@ class OnboardingHeading extends StatelessWidget {
         Positioned(
           top: -12,
           right: 0,
-          width: 216,
+          width: 160,
           bottom: 0,
           child: IgnorePointer(
             child: ExcludeSemantics(
               child: Opacity(
-                opacity: dark ? .65 : .48,
+                opacity: dark ? .28 : .18,
                 child: ShaderMask(
                   blendMode: BlendMode.dstIn,
                   shaderCallback: (bounds) => const LinearGradient(
@@ -70,7 +70,7 @@ class OnboardingHeading extends StatelessWidget {
                 child: Text(
                   title,
                   key: const ValueKey('onboarding-heading'),
-                  style: heading(28).copyWith(
+                  style: heading(26).copyWith(
                     color: AppColors.resolve(context, AppColors.headingInk),
                   ),
                 ),

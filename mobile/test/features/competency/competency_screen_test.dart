@@ -146,6 +146,53 @@ Future<void> tap(WidgetTester t, String label) async {
 
 void main() {
   testWidgets(
+    'published plot describes one SD without invented confidence or percentages',
+    (t) async {
+      await mount(t, ProfileFixture());
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('ability-uncertainty-plot')),
+        findsNWidgets(2),
+      );
+      await tap(t, 'Cách đọc kết quả');
+      expect(find.textContaining('không phải khoảng tin cậy'), findsOneWidget);
+      expect(find.text('Ước lượng hiện tại: -0.40'), findsOneWidget);
+      expect(find.text('Độ bất định (SD): 0.60'), findsOneWidget);
+    },
+  );
+  testWidgets('insufficient published skill cannot acquire an ability plot', (
+    t,
+  ) async {
+    final r = ProfileFixture()
+      ..value = const CompetencyProfile(
+        availability: CompetencyAvailability.published,
+        assessmentId: 'synthetic-assessment',
+        skills: [
+          CompetencySkill(
+            id: 'python',
+            name: 'Python',
+            status: 'INSUFFICIENT',
+            evidenceCount: 0,
+            target: 0,
+            theta: 1,
+            sd: .1,
+          ),
+        ],
+      );
+    await mount(t, r);
+    await t.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('ability-uncertainty-plot')),
+      findsNothing,
+    );
+    expect(find.textContaining('Ước lượng hiện tại:'), findsNothing);
+    expect(
+      find.textContaining('chưa đủ bằng chứng để kết luận'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
     'published skills show stored target, theta, SD and evidence without percentage',
     (t) async {
       await mount(t, ProfileFixture());

@@ -17,8 +17,8 @@ class ProfileScreen extends ConsumerWidget {
     final action = ref.watch(authActionProvider);
     final profile = ref.watch(accountProfileProvider).asData?.value;
     return AppPage(
-      title: 'Không gian\ncủa riêng bạn.',
-      eyebrow: 'Cá nhân',
+      title: 'Cá nhân',
+      compact: true,
       children: [
         LinkRow(
           icon: CupertinoIcons.person_crop_circle,
@@ -106,9 +106,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 24),
-        const MutedText(
-          'IterPrep · Khung phát triển 0.1.0\nWarm Editorial · Flutter Cupertino',
-        ),
+        const MutedText('IterPrep · Học theo mục tiêu của bạn'),
       ],
     );
   }

@@ -6,6 +6,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/pull_refresh.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:iterprep/core/network/api_client.dart';
 import 'package:iterprep/core/storage/preferences_provider.dart';
@@ -101,6 +104,10 @@ mountLoop(
 }
 
 Future<void> tapLoop(WidgetTester t, String text) async {
+  if (text == 'Tải lại trạng thái học' && find.text(text).evaluate().isEmpty) {
+    await pullRefresh(t);
+    return;
+  }
   final f = find.text(text);
   await t.ensureVisible(f);
   await t.pumpAndSettle();
