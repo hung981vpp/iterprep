@@ -201,7 +201,7 @@ void main() {
   });
 
   testWidgets(
-    'Only options slide horizontally; headings rise and fade without step chrome',
+    'Options slide, only text fades down then up; artwork and three tracks stay fixed',
     (tester) async {
       await mount(tester, FakeOnboardingRepository());
       await tapChoice(tester, 'Frontend Developer');
@@ -211,10 +211,25 @@ void main() {
       final levelTitle = find.text('Bạn đang ở\nchặng đường nào?');
       expect(find.text('Mục tiêu học tập'), findsNothing);
       expect(find.text('1/3'), findsNothing);
-      expect(find.byKey(const ValueKey('onboarding-progress')), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-progress')), findsOneWidget);
       final footerPosition = tester.getTopLeft(next);
       final rolePosition = tester.getTopLeft(find.text('Frontend Developer'));
       final roleHeadingPosition = tester.getTopLeft(roleTitle);
+      final illustration = find.byKey(
+        const ValueKey('onboarding-interview-illustration'),
+      );
+      final illustrationBounds = tester.getRect(illustration);
+      final progress = find.byKey(const ValueKey('onboarding-progress'));
+      final progressBounds = tester.getRect(progress);
+      final nextFill = find.byKey(const ValueKey('onboarding-progress-fill-1'));
+      final segmentWidth = tester
+          .getSize(find.byKey(const ValueKey('onboarding-progress-fill-0')))
+          .width;
+      expect(tester.getSize(nextFill).width, 0);
+      expect(
+        find.byKey(const ValueKey('onboarding-progress-fill-2')),
+        findsOneWidget,
+      );
 
       await tester.tap(next);
       await tester.pump();
@@ -222,8 +237,14 @@ void main() {
       final incomingLevelPosition = tester.getTopLeft(find.text('Intern'));
       final incomingHeadingPosition = tester.getTopLeft(levelTitle);
       expect(tester.getTopLeft(roleTitle).dx, roleHeadingPosition.dx);
-      expect(tester.getTopLeft(roleTitle).dy, lessThan(roleHeadingPosition.dy));
+      expect(
+        tester.getTopLeft(roleTitle).dy,
+        greaterThan(roleHeadingPosition.dy),
+      );
       expect(incomingHeadingPosition.dx, roleHeadingPosition.dx);
+      expect(tester.getRect(illustration), illustrationBounds);
+      expect(tester.getRect(progress), progressBounds);
+      expect(tester.getSize(nextFill).width, inExclusiveRange(0, segmentWidth));
       final fade = tester.widget<FadeTransition>(
         find
             .ancestor(of: levelTitle, matching: find.byType(FadeTransition))
@@ -238,6 +259,9 @@ void main() {
       await tester.pumpAndSettle();
       final levelPosition = tester.getTopLeft(find.text('Intern'));
       final levelHeadingPosition = tester.getTopLeft(levelTitle);
+      expect(tester.getRect(illustration), illustrationBounds);
+      expect(tester.getRect(progress), progressBounds);
+      expect(tester.getSize(nextFill).width, closeTo(segmentWidth, .01));
       expect(incomingLevelPosition.dx, greaterThan(levelPosition.dx));
       expect(incomingHeadingPosition.dy, greaterThan(levelHeadingPosition.dy));
       expect(find.text('Frontend Developer'), findsNothing);
@@ -249,10 +273,13 @@ void main() {
       final returningHeadingPosition = tester.getTopLeft(roleTitle);
       expect(returningHeadingPosition.dx, roleHeadingPosition.dx);
       expect(returningHeadingPosition.dy, greaterThan(roleHeadingPosition.dy));
+      expect(tester.getRect(illustration), illustrationBounds);
+      expect(tester.getRect(progress), progressBounds);
+      expect(tester.getSize(nextFill).width, inExclusiveRange(0, segmentWidth));
       expect(tester.getTopLeft(levelTitle).dx, levelHeadingPosition.dx);
       expect(
         tester.getTopLeft(levelTitle).dy,
-        lessThan(levelHeadingPosition.dy),
+        greaterThan(levelHeadingPosition.dy),
       );
       expect(
         tester.getTopLeft(find.text('Frontend Developer')).dx,
@@ -265,9 +292,11 @@ void main() {
       expect(tester.getTopLeft(next), footerPosition);
       await tester.pumpAndSettle();
       expect(find.text('Intern'), findsNothing);
+      expect(tester.getRect(illustration), illustrationBounds);
+      expect(tester.getSize(nextFill).width, 0);
       expect(find.text('Mục tiêu học tập'), findsNothing);
       expect(find.text('1/3'), findsNothing);
-      expect(find.byKey(const ValueKey('onboarding-progress')), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-progress')), findsOneWidget);
 
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
@@ -282,6 +311,8 @@ void main() {
       expect(levelTitle, findsOneWidget);
       expect(roleTitle, findsNothing);
       expect(tester.getTopLeft(next), footerPosition);
+      expect(tester.getRect(illustration), illustrationBounds);
+      expect(tester.getSize(nextFill).width, closeTo(segmentWidth, .01));
       expect(tester.takeException(), isNull);
     },
   );

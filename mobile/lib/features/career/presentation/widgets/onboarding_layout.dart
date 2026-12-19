@@ -5,6 +5,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import 'onboarding_heading.dart';
+import 'onboarding_progress.dart';
 import 'onboarding_step_transition.dart';
 
 class OnboardingLayout extends StatelessWidget {
@@ -28,7 +29,6 @@ class OnboardingLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppColors.resolve(context, AppColors.headingInk);
     final paper = AppColors.resolve(context, AppColors.paper);
     final compact =
         MediaQuery.sizeOf(context).height < 500 ||
@@ -77,23 +77,21 @@ class OnboardingLayout extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(24, compact ? 12 : 28, 24, 0),
-                  child: _HeadingTransition(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    compact ? 6 : 12,
+                    24,
+                    compact ? 12 : 24,
+                  ),
+                  child: OnboardingProgress(step: step),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: OnboardingHeading(
                     step: step,
-                    child: compact
-                        ? Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Semantics(
-                              header: true,
-                              label: '$title $subtitle',
-                              child: Text(
-                                title.replaceAll('\n', ' '),
-                                key: const ValueKey('onboarding-heading'),
-                                style: heading(16).copyWith(color: ink),
-                              ),
-                            ),
-                          )
-                        : OnboardingHeading(title: title, subtitle: subtitle),
+                    title: title,
+                    subtitle: subtitle,
+                    compact: compact,
                   ),
                 ),
                 Expanded(
@@ -152,47 +150,6 @@ class OnboardingLayout extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The heading rises and fades independently of the horizontal option pages.
-class _HeadingTransition extends StatelessWidget {
-  const _HeadingTransition({required this.step, required this.child});
-
-  final int step;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    final currentKey = ValueKey(step);
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 280),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: Alignment.topLeft,
-        children: [
-          for (final outgoing in previous)
-            IgnorePointer(child: ExcludeSemantics(child: outgoing)),
-          ?current,
-        ],
-      ),
-      transitionBuilder: (heading, animation) {
-        final entering = heading.key == currentKey;
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(0, entering ? .12 : -.10),
-              end: Offset.zero,
-            ).animate(animation),
-            child: heading,
-          ),
-        );
-      },
-      child: KeyedSubtree(key: currentKey, child: child),
     );
   }
 }
