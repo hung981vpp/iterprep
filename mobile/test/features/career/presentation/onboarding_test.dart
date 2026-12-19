@@ -201,30 +201,35 @@ void main() {
   });
 
   testWidgets(
-    'Steps slide while progress fills independently and navigation stays fixed',
+    'Only options slide horizontally; headings rise and fade without step chrome',
     (tester) async {
       await mount(tester, FakeOnboardingRepository());
       await tapChoice(tester, 'Frontend Developer');
       final next = find.byKey(const ValueKey('onboarding-continue'));
       final previous = find.byKey(const ValueKey('onboarding-previous'));
-      final progress = find.byKey(const ValueKey('onboarding-progress'));
-      final nextFill = find.byKey(const ValueKey('onboarding-progress-fill-1'));
-      final progressBounds = tester.getRect(progress);
-      final segmentWidth = tester
-          .getSize(find.byKey(const ValueKey('onboarding-progress-fill-0')))
-          .width;
-      expect(tester.getSize(nextFill).width, 0);
+      final roleTitle = find.text('Bạn muốn hướng đến\nvị trí nào?');
+      final levelTitle = find.text('Bạn đang ở\nchặng đường nào?');
+      expect(find.text('Mục tiêu học tập'), findsNothing);
+      expect(find.text('1/3'), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-progress')), findsNothing);
       final footerPosition = tester.getTopLeft(next);
       final rolePosition = tester.getTopLeft(find.text('Frontend Developer'));
+      final roleHeadingPosition = tester.getTopLeft(roleTitle);
 
       await tester.tap(next);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       final incomingLevelPosition = tester.getTopLeft(find.text('Intern'));
-      expect(progress, findsOneWidget);
-      expect(tester.getRect(progress), progressBounds);
-      expect(tester.getSize(nextFill).width, greaterThan(0));
-      expect(tester.getSize(nextFill).width, lessThan(segmentWidth));
+      final incomingHeadingPosition = tester.getTopLeft(levelTitle);
+      expect(tester.getTopLeft(roleTitle).dx, roleHeadingPosition.dx);
+      expect(tester.getTopLeft(roleTitle).dy, lessThan(roleHeadingPosition.dy));
+      expect(incomingHeadingPosition.dx, roleHeadingPosition.dx);
+      final fade = tester.widget<FadeTransition>(
+        find
+            .ancestor(of: levelTitle, matching: find.byType(FadeTransition))
+            .first,
+      );
+      expect(fade.opacity.value, inExclusiveRange(0, 1));
       expect(
         tester.getTopLeft(find.text('Frontend Developer')).dx,
         lessThan(rolePosition.dx),
@@ -232,16 +237,23 @@ void main() {
       expect(tester.getTopLeft(next), footerPosition);
       await tester.pumpAndSettle();
       final levelPosition = tester.getTopLeft(find.text('Intern'));
+      final levelHeadingPosition = tester.getTopLeft(levelTitle);
       expect(incomingLevelPosition.dx, greaterThan(levelPosition.dx));
+      expect(incomingHeadingPosition.dy, greaterThan(levelHeadingPosition.dy));
       expect(find.text('Frontend Developer'), findsNothing);
-      expect(tester.getSize(nextFill).width, closeTo(segmentWidth, .01));
+      expect(roleTitle, findsNothing);
 
       await tester.tap(previous);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(tester.getRect(progress), progressBounds);
-      expect(tester.getSize(nextFill).width, greaterThan(0));
-      expect(tester.getSize(nextFill).width, lessThan(segmentWidth));
+      final returningHeadingPosition = tester.getTopLeft(roleTitle);
+      expect(returningHeadingPosition.dx, roleHeadingPosition.dx);
+      expect(returningHeadingPosition.dy, greaterThan(roleHeadingPosition.dy));
+      expect(tester.getTopLeft(levelTitle).dx, levelHeadingPosition.dx);
+      expect(
+        tester.getTopLeft(levelTitle).dy,
+        lessThan(levelHeadingPosition.dy),
+      );
       expect(
         tester.getTopLeft(find.text('Frontend Developer')).dx,
         lessThan(rolePosition.dx),
@@ -253,7 +265,9 @@ void main() {
       expect(tester.getTopLeft(next), footerPosition);
       await tester.pumpAndSettle();
       expect(find.text('Intern'), findsNothing);
-      expect(tester.getSize(nextFill).width, 0);
+      expect(find.text('Mục tiêu học tập'), findsNothing);
+      expect(find.text('1/3'), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-progress')), findsNothing);
 
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
@@ -265,7 +279,9 @@ void main() {
       await tester.pump();
       expect(find.text('Intern'), findsOneWidget);
       expect(find.text('Frontend Developer'), findsNothing);
-      expect(tester.getSize(nextFill).width, closeTo(segmentWidth, .01));
+      expect(levelTitle, findsOneWidget);
+      expect(roleTitle, findsNothing);
+      expect(tester.getTopLeft(next), footerPosition);
       expect(tester.takeException(), isNull);
     },
   );

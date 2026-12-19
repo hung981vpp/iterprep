@@ -59,6 +59,10 @@ File development và evidence M1/M2/M3 được giữ nguyên. Endpoint loopback
 
 `lib/app/` ghép bootstrap/routes; `core/` gồm config/storage/theme/network;
 `features/` chia domain/data/presentation; provider composition giữ ngoài widget.
+Onboarding chỉ giữ câu hỏi tiêu đề và các ô lựa chọn, không có header/bộ đếm bước.
+Khi đổi bước, option pages trượt ngang; heading fade và đi nhẹ từ dưới lên. Footer
+Trước/Tiếp tục đứng yên; giảm chuyển động và kiểm tra điều kiện lưu giữ nguyên.
+
 Cache keys và journal revision-CAS/operation IDs không đổi khi chọn production.
 Xem [kiến trúc](../docs/architecture.md) và [debug Android](../docs/android-debug.md).
 

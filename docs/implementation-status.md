@@ -16,6 +16,9 @@ PR #41, không đổi Auth logic. Full Mobile sau hoàn nguyên: 626 PASS/0 FAIL
 analyze/format PASS. APK production không chứa entrypoint fixture, cùng signing
 certificate với app đang cài và update -r giữ dữ liệu. Các module thiếu readiness
 hoặc Cloud chưa có câu hỏi không được thay bằng fixture.
+Onboarding được tinh gọn theo owner: bỏ “Mục tiêu học tập”, số bước và progress;
+chỉ option pages trượt ngang, heading fade/đi từ dưới lên riêng, footer cố định.
+Reduced-motion chuyển ngay; logic chọn/lưu mục tiêu và eligibility không đổi.
 
 
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).

@@ -5,7 +5,6 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import 'onboarding_heading.dart';
-import 'onboarding_progress.dart';
 import 'onboarding_step_transition.dart';
 
 class OnboardingLayout extends StatelessWidget {
@@ -62,7 +61,6 @@ class OnboardingLayout extends StatelessWidget {
       56.0,
       math.max(labelHeight('Trước', 1), labelHeight(nextLabel, nextFlex)) + 28,
     );
-    final progress = OnboardingProgress(step: step);
 
     return GlassScaffold(
       key: const ValueKey('career-onboarding'),
@@ -79,67 +77,32 @@ class OnboardingLayout extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!compact) ...[
-                        Row(
-                          children: [
-                            Expanded(
+                  padding: EdgeInsets.fromLTRB(24, compact ? 12 : 28, 24, 0),
+                  child: _HeadingTransition(
+                    step: step,
+                    child: compact
+                        ? Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Semantics(
+                              header: true,
+                              label: '$title $subtitle',
                               child: Text(
-                                'Mục tiêu học tập',
-                                style: AppTypography.bodyStrong(context),
+                                title.replaceAll('\n', ' '),
+                                key: const ValueKey('onboarding-heading'),
+                                style: heading(16).copyWith(color: ink),
                               ),
                             ),
-                            Text(
-                              '${step + 1}/3',
-                              style: AppTypography.caption(context),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      if (compact) ...[
-                        Semantics(
-                          header: true,
-                          label: '$title $subtitle',
-                          child: Text(
-                            title.replaceAll('\n', ' '),
-                            key: const ValueKey('onboarding-heading'),
-                            style: heading(16).copyWith(color: ink),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ] else
-                        const SizedBox(height: 14),
-                      progress,
-                      SizedBox(height: compact ? 12 : 24),
-                    ],
+                          )
+                        : OnboardingHeading(title: title, subtitle: subtitle),
                   ),
                 ),
                 Expanded(
                   child: OnboardingStepTransition(
                     step: step,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!compact)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: OnboardingHeading(
-                              title: title,
-                              subtitle: subtitle,
-                            ),
-                          ),
-                        Expanded(
-                          child: ListView(
-                            key: ValueKey('onboarding-options-$step'),
-                            padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
-                            children: children,
-                          ),
-                        ),
-                      ],
+                    child: ListView(
+                      key: ValueKey('onboarding-options-$step'),
+                      padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
+                      children: children,
                     ),
                   ),
                 ),
@@ -189,6 +152,47 @@ class OnboardingLayout extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The heading rises and fades independently of the horizontal option pages.
+class _HeadingTransition extends StatelessWidget {
+  const _HeadingTransition({required this.step, required this.child});
+
+  final int step;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final currentKey = ValueKey(step);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topLeft,
+        children: [
+          for (final outgoing in previous)
+            IgnorePointer(child: ExcludeSemantics(child: outgoing)),
+          ?current,
+        ],
+      ),
+      transitionBuilder: (heading, animation) {
+        final entering = heading.key == currentKey;
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(0, entering ? .12 : -.10),
+              end: Offset.zero,
+            ).animate(animation),
+            child: heading,
+          ),
+        );
+      },
+      child: KeyedSubtree(key: currentKey, child: child),
     );
   }
 }
