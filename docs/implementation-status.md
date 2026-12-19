@@ -1,6 +1,26 @@
 # Trạng thái khung phát triển
 
-Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
+Kế hoạch hiện hành: **Production First**, theo quyết định owner ngày 19/12/2026;
+[roadmap](current-development-plan.md) và [checklist triển khai](production-first-rollout.md).
+PR #41 đã merge tại `7155ae05a81fc5dabd25abbf9f26ff2768d6d4be`; các phần bên dưới
+là snapshot lịch sử, không được suy local/fixture PASS thành vận hành production.
+Cloud credential postgres mới đã được xác minh qua TLS verify-full; registry đúng
+18/24 migration. Ba runtime login Identity/Learning/Content dùng mật khẩu cũ vẫn
+PASS, role/membership không đổi. Backup mã hóa ngoài Git và restore disposable
+PG17.12 đã PASS: 78 table counts, 18 version/name/history hashes, extension versions
+và 9 nhóm catalog/security khớp. Hai container restore network-none/tmpfs đã dọn;
+R2 object bytes/custom-role passwords/Auth project settings không thuộc dump.
+VPS mới chạy main image 7155ae0; API/Admin HTTPS 200, Admin build/upload 43/43 hashes
+khớp, CORS/anonymous access guards PASS. Chưa nghiệm thu đăng nhập nghiệp vụ thật.
+Sau owner authorization cụ thể, ba DSN Identity/Learning/Content đã được chuyển
+qua SSH verified, giữ byte các biến khác và env/rollback backup mode600. API recreate
+cùng image PASS; ba restricted module probes TLS verify-full/READ ONLY/ROLLBACK đều
+PASS từ container VPS, health/Admin HTTPS200. Không chuyển credential postgres,
+service-role hoặc AI; chưa nghiệm thu `/me`/role bằng tài khoản thật. Sáu migration
+pending, provisioning, provider calls và vòng học production chưa chạy.
+Chỉ các thiếu hụt quyền/kết nối, backup/recovery, migration atomicity/authority,
+provider authorization/budget và evidence nội dung/đo thực có mới chặn phần liên quan.
+Không thêm staging/gateway hoặc mở rộng quản trị.
 M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.
 M2 chức năng PASS trên Pixel với INITIAL GACAT sáu câu synthetic, restore giữa
 phiên, hoàn thành và mở hồ sơ INSUFFICIENT đúng guard TEST/EXPLORATORY.
