@@ -156,9 +156,11 @@ void main() {
       expect(find.text('Độ bất định (SD): 0.60'), findsOneWidget);
       expect(find.text('Mục tiêu đã công bố: 0.50'), findsOneWidget);
       expect(find.text('12 lượt trả lời làm bằng chứng'), findsOneWidget);
-      expect(find.text('SQL quan hệ'), findsNWidgets(2));
+      expect(find.text('SQL quan hệ'), findsOneWidget);
+      expect(find.text('Cần củng cố: SQL quan hệ.'), findsOneWidget);
       expect(find.text('Python cơ bản'), findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
+      await tap(t, 'Cách đọc kết quả');
       expect(find.textContaining('chưa có nhận định cụ thể'), findsOneWidget);
       expect(t.takeException(), isNull);
     },

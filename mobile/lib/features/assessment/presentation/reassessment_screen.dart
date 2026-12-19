@@ -359,8 +359,8 @@ class ReassessmentScreen extends ConsumerWidget {
       ),
     ]);
     return AppPage(
-      title: 'Nhìn lại\nđể đi tiếp.',
-      eyebrow: 'Đánh giá lại độc lập',
+      title: 'Đánh giá lại',
+      compact: true,
       back: true,
       children: children,
     );

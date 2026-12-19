@@ -14,13 +14,39 @@ class AppPage extends StatelessWidget {
     this.eyebrow,
     this.subtitle,
     this.back = false,
+    this.compact = false,
   });
   final String title;
   final String? eyebrow, subtitle;
   final List<Widget> children;
   final bool back;
+  final bool compact;
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
+    navigationBar: compact
+        ? CupertinoNavigationBar(
+            backgroundColor: AppColors.resolve(context, AppColors.background),
+            border: null,
+            automaticallyImplyLeading: false,
+            leading: back
+                ? CupertinoNavigationBarBackButton(
+                    previousPageTitle: 'Quay lại',
+                    color: AppColors.resolve(context, AppColors.ink),
+                    onPressed: () =>
+                        context.canPop() ? context.pop() : context.go('/home'),
+                  )
+                : null,
+            middle: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.bodyStrong(context).copyWith(fontSize: 18),
+              ),
+            ),
+          )
+        : null,
     child: SafeArea(
       child: CustomScrollView(
         slivers: [
@@ -33,7 +59,7 @@ class AppPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (back)
+                      if (back && !compact)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Padding(
@@ -96,24 +122,28 @@ class AppPage extends StatelessWidget {
                             ),
                           ),
                         ),
-                      const PreviewLabel(),
-                      const SizedBox(height: 22),
-                      if (eyebrow != null) ...[
-                        Kicker(eyebrow!),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          title,
-                          style: heading(30, context: context),
+                      if (!compact) ...[
+                        const PreviewLabel(),
+                        const SizedBox(height: 22),
+                        if (eyebrow != null) ...[
+                          Kicker(eyebrow!),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            style: heading(30, context: context),
+                          ),
                         ),
-                      ),
+                      ],
                       if (subtitle != null) ...[
                         const SizedBox(height: AppSpacing.md),
                         MutedText(subtitle!),
                       ],
-                      const SizedBox(height: AppSpacing.xxl),
+                      SizedBox(
+                        height: compact ? AppSpacing.lg : AppSpacing.xxl,
+                      ),
                       ...children,
                     ],
                   ),

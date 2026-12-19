@@ -61,9 +61,8 @@ class HomeScreen extends ConsumerWidget {
         ? null
         : () => context.push('/onboarding');
     return AppPage(
-      title: 'Hiểu mình hơn.\nTiến xa hơn.',
-      eyebrow: 'Mỗi ngày, một bước tiến',
-      subtitle: 'Chuẩn bị cho hành trình nghề nghiệp IT của bạn.',
+      title: 'Trang chủ',
+      compact: true,
       children: [
         if (checking) ...[
           const Align(
@@ -100,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 16),
         ],
         Container(
-          padding: const EdgeInsets.all(AppSpacing.xxl),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           decoration: BoxDecoration(
             color: AppColors.resolve(context, AppColors.brandNavySurface),
             borderRadius: BorderRadius.circular(AppRadius.hero),
@@ -189,30 +188,6 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   );
           },
-        ),
-        const SectionTitle('Một chút luyện tập hôm nay'),
-        PaperCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Kicker('Không gian ôn tập'),
-              const SizedBox(height: 12),
-              Text(
-                'Từ kiến thức\nđến sự tự tin.',
-                style: heading(24, context: context),
-              ),
-              const SizedBox(height: 12),
-              const MutedText(
-                'Theo dõi nhiệm vụ theo kỹ năng mục tiêu, làm bài luyện tập có phạm vi rõ ràng và xem giải thích sau mỗi câu trả lời.',
-              ),
-              const SizedBox(height: 20),
-              ActionButton(
-                'Xem không gian ôn tập',
-                secondary: true,
-                onPressed: () => context.go('/learning'),
-              ),
-            ],
-          ),
         ),
         const SectionTitle('Không gian của bạn'),
         LinkRow(

@@ -131,72 +131,69 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 Text(b.task.content, style: AppTypography.body(context)),
                 _gap,
-                InsetPanel(
-                  color: AppColors.surface,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tiêu chí: ${b.task.criteria}',
+                      style: AppTypography.bodyStrong(context)
+                          .copyWith(fontSize: 14),
+                    ),
+                    if (b.task.practiceCriteria != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
-                        'Tiêu chí: ${b.task.criteria}',
-                        style: AppTypography.bodyStrong(context)
-                            .copyWith(fontSize: 14),
+                        'Cấu hình server: tối thiểu ${b.task.practiceCriteria!.minAnswers} lượt đủ tiêu chí · tỷ lệ đúng tối thiểu ${b.task.practiceCriteria!.minAccuracy.toStringAsFixed(2)}',
+                        style: AppTypography.tabular(
+                          AppTypography.caption(context),
+                        ),
                       ),
-                      if (b.task.practiceCriteria != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          'Cấu hình server: tối thiểu ${b.task.practiceCriteria!.minAnswers} lượt đủ tiêu chí · tỷ lệ đúng tối thiểu ${b.task.practiceCriteria!.minAccuracy.toStringAsFixed(2)}',
-                          style: AppTypography.tabular(
-                            AppTypography.caption(context),
-                          ),
+                      if (b.task.practiceCriteria!.unassisted)
+                        const MutedText(
+                          'Lượt dùng gợi ý có thể không được tính là lượt luyện độc lập theo tiêu chí này.',
                         ),
-                        if (b.task.practiceCriteria!.unassisted)
-                          const MutedText(
-                            'Lượt dùng gợi ý có thể không được tính là lượt luyện độc lập theo tiêu chí này.',
-                          ),
-                      ],
-                      if (b.task.type == 'PRACTICE') ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          'Server ghi nhận: ${b.task.answered} lượt · ${b.task.qualifying} lượt đủ tiêu chí · ${b.task.correct} lượt đúng',
-                          style: AppTypography.tabular(
-                            AppTypography.bodyStrong(context)
-                                .copyWith(fontSize: 13.5),
-                          ),
-                        ),
-                      ],
-                      if (b.task.type == 'STUDY')
-                        for (final source in b.task.sources) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                CupertinoIcons.book,
-                                size: 15,
-                                color: AppColors.resolve(
-                                  context,
-                                  AppColors.kickerInk,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text(
-                                  'Nguồn: ${source.locator}',
-                                  style: AppTypography.body(context)
-                                      .copyWith(fontSize: 14),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
                     ],
-                  ),
+                    if (b.task.type == 'PRACTICE') ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Server ghi nhận: ${b.task.answered} lượt · ${b.task.qualifying} lượt đủ tiêu chí · ${b.task.correct} lượt đúng',
+                        style: AppTypography.tabular(
+                          AppTypography.bodyStrong(context)
+                              .copyWith(fontSize: 13.5),
+                        ),
+                      ),
+                    ],
+                    if (b.task.type == 'STUDY')
+                      for (final source in b.task.sources) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              CupertinoIcons.book,
+                              size: 15,
+                              color: AppColors.resolve(
+                                context,
+                                AppColors.kickerInk,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'Nguồn: ${source.locator}',
+                                style: AppTypography.body(context)
+                                    .copyWith(fontSize: 14),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                  ],
                 ),
               ],
             ),
           ),
           _gapLg,
-          const Notice(
+          const MutedText(
             'Luyện tập giúp bạn củng cố kiến thức. Feedback và tiến độ học không phải kết quả đo năng lực và không thay đổi kết quả đánh giá năng lực.',
           ),
           _gapLg,
@@ -235,6 +232,132 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
             ),
           );
         } else {
+          final item = b.item;
+          if (item != null) {
+            final now = ref.read(practiceClockProvider)();
+            children.addAll([
+              const SectionTitle('Câu luyện tập đang xem'),
+              if (!item.current) ...[
+                const Notice(
+                  'Nguồn hoặc nội dung không còn đủ điều kiện hiện tại. Lời giải đã xem trước đó, nếu có, chỉ là lịch sử.',
+                  tone: NoticeTone.warning,
+                ),
+                _gap,
+              ],
+              if (item.status == 'VOID') ...[
+                const Notice(
+                  'Câu này đã bị vô hiệu hóa. Không ghi nhận một câu trả lời mới.',
+                  tone: NoticeTone.warning,
+                ),
+                _gap,
+              ],
+              if (item.status == 'ISSUED' && item.expired(now)) ...[
+                const Notice(
+                  'Thời hạn trên thiết bị đã qua. Tải lại và kiểm tra với server trước khi tiếp tục; không tự cấp câu khác.',
+                  tone: NoticeTone.warning,
+                ),
+                _gap,
+              ],
+              if (item.expiresAt != null) ...[
+                Text(
+                  'Hạn câu: ${_date(item.expiresAt!)} · server kiểm tra thời hạn.',
+                  style: AppTypography.tabular(AppTypography.caption(context)),
+                ),
+                _gap,
+              ],
+              if (item.question != null)
+                _PracticeQuestion(
+                  key: ValueKey('${scope.key}:${item.id}'),
+                  item: item,
+                  disabled: disabled || !b.taskUsable || !item.canAnswer(now),
+                  submit: (option) =>
+                      controller.act(PracticeCommand.answer, argument: option),
+                ),
+              _gapLg,
+              PaperCard(
+                color: AppColors.paper,
+                padding: AppSpacing.lg,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          CupertinoIcons.lightbulb,
+                          size: 18,
+                          color: AppColors.resolve(context, AppColors.primary),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Đã dùng ${item.hintCount} gợi ý cho câu này.',
+                            style: AppTypography.tabular(
+                              AppTypography.bodyStrong(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (view.hint != null && item.canAnswer(now)) ...[
+                      _gap,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            view.hint!.text,
+                            style: AppTypography.body(context),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          MutedText(
+                            'Trích nguồn: ${view.hint!.source.locator}',
+                          ),
+                        ],
+                      ),
+                    ] else if (item.hintCount > 0 &&
+                        item.status == 'ISSUED') ...[
+                      _gap,
+                      const MutedText(
+                        'Nội dung gợi ý không lưu trên máy sau restart; không tự yêu cầu lại để tránh tính thêm lượt.',
+                      ),
+                    ],
+                    _gap,
+                    ActionButton(
+                      'Xem gợi ý từ nguồn',
+                      secondary: true,
+                      onPressed:
+                          disabled ||
+                              !controller.allowed(
+                                b,
+                                PracticeCommand.hint,
+                                null,
+                                now,
+                              )
+                          ? null
+                          : () => controller.act(PracticeCommand.hint),
+                    ),
+                  ],
+                ),
+              ),
+              if (item.feedback != null) ...[
+                const SectionTitle('Feedback luyện tập'),
+                _FeedbackCard(item: item, choice: _choice),
+              ],
+              _gapLg,
+              ActionButton(
+                'Báo cáo câu hỏi',
+                secondary: true,
+                onPressed: disabled ? null : () => _report(scope, item.id),
+              ),
+              if (view.checkpoint.reportItemId == item.id &&
+                  view.checkpoint.reportId != null) ...[
+                _gap,
+                const Notice(
+                  'Server đã tiếp nhận báo cáo cho câu này.',
+                  tone: NoticeTone.success,
+                ),
+              ],
+            ]);
+          }
           if (b.task.type == 'PRACTICE') {
             children.addAll([
               if (b.prerequisitesMet ||
@@ -338,6 +461,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                     _gapLg,
                     ActionButton(
                       'Yêu cầu sinh câu AI',
+                      secondary: true,
                       onPressed:
                           disabled ||
                               !controller.allowed(
@@ -355,7 +479,6 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                     _gap,
                     ActionButton(
                       'Nhận câu luyện tập',
-                      secondary: true,
                       onPressed:
                           disabled ||
                               !controller.allowed(
@@ -374,135 +497,6 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                   ],
                 ),
               ),
-            ]);
-          }
-          final item = b.item;
-          if (item != null) {
-            final now = ref.read(practiceClockProvider)();
-            children.addAll([
-              const SectionTitle('Câu luyện tập đang xem'),
-              if (!item.current) ...[
-                const Notice(
-                  'Nguồn hoặc nội dung không còn đủ điều kiện hiện tại. Lời giải đã xem trước đó, nếu có, chỉ là lịch sử.',
-                  tone: NoticeTone.warning,
-                ),
-                _gap,
-              ],
-              if (item.status == 'VOID') ...[
-                const Notice(
-                  'Câu này đã bị vô hiệu hóa. Không ghi nhận một câu trả lời mới.',
-                  tone: NoticeTone.warning,
-                ),
-                _gap,
-              ],
-              if (item.status == 'ISSUED' && item.expired(now)) ...[
-                const Notice(
-                  'Thời hạn trên thiết bị đã qua. Tải lại và kiểm tra với server trước khi tiếp tục; không tự cấp câu khác.',
-                  tone: NoticeTone.warning,
-                ),
-                _gap,
-              ],
-              if (item.expiresAt != null) ...[
-                Text(
-                  'Hạn câu: ${_date(item.expiresAt!)} · server kiểm tra thời hạn.',
-                  style: AppTypography.tabular(AppTypography.caption(context)),
-                ),
-                _gap,
-              ],
-              if (item.question != null)
-                _PracticeQuestion(
-                  key: ValueKey('${scope.key}:${item.id}'),
-                  item: item,
-                  disabled: disabled || !b.taskUsable || !item.canAnswer(now),
-                  submit: (option) =>
-                      controller.act(PracticeCommand.answer, argument: option),
-                ),
-              _gapLg,
-              PaperCard(
-                color: AppColors.paper,
-                padding: AppSpacing.lg,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          CupertinoIcons.lightbulb,
-                          size: 18,
-                          color: AppColors.resolve(context, AppColors.primary),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            'Đã dùng ${item.hintCount} gợi ý cho câu này.',
-                            style: AppTypography.tabular(
-                              AppTypography.bodyStrong(context),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (view.hint != null && item.canAnswer(now)) ...[
-                      _gap,
-                      InsetPanel(
-                        color: AppColors.surface,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              view.hint!.text,
-                              style: AppTypography.body(context),
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            MutedText(
-                              'Trích nguồn: ${view.hint!.source.locator}',
-                            ),
-                          ],
-                        ),
-                      ),
-                    ] else if (item.hintCount > 0 &&
-                        item.status == 'ISSUED') ...[
-                      _gap,
-                      const MutedText(
-                        'Nội dung gợi ý không lưu trên máy sau restart; không tự yêu cầu lại để tránh tính thêm lượt.',
-                      ),
-                    ],
-                    _gap,
-                    ActionButton(
-                      'Xem gợi ý từ nguồn',
-                      secondary: true,
-                      onPressed:
-                          disabled ||
-                              !controller.allowed(
-                                b,
-                                PracticeCommand.hint,
-                                null,
-                                now,
-                              )
-                          ? null
-                          : () => controller.act(PracticeCommand.hint),
-                    ),
-                  ],
-                ),
-              ),
-              if (item.feedback != null) ...[
-                const SectionTitle('Feedback luyện tập'),
-                _FeedbackCard(item: item, choice: _choice),
-              ],
-              _gapLg,
-              ActionButton(
-                'Báo cáo câu hỏi',
-                secondary: true,
-                onPressed: disabled ? null : () => _report(scope, item.id),
-              ),
-              if (view.checkpoint.reportItemId == item.id &&
-                  view.checkpoint.reportId != null) ...[
-                _gap,
-                const Notice(
-                  'Server đã tiếp nhận báo cáo cho câu này.',
-                  tone: NoticeTone.success,
-                ),
-              ],
             ]);
           }
           children.addAll([
@@ -628,7 +622,8 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
       ),
     ]);
     return AppPage(
-      title: 'Luyện tập để\nhiểu sâu hơn.',
+      title: 'Luyện tập',
+      compact: true,
       eyebrow: 'Nhiệm vụ học · Luyện tập',
       back: true,
       children: children,
@@ -753,49 +748,41 @@ class _FeedbackCard extends StatelessWidget {
             ],
           ),
           _gap,
-          InsetPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bạn chọn: ${choice(item, f.selected)}',
-                  style: AppTypography.body(context),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Đáp án được server xác nhận: ${choice(item, f.correctOption)}',
-                  style: AppTypography.bodyStrong(context),
-                ),
-              ],
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bạn chọn: ${choice(item, f.selected)}',
+                style: AppTypography.body(context),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Đáp án được server xác nhận: ${choice(item, f.correctOption)}',
+                style: AppTypography.bodyStrong(context),
+              ),
+            ],
           ),
           _gap,
           Text(f.explanation, style: AppTypography.body(context)),
           if (f.sources.isNotEmpty) ...[
             _gap,
-            InsetPanel(
-              color: AppColors.codeSurface,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final source in f.sources)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          CupertinoIcons.book,
-                          size: 15,
-                          color: AppColors.resolve(
-                            context,
-                            AppColors.kickerInk,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(child: MutedText('Nguồn: ${source.locator}')),
-                      ],
-                    ),
-                ],
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final source in f.sources)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        CupertinoIcons.book,
+                        size: 15,
+                        color: AppColors.resolve(context, AppColors.kickerInk),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: MutedText('Nguồn: ${source.locator}')),
+                    ],
+                  ),
+              ],
             ),
           ],
           _gap,
