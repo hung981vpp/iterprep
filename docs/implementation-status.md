@@ -1,6 +1,17 @@
 # Trạng thái khung phát triển
 
-Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
+Kế hoạch hiện hành: **Production First**, theo quyết định owner ngày 19/12/2026;
+[roadmap](current-development-plan.md) và [checklist triển khai](production-first-rollout.md).
+PR #41 đã merge tại `7155ae05a81fc5dabd25abbf9f26ff2768d6d4be`; các phần bên dưới
+là snapshot lịch sử, không được suy local/fixture PASS thành vận hành production.
+Kiểm tra Cloud READ ONLY mới: ba login Identity/Learning/Content kết nối TLS verify-full;
+bốn login Assessment/Agents/RAG/Maintenance còn NOLOGIN, ba login mới chưa tồn tại,
+không thấy chín bảng provider/index đã liệt kê trong inventory. Runtime login không có
+quyền migration history; chưa chứng nhận lại số version remote. VPS Tailscale
+được owner chỉ định hiện offline/SSH timeout. Backup, migration và deploy **chưa chạy**.
+Chỉ các thiếu hụt quyền/kết nối, backup/recovery, migration atomicity/authority,
+provider authorization/budget và evidence nội dung/đo thực có mới chặn phần liên quan.
+Không thêm staging/gateway hoặc mở rộng quản trị.
 M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.
 M2 chức năng PASS trên Pixel với INITIAL GACAT sáu câu synthetic, restore giữa
 phiên, hoàn thành và mở hồ sơ INSUFFICIENT đúng guard TEST/EXPLORATORY.
