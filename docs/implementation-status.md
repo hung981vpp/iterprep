@@ -20,6 +20,8 @@ Onboarding được tinh gọn theo owner: bỏ “Mục tiêu học tập” v�
 giữ ba thanh tiến trình. Chỉ option pages trượt ngang; chữ mờ dần/trượt xuống
 khi ẩn và hiện dần từ dưới lên. Ảnh minh họa cùng footer cố định. Reduced-motion
 chuyển ngay; logic chọn/lưu mục tiêu và eligibility không đổi.
+Trạng thái thiếu khung năng lực dùng minh họa vector cuốn sổ/kính lúp và thông báo
+canh giữa, nút tải lại riêng; lỗi mạng vẫn được phân biệt. Không đổi publication guard.
 
 
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).

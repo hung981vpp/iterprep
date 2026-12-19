@@ -460,6 +460,52 @@ void main() {
     },
   );
 
+  for (final dark in [false, true]) {
+    testWidgets(
+      'Empty catalog illustration is centered and retry works dark=$dark',
+      (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        if (dark) {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        }
+        final career = FakeOnboardingRepository();
+        final published = career.catalog;
+        career.catalog = CareerCatalog.published([]);
+        await mount(tester, career, dark: dark);
+        await tapChoice(tester, 'Backend Developer');
+        await tapChoice(tester, 'Tiếp tục');
+        await tapChoice(tester, 'Intern');
+        await tapChoice(tester, 'Tiếp tục');
+        final illustration = find.byKey(
+          const ValueKey('onboarding-catalog-illustration'),
+        );
+        expect(illustration, findsOneWidget);
+        expect(tester.getCenter(illustration).dx, closeTo(375 / 2, .01));
+        final message = find.textContaining(
+          'Chưa có khung năng lực được công bố',
+        );
+        expect(tester.widget<Text>(message).textAlign, TextAlign.center);
+        expect(find.text('Mục tiêu này chưa sẵn sàng'), findsOneWidget);
+        expect(career.saves, 0);
+        expect(tester.takeException(), isNull);
+        await tapChoice(tester, 'Tải lại');
+        expect(illustration, findsOneWidget);
+        expect(career.saves, 0);
+        career.catalog = published;
+        await tapChoice(tester, 'Tải lại');
+        expect(illustration, findsNothing);
+        expect(find.text('Python'), findsOneWidget);
+        expect(career.current, isNull);
+        expect(career.saves, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Existing goal bypasses onboarding; read failure waits for a retry',
     (tester) async {
