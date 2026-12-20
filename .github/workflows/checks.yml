@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Restore and verify client assets before Flutter commands (no credentials)
-        run: python ../scripts/assets/download.py --app ${{ matrix.app }} --require-missing
+        run: python ../scripts/assets/download.py --app ${{ matrix.app }} --include mobile/assets/branding/app-logo-v1.png --require-missing
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.2'

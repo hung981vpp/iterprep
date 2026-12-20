@@ -10,6 +10,7 @@ import '../core/theme/admin_theme.dart';
 import '../features/auth/account_provider.dart';
 import '../features/auth/auth_providers.dart';
 import '../shared/navigation/admin_section.dart';
+import '../shared/widgets/admin_logo.dart';
 import '../shared/widgets/admin_theme_selector.dart';
 import '../shared/widgets/admin_widgets.dart';
 import 'sections.dart';
@@ -34,11 +35,7 @@ class AdminMasthead extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Icon(
-        Icons.change_history,
-        size: 20,
-        color: KiteColors.of(context).primary,
-      ),
+      const AdminLogo(),
       const SizedBox(width: KiteSpace.sm),
       Expanded(
         child: Text(

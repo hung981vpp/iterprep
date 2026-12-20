@@ -6,6 +6,7 @@ import 'package:kite_ui/kite_ui.dart';
 import '../../../core/network/admin_api.dart';
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_theme_selector.dart';
+import '../../../shared/widgets/admin_logo.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../account_provider.dart';
 import '../auth_providers.dart';
@@ -136,7 +137,6 @@ class AccessGate extends ConsumerWidget {
         eyebrow: 'ITERPREP · KIỂM TRA QUYỀN',
         title: 'Kiểm tra quyền truy cập.',
         subtitle: 'Máy chủ xác minh vai trò quản trị viên hoặc chuyên gia nội dung trước khi mở dữ liệu.',
-        icon: LucideIcons.shieldCheck,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -182,12 +182,10 @@ class _AuthScaffold extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.footer,
-    this.icon,
     this.maxWidth = 440,
   });
   final String eyebrow, title;
   final String? subtitle, footer;
-  final IconData? icon;
   final Widget child;
   final double maxWidth;
 
@@ -222,11 +220,7 @@ class _AuthScaffold extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(
-                              icon ?? Icons.change_history,
-                              size: 22,
-                              color: c.primary,
-                            ),
+                            const AdminLogo(size: 40),
                             const SizedBox(width: KiteSpace.sm),
                             Flexible(child: Text('IterPrep', style: t.h4)),
                           ],

@@ -309,6 +309,30 @@ class DownloadTests(unittest.TestCase):
         self.assertIn("Icon%402x.png", manifest.public_url(image))
         self.assertTrue(manifest.public_url(image).startswith(manifest.PUBLIC_BASE + "/"))
 
+    def test_shared_manifest_asset_is_restored_once_with_the_app(self):
+        shared = next(p for p in self.contents if p.startswith("mobile/"))
+        result = download.restore(
+            self.root,
+            self.value,
+            app="admin_web",
+            include=[shared, shared],
+            require_missing=True,
+            fetch=self.fetch,
+        )
+        self.assertEqual(result["downloaded"], 2)
+        self.assertEqual((self.root / shared).read_bytes(), self.contents[shared])
+
+    def test_unapproved_shared_asset_fails_before_fetch_or_write(self):
+        with self.assertRaises(manifest.AssetError):
+            download.restore(
+                self.root,
+                self.value,
+                app="admin_web",
+                include=["mobile/assets/unapproved.png"],
+                fetch=lambda _: self.fail("Unknown asset must not be fetched"),
+            )
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_public_http_has_no_auth_and_rejects_redirects_and_wrong_length(self):
         item = self.value["files"][0]
         data = self.fetch(item)

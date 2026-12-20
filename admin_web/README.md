@@ -7,6 +7,11 @@ Giao diện sử dụng trực tiếp [Kite UI](packages/kite_ui/README.md), có
 menu, bảng dữ liệu và form gốc của template, tiếng Việt và Be Vietnam Pro.
 Xem [phạm vi tích hợp, license và kiểm thử](../docs/admin-kite-integration.md).
 
+Sidebar, màn đăng nhập và favicon dùng logo IterPrep gốc. Nếu chỉ khôi phục assets
+cho Admin, chạy từ repo root trước Flutter:
+`python scripts/assets/download.py --app admin_web --include mobile/assets/branding/app-logo-v1.png`.
+Logo được bundle khi build; không tải ảnh từ R2 trong lúc sử dụng Admin.
+
 Đã nối Supabase Google/GitHub (PKCE), khôi phục phiên, đăng xuất local và FastAPI
 bằng Supabase access token. `/v1/me` quyết định quyền admin/expert; learner/LOCKED
 không thấy nội dung quản trị. Backend tiếp tục kiểm tra quyền trên mỗi thao tác.

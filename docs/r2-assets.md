@@ -8,8 +8,8 @@ bytes (45 mobile, 5 admin_web; 48 PNG and 2 SVG; 39 unique contents, 50 immutabl
 
 Bucket: iterprep-assets. Public base: https://assets.tracnghiem247.click.
 iterprep-staging is private and is never used. No Cloudinary or runtime network-image
-migration is involved: Flutter still bundles the restored files, with unchanged UI,
-pubspec, launcher icons and splash definitions. No format conversion or compression
+migration is involved: Flutter still bundles the restored files. The initial asset
+migration kept UI, pubspec, launcher icons and splash definitions unchanged. No format conversion or compression
 is performed by these tools. Old image blobs remain in Git history; it is not rewritten.
 
 ## Local development (Windows/Linux)
@@ -36,6 +36,12 @@ verification. Do not enable CDN image transformations that change the pinned byt
 
 App-specific restore: `python scripts/assets/download.py --app mobile` or
 `--app admin_web`. `--verify-public` reads every selected public URL without writing.
+Admin also bundles the existing IterPrep logo shared with mobile. Add
+`--include mobile/assets/branding/app-logo-v1.png` to an Admin-only restore;
+the option accepts only existing manifest entries, preserves checksum validation,
+and deduplicates paths. CI restores 5 Admin images plus that one shared logo;
+the Mobile job still restores 45. The original 50-entry manifest and R2 objects
+are unchanged; no second image blob, alias object or runtime image fetch is added.
 No presigned URLs or Authorization headers are used. Non-200, redirects, encoded or
 wrong-size/hash responses fail. Partial successful restores are resumable; failures
 never install unverified bytes. Run tools from a trusted directory.
@@ -87,7 +93,7 @@ downloaded. The post-restore inventory checks all SHA-256 values. Tests use synt
 fake HTTP/S3 for error paths; the preceding CI step does real public HTTPS downloads.
 
 Each Flutter job uses --app plus --require-missing immediately after checkout, before
-Flutter setup/pub get/codegen/analyze/test. It therefore downloads 45 mobile or 5 admin
+Flutter setup/pub get/codegen/analyze/test. It therefore downloads 45 mobile or 6 admin
 images from R2; no restored-image cache or secret is configured. The asset-tools jobs
 download all 50. Outage or checksum failure blocks CI. Existing CD/publish workflows
 and backend business code are unchanged.

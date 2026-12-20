@@ -12,6 +12,9 @@ không đổi hành vi component hoặc assertion upstream.
 
 - Shell theo Kite: sidebar, topbar, menu tài khoản, bottom navigation trên màn hẹp,
   chuyển nhanh Ctrl/Cmd+K và system/light/dark.
+- Logo sidebar/auth/favicon là logo IterPrep gốc, bundle từ entry R2 hiện có
+  `mobile/assets/branding/app-logo-v1.png`; không dùng icon tam giác của Kite.
+  CI thêm đúng entry dùng chung vào bước restore, không upload hay đổi manifest.
 - Dùng `KiteButton`, `KiteCard`, `KiteInput`, `KiteField`, `KiteSwitch`, `KiteAlert`,
   `KiteBadge`, `KiteStat`, `KiteStatGrid`, `KiteMenu`, `KiteAvatar` và `KiteTooltip`.
   Textarea/dialog sử dụng shadcn qua import của Kite.

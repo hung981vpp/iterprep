@@ -67,13 +67,21 @@ def restore(
     manifest,
     *,
     app=None,
+    include=(),
     repair=False,
     verify_public=False,
     require_missing=False,
     fetch=public_get,
 ):
     validate(manifest)
-    selected = [e for e in manifest["files"] if not app or e["local_path"].startswith(app + "/")]
+    extra_paths = set(include)
+    if extra_paths - {e["local_path"] for e in manifest["files"]}:
+        raise AssetError("Additional asset must already exist in the approved manifest")
+    selected = [
+        e
+        for e in manifest["files"]
+        if not app or e["local_path"].startswith(app + "/") or e["local_path"] in extra_paths
+    ]
     if require_missing and (
         repair or verify_public or any(destination(root, e).exists() for e in selected)
     ):
@@ -118,6 +126,12 @@ def main():
     parser.add_argument("--root", type=Path, default=REPO)
     parser.add_argument("--app", choices=("mobile", "admin_web"))
     parser.add_argument(
+        "--include",
+        action="append",
+        default=[],
+        help="Also restore an existing manifest path shared with another client",
+    )
+    parser.add_argument(
         "--repair",
         action="store_true",
         help="Explicitly replace mismatching local files after remote verification",
@@ -138,6 +152,7 @@ def main():
             args.root,
             load(args.manifest),
             app=args.app,
+            include=args.include,
             repair=args.repair,
             verify_public=args.verify_public,
             require_missing=args.require_missing,
