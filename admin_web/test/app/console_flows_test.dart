@@ -1,14 +1,15 @@
+import 'package:kite_ui/kite_ui.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
 
 import 'question_flows_test.dart' show fixtureQuestion, tapLabel, field;
 
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/features/console/console_providers.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
 import '../support/fixtures.dart';
 
@@ -57,7 +58,12 @@ void main() {
       );
       c.read(routerProvider).go('/overview');
       await tester.pumpAndSettle();
-      expect(find.text('Tài khoản: 8'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is KiteStat && w.label == 'Tài khoản' && w.value == '8',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('Không suy ra chi phí'), findsOneWidget);
       c.read(routerProvider).go('/accounts');
       await tester.pumpAndSettle();
@@ -201,7 +207,7 @@ void main() {
         isNull,
       );
       for (var i = 0; i < 6; i++) {
-        final toggle = find.byType(CupertinoSwitch).at(i);
+        final toggle = find.byType(ShadSwitch).at(i);
         await tester.ensureVisible(toggle);
         await tester.tap(toggle);
         await tester.pumpAndSettle();
@@ -315,11 +321,10 @@ void main() {
         '20',
         '{"provider_id":"pinned-provider","check_id":"pinned-check","budget_id":"pinned-budget","permit_id":"pinned-permit","deadline_seconds":30,"index_key":"pinned-index","mode":"EMBED_ALL"}',
       ];
-      final inputs = find.byType(CupertinoTextField);
+      final inputs = find.byType(ShadInput);
       expect(inputs, findsNWidgets(values.length));
       for (var i = 0; i < values.length; i++) {
-        tester.widget<CupertinoTextField>(inputs.at(i)).controller!.text =
-            values[i];
+        tester.widget<ShadInput>(inputs.at(i)).controller!.text = values[i];
       }
       await tapLabel(tester, 'Xác nhận gửi nhập nguồn');
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);

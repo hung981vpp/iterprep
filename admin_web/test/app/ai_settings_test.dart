@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/ai_settings/presentation/ai_editor_screen.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
 import '../support/ai_fixtures.dart';
 import '../support/fixtures.dart';
@@ -21,9 +22,9 @@ void main() {
       ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
       ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'));
     await loader.load();
-    final icons = FontLoader('packages/cupertino_icons/CupertinoIcons')
+    final icons = FontLoader('packages/lucide_icons_flutter/Lucide')
       ..addFont(
-        rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
+        rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
       );
     await icons.load();
   });
@@ -272,8 +273,8 @@ void main() {
     await tester.ensureVisible(field);
     await tester.pumpAndSettle();
     await tester.enterText(field, 'SYNTHETIC_CANARY_ONLY');
-    expect(tester.widget<CupertinoTextField>(field).obscureText, isTrue);
-    final controller = tester.widget<CupertinoTextField>(field).controller!;
+    expect(tester.widget<ShadInput>(field).obscureText, isTrue);
+    final controller = tester.widget<ShadInput>(field).controller!;
     await auth.signOut();
     await tester.pumpAndSettle();
     // Disposal or identity listener clears the existing controller before dropping it.
@@ -296,7 +297,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ngừng dùng provider'));
       await tester.pumpAndSettle();
-      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      expect(find.byType(ShadDialog), findsOneWidget);
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
       await tester.tap(find.text('Hủy'));
       await tester.pumpAndSettle();
@@ -559,9 +560,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(writes, isEmpty);
         final secretController = tester
-            .widget<CupertinoTextField>(
-              find.byKey(const ValueKey('ai-field-bearer')),
-            )
+            .widget<ShadInput>(find.byKey(const ValueKey('ai-field-bearer')))
             .controller!;
         await tester.tap(find.text('Xác nhận').last);
         if (logoutDuringWrite) {

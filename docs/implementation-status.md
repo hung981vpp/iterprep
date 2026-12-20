@@ -1,5 +1,11 @@
 # Trạng thái khung phát triển
 
+Admin Web đang review tích hợp Kite trên `feat/admin-kite-integration`: dùng
+package gốc, shell, form, menu và bảng câu hỏi/khung desktop; giữ toàn bộ Auth,
+phân quyền và hợp đồng backend IterPrep. Source nằm ngay trong `admin_web/`.
+Xem [phạm vi, cách chạy và kiểm thử](admin-kite-integration.md).
+Chưa deploy bản giao diện này lên production.
+
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
 M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.
 M2 chức năng PASS trên Pixel với INITIAL GACAT sáu câu synthetic, restore giữa

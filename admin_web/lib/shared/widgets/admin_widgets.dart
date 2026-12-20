@@ -1,4 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:kite_ui/kite_ui.dart';
+import 'package:kite_ui/shadcn.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/network/admin_api.dart';
 import '../../core/theme/admin_theme.dart';
@@ -11,81 +14,144 @@ class AdminPage extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.eyebrow = 'ITERPREP · QUẢN TRỊ',
+    this.maxWidth = 1180,
   });
   final String title, eyebrow;
   final String? subtitle;
   final List<Widget> children, actions;
+  final double maxWidth;
+
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 20 : 40),
-    child: Align(
-      alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1100),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(eyebrow, style: AdminTypography.kicker(context)),
-            const SizedBox(height: AdminSpacing.md),
-            Semantics(
-              header: true,
-              child: Text(title, style: AdminTypography.display(context)),
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: AdminSpacing.md),
-              Text(
-                subtitle!,
-                style: AdminTypography.caption(context)
-                    .copyWith(fontSize: 14.5, height: 1.6),
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < AdminBreakpoints.compact;
+    final wideHeader =
+        width >= 1200 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18 &&
+        actions.isNotEmpty;
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? AdminSpacing.lg : AdminSpacing.page,
+        vertical: compact ? AdminSpacing.xl : AdminSpacing.section,
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (wideHeader)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: _PageHeading(eyebrow, title, subtitle)),
+                    const SizedBox(width: AdminSpacing.xl),
+                    Flexible(
+                      flex: 0,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Wrap(
+                          spacing: AdminSpacing.sm,
+                          runSpacing: AdminSpacing.sm,
+                          alignment: WrapAlignment.end,
+                          children: actions,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                _PageHeading(eyebrow, title, subtitle),
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: AdminSpacing.lg),
+                  Wrap(
+                    spacing: AdminSpacing.sm,
+                    runSpacing: AdminSpacing.sm,
+                    children: actions,
+                  ),
+                ],
+              ],
+              const SizedBox(height: AdminSpacing.xl),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: AdminColors.resolve(context, AdminColors.line),
               ),
+              const SizedBox(height: AdminSpacing.xl),
+              ...children,
             ],
-            const SizedBox(height: AdminSpacing.xl),
-            Container(
-              height: 1,
-              color: AdminColors.resolve(context, AdminColors.line),
-            ),
-            const SizedBox(height: AdminSpacing.xl),
-            if (actions.isNotEmpty) ...[
-              Wrap(spacing: 12, runSpacing: 12, children: actions),
-              const SizedBox(height: AdminSpacing.xxl),
-            ],
-            ...children,
-          ],
+          ),
         ),
       ),
-    ),
+    );
+  }
+}
+
+class _PageHeading extends StatelessWidget {
+  const _PageHeading(this.eyebrow, this.title, this.subtitle);
+  final String eyebrow, title;
+  final String? subtitle;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(eyebrow, style: AdminTypography.kicker(context)),
+      const SizedBox(height: AdminSpacing.sm),
+      Semantics(
+        header: true,
+        child: Text(title, style: AdminTypography.display(context)),
+      ),
+      if (subtitle != null) ...[
+        const SizedBox(height: AdminSpacing.sm),
+        Text(
+          subtitle!,
+          style: AdminTypography.caption(context)
+              .copyWith(fontSize: 14, height: 1.55),
+        ),
+      ],
+    ],
   );
 }
 
 class Paper extends StatelessWidget {
-  const Paper({super.key, required this.child, this.borderColor});
+  const Paper({
+    super.key,
+    required this.child,
+    this.borderColor,
+    this.padding,
+    this.margin,
+    this.title,
+    this.description,
+    this.trailing,
+  });
   final Widget child;
   final Color? borderColor;
+  final EdgeInsetsGeometry? padding;
+  final EdgeInsetsGeometry? margin;
+  final Widget? title, description, trailing;
+
   @override
-  Widget build(BuildContext context) {
-    final dark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(bottom: AdminSpacing.lg),
-      padding: const EdgeInsets.all(AdminSpacing.xl),
-      decoration: BoxDecoration(
-        color: AdminColors.resolve(context, AdminColors.paper),
-        border: Border.all(
-          color: AdminColors.resolve(context, borderColor ?? AdminColors.line),
-        ),
-        borderRadius: BorderRadius.circular(AdminRadius.card),
-        boxShadow: dark
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x0A182338),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
+  Widget build(BuildContext context) => Padding(
+    padding: margin ?? const EdgeInsets.only(bottom: KiteSpace.lg),
+    child: KiteCard(
+      padding: padding,
+      title: title is Text ? (title! as Text).data : null,
+      trailing: trailing,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null && title is! Text) title!,
+          if (description != null) ...[
+            description!,
+            const SizedBox(height: KiteSpace.lg),
+          ],
+          child,
+        ],
       ),
-      child: child,
-    );
-  }
+    ),
+  );
 }
 
 class AdminButton extends StatelessWidget {
@@ -95,56 +161,37 @@ class AdminButton extends StatelessWidget {
     this.onPressed,
     this.busy = false,
     this.secondary = false,
+    this.destructive = false,
+    this.ghost = false,
+    this.compact = false,
+    this.expand = false,
+    this.leading,
   });
   final String label;
   final VoidCallback? onPressed;
-  final bool busy, secondary;
+  final bool busy, secondary, destructive, ghost, compact, expand;
+  final Widget? leading;
+
   @override
-  Widget build(BuildContext context) {
-    final disabled = onPressed == null && !busy;
-    final fill = AdminColors.resolve(
-      context,
-      disabled
-          ? AdminColors.disabledFill
-          : secondary
-          ? AdminColors.interactiveSecondary
-          : AdminColors.interactivePrimary,
-    );
-    final foreground = AdminColors.resolve(
-      context,
-      disabled
-          ? AdminColors.disabledInk
-          : secondary
-          ? AdminColors.onInteractiveSecondary
-          : AdminColors.onInteractivePrimary,
-    );
-    final border = AdminColors.resolve(
-      context,
-      disabled
-          ? AdminColors.disabledBorder
-          : AdminColors.interactiveSecondaryBorder,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AdminRadius.input),
-        border: secondary || disabled ? Border.all(color: border) : null,
-      ),
-      child: CupertinoButton(
-        onPressed: busy ? null : onPressed,
-        color: fill,
-        disabledColor: fill,
-        borderRadius: BorderRadius.circular(AdminRadius.input),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        child: busy
-            ? CupertinoActivityIndicator(color: foreground)
-            : Text(
-                label,
-                textAlign: TextAlign.center,
-                style: AdminTypography.button(foreground),
-              ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KiteButton(
+    variant: ghost
+        ? KiteButtonVariant.ghost
+        : destructive
+        ? KiteButtonVariant.destructive
+        : secondary
+        ? KiteButtonVariant.outline
+        : KiteButtonVariant.primary,
+    enabled: onPressed != null && !busy,
+    expands: expand,
+    onPressed: onPressed,
+    leading: busy
+        ? const SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : leading,
+    child: Text(label),
+  );
 }
 
 class LabeledField extends StatelessWidget {
@@ -154,48 +201,89 @@ class LabeledField extends StatelessWidget {
     required this.controller,
     this.enabled = true,
     this.maxLines = 1,
+    this.minLines,
     this.maxLength,
+    this.obscureText = false,
     this.placeholder,
+    this.helper,
+    this.leading,
+    this.trailing,
     this.onChanged,
+    this.onSubmitted,
+    this.fieldKey,
   });
   final String label;
   final TextEditingController controller;
-  final bool enabled;
+  final bool enabled, obscureText;
   final int maxLines;
-  final int? maxLength;
-  final String? placeholder;
+  final int? minLines, maxLength;
+  final String? placeholder, helper;
+  final Widget? leading, trailing;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final Key? fieldKey;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AdminSpacing.lg),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(label, style: AdminTypography.bodyStrong(context)),
-        const SizedBox(height: AdminSpacing.sm),
-        Semantics(
-          label: label,
-          child: CupertinoTextField(
+  Widget build(BuildContext context) => KiteField(
+    label: label,
+    hint: helper,
+    child: obscureText || maxLines == 1
+        ? KiteInput(
+            key: fieldKey,
             controller: controller,
             enabled: enabled,
-            maxLines: maxLines,
-            maxLength: maxLength,
+            obscure: obscureText,
             placeholder: placeholder,
+            leading: leading,
+            trailing: trailing,
+            semanticLabel: label,
             onChanged: onChanged,
-            padding: const EdgeInsets.all(14),
-            decoration: adminFieldDecoration(context, enabled: enabled),
-            style: AdminTypography.body(context).copyWith(
-              color: AdminColors.resolve(
-                context,
-                enabled ? AdminColors.ink : AdminColors.disabledInk,
-              ),
-            ),
-            placeholderStyle: AdminTypography.body(context).copyWith(
-              color: AdminColors.resolve(context, AdminColors.disabledInk),
+            onSubmitted: onSubmitted,
+            inputFormatters: [
+              if (maxLength != null)
+                LengthLimitingTextInputFormatter(maxLength),
+            ],
+          )
+        : Semantics(
+            label: label,
+            child: ShadTextarea(
+              key: fieldKey,
+              controller: controller,
+              enabled: enabled,
+              onChanged: onChanged,
+              placeholder: placeholder == null ? null : Text(placeholder!),
+              maxLength: maxLength,
+              minHeight: (minLines ?? 3) * 24.0,
+              maxHeight: maxLines * 24.0 + 48,
             ),
           ),
-        ),
-      ],
+  );
+}
+
+class AdminSwitch extends StatelessWidget {
+  const AdminSwitch({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    this.switchKey,
+  });
+  final String label;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Key? switchKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: KiteSpace.sm),
+    child: KiteSwitch(
+      key: switchKey,
+      label: label,
+      sublabel: subtitle,
+      value: value,
+      onChanged: onChanged,
     ),
   );
 }
@@ -206,69 +294,38 @@ class FeedbackPanel extends StatelessWidget {
   const FeedbackPanel(
     this.message, {
     super.key,
+    this.title,
     this.onRetry,
     this.tone = AdminNoticeTone.info,
   });
   final String message;
+  final String? title;
   final VoidCallback? onRetry;
   final AdminNoticeTone tone;
+
   @override
-  Widget build(BuildContext context) {
-    final (fill, border, accent, icon) = switch (tone) {
-      AdminNoticeTone.info => (
-        AdminColors.paper,
-        AdminColors.line,
-        AdminColors.kickerInk,
-        CupertinoIcons.info_circle,
-      ),
-      AdminNoticeTone.success => (
-        AdminColors.successSurface,
-        AdminColors.successBorder,
-        AdminColors.success,
-        CupertinoIcons.checkmark_circle,
-      ),
-      AdminNoticeTone.warning => (
-        AdminColors.warningSurface,
-        AdminColors.warningBorder,
-        AdminColors.warning,
-        CupertinoIcons.exclamationmark_triangle,
-      ),
-      AdminNoticeTone.error => (
-        AdminColors.errorSurface,
-        AdminColors.errorBorder,
-        AdminColors.error,
-        CupertinoIcons.exclamationmark_circle,
-      ),
-    };
-    return Container(
-      margin: const EdgeInsets.only(bottom: AdminSpacing.lg),
-      padding: const EdgeInsets.all(AdminSpacing.xl),
-      decoration: BoxDecoration(
-        color: AdminColors.resolve(context, fill),
-        border: Border.all(color: AdminColors.resolve(context, border)),
-        borderRadius: BorderRadius.circular(AdminRadius.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 20, color: AdminColors.resolve(context, accent)),
-              const SizedBox(width: AdminSpacing.md),
-              Expanded(
-                child: Text(message, style: AdminTypography.body(context)),
-              ),
-            ],
-          ),
-          if (onRetry != null) ...[
-            const SizedBox(height: AdminSpacing.lg),
-            AdminButton('Thử lại', onPressed: onRetry),
-          ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: KiteSpace.lg),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        KiteAlert(
+          title: title ?? message,
+          description: title == null ? null : message,
+          tone: switch (tone) {
+            AdminNoticeTone.info => KiteTone.info,
+            AdminNoticeTone.success => KiteTone.success,
+            AdminNoticeTone.warning => KiteTone.warning,
+            AdminNoticeTone.error => KiteTone.danger,
+          },
+        ),
+        if (onRetry != null) ...[
+          const SizedBox(height: KiteSpace.sm),
+          KiteButton.outline(onPressed: onRetry, child: const Text('Thử lại')),
         ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 enum AdminStatusTone { neutral, accent, info, success, warning, error }
@@ -282,88 +339,29 @@ class AdminStatusBadge extends StatelessWidget {
   });
   final String label;
   final AdminStatusTone tone;
+
   @override
-  Widget build(BuildContext context) {
-    final (fill, border, foreground) = switch (tone) {
-      AdminStatusTone.neutral => (
-        AdminColors.tint,
-        AdminColors.line,
-        AdminColors.muted,
-      ),
-      AdminStatusTone.accent => (
-        AdminColors.tint,
-        AdminColors.choiceSelectedBorder,
-        AdminColors.kickerInk,
-      ),
-      AdminStatusTone.info => (
-        AdminColors.infoSurface,
-        AdminColors.infoBorder,
-        AdminColors.info,
-      ),
-      AdminStatusTone.success => (
-        AdminColors.successSurface,
-        AdminColors.successBorder,
-        AdminColors.success,
-      ),
-      AdminStatusTone.warning => (
-        AdminColors.warningSurface,
-        AdminColors.warningBorder,
-        AdminColors.warning,
-      ),
-      AdminStatusTone.error => (
-        AdminColors.errorSurface,
-        AdminColors.errorBorder,
-        AdminColors.error,
-      ),
-    };
-    final color = AdminColors.resolve(context, foreground);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AdminColors.resolve(context, fill),
-        borderRadius: BorderRadius.circular(AdminRadius.pill),
-        border: Border.all(color: AdminColors.resolve(context, border)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontFamily: AdminTypography.family,
-                fontSize: 12,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => KiteBadge(
+    label,
+    tone: switch (tone) {
+      AdminStatusTone.neutral => KiteTone.neutral,
+      AdminStatusTone.accent || AdminStatusTone.info => KiteTone.info,
+      AdminStatusTone.success => KiteTone.success,
+      AdminStatusTone.warning => KiteTone.warning,
+      AdminStatusTone.error => KiteTone.danger,
+    },
+  );
 }
 
 class AdminCodeBlock extends StatelessWidget {
-  const AdminCodeBlock(this.code, {super.key});
+  const AdminCodeBlock(this.code, {super.key, this.label});
   final String code;
+  final String? label;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: AdminColors.resolve(context, AdminColors.codeSurface),
-      borderRadius: BorderRadius.circular(AdminRadius.input),
-      border: Border.all(color: AdminColors.resolve(context, AdminColors.line)),
-    ),
-    child: Text(code, style: AdminTypography.code(context)),
+  Widget build(BuildContext context) => KiteCard(
+    title: label,
+    child: SelectableText(code, style: AdminTypography.code(context)),
   );
 }
 
@@ -377,68 +375,261 @@ class AdminChoiceCard extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback? onTap;
+
   @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    final fill = AdminColors.resolve(
-      context,
-      !enabled
-          ? AdminColors.disabledFill
-          : selected
-          ? AdminColors.choiceSelectedFill
-          : AdminColors.paper,
-    );
-    final border = AdminColors.resolve(
-      context,
-      !enabled
-          ? AdminColors.disabledBorder
-          : selected
-          ? AdminColors.choiceSelectedBorder
-          : AdminColors.line,
-    );
-    final ink = AdminColors.resolve(
-      context,
-      enabled ? AdminColors.ink : AdminColors.disabledInk,
-    );
-    return Semantics(
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: KiteSpace.sm),
+    child: Semantics(
       selected: selected,
-      button: true,
-      enabled: enabled,
-      child: AnimatedContainer(
-        duration: AdminMotion.resolve(context),
-        curve: AdminMotion.curve,
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(AdminRadius.control),
-          border: Border.all(color: border, width: selected ? 1.5 : 1),
+      enabled: onTap != null,
+      child: KiteButton(
+        variant: selected
+            ? KiteButtonVariant.secondary
+            : KiteButtonVariant.outline,
+        expands: true,
+        enabled: onTap != null,
+        onPressed: onTap,
+        leading: Icon(
+          selected ? LucideIcons.circleCheck : LucideIcons.circle,
+          size: 18,
         ),
-        child: CupertinoButton(
-          padding: const EdgeInsets.all(AdminSpacing.lg),
-          alignment: Alignment.centerLeft,
-          onPressed: onTap,
-          child: Row(
-            children: [
-              Icon(
-                selected
-                    ? CupertinoIcons.checkmark_circle_fill
-                    : CupertinoIcons.circle,
-                size: 22,
-                color: selected && enabled ? border : ink,
-              ),
-              const SizedBox(width: AdminSpacing.md),
-              Expanded(
-                child: Text(
-                  label,
-                  style: AdminTypography.body(context).copyWith(color: ink),
+        child: Text(label),
+      ),
+    ),
+  );
+}
+
+class AdminStatGrid extends StatelessWidget {
+  const AdminStatGrid({super.key, required this.items});
+  final List<AdminStatItem> items;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: KiteSpace.lg),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final minWidth = 200 * scaler.scale(14) / 14;
+        final columns =
+            ((constraints.maxWidth + KiteSpace.lg) / (minWidth + KiteSpace.lg))
+                .floor()
+                .clamp(1, items.length.clamp(1, 1000));
+        final contentWidth =
+            (constraints.maxWidth - (columns - 1) * KiteSpace.lg) / columns -
+            2 * KiteSpace.xl -
+            2;
+        final text = KiteText.of(context);
+        double measure(String value, TextStyle style) {
+          final painter = TextPainter(
+            text: TextSpan(text: value, style: style),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+          )..layout(maxWidth: contentWidth.clamp(1, double.infinity));
+          final height = painter.height;
+          painter.dispose();
+          return height;
+        }
+
+        var height = 140.0;
+        for (final item in items) {
+          final delta =
+              item.footnote ??
+              item.breakdown?.entries
+                  .map((e) => '${e.key}: ${e.value}')
+                  .join(' · ');
+          final required =
+              2 * KiteSpace.xl +
+              2 +
+              measure(item.label, text.muted) +
+              KiteSpace.sm +
+              measure(item.value, text.h3) +
+              (delta == null ? 0 : KiteSpace.xs + measure(delta, text.small));
+          if (required > height) height = required.ceilToDouble();
+        }
+        return KiteStatGrid(
+          height: height,
+          minTileWidth: minWidth,
+          children: [
+            for (final item in items)
+              Semantics(
+                label: item.combinedText,
+                child: KiteStat(
+                  label: item.label,
+                  value: item.value,
+                  delta:
+                      item.footnote ??
+                      item.breakdown?.entries
+                          .map((e) => '${e.key}: ${e.value}')
+                          .join(' · '),
+                  deltaTone: switch (item.tone) {
+                    AdminStatusTone.success => KiteTone.success,
+                    AdminStatusTone.error => KiteTone.danger,
+                    _ => KiteTone.neutral,
+                  },
                 ),
               ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class AdminStatItem {
+  const AdminStatItem({
+    required this.label,
+    required this.value,
+    this.combinedText,
+    this.breakdown,
+    this.icon,
+    this.tone = AdminStatusTone.neutral,
+    this.footnote,
+  });
+  final String label, value;
+  final String? combinedText, footnote;
+  final Map<String, dynamic>? breakdown;
+  final IconData? icon;
+  final AdminStatusTone tone;
+}
+
+class AdminSectionHeader extends StatelessWidget {
+  const AdminSectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.kicker,
+    this.trailing,
+  });
+  final String title;
+  final String? subtitle, kicker;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AdminSpacing.md),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (kicker != null) ...[
+                Text(kicker!, style: AdminTypography.kicker(context)),
+                const SizedBox(height: 2),
+              ],
+              Text(title, style: AdminTypography.cardTitle(context)),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!, style: AdminTypography.caption(context)),
+              ],
             ],
           ),
         ),
-      ),
-    );
-  }
+        if (trailing != null) ...[
+          const SizedBox(width: AdminSpacing.md),
+          trailing!,
+        ],
+      ],
+    ),
+  );
+}
+
+/// Compact metadata line for server ids, revisions, timestamps.
+class AdminMetaRow extends StatelessWidget {
+  const AdminMetaRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.tabular = false,
+  });
+  final String label, value;
+  final bool tabular;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 148,
+          child: Text(
+            label,
+            style: AdminTypography.caption(context)
+                .copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        const SizedBox(width: AdminSpacing.sm),
+        Expanded(
+          child: Text(
+            value,
+            style: tabular
+                ? AdminTypography.code(context)
+                : AdminTypography.body(context),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Shared cursor pagination bar.
+class AdminPaginationBar extends StatelessWidget {
+  const AdminPaginationBar({
+    super.key,
+    required this.canPrevious,
+    required this.canNext,
+    required this.onPrevious,
+    required this.onNext,
+    this.previousLabel = 'Trang trước',
+    this.nextLabel = 'Trang tiếp',
+  });
+  final bool canPrevious, canNext;
+  final VoidCallback onPrevious, onNext;
+  final String previousLabel, nextLabel;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AdminSpacing.xs),
+    child: Wrap(
+      spacing: AdminSpacing.sm,
+      runSpacing: AdminSpacing.sm,
+      children: [
+        AdminButton(
+          previousLabel,
+          secondary: true,
+          compact: true,
+          leading: const Icon(LucideIcons.chevronLeft, size: 15),
+          onPressed: canPrevious ? onPrevious : null,
+        ),
+        AdminButton(
+          nextLabel,
+          secondary: true,
+          compact: true,
+          leading: const Icon(LucideIcons.chevronRight, size: 15),
+          onPressed: canNext ? onNext : null,
+        ),
+      ],
+    ),
+  );
+}
+
+/// Selectable choice item rendered inside `chooseValue` dialogs.
+class AdminChoiceOption extends StatelessWidget {
+  const AdminChoiceOption({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.compact = false,
+  });
+  final String label;
+  final VoidCallback onPressed;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) =>
+      KiteButton.ghost(expands: true, onPressed: onPressed, child: Text(label));
 }
 
 String errorMessage(Object error) => error is ApiFailure
@@ -448,46 +639,73 @@ String errorMessage(Object error) => error is ApiFailure
 Future<bool> confirmAction(
   BuildContext context,
   String title,
-  String message,
-) async =>
-    await showCupertinoDialog<bool>(
-      context: context,
-      builder: (context) => CupertinoAlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
+  String message, {
+  bool destructive = true,
+}) async {
+  final reduced = AdminMotion.resolve(context) == Duration.zero;
+  return await showShadDialog<bool>(
+        context: context,
+        animateIn: reduced ? const [] : null,
+        animateOut: reduced ? const [] : null,
+        builder: (dialogContext) => ShadDialog.alert(
+          title: Text(title, style: AdminTypography.cardTitle(dialogContext)),
+          description: Padding(
+            padding: const EdgeInsets.only(top: AdminSpacing.sm),
+            child: Text(message, style: AdminTypography.body(dialogContext)),
           ),
-          CupertinoDialogAction(
-            isDestructiveAction: true,
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xác nhận'),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+          actions: [
+            AdminButton(
+              'Hủy',
+              secondary: true,
+              onPressed: () => Navigator.pop(dialogContext, false),
+            ),
+            AdminButton(
+              'Xác nhận',
+              destructive: destructive,
+              onPressed: () => Navigator.pop(dialogContext, true),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
 
 Future<String?> chooseValue(
   BuildContext context,
   String title,
   Map<String, String> choices,
-) => showCupertinoModalPopup<String>(
-  context: context,
-  builder: (context) => CupertinoActionSheet(
-    title: Text(title),
-    actions: [
-      for (final entry in choices.entries)
-        CupertinoActionSheetAction(
-          onPressed: () => Navigator.pop(context, entry.key),
-          child: Text(entry.value),
+) {
+  final reduced = AdminMotion.resolve(context) == Duration.zero;
+  return showShadDialog<String>(
+    context: context,
+    animateIn: reduced ? const [] : null,
+    animateOut: reduced ? const [] : null,
+    builder: (dialogContext) => ShadDialog(
+      title: Text(title, style: AdminTypography.cardTitle(dialogContext)),
+      actions: [
+        AdminButton(
+          'Hủy',
+          secondary: true,
+          onPressed: () => Navigator.pop(dialogContext),
         ),
-    ],
-    cancelButton: CupertinoActionSheetAction(
-      onPressed: () => Navigator.pop(context),
-      child: const Text('Hủy'),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 360),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: AdminSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final entry in choices.entries)
+                AdminChoiceOption(
+                  label: entry.value,
+                  onPressed: () => Navigator.pop(dialogContext, entry.key),
+                ),
+            ],
+          ),
+        ),
+      ),
     ),
-  ),
-);
+  );
+}

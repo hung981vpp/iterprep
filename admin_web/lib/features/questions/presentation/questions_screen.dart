@@ -1,13 +1,27 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
+import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../auth/account_provider.dart';
 import '../../content/content_providers.dart';
 import '../../content/domain/content_models.dart';
 import '../domain/question_models.dart';
 import '../question_providers.dart';
+
+AdminStatusTone _questionTone(String status, {bool retired = false}) {
+  if (retired) return AdminStatusTone.neutral;
+  return switch (status) {
+    'APPROVED' => AdminStatusTone.success,
+    'IN_REVIEW' => AdminStatusTone.info,
+    'DRAFT' => AdminStatusTone.accent,
+    'REJECTED' => AdminStatusTone.error,
+    _ => AdminStatusTone.neutral,
+  };
+}
 
 class QuestionsScreen extends ConsumerStatefulWidget {
   const QuestionsScreen({super.key, this.reviewQueue = false});
@@ -20,6 +34,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
   final search = TextEditingController();
   String query = '', status = '', skill = '', technology = '', level = '';
   final cursors = <String?>[null];
+
   @override
   void dispose() {
     search.dispose();
@@ -32,6 +47,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
       ..clear()
       ..add(null);
   });
+
   @override
   Widget build(BuildContext context) {
     final filters = (
@@ -65,8 +81,8 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
 
     return AdminPage(
       eyebrow: widget.reviewQueue
-          ? 'ITERPREP · KIỂM DUYỆT'
-          : 'ITERPREP · NGÂN HÀNG CÂU HỎI',
+          ? 'CHUYÊN GIA NỘI DUNG · KIỂM DUYỆT'
+          : 'CHUYÊN GIA NỘI DUNG · NGÂN HÀNG CÂU HỎI',
       title: widget.reviewQueue ? 'Kiểm duyệt' : 'Ngân hàng câu hỏi',
       subtitle: widget.reviewQueue
           ? 'Xem nội dung, nguồn và họ câu hỏi trước khi quyết định.'
@@ -75,31 +91,47 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
         if (ref.watch(adminAccountProvider).asData?.value?.canPublish == true)
           AdminButton(
             'Soạn câu hỏi',
+            leading: const Icon(LucideIcons.plus, size: 15),
             onPressed: () => context.go('/questions/new'),
           ),
         AdminButton(
           'Tải lại',
           secondary: true,
+          leading: const Icon(LucideIcons.refreshCw, size: 15),
           onPressed: () => ref.invalidate(questionPageProvider(filters)),
         ),
       ],
       children: [
         Paper(
+          padding: const EdgeInsets.all(AdminSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LabeledField('Tìm trong câu hỏi', controller: search),
+              LabeledField(
+                'Tìm trong câu hỏi',
+                controller: search,
+                placeholder: 'Nhập nội dung câu hỏi hoặc từ khóa…',
+                leading: Icon(
+                  LucideIcons.search,
+                  size: 16,
+                  color: AdminColors.resolve(context, AdminColors.muted),
+                ),
+                onSubmitted: (_) => change(() => query = search.text.trim()),
+              ),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: AdminSpacing.sm,
+                runSpacing: AdminSpacing.sm,
                 children: [
                   AdminButton(
                     'Tìm kiếm',
+                    compact: true,
+                    leading: const Icon(LucideIcons.search, size: 14),
                     onPressed: () => change(() => query = search.text.trim()),
                   ),
                   AdminButton(
                     'Kỹ năng: ${skills.where((s) => s.id == skill).firstOrNull?.name ?? 'Tất cả'}',
                     secondary: true,
+                    compact: true,
                     onPressed: () => choose('Lọc kỹ năng', {
                       for (final s in skills) s.id: s.name,
                     }, (v) => skill = v),
@@ -107,6 +139,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
                   AdminButton(
                     'Công nghệ: ${techs.where((t) => t.code == technology).firstOrNull?.name ?? 'Tất cả'}',
                     secondary: true,
+                    compact: true,
                     onPressed: () => choose('Lọc công nghệ', {
                       for (final t in techs) t.code: t.name,
                     }, (v) => technology = v),
@@ -114,6 +147,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
                   AdminButton(
                     'Cấp độ: ${levelLabels[level] ?? 'Tất cả'}',
                     secondary: true,
+                    compact: true,
                     onPressed: () =>
                         choose('Lọc cấp độ', levelLabels, (v) => level = v),
                   ),
@@ -121,6 +155,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
                     AdminButton(
                       'Trạng thái: ${questionStatuses[status] ?? 'Tất cả'}',
                       secondary: true,
+                      compact: true,
                       onPressed: () => choose(
                         'Lọc trạng thái',
                         questionStatuses,
@@ -133,62 +168,148 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
           ),
         ),
         ...data.when(
-          loading: () => [const Text('Đang tải câu hỏi…')],
+          loading: () => [const FeedbackPanel('Đang tải câu hỏi…')],
           error: (e, s) => [
             FeedbackPanel(
               errorMessage(e),
+              tone: AdminNoticeTone.error,
               onRetry: () => ref.invalidate(questionPageProvider(filters)),
             ),
           ],
           data: (page) => [
             if (page.items.isEmpty)
               const FeedbackPanel('Chưa có câu hỏi phù hợp với bộ lọc.'),
-            for (final item in page.items)
-              Paper(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${item.skillName} · ${levelLabels[item.level]} · v${item.version}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+            if (page.items.isNotEmpty && KiteBreak.isDesktop(context))
+              Padding(
+                padding: const EdgeInsets.only(bottom: KiteSpace.lg),
+                child: SizedBox(
+                  height: (page.items.length * 46.0 + 48).clamp(170, 600),
+                  child: KiteDataTable(
+                    key: ValueKey(
+                      page.items.map((q) => '${q.id}:${q.revision}').join('|'),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      item.stem,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      '${questionStatuses[item.retired ? 'RETIRED' : item.status]} · ${item.scope == 'RESEARCH' ? 'Dữ liệu nghiên cứu' : 'Nội dung vận hành'}',
-                    ),
-                    const SizedBox(height: 12),
-                    AdminButton(
-                      'Xem câu hỏi',
-                      secondary: true,
-                      onPressed: () => context.go('/questions/${item.id}'),
-                    ),
-                  ],
+                    paginate: false,
+                    columns: [
+                      for (final entry in const {
+                        'stem': 'Nội dung câu hỏi',
+                        'skill': 'Kỹ năng',
+                        'level': 'Cấp độ',
+                        'version': 'Phiên bản',
+                        'scope': 'Phạm vi',
+                        'status': 'Trạng thái',
+                      }.entries)
+                        TrinaColumn(
+                          title: entry.value,
+                          field: entry.key,
+                          width: entry.key == 'stem' ? 350 : 140,
+                          minWidth: entry.key == 'stem' ? 240 : 100,
+                          type: TrinaColumnType.text(),
+                          readOnly: true,
+                          enableSorting: false,
+                          enableColumnDrag: false,
+                          enableContextMenu: false,
+                        ),
+                    ],
+                    rows: [
+                      for (final item in page.items)
+                        TrinaRow(
+                          cells: {
+                            'stem': TrinaCell(value: item.stem),
+                            'skill': TrinaCell(value: item.skillName),
+                            'level': TrinaCell(
+                              value: levelLabels[item.level] ?? item.level,
+                            ),
+                            'version': TrinaCell(
+                              value: 'v${item.version} · r${item.revision}',
+                            ),
+                            'scope': TrinaCell(
+                              value: item.scope == 'RESEARCH'
+                                  ? 'Nghiên cứu'
+                                  : 'Vận hành',
+                            ),
+                            'status': TrinaCell(
+                              value:
+                                  questionStatuses[item.retired
+                                      ? 'RETIRED'
+                                      : item.status] ??
+                                  item.status,
+                            ),
+                          },
+                        ),
+                    ],
+                    rowActionTooltip: 'Xem câu hỏi',
+                    onRowTap: (index) =>
+                        context.go('/questions/${page.items[index].id}'),
+                  ),
                 ),
-              ),
-            Wrap(
-              spacing: 12,
-              children: [
-                AdminButton(
-                  'Trang trước',
-                  secondary: true,
-                  onPressed: cursors.length > 1
-                      ? () => setState(() => cursors.removeLast())
-                      : null,
+              )
+            else
+              for (final item in page.items)
+                Paper(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AdminSpacing.sm,
+                        runSpacing: AdminSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '${item.skillName} · ${levelLabels[item.level]} · v${item.version}',
+                            style: AdminTypography.bodyStrong(context),
+                          ),
+                          AdminStatusBadge(
+                            questionStatuses[item.retired
+                                    ? 'RETIRED'
+                                    : item.status] ??
+                                item.status,
+                            tone: _questionTone(
+                              item.status,
+                              retired: item.retired,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AdminSpacing.sm),
+                      Text(
+                        item.stem,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: AdminTypography.body(context),
+                      ),
+                      const SizedBox(height: AdminSpacing.md),
+                      Wrap(
+                        spacing: AdminSpacing.md,
+                        runSpacing: AdminSpacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '${questionStatuses[item.retired ? 'RETIRED' : item.status]} · ${item.scope == 'RESEARCH' ? 'Dữ liệu nghiên cứu' : 'Nội dung vận hành'}',
+                            style: AdminTypography.caption(context),
+                          ),
+                          AdminButton(
+                            'Xem câu hỏi',
+                            secondary: true,
+                            compact: true,
+                            leading: const Icon(
+                              LucideIcons.arrowUpRight,
+                              size: 14,
+                            ),
+                            onPressed: () =>
+                                context.go('/questions/${item.id}'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                AdminButton(
-                  'Trang sau',
-                  secondary: true,
-                  onPressed: page.cursor == null
-                      ? null
-                      : () => setState(() => cursors.add(page.cursor)),
-                ),
-              ],
+            AdminPaginationBar(
+              previousLabel: 'Trang trước',
+              nextLabel: 'Trang sau',
+              canPrevious: cursors.length > 1,
+              canNext: page.cursor != null,
+              onPrevious: () => setState(() => cursors.removeLast()),
+              onNext: () => setState(() => cursors.add(page.cursor)),
             ),
           ],
         ),

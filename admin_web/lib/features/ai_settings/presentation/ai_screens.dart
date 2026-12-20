@@ -1,10 +1,12 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
+import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
-import '../ai_settings_providers.dart';
 import '../../auth/auth_providers.dart';
+import '../ai_settings_providers.dart';
 import '../domain/ai_forms.dart';
 import '../domain/ai_models.dart';
 import 'ai_editor_screen.dart';
@@ -48,32 +50,37 @@ class AiOverviewScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Cấu hình vận hành hiện tại',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                const AdminSectionHeader(
+                  kicker: 'VẬN HÀNH HIỆN TẠI',
+                  title: 'Cấu hình vận hành hiện tại',
                 ),
-                const SizedBox(height: 12),
                 if (c.current case final config?) ...[
                   AiStatus(config.status),
+                  const SizedBox(height: AdminSpacing.sm),
                   AiMeta(
                     'Phiên bản',
                     'v${config.number('version')} · ${config.id}',
                   ),
                   AiMeta('Contract', config.text('ai_contract')),
+                  const SizedBox(height: AdminSpacing.md),
                   AiButton(
                     'Xem cấu hình',
                     onPressed: () =>
                         context.go('/settings/ai/configs/${config.id}'),
                   ),
                 ] else
-                  const Text(
+                  Text(
                     'Chưa có cấu hình ACTIVE. Không có provider mặc định tự được chọn.',
+                    style: AdminTypography.body(context),
                   ),
                 if (ready.asData?.value case final r?)
-                  if (!c.sameEpoch(r))
-                    const Text(
+                  if (!c.sameEpoch(r)) ...[
+                    const SizedBox(height: AdminSpacing.md),
+                    const FeedbackPanel(
                       'Các snapshot khác epoch. Tải lại trước khi đánh giá cấu hình; chưa có trạng thái sẵn sàng nhất quán.',
+                      tone: AdminNoticeTone.warning,
                     ),
+                  ],
               ],
             ),
           ),
@@ -86,31 +93,40 @@ class AiOverviewScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        purpose == 'GENERATION'
-                            ? CupertinoIcons.sparkles
-                            : CupertinoIcons.square_stack_3d_up,
-                        color: AiColors.accent(context),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        aiLabel(purpose),
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: AdminColors.resolve(context, AdminColors.tint),
+                          borderRadius: BorderRadius.circular(AdminRadius.sm),
+                        ),
+                        child: Icon(
+                          purpose == 'GENERATION'
+                              ? LucideIcons.sparkles
+                              : LucideIcons.layers,
+                          size: 19,
+                          color: AiColors.accent(context),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AdminSpacing.md),
+                      Text(
+                        aiLabel(purpose),
+                        style: AdminTypography.cardTitle(context),
+                      ),
+                      const SizedBox(height: AdminSpacing.xs),
                       Text(
                         purpose == 'GENERATION'
                             ? 'Responses hoặc Chat; cấu hình model, profile và credential độc lập.'
                             : 'Space, dimensions và corpus có phiên bản; không dùng chung khóa theo suy diễn.',
+                        style: AdminTypography.caption(context)
+                            .copyWith(fontSize: 13.5),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AdminSpacing.md),
                       AiMeta(
                         'Revision đang gắn',
                         '${((current.asData?.value.current?.fields['provider_refs'] as Map?)?[purpose.toLowerCase()] as Map?)?['id'] ?? 'Chưa có binding từ server'}',
                       ),
+                      const SizedBox(height: AdminSpacing.md),
                       AiButton(
                         'Quản lý ${aiLabel(purpose)}',
                         onPressed: () => context.go(
@@ -127,7 +143,7 @@ class AiOverviewScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: cards[0]),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: AdminSpacing.lg),
                       Expanded(child: cards[1]),
                     ],
                   );
@@ -141,15 +157,17 @@ class AiOverviewScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Readiness & điều kiện còn thiếu',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                const AdminSectionHeader(
+                  kicker: 'CỔNG ĐIỀU KIỆN',
+                  title: 'Readiness & điều kiện còn thiếu',
                 ),
-                const SizedBox(height: 12),
                 for (final blocker in r.blockers)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text('• ${aiLabel(blocker)}'),
+                    child: Text(
+                      '• ${aiLabel(blocker)}',
+                      style: AdminTypography.body(context),
+                    ),
                   ),
                 for (final gate in r.gates)
                   Padding(
@@ -157,10 +175,12 @@ class AiOverviewScreen extends ConsumerWidget {
                     child: Wrap(
                       spacing: 12,
                       runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         AiStatus('${gate['status']}'),
                         Text(
                           '${gate['name']}: ${aiLabel('${gate['reason']}')}',
+                          style: AdminTypography.body(context),
                         ),
                       ],
                     ),
@@ -178,15 +198,11 @@ class AiOverviewScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Policy do operator quản lý',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                const AdminSectionHeader(
+                  kicker: 'CHÍNH SÁCH OPERATOR',
+                  title: 'Policy do operator quản lý',
+                  subtitle: 'Chỉ đọc. Admin không sửa allowlist, permit hoặc ngân sách ký số tại đây.',
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Chỉ đọc. Admin không sửa allowlist, permit hoặc ngân sách ký số tại đây.',
-                ),
-                const SizedBox(height: 12),
                 for (final e in p.policies.entries)
                   AiMeta(
                     e.key,
@@ -194,6 +210,7 @@ class AiOverviewScreen extends ConsumerWidget {
                         ? 'Chưa cấu hình'
                         : policySummary(e.value as Map),
                   ),
+                const SizedBox(height: AdminSpacing.md),
                 const AiNotice(
                   'API hiện chỉ cung cấp policy ref/status và reservation của từng job. Chưa có endpoint quota remaining, chi phí tiền hoặc danh sách permit; không hiển thị số dư giả định.',
                 ),
@@ -223,6 +240,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
   final cursors = <String?>[null];
   late String? purpose = widget.initialPurpose;
   String? status;
+
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(aiAdminProvider)) {
@@ -338,7 +356,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Wrap(
-                        spacing: 12,
+                        spacing: 10,
                         runSpacing: 8,
                         children: [
                           AiStatus(item.status),
@@ -354,15 +372,12 @@ class _AiListState extends ConsumerState<AiListScreen> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AdminSpacing.md),
                       Text(
                         item.text('model').isNotEmpty
                             ? item.text('model')
                             : '${widget.resource == 'configs' ? 'Cấu hình' : 'Index'} v${item.number('version')}',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AdminTypography.cardTitle(context),
                       ),
                       AiMeta('ID', item.id),
                       if (widget.resource == 'providers')
@@ -377,6 +392,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
                           '${item.number('stored_count')} / ${item.number('expected_count')} chunk',
                         ),
                       ],
+                      const SizedBox(height: AdminSpacing.md),
                       AiButton(
                         'Xem chi tiết',
                         onPressed: () => context.go(
@@ -387,8 +403,9 @@ class _AiListState extends ConsumerState<AiListScreen> {
                   ),
                 ),
               Wrap(
-                spacing: 12,
-                runSpacing: 8,
+                spacing: AdminSpacing.md,
+                runSpacing: AdminSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   AiButton(
                     'Trang trước',
@@ -396,7 +413,10 @@ class _AiListState extends ConsumerState<AiListScreen> {
                         ? null
                         : () => setState(() => cursors.removeLast()),
                   ),
-                  Text('Trang ${cursors.length}'),
+                  Text(
+                    'Trang ${cursors.length}',
+                    style: AdminTypography.caption(context),
+                  ),
                   AiButton(
                     'Trang tiếp',
                     onPressed: p.cursor == null
@@ -416,15 +436,17 @@ class _AiListState extends ConsumerState<AiListScreen> {
 class AiDetailScreen extends ConsumerWidget {
   const AiDetailScreen({super.key, required this.resource, required this.id});
   final String resource, id;
+
   void editor(
     BuildContext context,
     String mode,
     AiRecord record, {
     bool parent = false,
   }) => Navigator.of(context).push(
-    CupertinoPageRoute<void>(
-      builder: (_) => CupertinoPageScaffold(
-        child: SafeArea(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: AdminColors.resolve(context, AdminColors.background),
+        body: SafeArea(
           child: AiEditorScreen(
             mode: mode,
             target: parent ? null : record,
@@ -435,6 +457,7 @@ class AiDetailScreen extends ConsumerWidget {
       ),
     ),
   );
+
   Future<void> sensitive(
     BuildContext context,
     WidgetRef ref,
@@ -519,7 +542,8 @@ class AiDetailScreen extends ConsumerWidget {
         ),
       ],
       children: [
-        if (command.error case final e?) AiNotice(e),
+        if (command.error case final e?)
+          AiNotice(e, tone: AdminNoticeTone.error),
         AiAsync(
           detail,
           retry: () => ref.invalidate(aiDetailProvider((resource, id))),
@@ -547,14 +571,11 @@ class AiDetailScreen extends ConsumerWidget {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AdminSpacing.md),
                     if (item.text('model').isNotEmpty)
                       Text(
                         item.text('model'),
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: AdminTypography.section(context),
                       ),
                     AiMeta('ID', item.id),
                     if (resource == 'providers') ...[
@@ -577,8 +598,11 @@ class AiDetailScreen extends ConsumerWidget {
                         'Capabilities',
                         aiLabel(item.text('capabilities')),
                       ),
-                      const Text(
+                      const SizedBox(height: AdminSpacing.sm),
+                      Text(
                         'UNKNOWN không phải PASS. Metadata hiện chưa cung cấp capability matrix hay test history theo provider; hãy tra cứu exact job ID. Kiểm tra tổng hợp không tự xác minh provider.',
+                        style: AdminTypography.caption(context)
+                            .copyWith(fontSize: 13.5),
                       ),
                     ],
                     if (resource == 'configs') ...[
@@ -593,41 +617,64 @@ class AiDetailScreen extends ConsumerWidget {
                           'Provider ${e.key}',
                           '${(e.value as Map)['id']} / v${e.value['version']} / ${e.value['sha256']}',
                         ),
+                      const SizedBox(height: AdminSpacing.md),
                       const AiNotice(
                         'Bản nháp dùng exact refs. Thay operation config có thể vô hiệu hóa jobs/plans cũ; không tự retire provider. Rollback tạo DRAFT mới và phải qua eligibility hiện hành.',
                       ),
-                      const AiButton('Activation khóa đến A6'),
-                      AiButton(
-                        'Xem impact activation (chỉ đọc)',
-                        onPressed: command.busy
-                            ? null
-                            : () async {
-                                final observed = await ref
-                                    .read(aiCommandsProvider.notifier)
-                                    .run(
-                                      (r) =>
-                                          r.impact('configs', id, 'ACTIVATE'),
-                                    );
-                                if (observed != null && context.mounted) {
-                                  await showCupertinoDialog<void>(
-                                    context: context,
-                                    builder: (c) => CupertinoAlertDialog(
-                                      title: const Text(
-                                        'Impact activation — chỉ đọc',
-                                      ),
-                                      content: Text(
-                                        'Snapshot hiện tại: ${observed.counts['total']} bản ghi có thể bị ảnh hưởng. Activation vẫn bị chặn đến A6. Không có POST activation.',
-                                      ),
-                                      actions: [
-                                        CupertinoDialogAction(
-                                          onPressed: () => Navigator.pop(c),
-                                          child: const Text('Đóng'),
+                      Wrap(
+                        spacing: AdminSpacing.sm,
+                        runSpacing: AdminSpacing.sm,
+                        children: [
+                          const AiButton('Activation khóa đến A6'),
+                          AiButton(
+                            'Xem impact activation (chỉ đọc)',
+                            onPressed: command.busy
+                                ? null
+                                : () async {
+                                    final observed = await ref
+                                        .read(aiCommandsProvider.notifier)
+                                        .run(
+                                          (r) => r.impact(
+                                            'configs',
+                                            id,
+                                            'ACTIVATE',
+                                          ),
+                                        );
+                                    if (observed != null && context.mounted) {
+                                      final reduced =
+                                          AdminMotion.resolve(context) ==
+                                          Duration.zero;
+                                      await showShadDialog<void>(
+                                        context: context,
+                                        animateIn: reduced ? const [] : null,
+                                        animateOut: reduced ? const [] : null,
+                                        builder: (c) => ShadDialog.alert(
+                                          title: Text(
+                                            'Impact activation — chỉ đọc',
+                                            style: AdminTypography.cardTitle(c),
+                                          ),
+                                          description: Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: AdminSpacing.sm,
+                                            ),
+                                            child: Text(
+                                              'Snapshot hiện tại: ${observed.counts['total']} bản ghi có thể bị ảnh hưởng. Activation vẫn bị chặn đến A6. Không có POST activation.',
+                                              style: AdminTypography.body(c),
+                                            ),
+                                          ),
+                                          actions: [
+                                            AdminButton(
+                                              'Đóng',
+                                              secondary: true,
+                                              onPressed: () => Navigator.pop(c),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  );
-                                }
-                              },
+                                      );
+                                    }
+                                  },
+                          ),
+                        ],
                       ),
                     ],
                     if (resource == 'indexes') ...[
@@ -668,8 +715,11 @@ class AiDetailScreen extends ConsumerWidget {
                           'Reservation',
                           '${item.number('reserved_units')} · ${item.text('unit_definition_id')}',
                         ),
-                        const Text(
+                        const SizedBox(height: AdminSpacing.sm),
+                        Text(
                           'Reservation không phải chi phí thực tế; thiếu usage không được coi là 0. Job detail hiện không cung cấp token usage/capability report chi tiết.',
+                          style: AdminTypography.caption(context)
+                              .copyWith(fontSize: 13.5),
                         ),
                       ],
                       if (resource == 'builds') ...[
@@ -683,6 +733,7 @@ class AiDetailScreen extends ConsumerWidget {
                               ? 'Đã ghi nhận'
                               : 'Chưa xác định',
                         ),
+                        const SizedBox(height: AdminSpacing.sm),
                         AiButton(
                           'Xem index',
                           onPressed: () => context.go(
@@ -695,11 +746,22 @@ class AiDetailScreen extends ConsumerWidget {
                       ...item.strings('blockers'),
                       ...item.strings('activation_blockers'),
                     ])
-                      Text('• ${aiLabel(blocker)}'),
-                    const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          '• ${aiLabel(blocker)}',
+                          style: AdminTypography.body(context),
+                        ),
+                      ),
+                    const SizedBox(height: AdminSpacing.lg),
+                    Divider(
+                      height: 1,
+                      color: AdminColors.resolve(context, AdminColors.line),
+                    ),
+                    const SizedBox(height: AdminSpacing.lg),
                     Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
+                      spacing: AdminSpacing.sm,
+                      runSpacing: AdminSpacing.sm,
                       children: [
                         if (resource == 'providers') ...[
                           AiButton(
@@ -871,20 +933,31 @@ class _ReadinessCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Readiness của exact revision',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            const AdminSectionHeader(
+              kicker: 'TRẠNG THÁI SẴN SÀNG',
+              title: 'Readiness của exact revision',
             ),
-            for (final b in r.blockers) Text('• ${aiLabel(b)}'),
+            for (final b in r.blockers)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  '• ${aiLabel(b)}',
+                  style: AdminTypography.body(context),
+                ),
+              ),
             for (final g in r.gates)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Wrap(
                   spacing: 10,
                   runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     AiStatus('${g['status']}'),
-                    Text('${g['name']}: ${aiLabel('${g['reason']}')}'),
+                    Text(
+                      '${g['name']}: ${aiLabel('${g['reason']}')}',
+                      style: AdminTypography.body(context),
+                    ),
                   ],
                 ),
               ),
@@ -912,16 +985,24 @@ class _SourceMemberships extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Source membership bất biến',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          const AdminSectionHeader(
+            kicker: 'LINEAGE',
+            title: 'Source membership bất biến',
           ),
           for (final s in items) ...[
             AiMeta('Source version', s.text('source_version_id')),
             AiMeta('Checksum', s.text('source_checksum')),
             AiMeta('Expected chunks', '${s.number('expected_count')}'),
+            Divider(
+              height: 16,
+              color: AdminColors.resolve(context, AdminColors.line),
+            ),
           ],
-          if (items.isEmpty) const Text('Không có membership được trả về.'),
+          if (items.isEmpty)
+            Text(
+              'Không có membership được trả về.',
+              style: AdminTypography.caption(context),
+            ),
         ],
       ),
     ),
@@ -937,6 +1018,7 @@ class AiJobLookupScreen extends StatefulWidget {
 class _LookupState extends State<AiJobLookupScreen> {
   final id = TextEditingController();
   String? error;
+
   @override
   void dispose() {
     id.dispose();
@@ -954,15 +1036,21 @@ class _LookupState extends State<AiJobLookupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            LabeledField('Job ID', controller: id),
-            if (error != null) Text(error!),
+            LabeledField(
+              'Job ID',
+              controller: id,
+              placeholder: 'Nhập UUID tác vụ từ receipt…',
+            ),
+            if (error != null)
+              FeedbackPanel(error!, tone: AdminNoticeTone.error),
             Wrap(
-              spacing: 12,
-              runSpacing: 12,
+              spacing: AdminSpacing.md,
+              runSpacing: AdminSpacing.md,
               children: [
                 for (final type in ['jobs', 'builds'])
                   AiButton(
                     type == 'jobs' ? 'Tra test job' : 'Tra reindex job',
+                    primary: type == 'jobs',
                     onPressed: () {
                       try {
                         validateAiFields(
@@ -995,12 +1083,10 @@ class _ConfigComparison extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'So với cấu hình hiện tại',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-          ),
-          const Text(
-            'Đây là so sánh quan sát. Impact được server chốt lại theo epoch khi xác nhận; không suy diễn activation từ bản nháp.',
+          const AdminSectionHeader(
+            kicker: 'SO SÁNH QUAN SÁT',
+            title: 'So với cấu hình hiện tại',
+            subtitle: 'Đây là so sánh quan sát. Impact được server chốt lại theo epoch khi xác nhận; không suy diễn activation từ bản nháp.',
           ),
           AiMeta(
             'Hiện tại',

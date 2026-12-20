@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
 import '../support/fixtures.dart';
 
@@ -71,7 +72,7 @@ Future<void> tapLabel(WidgetTester tester, String label) async {
 
 Finder field(String label) => find.descendant(
   of: find.widgetWithText(LabeledField, label),
-  matching: find.byType(CupertinoTextField),
+  matching: find.byType(ShadInput),
 );
 
 void main() {
@@ -152,15 +153,11 @@ void main() {
         'Phương án nhiễu: Chưa chọn',
       ]) {
         await tapLabel(tester, label);
-        await tester.tap(
-          find.widgetWithText(CupertinoActionSheetAction, '3 / 4'),
-        );
+        await tester.tap(find.widgetWithText(AdminChoiceOption, '3 / 4'));
         await tester.pumpAndSettle();
       }
       await tapLabel(tester, 'Quyết định: Chưa chọn');
-      await tester.tap(
-        find.widgetWithText(CupertinoActionSheetAction, 'Chấp nhận'),
-      );
+      await tester.tap(find.widgetWithText(AdminChoiceOption, 'Chấp nhận'));
       await tester.pumpAndSettle();
       await tester.enterText(
         field('Nhận xét và căn cứ'),
@@ -178,11 +175,11 @@ void main() {
         'Đã kiểm tra họ câu hỏi và trùng lặp',
       ]) {
         final row = find
-            .ancestor(of: find.text(label), matching: find.byType(Row))
+            .ancestor(of: find.text(label), matching: find.byType(AdminSwitch))
             .first;
         final toggle = find.descendant(
           of: row,
-          matching: find.byType(CupertinoSwitch),
+          matching: find.byType(ShadSwitch),
         );
         await tester.ensureVisible(toggle);
         await tester.tap(toggle);
@@ -263,7 +260,7 @@ void main() {
       }
       expect(writes, 1);
       expect(
-        tester.widget<CupertinoTextField>(field('Nội dung câu hỏi')).enabled,
+        tester.widget<ShadInput>(field('Nội dung câu hỏi')).enabled,
         false,
       );
       pending.complete();

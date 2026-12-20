@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show ResponseBody;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/features/auth/account_provider.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
 import '../support/fixtures.dart';
 
@@ -23,7 +24,7 @@ Future<void> tapText(WidgetTester tester, String text) async {
 
 Finder field(String label) => find.descendant(
   of: find.widgetWithText(LabeledField, label),
-  matching: find.byType(CupertinoTextField),
+  matching: find.byType(ShadInput),
 );
 
 void main() {
@@ -81,7 +82,7 @@ void main() {
       container.read(routerProvider).go('/frameworks/new');
       await tester.pumpAndSettle();
       await tapText(tester, 'Thêm kỹ năng vào khung');
-      await tester.tap(find.widgetWithText(CupertinoActionSheetAction, 'SQL'));
+      await tester.tap(find.widgetWithText(AdminChoiceOption, 'SQL'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Lưu bản nháp');
       expect(find.textContaining('Nhập trọng số dương'), findsOneWidget);
@@ -128,7 +129,7 @@ void main() {
       await auth.signOut();
       await tester.pumpAndSettle();
       expect(find.text('Không gian quản trị.'), findsOneWidget);
-      expect(find.byType(CupertinoTextField), findsNothing);
+      expect(find.byType(ShadInput), findsNothing);
     },
   );
 
@@ -194,7 +195,7 @@ void main() {
       container.read(routerProvider).go('/frameworks/new');
       await tester.pumpAndSettle();
       await tapText(tester, 'Thêm kỹ năng vào khung');
-      await tester.tap(find.widgetWithText(CupertinoActionSheetAction, 'SQL'));
+      await tester.tap(find.widgetWithText(AdminChoiceOption, 'SQL'));
       await tester.pumpAndSettle();
       await tester.enterText(field('Trọng số · SQL'), '1.5');
       await tester.enterText(field('Mức mục tiêu (theta) · SQL'), '-0.2');
@@ -218,9 +219,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.frames.last['status'], 'PUBLISHED');
       expect(find.text('Lưu kỹ năng'), findsNothing);
-      final inputs = tester.widgetList<CupertinoTextField>(
-        find.byType(CupertinoTextField),
-      );
+      final inputs = tester.widgetList<ShadInput>(find.byType(ShadInput));
       expect(inputs.every((f) => !f.enabled), isTrue);
       await tapText(tester, 'Ngừng sử dụng');
       await tester.tap(find.text('Xác nhận'));
@@ -246,16 +245,13 @@ void main() {
       await tapText(tester, 'Lưu kỹ năng');
       expect(find.textContaining('Bản nháp đã thay đổi'), findsOneWidget);
       expect(
-        tester
-            .widget<CupertinoTextField>(field('Trọng số · SQL'))
-            .controller!
-            .text,
+        tester.widget<ShadInput>(field('Trọng số · SQL')).controller!.text,
         '2.0',
       );
-      final button = tester.widget<CupertinoButton>(
+      final button = tester.widget<ShadButton>(
         find.descendant(
           of: find.widgetWithText(AdminButton, 'Kiểm tra khung'),
-          matching: find.byType(CupertinoButton),
+          matching: find.byType(ShadButton),
         ),
       );
       expect(button.onPressed, isNull);

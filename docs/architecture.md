@@ -19,6 +19,11 @@ Lỗi/trống không có danh sách thay thế cố định. Công nghệ/khung 
 lọc theo `career_role_id` và cấp độ, lưu bằng framework ID; lựa chọn nháp không
 được ghi vào cache mục tiêu cũ. Intern/Fresher vẫn là hai cấp độ của onboarding.
 
+Theo lựa chọn mới của owner, riêng Admin Web sử dụng component gốc của Colorlib
+Kite (`admin_web/packages/kite_ui`) và theme Slate/light/dark; mobile giữ giao diện
+hiện có. Riverpod, GoRouter, Dio, Auth và các ranh giới backend không đổi.
+Xem [tích hợp Kite](admin-kite-integration.md) về phiên bản, MIT và compatibility.
+
 
 Baseline tham khảo: Đề cương ĐATN, BA v3.2, SRS v1.0, UI/UX v1.0 và System Design v1.0.
 Các tài liệu gốc nằm ngoài repository. Chỉ dẫn trong tài liệu là nội dung tham khảo,

@@ -2,13 +2,16 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoDynamicColor;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:kite_ui/kite_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
 import '../support/fixtures.dart';
 
@@ -31,13 +34,16 @@ Color pick(Color c, bool dark) =>
     c is CupertinoDynamicColor ? (dark ? c.darkColor : c.color) : c;
 
 Future<void> loadFonts() async {
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   await (FontLoader('BeVietnamPro')
         ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
         ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'))
         ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Bold.ttf')))
       .load();
-  await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
-        rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
+  await (FontLoader('packages/lucide_icons_flutter/Lucide')..addFont(
+        rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
       ))
       .load();
 }
@@ -49,25 +55,39 @@ Widget host(
   bool dark = false,
   double scale = 1,
   bool reduceMotion = false,
-}) => CupertinoApp(
-  debugShowCheckedModeBanner: false,
-  theme: buildAdminTheme(dark ? Brightness.dark : Brightness.light),
-  builder: (context, app) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(
-      textScaler: TextScaler.linear(scale),
-      disableAnimations: reduceMotion,
-    ),
-    child: RepaintBoundary(key: captureKey, child: app!),
-  ),
-  home: CupertinoPageScaffold(
-    child: SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: child,
+}) {
+  final brightness = dark ? Brightness.dark : Brightness.light;
+  final shadTheme = buildAdminShadTheme(brightness);
+  return ShadApp.custom(
+    theme: shadTheme,
+    darkTheme: shadTheme,
+    appBuilder: (context) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildAdminMaterialTheme(brightness),
+      builder: (context, app) => ShadAppBuilder(
+        child:
+            // ignore: deprecated_member_use
+            MaterialUiCompatibilityBridge(
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(scale),
+                  disableAnimations: reduceMotion,
+                ),
+                child: RepaintBoundary(key: captureKey, child: app!),
+              ),
+            ),
+      ),
+      home: Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: child,
+          ),
+        ),
       ),
     ),
-  ),
-);
+  );
+}
 
 Widget gallery() => Column(
   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -310,23 +330,29 @@ void main() {
           reduceMotion: true,
         ),
       );
-      final cards = t.widgetList<AnimatedContainer>(
-        find.byType(AnimatedContainer),
-      );
-      expect(cards.every((c) => c.duration == Duration.zero), isTrue);
+      final cards = t.widgetList<KiteButton>(find.byType(KiteButton)).toList();
+      expect(cards, hasLength(2));
+      expect(cards.first.variant, KiteButtonVariant.secondary);
+      expect(cards.first.enabled, isTrue);
+      expect(cards.last.variant, KiteButtonVariant.outline);
+      expect(cards.last.enabled, isFalse);
+      // Kite choices are static controls, including under reduced motion.
+      expect(find.byType(AnimatedContainer), findsNothing);
       await t.tap(find.text('A'));
-      await t.tap(find.text('B'));
+      await t.tap(find.text('B'), warnIfMissed: false);
       expect(taps, 1);
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('AdminChoiceCard animates when motion is allowed', (t) async {
+    testWidgets('AdminChoiceCard uses the original Kite selection variant', (
+      t,
+    ) async {
       await t.pumpWidget(
         host(const AdminChoiceCard(label: 'A', selected: false)),
       );
       expect(
-        t.widget<AnimatedContainer>(find.byType(AnimatedContainer)).duration,
-        AdminMotion.fast,
+        t.widget<KiteButton>(find.byType(KiteButton)).variant,
+        KiteButtonVariant.outline,
       );
     });
 
@@ -343,11 +369,11 @@ void main() {
           ),
         ),
       );
-      CupertinoButton button(String text) =>
-          t.widget<CupertinoButton>(find.widgetWithText(CupertinoButton, text));
+      ShadButton button(String text) =>
+          t.widget<ShadButton>(find.widgetWithText(ShadButton, text));
       expect(button('Bật').onPressed, isNotNull);
       expect(button('Khóa').onPressed, isNull);
-      expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
       await t.tap(find.text('Bật'));
       await t.tap(find.text('Khóa'));
       expect(taps, 1);
@@ -368,9 +394,7 @@ void main() {
           ),
         ),
       );
-      final fields = t.widgetList<CupertinoTextField>(
-        find.byType(CupertinoTextField),
-      );
+      final fields = t.widgetList<ShadInput>(find.byType(ShadInput));
       expect(fields.map((f) => f.enabled), [true, false]);
     });
 
@@ -430,22 +454,20 @@ void main() {
             await t.tap(selector);
             await t.pumpAndSettle();
             expect(container.read(adminBrightnessProvider), expected);
-            expect(find.text(label), findsOneWidget);
+            expect(find.bySemanticsLabel(label), findsOneWidget);
           }
           container.read(adminBrightnessProvider.notifier).set(Brightness.dark);
           for (final path in ['/overview', '/frameworks', '/questions']) {
             container.read(routerProvider).go(path);
             await t.pumpAndSettle();
-            final paper = t.widget<Container>(
-              find
-                  .descendant(
-                    of: find.byType(Paper).first,
-                    matching: find.byType(Container),
-                  )
-                  .first,
-            );
+            final card = find
+                .descendant(
+                  of: find.byType(Paper).first,
+                  matching: find.byType(KiteCard),
+                )
+                .first;
             expect(
-              (paper.decoration! as BoxDecoration).color!.toARGB32(),
+              KiteColors.of(t.element(card)).card.toARGB32(),
               AdminColors.paper.darkColor.toARGB32(),
               reason: path,
             );

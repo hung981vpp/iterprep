@@ -1,7 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
+import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../auth/account_provider.dart';
 import '../content_providers.dart';
@@ -18,14 +20,17 @@ class FrameworkDetailScreen extends ConsumerWidget {
       .when(
         skipLoadingOnRefresh: false,
         loading: () => const AdminPage(
+          eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
           title: 'Khung năng lực',
-          children: [Text('Đang tải khung…')],
+          children: [FeedbackPanel('Đang tải khung…')],
         ),
         error: (e, _) => AdminPage(
+          eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
           title: 'Khung năng lực',
           children: [
             FeedbackPanel(
               errorMessage(e),
+              tone: AdminNoticeTone.error,
               onRetry: () => ref.invalidate(frameworkProvider(id)),
             ),
           ],
@@ -52,6 +57,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
   final note = TextEditingController();
   String? validation;
   bool requestedCheck = false, dirty = false;
+
   @override
   void dispose() {
     for (final t in targets) {
@@ -69,6 +75,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
         ref.watch(adminAccountProvider).asData?.value?.canPublish ?? false;
     final report = requestedCheck ? ref.watch(publicationProvider(f.id)) : null;
     return AdminPage(
+      eyebrow: 'CHUYÊN GIA NỘI DUNG · CHI TIẾT KHUNG',
       title: f.role,
       subtitle:
           '${levelLabels[f.level]} · ${f.technologyName} · Phiên bản ${f.version} · ${statusLabels[f.status]} · Lần sửa ${f.revision}',
@@ -76,11 +83,13 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
         AdminButton(
           'Về danh sách',
           secondary: true,
+          leading: const Icon(LucideIcons.arrowLeft, size: 15),
           onPressed: action.busy ? null : () => context.go('/frameworks'),
         ),
         AdminButton(
           'Tải lại khung',
           secondary: true,
+          leading: const Icon(LucideIcons.refreshCw, size: 15),
           onPressed: action.busy
               ? null
               : () async {
@@ -88,6 +97,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
                     context,
                     'Tải lại khung?',
                     'Nội dung chưa lưu trong biểu mẫu sẽ được bỏ.',
+                    destructive: false,
                   )) {
                     ref.invalidate(frameworkProvider(f.id));
                     ref.invalidate(catalogProvider(CatalogKind.skill));
@@ -101,16 +111,41 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Wrap(
+                  spacing: AdminSpacing.sm,
+                  runSpacing: AdminSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    AdminStatusBadge(
+                      statusLabels[f.status] ?? f.status,
+                      tone: f.status == 'PUBLISHED'
+                          ? AdminStatusTone.success
+                          : AdminStatusTone.neutral,
+                    ),
+                    Text(
+                      'Phiên bản ${f.version} · Lần sửa ${f.revision}',
+                      style: AdminTypography.caption(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AdminSpacing.md),
+                Text(
                   'Nội dung đã công bố được giữ nguyên. Sao chép để tạo phiên bản mới.',
+                  style: AdminTypography.body(context),
                 ),
                 if (f.approvalNote != null) ...[
-                  const SizedBox(height: 12),
-                  Text('Ghi chú duyệt: ${f.approvalNote}'),
+                  const SizedBox(height: AdminSpacing.sm),
+                  Text(
+                    'Ghi chú duyệt: ${f.approvalNote}',
+                    style: AdminTypography.caption(context),
+                  ),
                 ],
                 if (f.publishedAt != null) ...[
-                  const SizedBox(height: 8),
-                  Text('Công bố: ${f.publishedAt}'),
+                  const SizedBox(height: AdminSpacing.xs),
+                  Text(
+                    'Công bố: ${f.publishedAt}',
+                    style: AdminTypography.caption(context),
+                  ),
                 ],
               ],
             ),
@@ -118,6 +153,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
         if (catalog.hasError)
           FeedbackPanel(
             errorMessage(catalog.error!),
+            tone: AdminNoticeTone.error,
             onRetry: () => ref.invalidate(catalogProvider(CatalogKind.skill)),
           ),
         TargetFields(
@@ -135,118 +171,125 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
             dirty = true;
           }),
         ),
-        const SizedBox(height: 20),
-        if (validation ?? action.error case final error?) FeedbackPanel(error),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            if (f.draft)
+        const SizedBox(height: AdminSpacing.lg),
+        if (validation ?? action.error case final error?)
+          FeedbackPanel(error, tone: AdminNoticeTone.error),
+        Paper(
+          padding: const EdgeInsets.all(AdminSpacing.lg),
+          child: Wrap(
+            spacing: AdminSpacing.md,
+            runSpacing: AdminSpacing.md,
+            children: [
+              if (f.draft)
+                AdminButton(
+                  'Lưu kỹ năng',
+                  busy: action.busy,
+                  leading: const Icon(LucideIcons.save, size: 15),
+                  onPressed: () async {
+                    final values = targets.map((t) => t.parse()).toList();
+                    if (values.any((t) => t == null)) {
+                      setState(
+                        () => validation = 'Nhập trọng số dương và mức mục tiêu hữu hạn cho từng kỹ năng.',
+                      );
+                      return;
+                    }
+                    setState(() => validation = null);
+                    await ref
+                        .read(contentCommandsProvider.notifier)
+                        .update(f, values.cast<SkillTarget>());
+                  },
+                ),
               AdminButton(
-                'Lưu kỹ năng',
-                busy: action.busy,
-                onPressed: () async {
-                  final values = targets.map((t) => t.parse()).toList();
-                  if (values.any((t) => t == null)) {
-                    setState(
-                      () => validation = 'Nhập trọng số dương và mức mục tiêu hữu hạn cho từng kỹ năng.',
-                    );
-                    return;
-                  }
-                  setState(() => validation = null);
-                  await ref
-                      .read(contentCommandsProvider.notifier)
-                      .update(f, values.cast<SkillTarget>());
-                },
-              ),
-            AdminButton(
-              'Sao chép phiên bản',
-              secondary: true,
-              onPressed: action.busy
-                  ? null
-                  : () async {
-                      if (!await confirmAction(
-                        context,
-                        'Sao chép khung?',
-                        'Tạo bản nháp mới từ nội dung đã lưu. Thay đổi chưa lưu sẽ không được sao chép.',
-                      )) {
-                        return;
-                      }
-                      final created = await ref
-                          .read(contentCommandsProvider.notifier)
-                          .clone(f);
-                      if (created != null && context.mounted) {
-                        context.go('/frameworks/${created.id}');
-                      }
-                    },
-            ),
-            if (f.draft)
-              AdminButton(
-                'Xóa bản nháp',
+                'Sao chép phiên bản',
                 secondary: true,
+                leading: const Icon(LucideIcons.copy, size: 15),
                 onPressed: action.busy
                     ? null
                     : () async {
                         if (!await confirmAction(
                           context,
-                          'Xóa bản nháp?',
-                          'Thao tác này xóa bản nháp cùng các kỹ năng đã gắn.',
+                          'Sao chép khung?',
+                          'Tạo bản nháp mới từ nội dung đã lưu. Thay đổi chưa lưu sẽ không được sao chép.',
+                          destructive: false,
                         )) {
                           return;
                         }
-                        if (await ref
-                                .read(contentCommandsProvider.notifier)
-                                .delete(f) &&
-                            context.mounted) {
-                          context.go('/frameworks');
-                        }
-                      },
-              ),
-            if (f.status == 'PUBLISHED')
-              AdminButton(
-                'Ngừng sử dụng',
-                secondary: true,
-                onPressed: action.busy
-                    ? null
-                    : () async {
-                        if (!await confirmAction(
-                          context,
-                          'Ngừng sử dụng khung?',
-                          'Người dùng mới sẽ không chọn được khung này. Mục tiêu và lịch sử cũ vẫn được giữ.',
-                        )) {
-                          return;
-                        }
-                        await ref
+                        final created = await ref
                             .read(contentCommandsProvider.notifier)
-                            .retire(f);
+                            .clone(f);
+                        if (created != null && context.mounted) {
+                          context.go('/frameworks/${created.id}');
+                        }
                       },
               ),
-          ],
+              if (f.draft)
+                AdminButton(
+                  'Xóa bản nháp',
+                  secondary: true,
+                  leading: const Icon(LucideIcons.trash2, size: 15),
+                  onPressed: action.busy
+                      ? null
+                      : () async {
+                          if (!await confirmAction(
+                            context,
+                            'Xóa bản nháp?',
+                            'Thao tác này xóa bản nháp cùng các kỹ năng đã gắn.',
+                          )) {
+                            return;
+                          }
+                          if (await ref
+                                  .read(contentCommandsProvider.notifier)
+                                  .delete(f) &&
+                              context.mounted) {
+                            context.go('/frameworks');
+                          }
+                        },
+                ),
+              if (f.status == 'PUBLISHED')
+                AdminButton(
+                  'Ngừng sử dụng',
+                  secondary: true,
+                  leading: const Icon(LucideIcons.archive, size: 15),
+                  onPressed: action.busy
+                      ? null
+                      : () async {
+                          if (!await confirmAction(
+                            context,
+                            'Ngừng sử dụng khung?',
+                            'Người dùng mới sẽ không chọn được khung này. Mục tiêu và lịch sử cũ vẫn được giữ.',
+                          )) {
+                            return;
+                          }
+                          await ref
+                              .read(contentCommandsProvider.notifier)
+                              .retire(f);
+                        },
+                ),
+            ],
+          ),
         ),
         if (f.draft) ...[
-          const SizedBox(height: 28),
+          const SizedBox(height: AdminSpacing.md),
           Paper(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Kiểm tra và công bố',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                const AdminSectionHeader(
+                  kicker: 'PHÊ DUYỆT & CÔNG BỐ',
+                  title: 'Kiểm tra và công bố',
+                  subtitle: 'Kiểm tra cấu trúc khung đã lưu. Điều này chưa xác nhận ngân hàng câu hỏi hoặc điều kiện mở đánh giá.',
                 ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Kiểm tra cấu trúc khung đã lưu. Điều này chưa xác nhận ngân hàng câu hỏi hoặc điều kiện mở đánh giá.',
-                ),
-                if (dirty) ...[
-                  const SizedBox(height: 12),
-                  const Text('Hãy lưu kỹ năng trước khi kiểm tra và công bố.'),
-                ],
-                const SizedBox(height: 16),
+                if (dirty)
+                  const FeedbackPanel(
+                    'Hãy lưu kỹ năng trước khi kiểm tra và công bố.',
+                    tone: AdminNoticeTone.warning,
+                  ),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: AdminButton(
                     'Kiểm tra khung',
                     secondary: true,
+                    leading: const Icon(LucideIcons.shieldCheck, size: 15),
                     onPressed: action.busy || dirty
                         ? null
                         : () {
@@ -256,25 +299,36 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
                   ),
                 ),
                 if (report != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AdminSpacing.lg),
                   ...report.when(
-                    loading: () => [const Text('Đang kiểm tra…')],
-                    error: (e, _) => [FeedbackPanel(errorMessage(e))],
+                    loading: () => [const FeedbackPanel('Đang kiểm tra…')],
+                    error: (e, _) => [
+                      FeedbackPanel(
+                        errorMessage(e),
+                        tone: AdminNoticeTone.error,
+                      ),
+                    ],
                     data: (r) => [
-                      Text(
+                      FeedbackPanel(
                         r.ready
                             ? 'Khung đáp ứng điều kiện công bố.'
                             : 'Khung chưa đủ điều kiện công bố.',
+                        tone: r.ready
+                            ? AdminNoticeTone.success
+                            : AdminNoticeTone.warning,
                       ),
                       for (final issue in r.issues)
                         Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text('• $issue'),
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '• $issue',
+                            style: AdminTypography.body(context),
+                          ),
                         ),
                     ],
                   ),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: AdminSpacing.lg),
                 if (canPublish) ...[
                   LabeledField(
                     'Ghi chú chuyên gia duyệt',
@@ -288,6 +342,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
                     child: AdminButton(
                       'Công bố khung',
                       busy: action.busy,
+                      leading: const Icon(LucideIcons.badgeCheck, size: 15),
                       onPressed:
                           dirty ||
                               report?.asData?.value.ready != true ||
@@ -305,6 +360,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
                                 context,
                                 'Công bố khung?',
                                 'Nội dung sẽ hiển thị để người học chọn mục tiêu và không thể sửa trực tiếp.',
+                                destructive: false,
                               )) {
                                 return;
                               }
@@ -315,7 +371,10 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
                     ),
                   ),
                 ] else
-                  const Text('Cần quyền chuyên gia để duyệt và công bố khung.'),
+                  const FeedbackPanel(
+                    'Cần quyền chuyên gia để duyệt và công bố khung.',
+                    tone: AdminNoticeTone.info,
+                  ),
               ],
             ),
           ),

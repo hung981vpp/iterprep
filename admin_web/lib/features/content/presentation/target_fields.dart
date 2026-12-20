@@ -1,5 +1,7 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:kite_ui/shadcn.dart';
 
+import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../domain/content_models.dart';
 
@@ -48,15 +50,15 @@ class TargetFields extends StatelessWidget {
   final VoidCallback onChanged;
   final void Function(CatalogItem) onAdd;
   final void Function(TargetDraft) onRemove;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
-        'Kỹ năng trong khung',
-        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+      const AdminSectionHeader(
+        kicker: 'MỤC TIÊU KỸ NĂNG',
+        title: 'Kỹ năng trong khung',
       ),
-      const SizedBox(height: 12),
       if (targets.isEmpty)
         const FeedbackPanel(
           'Chưa có kỹ năng. Bạn có thể lưu bản nháp trống; cần bổ sung trước khi công bố.',
@@ -66,14 +68,25 @@ class TargetFields extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                target.name,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 18,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      target.name,
+                      style: AdminTypography.cardTitle(context),
+                    ),
+                  ),
+                  if (enabled)
+                    AdminButton(
+                      'Bỏ ${target.name}',
+                      secondary: true,
+                      compact: true,
+                      leading: const Icon(LucideIcons.x, size: 14),
+                      onPressed: () => onRemove(target),
+                    ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AdminSpacing.md),
               LabeledField(
                 'Trọng số · ${target.name}',
                 controller: target.weight,
@@ -88,31 +101,16 @@ class TargetFields extends StatelessWidget {
                 onChanged: (_) => onChanged(),
                 placeholder: 'Nhập giá trị do chuyên gia xác định',
               ),
-              Row(
-                children: [
-                  const Expanded(child: Text('Kỹ năng bắt buộc')),
-                  CupertinoSwitch(
-                    value: target.required,
-                    onChanged: enabled
-                        ? (v) {
-                            target.required = v;
-                            onChanged();
-                          }
-                        : null,
-                  ),
-                ],
+              AdminSwitch(
+                label: 'Kỹ năng bắt buộc',
+                value: target.required,
+                onChanged: enabled
+                    ? (v) {
+                        target.required = v;
+                        onChanged();
+                      }
+                    : null,
               ),
-              if (enabled) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AdminButton(
-                    'Bỏ ${target.name}',
-                    secondary: true,
-                    onPressed: () => onRemove(target),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -122,22 +120,34 @@ class TargetFields extends StatelessWidget {
           child: AdminButton(
             'Thêm kỹ năng vào khung',
             secondary: true,
+            leading: const Icon(LucideIcons.plus, size: 15),
             onPressed: () async {
               final available = skills
                   .where((s) => s.active && !targets.any((t) => t.id == s.id))
                   .toList();
               if (available.isEmpty) {
-                await showCupertinoDialog<void>(
+                final reduced = AdminMotion.resolve(context) == Duration.zero;
+                await showShadDialog<void>(
                   context: context,
-                  builder: (context) => CupertinoAlertDialog(
-                    title: const Text('Chưa có kỹ năng để thêm'),
-                    content: const Text(
-                      'Tạo hoặc kích hoạt kỹ năng trong danh mục trước.',
+                  animateIn: reduced ? const [] : null,
+                  animateOut: reduced ? const [] : null,
+                  builder: (dialogContext) => ShadDialog.alert(
+                    title: Text(
+                      'Chưa có kỹ năng để thêm',
+                      style: AdminTypography.cardTitle(dialogContext),
+                    ),
+                    description: Padding(
+                      padding: const EdgeInsets.only(top: AdminSpacing.sm),
+                      child: Text(
+                        'Tạo hoặc kích hoạt kỹ năng trong danh mục trước.',
+                        style: AdminTypography.body(dialogContext),
+                      ),
                     ),
                     actions: [
-                      CupertinoDialogAction(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Đóng'),
+                      AdminButton(
+                        'Đóng',
+                        secondary: true,
+                        onPressed: () => Navigator.pop(dialogContext),
                       ),
                     ],
                   ),

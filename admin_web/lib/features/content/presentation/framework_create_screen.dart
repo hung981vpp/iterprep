@@ -1,7 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
+import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../content_providers.dart';
 import '../domain/content_models.dart';
@@ -18,10 +20,12 @@ class FrameworkCreateScreen extends ConsumerWidget {
     final error = roles.error ?? tech.error ?? skills.error;
     if (error != null) {
       return AdminPage(
+        eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
         title: 'Tạo bản nháp',
         children: [
           FeedbackPanel(
             errorMessage(error),
+            tone: AdminNoticeTone.error,
             onRetry: () {
               ref.invalidate(rolesProvider);
               ref.invalidate(catalogProvider(CatalogKind.technology));
@@ -33,22 +37,28 @@ class FrameworkCreateScreen extends ConsumerWidget {
     }
     if (roles.isLoading || tech.isLoading || skills.isLoading) {
       return const AdminPage(
+        eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
         title: 'Tạo bản nháp',
-        children: [Text('Đang tải danh mục…')],
+        children: [FeedbackPanel('Đang tải danh mục…')],
       );
     }
     final roleItems = roles.requireValue.where((r) => r.active).toList(),
         technologies = tech.requireValue.where((t) => t.active).toList();
     if (roleItems.isEmpty || technologies.isEmpty) {
       return AdminPage(
+        eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
         title: 'Chuẩn bị danh mục',
         children: [
           const FeedbackPanel(
             'Cần có vị trí và công nghệ đang hoạt động để tạo khung.',
+            tone: AdminNoticeTone.warning,
           ),
-          AdminButton(
-            'Quản lý công nghệ',
-            onPressed: () => context.go('/technologies'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AdminButton(
+              'Quản lý công nghệ',
+              onPressed: () => context.go('/technologies'),
+            ),
           ),
         ],
       );
@@ -79,6 +89,7 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
   String level = 'INTERN';
   String? validation;
   final targets = <TargetDraft>[];
+
   @override
   void dispose() {
     for (final t in targets) {
@@ -91,53 +102,74 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
   Widget build(BuildContext context) {
     final action = ref.watch(contentCommandsProvider);
     return AdminPage(
+      eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
       title: 'Tạo bản nháp',
       subtitle: 'Phiên bản do hệ thống cấp. Trọng số và mức mục tiêu cần được chuyên gia xác định.',
+      actions: [
+        AdminButton(
+          'Về danh sách',
+          secondary: true,
+          leading: const Icon(LucideIcons.arrowLeft, size: 15),
+          onPressed: action.busy ? null : () => context.go('/frameworks'),
+        ),
+      ],
       children: [
         Paper(
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AdminButton(
-                'Vị trí: ${widget.roles.firstWhere((r) => r.id == role).name}',
-                secondary: true,
-                onPressed: action.busy
-                    ? null
-                    : () async {
-                        final v = await chooseValue(context, 'Vị trí', {
-                          for (final r in widget.roles) r.id: r.name,
-                        });
-                        if (v != null && mounted) setState(() => role = v);
-                      },
+              const AdminSectionHeader(
+                kicker: 'PHẠM VI KHUNG',
+                title: 'Vị trí, cấp độ và công nghệ',
               ),
-              AdminButton(
-                'Cấp độ: ${levelLabels[level]}',
-                secondary: true,
-                onPressed: action.busy
-                    ? null
-                    : () async {
-                        final v = await chooseValue(
-                          context,
-                          'Cấp độ',
-                          levelLabels,
-                        );
-                        if (v != null && mounted) setState(() => level = v);
-                      },
-              ),
-              AdminButton(
-                'Công nghệ: ${widget.technologies.firstWhere((t) => t.id == technology).name}',
-                secondary: true,
-                onPressed: action.busy
-                    ? null
-                    : () async {
-                        final v = await chooseValue(context, 'Công nghệ', {
-                          for (final t in widget.technologies) t.id: t.name,
-                        });
-                        if (v != null && mounted) {
-                          setState(() => technology = v);
-                        }
-                      },
+              Wrap(
+                spacing: AdminSpacing.md,
+                runSpacing: AdminSpacing.md,
+                children: [
+                  AdminButton(
+                    'Vị trí: ${widget.roles.firstWhere((r) => r.id == role).name}',
+                    secondary: true,
+                    leading: const Icon(LucideIcons.briefcase, size: 15),
+                    onPressed: action.busy
+                        ? null
+                        : () async {
+                            final v = await chooseValue(context, 'Vị trí', {
+                              for (final r in widget.roles) r.id: r.name,
+                            });
+                            if (v != null && mounted) setState(() => role = v);
+                          },
+                  ),
+                  AdminButton(
+                    'Cấp độ: ${levelLabels[level]}',
+                    secondary: true,
+                    leading: const Icon(LucideIcons.graduationCap, size: 15),
+                    onPressed: action.busy
+                        ? null
+                        : () async {
+                            final v = await chooseValue(
+                              context,
+                              'Cấp độ',
+                              levelLabels,
+                            );
+                            if (v != null && mounted) setState(() => level = v);
+                          },
+                  ),
+                  AdminButton(
+                    'Công nghệ: ${widget.technologies.firstWhere((t) => t.id == technology).name}',
+                    secondary: true,
+                    leading: const Icon(LucideIcons.codeXml, size: 15),
+                    onPressed: action.busy
+                        ? null
+                        : () async {
+                            final v = await chooseValue(context, 'Công nghệ', {
+                              for (final t in widget.technologies) t.id: t.name,
+                            });
+                            if (v != null && mounted) {
+                              setState(() => technology = v);
+                            }
+                          },
+                  ),
+                ],
               ),
             ],
           ),
@@ -153,15 +185,17 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
             t.dispose();
           }),
         ),
-        const SizedBox(height: 24),
-        if (validation ?? action.error case final error?) FeedbackPanel(error),
+        const SizedBox(height: AdminSpacing.xl),
+        if (validation ?? action.error case final error?)
+          FeedbackPanel(error, tone: AdminNoticeTone.error),
         Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: AdminSpacing.md,
+          runSpacing: AdminSpacing.md,
           children: [
             AdminButton(
               'Lưu bản nháp',
               busy: action.busy,
+              leading: const Icon(LucideIcons.save, size: 15),
               onPressed: () async {
                 final values = targets.map((t) => t.parse()).toList();
                 if (values.any((t) => t == null)) {
@@ -183,11 +217,6 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
                   context.go('/frameworks/${result.id}');
                 }
               },
-            ),
-            AdminButton(
-              'Về danh sách',
-              secondary: true,
-              onPressed: action.busy ? null : () => context.go('/frameworks'),
             ),
           ],
         ),

@@ -3,6 +3,10 @@
 Ứng dụng Flutter Web riêng, dùng Riverpod và GoRouter. Chạy bằng cổng 8081
 theo [README gốc](../README.md).
 
+Giao diện sử dụng trực tiếp [Kite UI](packages/kite_ui/README.md), có sidebar,
+menu, bảng dữ liệu và form gốc của template, tiếng Việt và Be Vietnam Pro.
+Xem [phạm vi tích hợp, license và kiểm thử](../docs/admin-kite-integration.md).
+
 Đã nối Supabase Google/GitHub (PKCE), khôi phục phiên, đăng xuất local và FastAPI
 bằng Supabase access token. `/v1/me` quyết định quyền admin/expert; learner/LOCKED
 không thấy nội dung quản trị. Backend tiếp tục kiểm tra quyền trên mỗi thao tác.
@@ -12,7 +16,9 @@ Màn đã hoạt động: **Công nghệ**, **Kỹ năng**, **Khung năng lực*
 active/inactive, tìm kiếm/lọc, tạo nháp với các mục tiêu kỹ năng do chuyên gia nhập,
 clone/version, sửa với expected_revision, xóa nháp, publication-check, công bố và
 retire có xác nhận. Chỉ expert có nút công bố. Nội dung đã công bố chỉ đọc;
-bản sửa cũ giữ lại biểu mẫu và báo cần tải lại. Những trang khác vẫn là placeholder.
+bản sửa cũ giữ lại biểu mẫu và báo cần tải lại. Nguồn/ingestion, câu hỏi/review,
+release luyện tập, phản ánh, tài khoản, audit và provider/config/index đã nối các
+hợp đồng backend hiện có; chúng hiển thị trạng thái không khả dụng nếu runtime thiếu cấu hình.
 
 ## Chạy local
 
@@ -77,7 +83,7 @@ cold start. Dùng bản tối ưu từ gốc repo, trong terminal riêng:
 
 ```powershell
 cd admin_web
-E:/DATN/xcross/flutter.cmd build web --release --no-pub --web-content-hash --no-web-resources-cdn --no-wasm-dry-run --dart-define-from-file=config/development.json
+E:/DATN/xcross/flutter.cmd build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --dart-define-from-file=config/development.json
 cd ..
 backend/.venv/Scripts/python.exe scripts/preview-admin.py --port 8081
 ```
@@ -91,6 +97,10 @@ Preview nén gzip, cache immutable chỉ cho tên tệp có content hash. Index/
 và CanvasKit không hash luôn revalidate; không cache quyền/tài khoản/API. Missing
 asset trả 404, deep link/callback fallback index. Access log tắt để không ghi OAuth
 code trong URL. Engine được bundle local. HTML loading gỡ ở Flutter first frame.
+
+Kite/shadcn dùng deferred localization; Flutter 3.50.2 chưa hỗ trợ
+`--web-content-hash` với các imports này. Bản build trên dùng file không hash,
+được preview revalidate, gồm cả deferred chunks.
 
 Đo HTTP local ngày 09/12: JS 857.368 byte gzip, khoảng 197 ms; CanvasKit Chromium
 2.076.950 byte gzip, khoảng 536 ms; callback 200, cache revalidation JS 304.

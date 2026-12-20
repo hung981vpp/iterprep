@@ -1,0 +1,115 @@
+{
+  "repository": "https://github.com/ColorlibHQ/kite-flutter-admin-dashboard",
+  "commit": "a208119a4fb2adfcf8b3d243c5bd2bc56b09e1e4",
+  "license": "MIT",
+  "package": "kite_ui",
+  "modified": true,
+  "files": [
+    {
+      "path": "analysis_options.yaml",
+      "sha256": "f57abb82d8e4a5e5a8bf34849e4049a1d84eb25ec2f294c31c5410c426dde7c0"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "1cde8fe5a1f3c23aa7b3d539c1c6027bd39c4da738b700b25ea312bc47446e5d"
+    },
+    {
+      "path": "lib/kite_ui.dart",
+      "sha256": "ff40c62d009f37cd70e31140a9d75665f237263517502efa986ab52d95bf43ce"
+    },
+    {
+      "path": "lib/shadcn.dart",
+      "sha256": "7670d70eb7a4970c8f1c2f76b0a883d06fc0e8a9d5fa13ca3ca0c22bf6f129e5"
+    },
+    {
+      "path": "lib/src/badge.dart",
+      "sha256": "dcc2608e6180b41fc66e3697a91a2a51e495c01557da55503042e1eee03a8e0f"
+    },
+    {
+      "path": "lib/src/button.dart",
+      "sha256": "552423a1128f4bdbeb12b44a4c985b3d2f0f74b95711901c85961f6ba71aabc1"
+    },
+    {
+      "path": "lib/src/card.dart",
+      "sha256": "73295533ae88dd640f3a4c9f70c09cca4b925acd51dae052c6b25bfb77832d54"
+    },
+    {
+      "path": "lib/src/chart.dart",
+      "sha256": "095a42c74cda549951d90b12195cdfac64824a87e3da18f4dd11aa9b2484afa5"
+    },
+    {
+      "path": "lib/src/data_table.dart",
+      "sha256": "6e4f5b27e23d3039cf5c3ede8d5cd30bf8833db0653b436cdb30498f08d6aebe",
+      "upstream_sha256": "96ade90c4b416832526aba7a47bbb3a95930b574132a2c6cb70fa6f4958e1b95",
+      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+    },
+    {
+      "path": "lib/src/display.dart",
+      "sha256": "544e45d30f85070c712168bff45d87254e3fda307d4b79c36dd70b92f585f866",
+      "upstream_sha256": "a740f0817e9f19aabbcf394945403ca35f694bf033ebe231991bf7d26624bae2",
+      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+    },
+    {
+      "path": "lib/src/donut.dart",
+      "sha256": "c7a4e1d07283b48c712840e3901b51b065bb3032d73b5c05c283404175f46518"
+    },
+    {
+      "path": "lib/src/feedback.dart",
+      "sha256": "ece1c73c448f8f798d81a3bb6e058881ddb7d2f72e23f68b4b6d113ff6819c9f",
+      "upstream_sha256": "5d969b0081db04c56e95695b5af39ac115f373d682b199a081624ccb9233e701",
+      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+    },
+    {
+      "path": "lib/src/format.dart",
+      "sha256": "c61b53a7f9cabe67cfb3c4b0a93a24ba27a24e3608b8cae2d5542e1ad73da8fa"
+    },
+    {
+      "path": "lib/src/inputs.dart",
+      "sha256": "49af94e69a3e79f41763bf56b9c1286ee0790f82af77aa0e50d2da0fd231ee67",
+      "upstream_sha256": "5a11966f4892d5cf71a97c76997cbf890750e9acf65fc5d74d178695615e2a73",
+      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+    },
+    {
+      "path": "lib/src/menu.dart",
+      "sha256": "31917cf5de43b50f33a0d89227cc699bdf32e10565509831a285722451ee88e4",
+      "upstream_sha256": "44ea341185f202cbc6ecc08cd7ed916b738ea89b4e51fe5a221479523e7a0c31",
+      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+    },
+    {
+      "path": "lib/src/sparkline.dart",
+      "sha256": "da498c3c2be8809824103981d2423e56fef18679ed105758208ff77268c2365f"
+    },
+    {
+      "path": "lib/src/stat_grid.dart",
+      "sha256": "2fb94f9610c0f39b09c521993115dca9c6053992cb844bbd28ef239b14ee8802"
+    },
+    {
+      "path": "lib/src/tokens.dart",
+      "sha256": "f7f42710de3edd6e37a0afe9eba123a480814517bc2bfb2e4634003a45507d3d"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "c04049285d28a25da2762f601b146f04320f6c667955818d8325494561362982"
+    },
+    {
+      "path": "pubspec.yaml",
+      "sha256": "a653e7d90b5f396b5510eff2694e35a8a6334050e2179679646c716adf5f2547"
+    },
+    {
+      "path": "README.md",
+      "sha256": "e2459f293be81919c89eee95b01cb092ddd5735470a54645fc201b21615da134"
+    },
+    {
+      "path": "test/input_test.dart",
+      "sha256": "7dd07677e649578561fbc029a58ae089bc88a7caea83cb31885a065061f47ce8",
+      "upstream_sha256": "b3efde1fbca74fb6f2534e0a6115044f0c18c6583a7336f4f601b5755618e85b",
+      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+    },
+    {
+      "path": "test/stat_grid_test.dart",
+      "sha256": "bff5525f2588334c7f2704ab7265037fa79d7ab092c01fa7aa7cfb897b24909f"
+    }
+  ],
+  "modifications": "Only six import-site analyzer annotations for Flutter 3.50 legacy Material compatibility. All component behavior and upstream tests are unchanged.",
+  "hash_representation": "Exact Git blob bytes, LF line endings enforced by packages/.gitattributes."
+}

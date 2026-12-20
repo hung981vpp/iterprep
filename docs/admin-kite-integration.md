@@ -1,0 +1,77 @@
+# Admin Web — Kite UI
+
+Admin Web sử dụng trực tiếp package `kite_ui` từ
+[Colorlib Kite](https://github.com/ColorlibHQ/kite-flutter-admin-dashboard/tree/a208119a4fb2adfcf8b3d243c5bd2bc56b09e1e4/packages/kite_ui),
+commit `a208119a4fb2adfcf8b3d243c5bd2bc56b09e1e4`, theo MIT.
+Source nằm ngay trong `admin_web/packages/kite_ui`; không cần checkout riêng khi build.
+`packages/kite-upstream.json` ghi hash upstream và bản local của 23 file.
+Sáu import legacy Material chỉ được thêm chú thích analyzer cho Flutter 3.50;
+không đổi hành vi component hoặc assertion upstream.
+
+## Thành phần đã nối
+
+- Shell theo Kite: sidebar, topbar, menu tài khoản, bottom navigation trên màn hẹp,
+  chuyển nhanh Ctrl/Cmd+K và system/light/dark.
+- Dùng `KiteButton`, `KiteCard`, `KiteInput`, `KiteField`, `KiteSwitch`, `KiteAlert`,
+  `KiteBadge`, `KiteStat`, `KiteStatGrid`, `KiteMenu`, `KiteAvatar` và `KiteTooltip`.
+  Textarea/dialog sử dụng shadcn qua import của Kite.
+- Khung năng lực và câu hỏi dùng `KiteDataTable` trên desktop; màn nhỏ dùng card.
+  Bảng chỉ đọc, không sort/reorder phía client; nút mở giữ exact ID từ server.
+  Câu hỏi giữ cursor pagination backend, không dùng paginator local của template.
+- Biểu mẫu, kiểm duyệt, release luyện tập, nguồn, phản ánh, tài khoản, audit và AI
+  settings tiếp tục dùng repository/controller và hợp đồng backend IterPrep.
+- Giữ Be Vietnam Pro và tiếng Việt. Theme Slate của Kite; chữ muted sáng dùng
+  Slate 600 để giữ tương phản AA trên nền muted. Stat tile tự đo chiều cao khi tăng chữ.
+
+Supabase PKCE, namespace phiên `tn247.admin.*`, callback, access gate, Admin/Expert,
+revision, impact preview, idempotency và secret clearing giữ nguyên. Template auth,
+mock repository, demo credentials, thống kê mẫu và role system của Kite không được
+đưa vào ứng dụng. Tổng theo trạng thái chỉ cộng các counts backend đã trả về;
+không suy chi phí từ reservation hoặc tự tạo trend/chart khi chưa có dữ liệu.
+
+## Chạy và kiểm tra
+
+Tại repo chính, dùng `scripts/debug-admin.ps1` như trước; URL local là
+`http://localhost:8081`. Không đổi file cấu hình đã được cấp. API và quyền truy cập
+vẫn cần sẵn sàng độc lập; giao diện hiển thị lỗi thật nếu module backend thiếu kết nối.
+
+```powershell
+. E:/DATN/xcross/portable-env.ps1
+cd admin_web
+flutter pub get --enforce-lockfile
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --no-pub
+flutter test --no-pub
+flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --dart-define-from-file=config/development.json
+```
+
+shadcn 0.57.4 dùng deferred imports cho localization. Flutter 3.50.2 từ chối
+`--web-content-hash` với deferred imports; build dùng tên file thường.
+Preview hiện có chỉ cache immutable file có hash, các file thường revalidate.
+Khi triển khai cần giữ cả deferred chunks và chính sách cache tương ứng;
+chưa triển khai web/VPS trong thay đổi này.
+
+Các regression upstream được gọi qua `test/app/kite_package_test.dart`, nên job
+`flutter (admin_web)` hiện có chạy cả chúng. Không đổi workflow CI.
+Kiểm thử Admin bao gồm quyền truy cập, secret masking/clearing, CAS, pending replay,
+confirmation, responsive 375/844/1440, chữ lớn, reduced motion và theme sáng/tối.
+Ảnh trong `tmp/admin-kite/screenshots` chỉ dùng synthetic API fixtures, không chứng
+minh Cloud/backend live đã hoạt động. Không có fixture switch trong bản chạy thật.
+
+Toàn bộ thay đổi thực hiện trực tiếp ở `E:\DATN\InterPrep\admin_web`, nhánh
+`feat/admin-kite-integration`. Phần UI chưa commit trước đó đã được giữ lại và kiểm
+thử baseline 111 PASS; bản source gốc có snapshot ignored trong `tmp/admin-kite`.
+Không sửa worktree Gemini, mobile, backend, `.env`, `.vscode` hoặc dữ liệu Cloud.
+
+## Kết quả local
+
+- 126 PASS, 0 FAIL, 0 SKIP: 111 regression Admin trước tích hợp, 3 regression Kite
+  integration và 12 assertion component upstream.
+- `flutter analyze --no-pub`, format và lockfile enforcement PASS.
+- Web release build PASS. Lần dùng `--web-content-hash` FAIL đúng giới hạn deferred
+  imports nêu trên; lệnh build được cập nhật bỏ flag này, không patch thư viện.
+- Preview `/` và `/auth/callback` HTTP 200, `Cache-Control: no-cache`.
+- 23/23 hash upstream/local và MIT attribution đã đối chiếu; ảnh light/dark,
+  narrow/tablet, command palette và auth dùng fixture synthetic.
+- Chưa xác nhận lại đăng nhập và từng module với backend live; chưa deploy.
+  GitHub Actions lấy theo exact HEAD của Draft PR, không suy từ kiểm thử local.

@@ -1,0 +1,361 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iterprep_admin/app/router.dart';
+import 'package:iterprep_admin/core/theme/admin_theme.dart';
+import 'package:kite_ui/kite_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/ai_fixtures.dart';
+import '../support/fixtures.dart';
+import 'question_flows_test.dart' show fixtureQuestion;
+
+Future<void> _loadFonts() async {
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  await (FontLoader('BeVietnamPro')
+        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Bold.ttf')))
+      .load();
+  await (FontLoader('packages/lucide_icons_flutter/Lucide')..addFont(
+        rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
+      ))
+      .load();
+}
+
+Future<void> _capture(WidgetTester tester, Key key, String name) async {
+  if (Platform.environment['ITERPREP_CAPTURE_SCREENSHOTS'] != '1') return;
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+  await tester.runAsync(() async {
+    final out = Directory('../tmp/admin-kite/screenshots');
+    await out.create(recursive: true);
+    final image = await boundary.toImage(pixelRatio: 1);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await File('${out.path}/$name.png')
+        .writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  });
+}
+
+Adapter _fullSyntheticAdapter({
+  List<String> roles = const ['admin', 'expert'],
+}) {
+  final content = FixtureApi()..roles = roles;
+  final ai = AiFixtureApi()..roles = roles;
+  return Adapter((RequestOptions r) {
+    final path = r.uri.path.replaceFirst('/v1/', '');
+    if (path == 'me') {
+      return jsonResponse({
+        'id': 'user-1',
+        'display_name': 'Quản trị thử nghiệm',
+        'roles': roles,
+      });
+    }
+    if (path == 'admin/console/overview') {
+      return jsonResponse({
+        'observed_at': '2026-12-19T08:00:00Z',
+        'accounts': 12,
+        'locked_accounts': 1,
+        'assessments': {'COMPLETED': 9, 'IN_PROGRESS': 2},
+        'questions': {'APPROVED': 42, 'IN_REVIEW': 5, 'DRAFT': 8},
+        'sources': {'ACTIVE': 6, 'READY': 2},
+        'ai_jobs': {'SUCCEEDED': 14, 'QUEUED': 1},
+        'open_reports': 2,
+        'expired_ai_jobs': 0,
+        'ai_average_duration_seconds': 4.6,
+      });
+    }
+    if (path == 'admin/console/accounts') {
+      return jsonResponse({
+        'items': [
+          {
+            'id': 'acct-001',
+            'display_name': 'Chuyên gia nội dung mẫu',
+            'account_status': 'ACTIVE',
+            'roles': ['learner', 'expert'],
+          },
+          {
+            'id': 'acct-002',
+            'display_name': 'Tài khoản tạm khóa mẫu',
+            'account_status': 'LOCKED',
+            'roles': ['learner'],
+          },
+        ],
+        'next_cursor': null,
+      });
+    }
+    if (path == 'admin/console/reports') {
+      return jsonResponse({
+        'items': [
+          {
+            'id': 'rep-001',
+            'status': 'OPEN',
+            'reason': 'Phương án C cần làm rõ điều kiện biên cho SQL index.',
+            'question_version_id': 'question-1',
+            'exposure_at': '2026-12-18T10:30:00Z',
+          },
+        ],
+        'next_cursor': null,
+      });
+    }
+    if (path == 'admin/console/sources') {
+      return jsonResponse({
+        'items': [
+          {
+            'id': 'src-001',
+            'title': 'Tài liệu chuẩn hóa SQL Indexing (Synthetic)',
+            'status': 'ACTIVE',
+            'version': 2,
+            'checksum': '9f86d081884c7d659a2feaa0c55ad015',
+            'license_note': 'CC0 synthetic fixture',
+            'indexes': 'idx-01 / AVAILABLE / 18 đoạn',
+          },
+          {
+            'id': 'src-002',
+            'title': 'Hướng dẫn Python Asyncio (Synthetic)',
+            'status': 'READY',
+            'version': 1,
+            'checksum': '4e07408562bedb8b60ce05c1decfe3ad',
+            'license_note': 'CC0 synthetic fixture',
+          },
+        ],
+        'next_cursor': null,
+      });
+    }
+    if (path == 'admin/console/audit') {
+      return jsonResponse({
+        'items': [
+          {
+            'id': 'aud-001',
+            'action': 'framework.publish',
+            'entity_type': 'framework',
+            'entity_id': 'frame-1',
+            'actor_user_id': 'expert-fixture',
+            'outcome': 'ALLOWED',
+            'reason_code': 'QUALITY',
+            'created_at': '2026-12-19T07:45:00Z',
+          },
+        ],
+        'next_cursor': null,
+      });
+    }
+    if (path == 'admin/console/imports') {
+      return jsonResponse({
+        'items': [
+          {
+            'id': 'imp-001',
+            'package_name': 'synthetic-sql-pack',
+            'package_version': '1.0.0',
+            'artifact_sha256': 'e3b0c44298fc1c149afbf4c8996fb924',
+            'data_class': 'SYNTHETIC',
+            'item_count': 24,
+            'created_at': '2026-12-18T15:00:00Z',
+          },
+        ],
+        'next_cursor': null,
+      });
+    }
+    if (path == 'admin/questions/question-1') {
+      return jsonResponse({
+        ...fixtureQuestion(status: 'IN_REVIEW', revision: 4),
+        'content_hash': 'a' * 64,
+        'options': [
+          {'id': 'A', 'text': 'Dùng B-Tree index cho truy vấn dải giá trị'},
+          {'id': 'B', 'text': 'Dùng full table scan cho mọi truy vấn'},
+        ],
+        'correct_option': 'A',
+        'references': [
+          {
+            'title': 'PostgreSQL Index Notes (Synthetic)',
+            'locator': 'section-2.1',
+            'reference_url': 'https://example.invalid/postgres-index',
+          },
+        ],
+      });
+    }
+    if (path == 'admin/questions') {
+      return jsonResponse({
+        'items': [
+          fixtureQuestion(status: 'IN_REVIEW', revision: 4),
+          {
+            ...fixtureQuestion(status: 'APPROVED', revision: 2),
+            'id': 'question-2',
+            'stem': 'Synthetic fixture: Giải thích vì sao composite index phụ thuộc thứ tự cột.',
+          },
+        ],
+        'next_cursor': null,
+      });
+    }
+    if (path.startsWith('admin/ai')) return ai.aiRespond(r);
+    return content.respond(r);
+  });
+}
+
+void main() {
+  setUpAll(_loadFonts);
+
+  testWidgets('Command palette opens with Ctrl+K and navigates by keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const key = ValueKey('stage3-command-capture');
+    final container = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: _fullSyntheticAdapter(),
+      captureKey: key,
+    );
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('admin-command-palette')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('admin-command-input')),
+      'Nhật ký',
+    );
+    await tester.pumpAndSettle();
+    await _capture(tester, key, 'command-palette-light');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/audit',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Centered auth gate renders cleanly in light, dark and narrow', (
+    tester,
+  ) async {
+    const key = ValueKey('stage3-login-capture');
+    for (final (size, suffix) in [
+      (const Size(1440, 900), 'desktop'),
+      (const Size(390, 844), 'narrow'),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = await mountAdmin(
+        tester,
+        auth: FakeAuth(),
+        adapter: _fullSyntheticAdapter(),
+        captureKey: key,
+      );
+      for (final dark in [false, true]) {
+        container
+            .read(adminBrightnessProvider.notifier)
+            .set(dark ? Brightness.dark : Brightness.light);
+        await tester.pumpAndSettle();
+        expect(find.text('Không gian quản trị.'), findsOneWidget);
+        expect(find.text('Đăng nhập với Google'), findsOneWidget);
+        expect(find.text('Đăng nhập với GitHub'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _capture(
+          tester,
+          key,
+          'auth-gate-$suffix-${dark ? 'dark' : 'light'}',
+        );
+      }
+    }
+  });
+
+  testWidgets(
+    'All nine admin workflows render cleanly in light/dark across viewports',
+    (tester) async {
+      const key = ValueKey('stage3-workflow-capture');
+      final routes = <String, String>{
+        'overview': '/overview',
+        'frameworks': '/frameworks',
+        'framework-detail': '/frameworks/frame-1',
+        'skills': '/skills',
+        'technologies': '/technologies',
+        'questions': '/questions',
+        'question-detail': '/questions/question-1',
+        'reviews': '/reviews',
+        'practice-release': '/questions/question-1/practice-release',
+        'sources': '/sources',
+        'source-editor': '/sources/new',
+        'reports': '/reports',
+        'accounts': '/accounts',
+        'imports': '/overview/imports',
+        'audit': '/audit',
+        'ai-overview': '/settings/ai',
+        'ai-providers': '/settings/ai/providers',
+      };
+
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: _fullSyntheticAdapter(),
+        captureKey: key,
+      );
+
+      for (final dark in [false, true]) {
+        final mode = dark ? 'dark' : 'light';
+        container
+            .read(adminBrightnessProvider.notifier)
+            .set(dark ? Brightness.dark : Brightness.light);
+        for (final entry in routes.entries) {
+          container.read(routerProvider).go(entry.value);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '${entry.key} $mode');
+          if (entry.key == 'overview') {
+            expect(
+              find.byWidgetPredicate(
+                (w) =>
+                    w is KiteStat && w.label == 'Tài khoản' && w.value == '12',
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.textContaining('Chi phí thực tế: chưa có dữ liệu'),
+              findsOneWidget,
+            );
+          }
+          await _capture(tester, key, '${entry.key}-$mode');
+        }
+      }
+
+      // Tablet (960x768) & narrow (390x844) + reduced motion + 1.5x text scale.
+      for (final (size, tag) in [
+        (const Size(960, 768), 'tablet'),
+        (const Size(390, 844), 'narrow'),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        container.read(adminBrightnessProvider.notifier).set(Brightness.light);
+        for (final entry in {
+          'overview': '/overview',
+          'questions': '/questions',
+          'ai-overview': '/settings/ai',
+        }.entries) {
+          container.read(routerProvider).go(entry.value);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$tag ${entry.key}');
+          await _capture(tester, key, '$tag-${entry.key}-light');
+        }
+      }
+    },
+  );
+}

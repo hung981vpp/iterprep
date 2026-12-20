@@ -1,9 +1,10 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
-import '../../../shared/widgets/admin_widgets.dart';
 import '../../../core/theme/admin_theme.dart';
+import '../../../shared/widgets/admin_widgets.dart';
 import '../content_providers.dart';
 import '../domain/content_models.dart';
 import 'content_commands.dart';
@@ -18,62 +19,68 @@ class CatalogScreen extends ConsumerStatefulWidget {
 class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   String query = '';
   bool activeOnly = false;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final skills = widget.kind == CatalogKind.skill;
     final path = skills ? '/skills' : '/technologies';
     final data = ref.watch(catalogProvider(widget.kind));
     return AdminPage(
-      eyebrow: 'ITERPREP · DANH MỤC',
+      eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
       title: skills ? 'Kỹ năng' : 'Công nghệ',
       subtitle: 'Danh mục dùng trong khung năng lực. Nội dung đã công bố được giữ nguyên để bảo toàn lịch sử.',
       actions: [
         AdminButton(
           skills ? 'Thêm kỹ năng' : 'Thêm công nghệ',
+          leading: const Icon(LucideIcons.plus, size: 15),
           onPressed: () => context.go('$path/new'),
         ),
         AdminButton(
           'Tải lại',
           secondary: true,
+          leading: const Icon(LucideIcons.refreshCw, size: 15),
           onPressed: () => ref.invalidate(catalogProvider(widget.kind)),
         ),
       ],
       children: [
         Paper(
+          padding: const EdgeInsets.all(AdminSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Tìm theo tên hoặc mã'),
-              const SizedBox(height: 8),
-              CupertinoTextField(
+              LabeledField(
+                'Tìm theo tên hoặc mã',
+                controller: _search,
                 placeholder: 'Nhập để tìm',
-                padding: const EdgeInsets.all(14),
-                decoration: adminFieldDecoration(context),
-                style: AdminTypography.body(context),
-                placeholderStyle: AdminTypography.body(context).copyWith(
-                  color: AdminColors.resolve(context, AdminColors.disabledInk),
+                leading: Icon(
+                  LucideIcons.search,
+                  size: 16,
+                  color: AdminColors.resolve(context, AdminColors.muted),
                 ),
                 onChanged: (value) =>
                     setState(() => query = value.toLowerCase()),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Expanded(child: Text('Chỉ đang hoạt động')),
-                  CupertinoSwitch(
-                    value: activeOnly,
-                    onChanged: (v) => setState(() => activeOnly = v),
-                  ),
-                ],
+              AdminSwitch(
+                label: 'Chỉ đang hoạt động',
+                value: activeOnly,
+                onChanged: (v) => setState(() => activeOnly = v),
               ),
             ],
           ),
         ),
         ...data.when(
-          loading: () => [const Text('Đang tải danh mục…')],
+          loading: () => [const FeedbackPanel('Đang tải danh mục…')],
           error: (e, _) => [
             FeedbackPanel(
               errorMessage(e),
+              tone: AdminNoticeTone.error,
               onRetry: () => ref.invalidate(catalogProvider(widget.kind)),
             ),
           ],
@@ -100,33 +107,49 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        item.name,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Wrap(
+                        spacing: AdminSpacing.sm,
+                        runSpacing: AdminSpacing.sm,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            item.name,
+                            style: AdminTypography.cardTitle(context),
+                          ),
+                          AdminStatusBadge(
+                            item.active
+                                ? 'Đang hoạt động'
+                                : 'Đã ngừng hoạt động',
+                            tone: item.active
+                                ? AdminStatusTone.success
+                                : AdminStatusTone.neutral,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(item.code, style: AdminTypography.caption(context)),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AdminStatusBadge(
-                          item.active ? 'Đang hoạt động' : 'Đã ngừng hoạt động',
-                          tone: item.active
-                              ? AdminStatusTone.success
-                              : AdminStatusTone.neutral,
+                      const SizedBox(height: AdminSpacing.xs),
+                      Text(
+                        item.code,
+                        style: AdminTypography.code(context).copyWith(
+                          fontSize: 12.5,
+                          color: AdminColors.resolve(
+                            context,
+                            AdminColors.muted,
+                          ),
                         ),
                       ),
                       if (item.description != null) ...[
-                        const SizedBox(height: 8),
-                        Text(item.description!),
+                        const SizedBox(height: AdminSpacing.md),
+                        Text(
+                          item.description!,
+                          style: AdminTypography.body(context),
+                        ),
                       ],
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AdminSpacing.md),
                       AdminButton(
                         'Chỉnh sửa',
                         secondary: true,
+                        compact: true,
+                        leading: const Icon(LucideIcons.pencil, size: 14),
                         onPressed: () => context.go('$path/${item.id}'),
                       ),
                     ],
@@ -149,13 +172,18 @@ class CatalogEditorScreen extends ConsumerWidget {
     final data = ref.watch(catalogProvider(kind));
     if (id == null) return _CatalogForm(kind: kind);
     return data.when(
-      loading: () =>
-          const AdminPage(title: 'Danh mục', children: [Text('Đang tải…')]),
+      loading: () => const AdminPage(
+        eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
+        title: 'Danh mục',
+        children: [FeedbackPanel('Đang tải…')],
+      ),
       error: (e, _) => AdminPage(
+        eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
         title: 'Danh mục',
         children: [
           FeedbackPanel(
             errorMessage(e),
+            tone: AdminNoticeTone.error,
             onRetry: () => ref.invalidate(catalogProvider(kind)),
           ),
         ],
@@ -164,8 +192,14 @@ class CatalogEditorScreen extends ConsumerWidget {
         final item = items.where((i) => i.id == id).firstOrNull;
         return item == null
             ? const AdminPage(
+                eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
                 title: 'Không tìm thấy nội dung.',
-                children: [Text('Nội dung này không còn trong danh mục.')],
+                children: [
+                  FeedbackPanel(
+                    'Nội dung này không còn trong danh mục.',
+                    tone: AdminNoticeTone.warning,
+                  ),
+                ],
               )
             : _CatalogForm(
                 key: ValueKey('${kind.name}:$id'),
@@ -196,6 +230,7 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
   );
   late bool active = widget.item?.active ?? true;
   String? validation;
+
   @override
   void dispose() {
     for (final c in [code, name, description, misconceptions]) {
@@ -209,8 +244,19 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
     final skill = widget.kind == CatalogKind.skill;
     final action = ref.watch(contentCommandsProvider);
     return AdminPage(
+      eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
       title:
           '${widget.item == null ? 'Thêm' : 'Sửa'} ${skill ? 'kỹ năng' : 'công nghệ'}',
+      actions: [
+        AdminButton(
+          'Về danh sách',
+          secondary: true,
+          leading: const Icon(LucideIcons.arrowLeft, size: 15),
+          onPressed: action.busy
+              ? null
+              : () => context.go(skill ? '/skills' : '/technologies'),
+        ),
+      ],
       children: [
         Paper(
           child: Column(
@@ -245,37 +291,27 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
                 ),
               ],
               if (widget.item != null)
-                Row(
-                  children: [
-                    const Expanded(child: Text('Đang hoạt động')),
-                    CupertinoSwitch(
-                      value: active,
-                      onChanged: action.busy
-                          ? null
-                          : (v) => setState(() => active = v),
-                    ),
-                  ],
+                AdminSwitch(
+                  label: 'Đang hoạt động',
+                  value: active,
+                  onChanged: action.busy
+                      ? null
+                      : (v) => setState(() => active = v),
                 ),
               if (validation ?? action.error case final error?) ...[
-                const SizedBox(height: 16),
-                FeedbackPanel(error),
+                const SizedBox(height: AdminSpacing.md),
+                FeedbackPanel(error, tone: AdminNoticeTone.error),
               ],
-              const SizedBox(height: 20),
+              const SizedBox(height: AdminSpacing.lg),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: AdminSpacing.md,
+                runSpacing: AdminSpacing.md,
                 children: [
                   AdminButton(
                     'Lưu thay đổi',
                     busy: action.busy,
+                    leading: const Icon(LucideIcons.save, size: 15),
                     onPressed: _save,
-                  ),
-                  AdminButton(
-                    'Về danh sách',
-                    secondary: true,
-                    onPressed: action.busy
-                        ? null
-                        : () => context.go(skill ? '/skills' : '/technologies'),
                   ),
                 ],
               ),

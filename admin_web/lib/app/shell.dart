@@ -1,75 +1,51 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:go_router/go_router.dart';
+// Layout adapted from Colorlib Kite, MIT; see assets/third_party/kite-LICENSE.txt.
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../features/auth/auth_providers.dart';
-import '../features/auth/account_provider.dart';
-import '../shared/navigation/admin_section.dart';
-import '../shared/widgets/admin_widgets.dart';
-import '../shared/widgets/admin_theme_selector.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kite_ui/kite_ui.dart';
+import 'package:kite_ui/shadcn.dart';
 
 import '../core/theme/admin_theme.dart';
+import '../features/auth/account_provider.dart';
+import '../features/auth/auth_providers.dart';
+import '../shared/navigation/admin_section.dart';
+import '../shared/widgets/admin_theme_selector.dart';
+import '../shared/widgets/admin_widgets.dart';
 import 'sections.dart';
 
 const _sectionIcons = {
-  '/overview': CupertinoIcons.square_grid_2x2,
-  '/frameworks': CupertinoIcons.layers_alt,
-  '/skills': CupertinoIcons.sparkles,
-  '/technologies': CupertinoIcons.chevron_left_slash_chevron_right,
-  '/questions': CupertinoIcons.doc_text,
-  '/reviews': CupertinoIcons.checkmark_seal,
-  '/sources': CupertinoIcons.book,
-  '/reports': CupertinoIcons.flag,
-  '/accounts': CupertinoIcons.person_2,
-  '/settings': CupertinoIcons.slider_horizontal_3,
-  '/audit': CupertinoIcons.shield,
+  '/overview': Icons.dashboard_outlined,
+  '/frameworks': Icons.layers_outlined,
+  '/skills': Icons.school_outlined,
+  '/technologies': Icons.code,
+  '/questions': Icons.quiz_outlined,
+  '/reviews': Icons.fact_check_outlined,
+  '/sources': Icons.menu_book_outlined,
+  '/reports': Icons.flag_outlined,
+  '/accounts': Icons.people_outline,
+  '/settings': Icons.tune,
+  '/audit': Icons.policy_outlined,
 };
 
-const _groupLabels = {
-  'Content Expert': 'CHUYÊN GIA NỘI DUNG',
-  'Admin': 'QUẢN TRỊ HỆ THỐNG',
-};
-
-/// Brand masthead shared by the sidebar and the compact header.
 class AdminMasthead extends StatelessWidget {
   const AdminMasthead({super.key, this.compact = false});
   final bool compact;
   @override
   Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
     children: [
-      Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          color: AdminColors.resolve(context, AdminColors.brandNavy),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: AdminColors.resolve(context, AdminColors.brandNavyBorder),
-          ),
-        ),
-        child: const Icon(
-          CupertinoIcons.circle_lefthalf_fill,
-          size: 15,
-          color: AdminColors.brandCream,
-        ),
+      Icon(
+        Icons.change_history,
+        size: 20,
+        color: KiteColors.of(context).primary,
       ),
-      const SizedBox(width: AdminSpacing.md),
-      Flexible(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'IterPrep',
-              style: AdminTypography.display(context)
-                  .copyWith(fontSize: compact ? 16 : 22, height: 1.2),
-            ),
-            if (!compact)
-              Text(
-                'Quản trị nội dung & AI',
-                style: AdminTypography.caption(context),
-              ),
-          ],
+      const SizedBox(width: KiteSpace.sm),
+      Expanded(
+        child: Text(
+          'IterPrep',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: KiteText.of(context).h4,
         ),
       ),
     ],
@@ -80,194 +56,228 @@ class AdminShell extends ConsumerWidget {
   const AdminShell({super.key, required this.location, required this.child});
   final String location;
   final Widget child;
-  bool _active(AdminSection section) =>
-      location == section.path || location.startsWith('${section.path}/');
+
+  void _search(BuildContext context) {
+    final router = GoRouter.of(context);
+    final reduced = AdminMotion.resolve(context) == Duration.zero;
+    showShadDialog<void>(
+      context: context,
+      animateIn: reduced ? const [] : null,
+      animateOut: reduced ? const [] : null,
+      builder: (dialogContext) => _CommandPaletteDialog(
+        onNavigate: (path) {
+          Navigator.of(dialogContext).pop();
+          router.go(path);
+        },
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => CupertinoPageScaffold(
-    child: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 900) {
-            return Column(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = KiteColors.of(context);
+    final mobile = KiteBreak.isMobile(context);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+            _search(context),
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+            _search(context),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: colors.background,
+          drawer: mobile
+              ? Drawer(
+                  width: 280,
+                  child: _Sidebar(
+                    location: location,
+                    onNavigate: (path) {
+                      Navigator.of(context).pop();
+                      context.go(path);
+                    },
+                  ),
+                )
+              : null,
+          bottomNavigationBar: mobile ? _BottomBar(location: location) : null,
+          body: SafeArea(
+            child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AdminSpacing.lg,
-                    vertical: AdminSpacing.sm,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AdminColors.resolve(context, AdminColors.paper),
-                    border: Border(
-                      bottom: BorderSide(
-                        color: AdminColors.resolve(context, AdminColors.line),
+                if (!mobile)
+                  SizedBox(
+                    width: 248,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.card,
+                        border: BorderDirectional(
+                          end: BorderSide(color: colors.border),
+                        ),
+                      ),
+                      child: _Sidebar(
+                        location: location,
+                        onNavigate: (path) => context.go(path),
                       ),
                     ),
                   ),
-                  child: Row(
+                Expanded(
+                  child: Column(
                     children: [
-                      const Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: AdminMasthead(compact: true),
-                        ),
+                      _TopBar(
+                        location: location,
+                        mobile: mobile,
+                        onSearch: () => _search(context),
                       ),
-                      CupertinoButton(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8,
-                        ),
-                        onPressed: () => _showNavigation(context),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(CupertinoIcons.bars, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Menu',
-                              style: AdminTypography.bodyStrong(context),
-                            ),
-                          ],
-                        ),
-                      ),
+                      Expanded(child: child),
                     ],
                   ),
                 ),
-                const _SessionBar(),
-                Expanded(child: child),
               ],
-            );
-          }
-          return Row(
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Sidebar extends ConsumerWidget {
+  const _Sidebar({required this.location, required this.onNavigate});
+  final String location;
+  final ValueChanged<String> onNavigate;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = KiteText.of(context);
+    final account = ref.watch(adminAccountProvider).asData?.value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(
+            KiteSpace.xl,
+            KiteSpace.xl,
+            KiteSpace.xl,
+            KiteSpace.lg,
+          ),
+          child: AdminMasthead(),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: KiteSpace.md),
             children: [
-              Container(
-                width: 272,
-                decoration: BoxDecoration(
-                  color: AdminColors.resolve(context, AdminColors.sidebar),
-                  border: Border(
-                    right: BorderSide(
-                      color: AdminColors.resolve(context, AdminColors.line),
+              for (final group in ['Content Expert', 'Admin']) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    KiteSpace.md,
+                    KiteSpace.sm,
+                    KiteSpace.md,
+                    KiteSpace.xs,
+                  ),
+                  child: Text(
+                    group == 'Admin'
+                        ? 'QUẢN TRỊ HỆ THỐNG'
+                        : 'CHUYÊN GIA NỘI DUNG',
+                    style: t.muted.copyWith(
+                      fontSize: 10,
+                      letterSpacing: .8,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                child: ListView(
-                  padding: const EdgeInsets.all(AdminSpacing.xl),
+                for (final section in adminSections.where(
+                  (s) => s.group == group,
+                ))
+                  _NavTile(
+                    section: section,
+                    active:
+                        location == section.path ||
+                        location.startsWith('${section.path}/'),
+                    onPressed: () => onNavigate(section.path),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.all(KiteSpace.md),
+          child: Row(
+            children: [
+              KiteAvatar(name: account?.name ?? 'Tài khoản'),
+              const SizedBox(width: KiteSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const AdminMasthead(),
-                    const SizedBox(height: AdminSpacing.lg),
-                    const _SessionBar(card: true),
-                    for (final group in ['Content Expert', 'Admin']) ...[
-                      const SizedBox(height: AdminSpacing.section),
-                      Padding(
-                        padding: const EdgeInsets.only(left: AdminSpacing.sm),
-                        child: Text(
-                          _groupLabels[group] ?? group.toUpperCase(),
-                          style: AdminTypography.kicker(context).copyWith(
-                            color: AdminColors.resolve(
-                              context,
-                              AdminColors.muted,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AdminSpacing.sm),
-                      for (final section in adminSections.where(
-                        (s) => s.group == group,
-                      ))
-                        _NavItem(
-                          title: section.title,
-                          icon:
-                              _sectionIcons[section.path] ??
-                              CupertinoIcons.circle,
-                          active: _active(section),
-                          onPressed: () => context.go(section.path),
-                        ),
-                    ],
+                    Text(
+                      account?.name ?? 'Tài khoản',
+                      style: t.small,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      account == null
+                          ? 'Đang kiểm tra quyền'
+                          : [
+                              if (account.roles.contains('admin')) 'Admin',
+                              if (account.roles.contains('expert'))
+                                'Content Expert',
+                            ].join(' · '),
+                      style: t.muted.copyWith(fontSize: 11),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
               ),
-              Expanded(child: child),
             ],
-          );
-        },
-      ),
-    ),
-  );
-
-  void _showNavigation(BuildContext context) => showCupertinoModalPopup<void>(
-    context: context,
-    builder: (popupContext) => CupertinoActionSheet(
-      title: const Text('Điều hướng khung quản trị'),
-      actions: adminSections
-          .map(
-            (section) => CupertinoActionSheetAction(
-              onPressed: () {
-                Navigator.pop(popupContext);
-                context.go(section.path);
-              },
-              child: Text('${section.title} · ${section.group}'),
-            ),
-          )
-          .toList(),
-      cancelButton: CupertinoActionSheetAction(
-        onPressed: () => Navigator.pop(popupContext),
-        child: const Text('Đóng'),
-      ),
-    ),
-  );
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.title,
-    required this.icon,
+class _NavTile extends StatelessWidget {
+  const _NavTile({
+    required this.section,
     required this.active,
     required this.onPressed,
   });
-  final String title;
-  final IconData icon;
+  final AdminSection section;
   final bool active;
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) {
-    final foreground = AdminColors.resolve(
-      context,
-      active ? AdminColors.tabSelected : AdminColors.ink,
-    );
+    final c = KiteColors.of(context);
+    final t = KiteText.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Semantics(
-        selected: active,
-        button: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: active
-                ? AdminColors.resolve(context, AdminColors.tabIndicator)
-                : null,
-            borderRadius: BorderRadius.circular(AdminRadius.input),
-            border: active
-                ? Border.all(
-                    color: AdminColors.resolve(context, AdminColors.line),
-                  )
-                : null,
-          ),
-          child: CupertinoButton(
-            alignment: Alignment.centerLeft,
+      child: Material(
+        color: active ? c.accent : Colors.transparent,
+        borderRadius: KiteRadius.allSm,
+        child: InkWell(
+          borderRadius: KiteRadius.allSm,
+          onTap: onPressed,
+          child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AdminSpacing.md,
-              vertical: 12,
+              horizontal: KiteSpace.md,
+              vertical: 10,
             ),
-            onPressed: onPressed,
             child: Row(
               children: [
-                Icon(icon, size: 18, color: foreground),
-                const SizedBox(width: AdminSpacing.md),
+                Icon(
+                  _sectionIcons[section.path],
+                  size: 18,
+                  color: active ? c.foreground : c.mutedForeground,
+                ),
+                const SizedBox(width: KiteSpace.md),
                 Expanded(
                   child: Text(
-                    title,
-                    style: AdminTypography.body(context).copyWith(
-                      fontSize: 14,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                      color: foreground,
+                    section.title,
+                    style: t.small.copyWith(
+                      color: active ? c.foreground : c.mutedForeground,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -280,82 +290,274 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-class _SessionBar extends ConsumerWidget {
-  const _SessionBar({this.card = false});
-  final bool card;
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.location,
+    required this.mobile,
+    required this.onSearch,
+  });
+  final String location;
+  final bool mobile;
+  final VoidCallback onSearch;
+  @override
+  Widget build(BuildContext context) {
+    final c = KiteColors.of(context);
+    final fullControls =
+        KiteBreak.isDesktop(context) &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18;
+    final matches =
+        adminSections
+            .where(
+              (s) => location == s.path || location.startsWith('${s.path}/'),
+            )
+            .toList()
+          ..sort((a, b) => b.path.length.compareTo(a.path.length));
+    return Container(
+      constraints: const BoxConstraints(minHeight: 60),
+      padding: EdgeInsets.symmetric(
+        horizontal: mobile ? KiteSpace.sm : KiteSpace.xl,
+        vertical: KiteSpace.xs,
+      ),
+      decoration: BoxDecoration(
+        color: c.card,
+        border: BorderDirectional(bottom: BorderSide(color: c.border)),
+      ),
+      child: Row(
+        children: [
+          if (mobile)
+            Builder(
+              builder: (context) => KiteButton.ghost(
+                onPressed: () => Scaffold.of(context).openDrawer(),
+                leading: const Icon(Icons.menu, size: 18),
+                child: const Text('Menu'),
+              ),
+            ),
+          if (!mobile)
+            Expanded(
+              child: Text(
+                matches.isEmpty ? 'IterPrep' : matches.first.title,
+                style: KiteText.of(context).large,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            )
+          else
+            const Spacer(),
+          if (fullControls)
+            KiteButton.outline(
+              onPressed: onSearch,
+              leading: const Icon(Icons.search, size: 16),
+              child: const Text('Chuyển nhanh     Ctrl K'),
+            )
+          else
+            KiteTooltip(
+              message: 'Chuyển nhanh',
+              child: IconButton(
+                onPressed: onSearch,
+                icon: const Icon(Icons.search, size: 18),
+              ),
+            ),
+          const SizedBox(width: KiteSpace.sm),
+          AdminThemeSelector(
+            key: const ValueKey('admin-theme-selector'),
+            compact: !fullControls,
+          ),
+          const SizedBox(width: KiteSpace.sm),
+          const _AccountMenu(),
+        ],
+      ),
+    );
+  }
+}
+
+class _AccountMenu extends ConsumerWidget {
+  const _AccountMenu();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(adminAccountProvider).asData?.value;
     final action = ref.watch(authActionProvider);
-    final links = Wrap(
-      spacing: AdminSpacing.sm,
-      children: [
-        CupertinoButton(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+    return KiteMenu(
+      header: Text(
+        account?.name ?? 'Tài khoản',
+        style: KiteText.of(context).small,
+      ),
+      items: [
+        KiteMenuItem(
+          label: 'Kiểm tra quyền',
+          icon: Icons.verified_user_outlined,
           onPressed: () => ref.invalidate(adminAccountProvider),
-          child: Text('Kiểm tra quyền', style: _link(context)),
         ),
-        CupertinoButton(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        const KiteMenuItem.separator(),
+        KiteMenuItem(
+          label: 'Đăng xuất',
+          icon: Icons.logout,
+          destructive: true,
           onPressed: action.busy
               ? null
               : () async {
                   if (await confirmAction(
-                    context,
-                    'Đăng xuất?',
-                    'Biểu mẫu chưa lưu sẽ được đóng.',
-                  )) {
+                        context,
+                        'Đăng xuất?',
+                        'Biểu mẫu chưa lưu sẽ được đóng.',
+                      ) &&
+                      context.mounted) {
                     ref.read(authActionProvider.notifier).signOut();
                   }
                 },
-          child: Text('Đăng xuất', style: _link(context)),
         ),
-        const AdminThemeSelector(key: ValueKey('admin-theme-selector')),
       ],
-    );
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          account?.name ?? 'Tài khoản',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AdminTypography.bodyStrong(context),
-        ),
-        Text(
-          account?.canPublish == true ? 'Chuyên gia nội dung' : 'Quản trị viên',
-          style: AdminTypography.caption(context),
-        ),
-        links,
-        if (action.message case final message?)
-          Text(message, style: AdminTypography.caption(context)),
-      ],
-    );
-    if (!card) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AdminSpacing.lg,
-          vertical: AdminSpacing.sm,
-        ),
-        child: Align(alignment: Alignment.centerLeft, child: content),
-      );
-    }
-    return Container(
-      padding: const EdgeInsets.all(AdminSpacing.md),
-      decoration: BoxDecoration(
-        color: AdminColors.resolve(context, AdminColors.paper),
-        borderRadius: BorderRadius.circular(AdminRadius.input),
-        border: Border.all(
-          color: AdminColors.resolve(context, AdminColors.line),
+      trigger: (context, open) => Semantics(
+        button: true,
+        label: 'Menu tài khoản',
+        child: InkWell(
+          key: const ValueKey('admin-account-menu'),
+          onTap: open,
+          borderRadius: KiteRadius.allSm,
+          child: Padding(
+            padding: const EdgeInsets.all(KiteSpace.sm),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KiteAvatar(name: account?.name ?? 'Tài khoản', size: 28),
+                const Icon(Icons.keyboard_arrow_down, size: 16),
+              ],
+            ),
+          ),
         ),
       ),
-      child: content,
     );
   }
+}
 
-  TextStyle _link(BuildContext context) =>
-      AdminTypography.caption(context).copyWith(
-        fontWeight: FontWeight.w600,
-        color: AdminColors.resolve(context, AdminColors.primary),
-      );
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.location});
+  final String location;
+  @override
+  Widget build(BuildContext context) {
+    final items = adminSections
+        .where(
+          (s) => [
+            '/overview',
+            '/questions',
+            '/reviews',
+            '/settings',
+          ].contains(s.path),
+        )
+        .toList();
+    var index = items.indexWhere(
+      (s) => location == s.path || location.startsWith('${s.path}/'),
+    );
+    if (index < 0) index = 0;
+    return NavigationBar(
+      backgroundColor: KiteColors.of(context).card,
+      selectedIndex: index,
+      onDestinationSelected: (i) => context.go(items[i].path),
+      destinations: [
+        for (final s in items)
+          NavigationDestination(
+            icon: Icon(_sectionIcons[s.path], size: 20),
+            label: s.title,
+          ),
+      ],
+    );
+  }
+}
+
+class _CommandPaletteDialog extends StatefulWidget {
+  const _CommandPaletteDialog({required this.onNavigate});
+  final ValueChanged<String> onNavigate;
+  @override
+  State<_CommandPaletteDialog> createState() => _CommandPaletteState();
+}
+
+class _CommandPaletteState extends State<_CommandPaletteDialog> {
+  final _query = TextEditingController();
+  final _focus = FocusNode();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  List<AdminSection> get _results {
+    final q = _query.text.trim().toLowerCase();
+    if (q.isEmpty) return adminSections;
+    int rank(AdminSection section) {
+      if (section.title.toLowerCase().startsWith(q)) return 0;
+      if (section.title.toLowerCase().contains(q)) return 1;
+      if (section.path.toLowerCase().contains(q)) return 2;
+      return 3;
+    }
+
+    final matches = adminSections
+        .where(
+          (s) => '${s.title} ${s.path} ${s.group} ${s.description}'
+              .toLowerCase()
+              .contains(q),
+        )
+        .toList();
+    matches.sort((a, b) {
+      final priority = rank(a).compareTo(rank(b));
+      return priority != 0
+          ? priority
+          : adminSections.indexOf(a).compareTo(adminSections.indexOf(b));
+    });
+    return matches;
+  }
+
+  @override
+  Widget build(BuildContext context) => ShadDialog(
+    key: const ValueKey('admin-command-palette'),
+    title: const Text('Chuyển nhanh không gian quản trị'),
+    description: const Text('Gõ tên mục, sau đó nhấn Enter để mở.'),
+    child: SizedBox(
+      width: 460,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KiteInput(
+            key: const ValueKey('admin-command-input'),
+            controller: _query,
+            focusNode: _focus,
+            placeholder: 'Tìm mục quản trị…',
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (_results.isNotEmpty) widget.onNavigate(_results.first.path);
+            },
+          ),
+          const SizedBox(height: KiteSpace.md),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .45,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_results.isEmpty)
+                    const KiteAlert(title: 'Không tìm thấy mục phù hợp.'),
+                  for (final s in _results)
+                    KiteButton.ghost(
+                      onPressed: () => widget.onNavigate(s.path),
+                      leading: Icon(_sectionIcons[s.path], size: 16),
+                      child: Text(s.title),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

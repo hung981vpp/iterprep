@@ -1,53 +1,38 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../core/theme/admin_theme.dart';
 
-/// System / light / dark switch, available to every signed-in role and to the
-/// sign-in and permission screens.
-///
-/// Each tap advances to the next mode. It deliberately opens no sheet: the
-/// access gate sits above the router's Navigator (and replaces it while signed
-/// out), so a modal route is not available there.
 class AdminThemeSelector extends ConsumerWidget {
-  const AdminThemeSelector({super.key});
+  const AdminThemeSelector({super.key, this.compact = false});
+  final bool compact;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final brightness = ref.watch(adminBrightnessProvider);
     final (label, icon, next) = switch (brightness) {
-      null => (
-        'Giao diện: Hệ thống',
-        CupertinoIcons.circle_lefthalf_fill,
-        Brightness.light,
-      ),
+      null => ('Giao diện: Hệ thống', Icons.contrast, Brightness.light),
       Brightness.light => (
         'Giao diện: Sáng',
-        CupertinoIcons.sun_max,
+        Icons.light_mode_outlined,
         Brightness.dark,
       ),
-      Brightness.dark => ('Giao diện: Tối', CupertinoIcons.moon_stars, null),
+      Brightness.dark => ('Giao diện: Tối', Icons.dark_mode_outlined, null),
     };
-    final color = AdminColors.resolve(context, AdminColors.primary);
+    void change() => ref.read(adminBrightnessProvider.notifier).set(next);
     return Semantics(
+      label: compact ? label : null,
       hint: 'Nhấn để đổi giao diện sáng, tối hoặc theo hệ thống',
-      child: CupertinoButton(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        onPressed: () => ref.read(adminBrightnessProvider.notifier).set(next),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: color),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                style: AdminTypography.caption(context)
-                    .copyWith(fontWeight: FontWeight.w600, color: color),
-              ),
+      child: compact
+          ? KiteTooltip(
+              message: label,
+              child: IconButton(onPressed: change, icon: Icon(icon, size: 18)),
+            )
+          : KiteButton.ghost(
+              onPressed: change,
+              leading: Icon(icon, size: 18),
+              child: Text(label),
             ),
-          ],
-        ),
-      ),
     );
   }
 }

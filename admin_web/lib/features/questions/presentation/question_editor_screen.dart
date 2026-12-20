@@ -1,7 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
+import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../auth/account_provider.dart';
 import '../../content/content_providers.dart';
@@ -18,10 +20,12 @@ class QuestionEditorScreen extends ConsumerWidget {
     if (id == null) {
       if (ref.watch(adminAccountProvider).asData?.value?.canPublish != true) {
         return const AdminPage(
+          eyebrow: 'CHUYÊN GIA NỘI DUNG · SOẠN CÂU HỎI',
           title: 'Soạn câu hỏi',
           children: [
             FeedbackPanel(
               'Câu hỏi nguồn chuyên gia cần tài khoản chuyên gia biên soạn.',
+              tone: AdminNoticeTone.warning,
             ),
           ],
         );
@@ -32,14 +36,17 @@ class QuestionEditorScreen extends ConsumerWidget {
         .watch(questionProvider(id!))
         .when(
           loading: () => const AdminPage(
+            eyebrow: 'CHUYÊN GIA NỘI DUNG · SỬA BẢN NHÁP',
             title: 'Sửa bản nháp',
-            children: [Text('Đang tải câu hỏi…')],
+            children: [FeedbackPanel('Đang tải câu hỏi…')],
           ),
           error: (e, s) => AdminPage(
+            eyebrow: 'CHUYÊN GIA NỘI DUNG · SỬA BẢN NHÁP',
             title: 'Sửa bản nháp',
             children: [
               FeedbackPanel(
                 errorMessage(e),
+                tone: AdminNoticeTone.error,
                 onRetry: () => ref.invalidate(questionProvider(id!)),
               ),
             ],
@@ -50,10 +57,12 @@ class QuestionEditorScreen extends ConsumerWidget {
                   original: q,
                 )
               : const AdminPage(
+                  eyebrow: 'CHUYÊN GIA NỘI DUNG · NGÂN HÀNG CÂU HỎI',
                   title: 'Phiên bản đã khóa',
                   children: [
                     FeedbackPanel(
                       'Tạo phiên bản mới để chỉnh sửa nội dung này.',
+                      tone: AdminNoticeTone.warning,
                     ),
                   ],
                 ),
@@ -127,6 +136,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
   final technologies = <String>{};
   String? error;
   bool preview = false;
+
   @override
   void initState() {
     super.initState();
@@ -190,6 +200,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
     researchSkill: widget.original?.researchSkill,
     externalId: widget.original?.externalId,
   );
+
   @override
   Widget build(BuildContext context) {
     final command = ref.watch(questionCommandsProvider);
@@ -198,14 +209,25 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
     final skillRows = skills.asData?.value ?? [],
         techRows = techs.asData?.value ?? [];
     return AdminPage(
+      eyebrow: 'CHUYÊN GIA NỘI DUNG · BIÊN SOẠN CÂU HỎI',
       title: widget.original == null ? 'Soạn câu hỏi' : 'Sửa bản nháp',
       subtitle: 'Lưu bản nháp trước. Gửi kiểm duyệt là thao tác riêng.',
+      actions: [
+        AdminButton(
+          'Về ngân hàng câu hỏi',
+          secondary: true,
+          leading: const Icon(LucideIcons.arrowLeft, size: 15),
+          onPressed: command.busy ? null : () => context.go('/questions'),
+        ),
+      ],
       children: [
-        if (error != null) FeedbackPanel(error!),
-        if (command.error != null) FeedbackPanel(command.error!),
+        if (error != null) FeedbackPanel(error!, tone: AdminNoticeTone.error),
+        if (command.error != null)
+          FeedbackPanel(command.error!, tone: AdminNoticeTone.error),
         if (skills.hasError || techs.hasError)
           FeedbackPanel(
             'Chưa tải được danh mục.',
+            tone: AdminNoticeTone.error,
             onRetry: () {
               ref.invalidate(catalogProvider);
             },
@@ -214,13 +236,18 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const AdminSectionHeader(
+                kicker: 'PHẦN 1 · PHÂN LOẠI & ĐỀ BÀI',
+                title: 'Kỹ năng, cấp độ và nội dung câu hỏi',
+              ),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: AdminSpacing.sm,
+                runSpacing: AdminSpacing.sm,
                 children: [
                   AdminButton(
                     'Kỹ năng: ${skillRows.where((s) => s.id == skill).firstOrNull?.name ?? 'Chưa chọn'}',
                     secondary: true,
+                    compact: true,
                     onPressed: command.busy
                         ? null
                         : () async {
@@ -238,6 +265,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                   AdminButton(
                     'Cấp độ: ${levelLabels[level]}',
                     secondary: true,
+                    compact: true,
                     onPressed: command.busy
                         ? null
                         : () async {
@@ -252,6 +280,8 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                   AdminButton(
                     'Thêm công nghệ',
                     secondary: true,
+                    compact: true,
+                    leading: const Icon(LucideIcons.plus, size: 14),
                     onPressed: command.busy
                         ? null
                         : () async {
@@ -272,24 +302,60 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                   ),
                 ],
               ),
-              for (final t in technologies.toList())
+              if (technologies.isNotEmpty) ...[
+                const SizedBox(height: AdminSpacing.md),
                 Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AdminSpacing.sm,
+                  runSpacing: AdminSpacing.sm,
                   children: [
-                    Text(
-                      techRows.where((x) => x.code == t).firstOrNull?.name ?? t,
-                    ),
-                    CupertinoButton(
-                      onPressed: command.busy
-                          ? null
-                          : () => setState(() => technologies.remove(t)),
-                      child: const Text('Bỏ công nghệ'),
-                    ),
+                    for (final t in technologies.toList())
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AdminColors.resolve(context, AdminColors.tint),
+                          borderRadius: BorderRadius.circular(
+                            AdminRadius.input,
+                          ),
+                          border: Border.all(
+                            color: AdminColors.resolve(
+                              context,
+                              AdminColors.line,
+                            ),
+                          ),
+                        ),
+                        child: Wrap(
+                          spacing: AdminSpacing.sm,
+                          runSpacing: AdminSpacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              techRows
+                                      .where((x) => x.code == t)
+                                      .firstOrNull
+                                      ?.name ??
+                                  t,
+                              style: AdminTypography.bodyStrong(context)
+                                  .copyWith(fontSize: 13),
+                            ),
+                            AdminButton(
+                              'Bỏ công nghệ',
+                              ghost: true,
+                              compact: true,
+                              onPressed: command.busy
+                                  ? null
+                                  : () =>
+                                        setState(() => technologies.remove(t)),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
-              const SizedBox(height: 16),
+              ],
+              const SizedBox(height: AdminSpacing.lg),
               LabeledField(
                 'Mã họ câu hỏi',
                 controller: family,
@@ -316,27 +382,76 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
             ],
           ),
         ),
+        const AdminSectionHeader(
+          kicker: 'PHẦN 2 · PHƯƠNG ÁN TRẢ LỜI',
+          title: 'Các phương án và giải thích nhiễu',
+        ),
         for (final choice in choices)
           Paper(
+            borderColor: correct == choice.id
+                ? AdminColors.successBorder
+                : null,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Wrap(
+                  spacing: AdminSpacing.sm,
+                  runSpacing: AdminSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    AdminStatusBadge(
+                      correct == choice.id
+                          ? 'Phương án ${choice.id} · Đáp án đúng'
+                          : 'Phương án ${choice.id}',
+                      tone: correct == choice.id
+                          ? AdminStatusTone.success
+                          : AdminStatusTone.neutral,
+                    ),
+                    if (choices.length > 2)
+                      AdminButton(
+                        'Bỏ phương án ${choice.id}',
+                        secondary: true,
+                        compact: true,
+                        leading: const Icon(LucideIcons.x, size: 14),
+                        onPressed: command.busy
+                            ? null
+                            : () {
+                                setState(() {
+                                  choices.remove(choice);
+                                  if (correct == choice.id) correct = '';
+                                });
+                                choice.dispose();
+                              },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AdminSpacing.md),
                 LabeledField(
                   'Phương án ${choice.id}',
                   controller: choice.text,
                   maxLines: 3,
                   enabled: !command.busy,
                 ),
-                AdminButton(
-                  correct == choice.id
-                      ? '${choice.id} là đáp án đúng'
-                      : 'Chọn ${choice.id} làm đáp án đúng',
-                  secondary: correct != choice.id,
-                  onPressed: command.busy
-                      ? null
-                      : () => setState(() => correct = choice.id),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AdminButton(
+                    correct == choice.id
+                        ? '${choice.id} là đáp án đúng'
+                        : 'Chọn ${choice.id} làm đáp án đúng',
+                    secondary: correct != choice.id,
+                    compact: true,
+                    leading: Icon(
+                      correct == choice.id
+                          ? LucideIcons.circleCheck
+                          : LucideIcons.circle,
+                      size: 14,
+                    ),
+                    onPressed: command.busy
+                        ? null
+                        : () => setState(() => correct = choice.id),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AdminSpacing.md),
                 LabeledField(
                   'Giải thích phương án ${choice.id}',
                   controller: choice.why,
@@ -349,51 +464,56 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                     controller: choice.misconception,
                     enabled: !command.busy,
                   ),
-                if (choices.length > 2)
-                  AdminButton(
-                    'Bỏ phương án ${choice.id}',
-                    secondary: true,
-                    onPressed: command.busy
-                        ? null
-                        : () {
-                            setState(() {
-                              choices.remove(choice);
-                              if (correct == choice.id) correct = '';
-                            });
-                            choice.dispose();
-                          },
-                  ),
               ],
             ),
           ),
         if (choices.length < 8)
-          AdminButton(
-            'Thêm phương án',
-            secondary: true,
-            onPressed: command.busy
-                ? null
-                : () => setState(() {
-                    final id = [
-                      'A',
-                      'B',
-                      'C',
-                      'D',
-                      'E',
-                      'F',
-                      'G',
-                      'H',
-                    ].firstWhere((id) => !choices.any((c) => c.id == id));
-                    choices.add(_ChoiceFields(id));
-                  }),
+          Padding(
+            padding: const EdgeInsets.only(bottom: AdminSpacing.lg),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AdminButton(
+                'Thêm phương án',
+                secondary: true,
+                leading: const Icon(LucideIcons.plus, size: 15),
+                onPressed: command.busy
+                    ? null
+                    : () => setState(() {
+                        final id = [
+                          'A',
+                          'B',
+                          'C',
+                          'D',
+                          'E',
+                          'F',
+                          'G',
+                          'H',
+                        ].firstWhere((id) => !choices.any((c) => c.id == id));
+                        choices.add(_ChoiceFields(id));
+                      }),
+              ),
+            ),
           ),
-        const SizedBox(height: 16),
         Paper(
-          child: LabeledField(
-            'Giải thích đáp án đúng',
-            controller: explanation,
-            maxLines: 5,
-            enabled: !command.busy,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const AdminSectionHeader(
+                kicker: 'PHẦN 3 · GIẢI THÍCH TỔNG QUÁT',
+                title: 'Giải thích đáp án đúng',
+              ),
+              LabeledField(
+                'Giải thích đáp án đúng',
+                controller: explanation,
+                maxLines: 5,
+                enabled: !command.busy,
+              ),
+            ],
           ),
+        ),
+        const AdminSectionHeader(
+          kicker: 'PHẦN 4 · NGUỒN THAM KHẢO',
+          title: 'Dẫn chứng và ghi chú bản quyền',
         ),
         for (final source in sources)
           Paper(
@@ -401,7 +521,13 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (source.original?.chunkId != null)
-                  Text('Nguồn nội bộ: ${source.original!.chunkId}')
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AdminSpacing.md),
+                    child: Text(
+                      'Nguồn nội bộ: ${source.original!.chunkId}',
+                      style: AdminTypography.code(context),
+                    ),
+                  )
                 else ...[
                   LabeledField(
                     'Tên nguồn',
@@ -420,65 +546,81 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                     enabled: !command.busy,
                   ),
                 ],
-                AdminButton(
-                  'Bỏ nguồn',
-                  secondary: true,
-                  onPressed: command.busy
-                      ? null
-                      : () {
-                          setState(() => sources.remove(source));
-                          source.dispose();
-                        },
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AdminButton(
+                    'Bỏ nguồn',
+                    secondary: true,
+                    compact: true,
+                    leading: const Icon(LucideIcons.trash2, size: 14),
+                    onPressed: command.busy
+                        ? null
+                        : () {
+                            setState(() => sources.remove(source));
+                            source.dispose();
+                          },
+                  ),
                 ),
               ],
             ),
           ),
-        AdminButton(
-          'Thêm nguồn tham khảo',
-          secondary: true,
-          onPressed: command.busy || sources.length >= 30
-              ? null
-              : () => setState(() => sources.add(_SourceFields())),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AdminButton(
+            'Thêm nguồn tham khảo',
+            secondary: true,
+            leading: const Icon(LucideIcons.plus, size: 15),
+            onPressed: command.busy || sources.length >= 30
+                ? null
+                : () => setState(() => sources.add(_SourceFields())),
+          ),
         ),
-        const SizedBox(height: 24),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            AdminButton(
-              'Xem trước',
-              secondary: true,
-              onPressed: () => setState(() => preview = !preview),
-            ),
-            AdminButton(
-              'Lưu bản nháp',
-              busy: command.busy,
-              onPressed: () async {
-                final value = draft;
-                if (!RegExp(
-                  r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
-                ).hasMatch(value.familyKey)) {
-                  setState(
-                    () => error = 'Mã họ câu hỏi cần đúng định dạng UUID.',
-                  );
-                  return;
-                }
-                if (value.error != null) {
-                  setState(() => error = value.error);
-                  return;
-                }
-                setState(() => error = null);
-                final saved = await ref
-                    .read(questionCommandsProvider.notifier)
-                    .save(value, previous: widget.original);
-                if (saved != null && context.mounted) {
-                  context.go('/questions/${saved.id}');
-                }
-              },
-            ),
-          ],
+        const SizedBox(height: AdminSpacing.xl),
+        Paper(
+          padding: const EdgeInsets.all(AdminSpacing.lg),
+          child: Wrap(
+            spacing: AdminSpacing.md,
+            runSpacing: AdminSpacing.md,
+            children: [
+              AdminButton(
+                'Xem trước',
+                secondary: true,
+                leading: Icon(
+                  preview ? LucideIcons.eyeOff : LucideIcons.eye,
+                  size: 15,
+                ),
+                onPressed: () => setState(() => preview = !preview),
+              ),
+              AdminButton(
+                'Lưu bản nháp',
+                busy: command.busy,
+                leading: const Icon(LucideIcons.save, size: 15),
+                onPressed: () async {
+                  final value = draft;
+                  if (!RegExp(
+                    r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+                  ).hasMatch(value.familyKey)) {
+                    setState(
+                      () => error = 'Mã họ câu hỏi cần đúng định dạng UUID.',
+                    );
+                    return;
+                  }
+                  if (value.error != null) {
+                    setState(() => error = value.error);
+                    return;
+                  }
+                  setState(() => error = null);
+                  final saved = await ref
+                      .read(questionCommandsProvider.notifier)
+                      .save(value, previous: widget.original);
+                  if (saved != null && context.mounted) {
+                    context.go('/questions/${saved.id}');
+                  }
+                },
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 24),
         if (preview)
           QuestionPreview(
             stem: stem.text,

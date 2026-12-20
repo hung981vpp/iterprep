@@ -1,7 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
+import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../auth/auth_providers.dart';
 import '../ai_settings_providers.dart';
@@ -32,6 +34,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
   String key = aiUuid();
   String? error;
   Map<String, dynamic>? preview;
+
   @override
   void initState() {
     super.initState();
@@ -275,6 +278,20 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       'validate-index' => 'Chấp nhận chất lượng index',
       _ => 'Gắn index vào bản nháp',
     };
+    final radius = BorderRadius.circular(AdminRadius.input);
+    final fill = AdminColors.resolve(
+      context,
+      !command.busy ? AdminColors.inputSurface : AdminColors.disabledFill,
+    );
+    final border = AdminColors.resolve(
+      context,
+      !command.busy ? AdminColors.borderStrong : AdminColors.disabledBorder,
+    );
+    final ring = AdminColors.resolve(context, AdminColors.primary);
+    final ink = AdminColors.resolve(
+      context,
+      !command.busy ? AdminColors.ink : AdminColors.disabledInk,
+    );
     return AiPageFrame(
       title: title,
       children: [
@@ -283,21 +300,28 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
             'Khóa chỉ được gửi tới backend IterPrep qua phiên Admin. Không đọc lại khóa đã lưu; lỗi hoặc đóng biểu mẫu sẽ xóa ô khóa. Mỗi revision cần đầy đủ giới hạn được operator cho phép.',
           ),
           if (widget.purpose == 'GENERATION' && widget.parent == null)
-            AiButton(
-              'Điền ứng viên Xingchi / gpt-6-luna',
-              onPressed: command.busy
-                  ? null
-                  : () {
-                      setState(() {
-                        controllers['base_url']!.text =
-                            'https://api.xingchiapi.com/v1';
-                        controllers['model']!.text = 'gpt-6-luna';
-                        controllers['adapter']!.text = 'OPENAI_RESPONSES_V1';
-                        controllers['profile']!.text = 'XINGCHI_RESPONSES_V1';
-                      });
-                    },
+            Padding(
+              padding: const EdgeInsets.only(bottom: AdminSpacing.md),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AiButton(
+                  'Điền ứng viên Xingchi / gpt-6-luna',
+                  onPressed: command.busy
+                      ? null
+                      : () {
+                          setState(() {
+                            controllers['base_url']!.text =
+                                'https://api.xingchiapi.com/v1';
+                            controllers['model']!.text = 'gpt-6-luna';
+                            controllers['adapter']!.text =
+                                'OPENAI_RESPONSES_V1';
+                            controllers['profile']!.text =
+                                'XINGCHI_RESPONSES_V1';
+                          });
+                        },
+                ),
+              ),
             ),
-          const SizedBox(height: 12),
         ],
         if (widget.mode == 'build')
           const AiNotice(
@@ -309,48 +333,79 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
             children: [
               for (final f in fields)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.only(bottom: AdminSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        f.label,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
+                      Text(f.label, style: AdminTypography.bodyStrong(context)),
+                      const SizedBox(height: AdminSpacing.sm),
                       if (f.choices != null)
-                        AiButton(
-                          f.choices![controllers[f.key]!.text] ?? 'Chọn…',
-                          key: ValueKey('ai-choice-${f.key}'),
-                          onPressed: command.busy
-                              ? null
-                              : () async {
-                                  final picked = await chooseValue(
-                                    context,
-                                    f.label,
-                                    f.choices!,
-                                  );
-                                  if (picked != null && mounted) {
-                                    setState(() {
-                                      controllers[f.key]!.text = picked;
-                                      preview = null;
-                                      key = aiUuid();
-                                    });
-                                  }
-                                },
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: AiButton(
+                            f.choices![controllers[f.key]!.text] ?? 'Chọn…',
+                            key: ValueKey('ai-choice-${f.key}'),
+                            onPressed: command.busy
+                                ? null
+                                : () async {
+                                    final picked = await chooseValue(
+                                      context,
+                                      f.label,
+                                      f.choices!,
+                                    );
+                                    if (picked != null && mounted) {
+                                      setState(() {
+                                        controllers[f.key]!.text = picked;
+                                        preview = null;
+                                        key = aiUuid();
+                                      });
+                                    }
+                                  },
+                          ),
                         )
                       else
-                        CupertinoTextField(
+                        ShadInput(
                           key: ValueKey('ai-field-${f.key}'),
                           controller: controllers[f.key],
                           enabled: !command.busy,
-                          placeholder: f.optional ? 'Không bắt buộc' : null,
+                          placeholder: f.optional
+                              ? Text(
+                                  'Không bắt buộc',
+                                  style: AdminTypography.body(context).copyWith(
+                                    color: AdminColors.resolve(
+                                      context,
+                                      AdminColors.disabledInk,
+                                    ),
+                                  ),
+                                )
+                              : null,
                           obscureText: f.type == 'secret',
                           autocorrect: false,
                           enableSuggestions: false,
                           maxLines: f.type == 'uuids' ? 3 : 1,
                           maxLength: f.type == 'secret' ? 8192 : 2048,
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 11,
+                          ),
+                          style: AdminTypography.body(context)
+                              .copyWith(color: ink),
+                          cursorColor: ring,
+                          decoration: ShadDecoration(
+                            color: fill,
+                            border: ShadBorder.all(
+                              color: border,
+                              width: 1,
+                              radius: radius,
+                            ),
+                            focusedBorder: ShadBorder.all(
+                              color: ring,
+                              width: 1.6,
+                              radius: radius,
+                            ),
+                            secondaryFocusedBorder: ShadBorder.none,
+                            disableSecondaryBorder: true,
+                          ),
                           onChanged: (_) {
                             if (preview != null) setState(() => preview = null);
                           },
@@ -359,20 +414,28 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                   ),
                 ),
               if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text(error!),
-                ),
+                FeedbackPanel(error!, tone: AdminNoticeTone.error),
               if (command.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text(command.error!),
-                ),
+                FeedbackPanel(command.error!, tone: AdminNoticeTone.error),
               if (command.busy)
-                const Center(child: CupertinoActivityIndicator()),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AdminSpacing.md),
+                  child: Center(
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AdminColors.resolve(
+                          context,
+                          AdminColors.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Wrap(
-                spacing: 12,
-                runSpacing: 12,
+                spacing: AdminSpacing.md,
+                runSpacing: AdminSpacing.md,
                 children: [
                   if (widget.mode == 'build')
                     AiButton(
@@ -409,9 +472,9 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Corpus đã xem trước',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                const AdminSectionHeader(
+                  kicker: 'KẾT QUẢ XEM TRƯỚC',
+                  title: 'Corpus đã xem trước',
                 ),
                 AiMeta('SHA-256', '${p['corpus_sha256']}'),
                 AiMeta('Tổng chunk', '${p['expected_count']}'),

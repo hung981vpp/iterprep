@@ -1,0 +1,83 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iterprep_admin/app/router.dart';
+import 'package:kite_ui/kite_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/fixtures.dart';
+import 'question_flows_test.dart' show fixtureQuestion;
+
+void main() {
+  for (final (path, tooltip, expected) in [
+    ('/frameworks', 'Mở khung', '/frameworks/frame-1'),
+    ('/questions', 'Xem câu hỏi', '/questions/question-1'),
+  ]) {
+    testWidgets('Kite table opens the exact server identity at $path', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1440, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final api = FixtureApi();
+      final adapter = Adapter((request) {
+        if (request.path == 'admin/questions') {
+          return jsonResponse({
+            'items': [fixtureQuestion()],
+            'next_cursor': 'server-owned-next-page',
+          });
+        }
+        if (request.path == 'admin/questions/question-1') {
+          return jsonResponse(fixtureQuestion());
+        }
+        return api.respond(request);
+      });
+      final container = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      container.read(routerProvider).go(path);
+      await tester.pumpAndSettle();
+      final grid = tester.widget<KiteDataTable>(find.byType(KiteDataTable));
+      expect(grid.paginate, isFalse, reason: 'Keep server pagination');
+      expect(grid.columns.every((c) => c.readOnly && !c.enableSorting), isTrue);
+      expect(grid.rows, hasLength(1));
+      if (path == '/questions') {
+        expect(
+          grid.rows.single.cells.containsKey('correct_option_id'),
+          isFalse,
+        );
+        expect(find.text('Trang sau'), findsOneWidget);
+      }
+      final open = find.byTooltip(tooltip);
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        expected,
+      );
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Kite shell preserves sign-out confirmation and access gate', (
+    tester,
+  ) async {
+    final auth = FakeAuth()..login();
+    final api = FixtureApi();
+    await mountAdmin(tester, auth: auth, adapter: Adapter(api.respond));
+    await tester.tap(find.byKey(const ValueKey('admin-account-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Đăng xuất'));
+    await tester.pumpAndSettle();
+    expect(auth.current.userId, 'user-1');
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(auth.current.userId, isNull);
+    expect(find.text('Đăng nhập với Google'), findsOneWidget);
+    expect(find.byType(KiteDataTable), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}

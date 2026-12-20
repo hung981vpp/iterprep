@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kite_ui/shadcn.dart';
 
 import '../../../core/network/admin_api.dart';
 import '../../../core/theme/admin_theme.dart';
@@ -10,8 +9,7 @@ import '../../../shared/widgets/admin_widgets.dart';
 import '../ai_settings_providers.dart';
 
 abstract final class AiColors {
-  static bool dark(BuildContext c) =>
-      CupertinoTheme.brightnessOf(c) == Brightness.dark;
+  static bool dark(BuildContext c) => AdminColors.isDark(c);
   static Color paper(BuildContext c) =>
       AdminColors.resolve(c, AdminColors.paper);
   static Color line(BuildContext c) => AdminColors.resolve(c, AdminColors.line);
@@ -67,20 +65,34 @@ String aiLabel(String code) =>
     }[code] ??
     code;
 
+AdminStatusTone _aiTone(String code) => switch (code) {
+  'ACTIVE' ||
+  'VERIFIED' ||
+  'PASS' ||
+  'SUCCEEDED' ||
+  'AVAILABLE' ||
+  'USABLE' ||
+  'LIVE_COMPATIBILITY' => AdminStatusTone.success,
+  'READY' ||
+  'BUILDING' ||
+  'QUEUED' ||
+  'RUNNING' ||
+  'GENERATION' ||
+  'EMBEDDING' => AdminStatusTone.info,
+  'DRAFT' => AdminStatusTone.accent,
+  'RETIRED' ||
+  'BLOCKED' ||
+  'STAGED' ||
+  'SYNTHETIC_CONTRACT' => AdminStatusTone.warning,
+  'FAILED' || 'REVOKED' || 'CANCELLED' || 'EXPIRED' => AdminStatusTone.error,
+  _ => AdminStatusTone.neutral,
+};
+
 class AiCard extends StatelessWidget {
   const AiCard({super.key, required this.child});
   final Widget child;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(AdminSpacing.xl),
-    margin: const EdgeInsets.only(bottom: AdminSpacing.lg),
-    decoration: BoxDecoration(
-      color: AiColors.paper(context),
-      border: Border.all(color: AiColors.line(context)),
-      borderRadius: BorderRadius.circular(AdminRadius.card),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) => Paper(child: child);
 }
 
 class AiButton extends StatelessWidget {
@@ -89,85 +101,18 @@ class AiButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool primary;
   @override
-  Widget build(BuildContext context) {
-    final disabled = onPressed == null;
-    final fill = AdminColors.resolve(
-      context,
-      disabled
-          ? AdminColors.disabledFill
-          : primary
-          ? AdminColors.interactivePrimary
-          : AdminColors.interactiveSecondary,
-    );
-    final foreground = AdminColors.resolve(
-      context,
-      disabled
-          ? AdminColors.disabledInk
-          : primary
-          ? AdminColors.onInteractivePrimary
-          : AdminColors.onInteractiveSecondary,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AdminRadius.input),
-        border: primary && !disabled
-            ? null
-            : Border.all(
-                color: AdminColors.resolve(
-                  context,
-                  disabled
-                      ? AdminColors.disabledBorder
-                      : AdminColors.interactiveSecondaryBorder,
-                ),
-              ),
-      ),
-      child: CupertinoButton(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        color: fill,
-        disabledColor: fill,
-        borderRadius: BorderRadius.circular(AdminRadius.input),
-        onPressed: onPressed,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: math.max(
-              80,
-              math.min(
-                320,
-                MediaQuery.sizeOf(context).width -
-                    (MediaQuery.sizeOf(context).width < 900 ? 128 : 420),
-              ),
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AdminTypography.button(foreground).copyWith(fontSize: 14),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      AdminButton(label, secondary: !primary, onPressed: onPressed);
 }
 
 class AiStatus extends StatelessWidget {
   const AiStatus(this.value, {super.key});
   final String value;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(
-      border: Border.all(color: AiColors.line(context)),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: Text(
-      aiLabel(value.isEmpty ? 'UNKNOWN' : value),
-      style: TextStyle(
-        fontSize: 12,
-        color: AiColors.accent(context),
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final normalized = value.isEmpty ? 'UNKNOWN' : value;
+    return AdminStatusBadge(aiLabel(normalized), tone: _aiTone(normalized));
+  }
 }
 
 class AiMeta extends StatelessWidget {
@@ -181,32 +126,25 @@ class AiMeta extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 12, color: AiColors.muted(context)),
+          style: AdminTypography.caption(context)
+              .copyWith(fontWeight: FontWeight.w600),
         ),
-        Text(value.isEmpty ? 'Chưa có thông tin' : value),
+        const SizedBox(height: 2),
+        Text(
+          value.isEmpty ? 'Chưa có thông tin' : value,
+          style: AdminTypography.body(context),
+        ),
       ],
     ),
   );
 }
 
 class AiNotice extends StatelessWidget {
-  const AiNotice(this.text, {super.key});
+  const AiNotice(this.text, {super.key, this.tone = AdminNoticeTone.info});
   final String text;
+  final AdminNoticeTone tone;
   @override
-  Widget build(BuildContext context) => AiCard(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          CupertinoIcons.info_circle,
-          size: 19,
-          color: AiColors.accent(context),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: Text(text)),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) => FeedbackPanel(text, tone: tone);
 }
 
 class AiPageFrame extends ConsumerWidget {
@@ -218,64 +156,71 @@ class AiPageFrame extends ConsumerWidget {
   });
   final String title;
   final List<Widget> children, actions;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(aiAdminProvider)) {
       return const AdminPage(
+        eyebrow: 'QUẢN TRỊ HỆ THỐNG · CẤU HÌNH AI',
         title: 'Quyền quản trị AI',
         children: [
           FeedbackPanel(
             'Chỉ quản trị viên được phép quản lý provider, khóa và cấu hình AI.',
+            tone: AdminNoticeTone.warning,
           ),
         ],
       );
     }
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 20 : 36),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1140),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final currentPath =
+        GoRouter.maybeOf(context)
+            ?.routerDelegate
+            .currentConfiguration
+            .uri
+            .path ??
+        '';
+    return AdminPage(
+      eyebrow: 'ITERPREP · CẤU HÌNH AI',
+      title: title,
+      actions: actions,
+      children: [
+        Paper(
+          padding: const EdgeInsets.all(AdminSpacing.md),
+          child: Wrap(
+            spacing: AdminSpacing.sm,
+            runSpacing: AdminSpacing.sm,
             children: [
-              Text(
-                'ITERPREP · CẤU HÌNH AI',
-                style: AdminTypography.kicker(context),
-              ),
-              const SizedBox(height: 12),
-              Semantics(
-                header: true,
-                child: Text(title, style: AdminTypography.display(context)),
-              ),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final e in const {
-                    '/settings/ai': 'Tổng quan',
-                    '/settings/ai/providers': 'Provider',
-                    '/settings/ai/configs': 'Phiên bản vận hành',
-                    '/settings/ai/indexes': 'Embedding index',
-                    '/settings/ai/jobs': 'Tra cứu tác vụ',
-                  }.entries)
-                    AiButton(e.value, onPressed: () => context.go(e.key)),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const AiNotice(
-                'Activation đang khóa khi thiếu signed grants, exact evidence hoặc index đủ điều kiện. TEST chỉ dùng fixture cô lập, không chứng minh tương thích live hoặc chất lượng ngữ nghĩa AI.',
-              ),
-              if (actions.isNotEmpty) ...[
-                Wrap(spacing: 10, runSpacing: 10, children: actions),
-                const SizedBox(height: 20),
-              ],
-              ...children,
+              for (final e in const {
+                '/settings/ai': ('Tổng quan', LucideIcons.layoutGrid),
+                '/settings/ai/providers': ('Provider', LucideIcons.server),
+                '/settings/ai/configs': (
+                  'Phiên bản vận hành',
+                  LucideIcons.slidersHorizontal,
+                ),
+                '/settings/ai/indexes': (
+                  'Embedding index',
+                  LucideIcons.database,
+                ),
+                '/settings/ai/jobs': ('Tra cứu tác vụ', LucideIcons.search),
+              }.entries)
+                AdminButton(
+                  e.value.$1,
+                  compact: true,
+                  secondary:
+                      !(currentPath == e.key ||
+                          (e.key != '/settings/ai' &&
+                              currentPath.startsWith('${e.key}/'))),
+                  leading: Icon(e.value.$2, size: 14),
+                  onPressed: () => context.go(e.key),
+                ),
             ],
           ),
         ),
-      ),
+        const AiNotice(
+          'Activation đang khóa khi thiếu signed grants, exact evidence hoặc index đủ điều kiện. TEST chỉ dùng fixture cô lập, không chứng minh tương thích live hoặc chất lượng ngữ nghĩa AI.',
+          tone: AdminNoticeTone.warning,
+        ),
+        ...children,
+      ],
     );
   }
 }
@@ -290,32 +235,37 @@ class AiAsync<T> extends StatelessWidget {
   final AsyncValue<T> value;
   final Widget Function(T) data;
   final VoidCallback retry;
+
   @override
   Widget build(BuildContext context) => value.when(
-    loading: () => const AiCard(
+    loading: () => AiCard(
       child: Row(
         children: [
-          CupertinoActivityIndicator(),
-          SizedBox(width: 12),
-          Expanded(child: Text('Đang tải cấu hình…')),
+          SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AdminColors.resolve(context, AdminColors.primary),
+            ),
+          ),
+          const SizedBox(width: AdminSpacing.md),
+          Expanded(
+            child: Text(
+              'Đang tải cấu hình…',
+              style: AdminTypography.body(context),
+            ),
+          ),
         ],
       ),
     ),
-    error: (error, stack) => AiCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            error is ApiFailure && error.status == 403
-                ? 'Không có quyền quản trị AI.'
-                : error is ApiFailure && error.status == 503
-                ? 'Dịch vụ cấu hình chưa khả dụng.'
-                : errorMessage(error),
-          ),
-          const SizedBox(height: 12),
-          AiButton('Thử lại', onPressed: retry),
-        ],
-      ),
+    error: (error, stack) => FeedbackPanel(
+      error is ApiFailure && error.status == 403
+          ? 'Không có quyền quản trị AI.'
+          : error is ApiFailure && error.status == 503
+          ? 'Dịch vụ cấu hình chưa khả dụng.'
+          : errorMessage(error),
+      tone: AdminNoticeTone.error,
+      onRetry: retry,
     ),
     data: data,
   );

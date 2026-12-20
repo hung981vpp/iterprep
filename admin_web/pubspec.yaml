@@ -9,8 +9,11 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  material_ui: ^1.13.0
+  kite_ui:
+    path: packages/kite_ui
   cupertino_ui: ^1.1.0
-  cupertino_icons: ^1.0.8
+  shadcn_ui: ^0.57.4
   flutter_riverpod: ^3.5.0
   go_router: ^18.2.0
   dio: ^5.11.1
@@ -26,6 +29,9 @@ dev_dependencies:
   json_serializable: ^6.15.2
   build_runner: ^2.17.1
 flutter:
+  uses-material-design: true
+  assets:
+    - assets/third_party/kite-LICENSE.txt
   fonts:
     - family: BeVietnamPro
       fonts:

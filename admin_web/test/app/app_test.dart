@@ -54,10 +54,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: route);
       }
-      if (size.width < 900) {
+      if (size.width < 640) {
         await tester.tap(find.text('Menu'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Khung năng lực · Content Expert'));
+        await tester.tap(find.text('Khung năng lực'));
         await tester.pumpAndSettle();
         expect(
           container
