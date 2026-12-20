@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../shared/widgets/admin_list_page.dart';
 import '../content_providers.dart';
 import '../domain/content_models.dart';
 import 'content_commands.dart';
@@ -32,23 +34,123 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final skills = widget.kind == CatalogKind.skill;
     final path = skills ? '/skills' : '/technologies';
     final data = ref.watch(catalogProvider(widget.kind));
+    final actions = <Widget>[
+      AdminButton(
+        skills ? 'Thêm kỹ năng' : 'Thêm công nghệ',
+        leading: const Icon(LucideIcons.plus, size: 15),
+        onPressed: () => context.go('$path/new'),
+      ),
+      AdminButton(
+        'Tải lại',
+        secondary: true,
+        leading: const Icon(LucideIcons.refreshCw, size: 15),
+        onPressed: () => ref.invalidate(catalogProvider(widget.kind)),
+      ),
+    ];
+    if (useAdminListTable(context)) {
+      List<CatalogItem> filtered(List<CatalogItem> items) => items
+          .where(
+            (i) =>
+                (!activeOnly || i.active) &&
+                '${i.name} ${i.code}'.toLowerCase().contains(query),
+          )
+          .toList();
+      return AdminListPage(
+        description:
+            'Danh mục dùng trong khung năng lực; bản công bố được giữ nguyên.',
+        toolbar: [
+          SizedBox(
+            width: 280,
+            child: KiteInput(
+              controller: _search,
+              semanticLabel: 'Tìm theo tên hoặc mã',
+              placeholder: 'Tìm theo tên hoặc mã…',
+              leading: const Icon(LucideIcons.search, size: 16),
+              onChanged: (v) => setState(() => query = v.toLowerCase()),
+            ),
+          ),
+          KiteButton.outline(
+            leading: Icon(
+              activeOnly ? LucideIcons.circleCheck : LucideIcons.circle,
+              size: 16,
+            ),
+            onPressed: () => setState(() => activeOnly = !activeOnly),
+            child: Text(
+              activeOnly ? 'Chỉ đang hoạt động' : 'Tất cả trạng thái',
+            ),
+          ),
+          ...actions,
+        ],
+        footer: data.asData == null
+            ? null
+            : Text(
+                '${filtered(data.asData!.value).length} ${skills ? 'kỹ năng' : 'công nghệ'}',
+                style: KiteText.of(context).muted,
+              ),
+        child: data.when(
+          loading: () => const FeedbackPanel('Đang tải danh mục…'),
+          error: (e, _) => FeedbackPanel(
+            errorMessage(e),
+            tone: AdminNoticeTone.error,
+            onRetry: () => ref.invalidate(catalogProvider(widget.kind)),
+          ),
+          data: (items) {
+            final rows = filtered(items);
+            if (rows.isEmpty) {
+              return FeedbackPanel(
+                items.isEmpty
+                    ? 'Chưa có nội dung. Thêm mục đầu tiên để chuẩn bị khung năng lực.'
+                    : 'Không tìm thấy nội dung phù hợp.',
+              );
+            }
+            return KiteDataTable(
+              key: ValueKey(
+                rows.map((r) => '${r.id}:${r.code}:${r.active}').join('|'),
+              ),
+              paginate: false,
+              columns: [
+                for (final column in const {
+                  'name': 'Tên',
+                  'code': 'Mã',
+                  'description': 'Mô tả',
+                  'status': 'Trạng thái',
+                }.entries)
+                  TrinaColumn(
+                    title: column.value,
+                    field: column.key,
+                    width: column.key == 'description' ? 400 : 220,
+                    type: TrinaColumnType.text(),
+                    readOnly: true,
+                    enableSorting: false,
+                    enableColumnDrag: false,
+                    enableContextMenu: false,
+                  ),
+              ],
+              rows: [
+                for (final item in rows)
+                  TrinaRow(
+                    cells: {
+                      'name': TrinaCell(value: item.name),
+                      'code': TrinaCell(value: item.code),
+                      'description': TrinaCell(value: item.description ?? '—'),
+                      'status': TrinaCell(
+                        value: item.active ? 'Đang hoạt động' : 'Ngừng sử dụng',
+                      ),
+                    },
+                  ),
+              ],
+              rowActionTooltip: 'Chỉnh sửa',
+              onRowTap: (i) => context.go('$path/${rows[i].id}'),
+            );
+          },
+        ),
+      );
+    }
     return AdminPage(
       eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
       title: skills ? 'Kỹ năng' : 'Công nghệ',
       subtitle: 'Danh mục dùng trong khung năng lực. Nội dung đã công bố được giữ nguyên để bảo toàn lịch sử.',
-      actions: [
-        AdminButton(
-          skills ? 'Thêm kỹ năng' : 'Thêm công nghệ',
-          leading: const Icon(LucideIcons.plus, size: 15),
-          onPressed: () => context.go('$path/new'),
-        ),
-        AdminButton(
-          'Tải lại',
-          secondary: true,
-          leading: const Icon(LucideIcons.refreshCw, size: 15),
-          onPressed: () => ref.invalidate(catalogProvider(widget.kind)),
-        ),
-      ],
+      actions: actions,
       children: [
         Paper(
           padding: const EdgeInsets.all(AdminSpacing.lg),

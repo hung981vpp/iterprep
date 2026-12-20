@@ -10,6 +10,8 @@ void main() {
   for (final (path, tooltip, expected) in [
     ('/frameworks', 'Mở khung', '/frameworks/frame-1'),
     ('/questions', 'Xem câu hỏi', '/questions/question-1'),
+    ('/skills', 'Chỉnh sửa', '/skills/skill-1'),
+    ('/technologies', 'Chỉnh sửa', '/technologies/python'),
   ]) {
     testWidgets('Kite table opens the exact server identity at $path', (
       tester,

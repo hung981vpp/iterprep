@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:iterprep_admin/shared/widgets/admin_list_page.dart';
 import 'package:kite_ui/kite_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
@@ -460,12 +461,14 @@ void main() {
           for (final path in ['/overview', '/frameworks', '/questions']) {
             container.read(routerProvider).go(path);
             await t.pumpAndSettle();
-            final card = find
-                .descendant(
-                  of: find.byType(Paper).first,
-                  matching: find.byType(KiteCard),
-                )
-                .first;
+            final card = find.byType(AdminListPage).evaluate().isNotEmpty
+                ? find.byType(AdminListPage).first
+                : find
+                      .descendant(
+                        of: find.byType(Paper).first,
+                        matching: find.byType(KiteCard),
+                      )
+                      .first;
             expect(
               KiteColors.of(t.element(card)).card.toARGB32(),
               AdminColors.paper.darkColor.toARGB32(),

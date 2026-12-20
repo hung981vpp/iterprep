@@ -585,10 +585,12 @@ class AdminPaginationBar extends StatelessWidget {
     required this.onNext,
     this.previousLabel = 'Trang trước',
     this.nextLabel = 'Trang tiếp',
+    this.currentPage,
   });
   final bool canPrevious, canNext;
   final VoidCallback onPrevious, onNext;
   final String previousLabel, nextLabel;
+  final int? currentPage;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -596,6 +598,7 @@ class AdminPaginationBar extends StatelessWidget {
     child: Wrap(
       spacing: AdminSpacing.sm,
       runSpacing: AdminSpacing.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         AdminButton(
           previousLabel,
@@ -604,6 +607,14 @@ class AdminPaginationBar extends StatelessWidget {
           leading: const Icon(LucideIcons.chevronLeft, size: 15),
           onPressed: canPrevious ? onPrevious : null,
         ),
+        if (currentPage != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KiteSpace.sm),
+            child: Text(
+              'Trang $currentPage',
+              style: KiteText.of(context).small,
+            ),
+          ),
         AdminButton(
           nextLabel,
           secondary: true,

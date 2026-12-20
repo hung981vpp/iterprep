@@ -102,3 +102,20 @@ nhau. Sidebar/topbar không chuyển vị trí; nền mục được chọn đ�
 `disableAnimations` hiển thị nội dung ngay và tắt animation nền mục chọn.
 Chỉ đổi presentation theme, không thay route key, navigator, controller, cache hoặc
 cách lưu biểu mẫu. Không dùng AnimatedSwitcher giữ thêm một bản màn hình cũ.
+
+### Bố cục bảng theo màn Orders của Kite
+
+Ngân hàng câu hỏi, hàng đợi kiểm duyệt, khung năng lực, kỹ năng và công nghệ dùng
+thanh tìm kiếm/bộ lọc/thao tác phía trên, bảng chiếm phần chiều cao còn lại và footer
+phía dưới. Dùng trực tiếp `KiteDataTable`; bỏ tiêu đề và card lặp trong vùng desktop,
+giữ logo IterPrep. Viewport hẹp, thấp hoặc chữ lớn giữ bố cục card cuộn được.
+
+Ngân hàng câu hỏi và kiểm duyệt giữ cursor backend, key bộ lọc và ID mở chi tiết.
+Footer chỉ ghi số câu trên trang hiện tại và số trang đã đi tới; không suy tổng số
+bản ghi/số trang từ một page. Ba danh mục còn lại hiển thị số mục sau bộ lọc từ danh
+sách API hiện có. Không thêm nút Export hoặc thao tác chưa được backend hỗ trợ.
+
+Hồi quy local sau thay đổi: **137 PASS, 0 FAIL, 0 SKIP**; analyze và format PASS.
+Bao gồm kiểm tra mở đúng ID của bảng kỹ năng/công nghệ, quyền, theme sáng/tối,
+viewport nhỏ và chữ lớn. Ảnh vẫn là fixture synthetic; không thay backend, API,
+phân quyền, dữ liệu hoặc component vendored của Kite.
