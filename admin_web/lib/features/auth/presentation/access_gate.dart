@@ -32,31 +32,7 @@ class AccessGate extends ConsumerWidget {
             'Đăng nhập bằng tài khoản được cấp quyền quản trị hoặc chuyên gia.',
         footer: 'Quyền truy cập được xác thực từ máy chủ · Dành cho quản trị viên và chuyên gia nội dung.',
         child: session.isLoading
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: AdminSpacing.lg),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AdminColors.resolve(
-                          context,
-                          AdminColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AdminSpacing.md),
-                    Flexible(
-                      child: Text(
-                        'Đang khôi phục phiên…',
-                        style: AdminTypography.body(context),
-                      ),
-                    ),
-                  ],
-                ),
-              )
+            ? const AdminSkeleton.compact(label: 'Đang khôi phục phiên…')
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -140,7 +116,13 @@ class AccessGate extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FeedbackPanel(noticeMessage, tone: noticeTone),
+            if (checking)
+              const Padding(
+                padding: EdgeInsets.only(bottom: AdminSpacing.lg),
+                child: AdminSkeleton.compact(label: 'Đang kiểm tra tài khoản…'),
+              )
+            else
+              FeedbackPanel(noticeMessage, tone: noticeTone),
             Wrap(
               spacing: AdminSpacing.md,
               runSpacing: AdminSpacing.md,

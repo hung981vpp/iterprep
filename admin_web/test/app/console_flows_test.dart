@@ -129,7 +129,7 @@ void main() {
     c.read(routerProvider).go('/reports');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Đang tải…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Đang tải…'), findsOneWidget);
     gate.complete(jsonResponse({'items': [], 'next_cursor': null}));
     await tester.pumpAndSettle();
     expect(find.text('Chưa có dữ liệu phù hợp.'), findsOneWidget);

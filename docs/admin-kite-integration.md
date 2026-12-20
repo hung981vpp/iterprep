@@ -119,3 +119,22 @@ Hồi quy local sau thay đổi: **137 PASS, 0 FAIL, 0 SKIP**; analyze và forma
 Bao gồm kiểm tra mở đúng ID của bảng kỹ năng/công nghệ, quyền, theme sáng/tối,
 viewport nhỏ và chữ lớn. Ảnh vẫn là fixture synthetic; không thay backend, API,
 phân quyền, dữ liệu hoặc component vendored của Kite.
+
+### Skeleton cho trạng thái tải dữ liệu
+
+Các vùng tải nội dung Admin dùng skeleton cùng token màu Kite: hàng/cột cho bảng,
+thẻ cho danh sách, biểu mẫu cho chi tiết, ô thống kê cho tổng quan và dòng gọn cho
+khôi phục phiên/kiểm tra tài khoản. Component thuộc IterPrep, không sửa package Kite
+hoặc thêm dependency. Chỉ là hình giữ chỗ, không có dữ liệu hay thao tác giả.
+
+Hiệu ứng opacity nhẹ dùng ticker, dừng khi rời vùng hiển thị; giảm chuyển động hoặc
+accessible navigation hiển thị tĩnh. Nhãn tải dành cho trình đọc màn hình được giữ,
+không công bố theo từng frame. Lỗi, danh sách trống và quyền bị từ chối giữ nguyên;
+spinner ở nút lưu/command đang chạy vẫn ngăn thao tác lặp như trước. Không đổi
+request, retry, cache hay vòng đời provider.
+
+Kiểm tra local sau thay đổi: **141 PASS, 0 FAIL, 0 SKIP**; analyze, format và web
+release build PASS. Bao gồm nhịp opacity, bật/tắt giảm chuyển động, dispose ticker,
+bảng bị thu nhỏ, năm dạng skeleton trên hai theme và viewport 375/1440 với chữ 2×.
+Regression tải → lỗi/trống/dữ liệu giữ nguyên, chỉ đổi assertion từ chữ nhìn thấy
+sang nhãn accessibility. Ảnh skeleton trong `tmp/admin-kite/screenshots` là fixture.

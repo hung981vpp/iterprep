@@ -35,7 +35,7 @@ class QuestionDetailScreen extends ConsumerWidget {
         if (command.error != null)
           FeedbackPanel(command.error!, tone: AdminNoticeTone.error),
         ...data.when(
-          loading: () => [const FeedbackPanel('Đang tải câu hỏi…')],
+          loading: () => [const AdminSkeleton(label: 'Đang tải câu hỏi…')],
           error: (e, s) => [
             FeedbackPanel(
               errorMessage(e),

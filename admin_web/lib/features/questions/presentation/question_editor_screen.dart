@@ -38,7 +38,7 @@ class QuestionEditorScreen extends ConsumerWidget {
           loading: () => const AdminPage(
             eyebrow: 'CHUYÊN GIA NỘI DUNG · SỬA BẢN NHÁP',
             title: 'Sửa bản nháp',
-            children: [FeedbackPanel('Đang tải câu hỏi…')],
+            children: [AdminSkeleton(label: 'Đang tải câu hỏi…')],
           ),
           error: (e, s) => AdminPage(
             eyebrow: 'CHUYÊN GIA NỘI DUNG · SỬA BẢN NHÁP',

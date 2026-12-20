@@ -71,29 +71,7 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
           .watch(releaseQuestionProvider(widget.id))
           .when(
             loading: () => [
-              Paper(
-                child: Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AdminColors.resolve(
-                          context,
-                          AdminColors.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AdminSpacing.md),
-                    Expanded(
-                      child: Text(
-                        'Đang xác minh phiên bản…',
-                        style: AdminTypography.body(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              const AdminSkeleton(label: 'Đang xác minh phiên bản…'),
             ],
             error: (e, s) => [
               FeedbackPanel(

@@ -88,7 +88,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 style: KiteText.of(context).muted,
               ),
         child: data.when(
-          loading: () => const FeedbackPanel('Đang tải danh mục…'),
+          loading: () => const AdminSkeleton.table(label: 'Đang tải danh mục…'),
           error: (e, _) => FeedbackPanel(
             errorMessage(e),
             tone: AdminNoticeTone.error,
@@ -178,7 +178,9 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           ),
         ),
         ...data.when(
-          loading: () => [const FeedbackPanel('Đang tải danh mục…')],
+          loading: () => [
+            const AdminSkeleton.cards(label: 'Đang tải danh mục…'),
+          ],
           error: (e, _) => [
             FeedbackPanel(
               errorMessage(e),
@@ -277,7 +279,7 @@ class CatalogEditorScreen extends ConsumerWidget {
       loading: () => const AdminPage(
         eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
         title: 'Danh mục',
-        children: [FeedbackPanel('Đang tải…')],
+        children: [AdminSkeleton(label: 'Đang tải…')],
       ),
       error: (e, _) => AdminPage(
         eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',

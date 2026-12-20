@@ -45,8 +45,9 @@ void main() {
       adapter: adapter,
     );
     container.read(routerProvider).go('/skills');
-    await tester.pumpAndSettle();
-    expect(find.text('Đang tải danh mục…'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.bySemanticsLabel('Đang tải danh mục…'), findsOneWidget);
     pending.complete(
       jsonResponse({
         'detail': {

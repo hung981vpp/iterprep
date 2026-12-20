@@ -22,7 +22,7 @@ class FrameworkDetailScreen extends ConsumerWidget {
         loading: () => const AdminPage(
           eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
           title: 'Khung năng lực',
-          children: [FeedbackPanel('Đang tải khung…')],
+          children: [AdminSkeleton(label: 'Đang tải khung…')],
         ),
         error: (e, _) => AdminPage(
           eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
@@ -301,7 +301,9 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
                 if (report != null) ...[
                   const SizedBox(height: AdminSpacing.lg),
                   ...report.when(
-                    loading: () => [const FeedbackPanel('Đang kiểm tra…')],
+                    loading: () => [
+                      const AdminSkeleton.compact(label: 'Đang kiểm tra…'),
+                    ],
                     error: (e, _) => [
                       FeedbackPanel(
                         errorMessage(e),

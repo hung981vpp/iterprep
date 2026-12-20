@@ -241,7 +241,7 @@ void main() {
       c.read(routerProvider).go('/settings/ai/providers');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Đang tải cấu hình…'), findsOneWidget);
+      expect(find.bySemanticsLabel('Đang tải cấu hình…'), findsOneWidget);
       api.aiStatus = 503;
       api.pending!.complete();
       api.pending = null;

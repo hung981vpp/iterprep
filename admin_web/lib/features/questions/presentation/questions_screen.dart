@@ -168,7 +168,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
                 ],
               ),
         child: data.when(
-          loading: () => const FeedbackPanel('Đang tải câu hỏi…'),
+          loading: () => const AdminSkeleton.table(label: 'Đang tải câu hỏi…'),
           error: (e, _) => FeedbackPanel(
             errorMessage(e),
             tone: AdminNoticeTone.error,
@@ -215,7 +215,9 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
           ),
         ),
         ...data.when(
-          loading: () => [const FeedbackPanel('Đang tải câu hỏi…')],
+          loading: () => [
+            const AdminSkeleton.cards(label: 'Đang tải câu hỏi…'),
+          ],
           error: (e, s) => [
             FeedbackPanel(
               errorMessage(e),

@@ -238,26 +238,7 @@ class AiAsync<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => value.when(
-    loading: () => AiCard(
-      child: Row(
-        children: [
-          SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AdminColors.resolve(context, AdminColors.primary),
-            ),
-          ),
-          const SizedBox(width: AdminSpacing.md),
-          Expanded(
-            child: Text(
-              'Đang tải cấu hình…',
-              style: AdminTypography.body(context),
-            ),
-          ),
-        ],
-      ),
-    ),
+    loading: () => const AdminSkeleton(label: 'Đang tải cấu hình…'),
     error: (error, stack) => FeedbackPanel(
       error is ApiFailure && error.status == 403
           ? 'Không có quyền quản trị AI.'

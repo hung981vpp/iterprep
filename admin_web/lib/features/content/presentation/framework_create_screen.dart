@@ -39,7 +39,7 @@ class FrameworkCreateScreen extends ConsumerWidget {
       return const AdminPage(
         eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
         title: 'Tạo bản nháp',
-        children: [FeedbackPanel('Đang tải danh mục…')],
+        children: [AdminSkeleton(label: 'Đang tải danh mục…')],
       );
     }
     final roleItems = roles.requireValue.where((r) => r.active).toList(),

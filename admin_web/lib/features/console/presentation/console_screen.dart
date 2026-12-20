@@ -215,7 +215,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       ],
       children: [
         if (ref.watch(adminAccountProvider).isLoading)
-          const FeedbackPanel('Đang kiểm tra quyền…')
+          const AdminSkeleton(label: 'Đang kiểm tra quyền…')
         else if (!allowed)
           const Paper(
             child: FeedbackPanel(
@@ -249,7 +249,9 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             ...ref
                 .watch(consoleOverviewProvider)
                 .when(
-                  loading: () => [_LoadingState('Đang tải…')],
+                  loading: () => [
+                    const AdminSkeleton(layout: AdminSkeletonLayout.overview),
+                  ],
                   error: (e, s) => [
                     Paper(
                       child: FeedbackPanel(
@@ -352,7 +354,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             ...ref
                 .watch(consolePageProvider(query))
                 .when(
-                  loading: () => [_LoadingState('Đang tải…')],
+                  loading: () => [const AdminSkeleton.cards()],
                   error: (e, s) => [
                     Paper(
                       child: FeedbackPanel(
@@ -768,28 +770,6 @@ class _FilterChip extends StatelessWidget {
       ),
     );
   }
-}
-
-class _LoadingState extends StatelessWidget {
-  const _LoadingState(this.label);
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Paper(
-    child: Row(
-      children: [
-        SizedBox.square(
-          dimension: 18,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: AdminColors.resolve(context, AdminColors.primary),
-          ),
-        ),
-        const SizedBox(width: AdminSpacing.md),
-        Expanded(child: Text(label, style: AdminTypography.body(context))),
-      ],
-    ),
-  );
 }
 
 String format(dynamic v) => v == null

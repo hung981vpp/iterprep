@@ -79,7 +79,8 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
                 style: KiteText.of(context).muted,
               ),
         child: data.when(
-          loading: () => const FeedbackPanel('Đang tải khung năng lực…'),
+          loading: () =>
+              const AdminSkeleton.table(label: 'Đang tải khung năng lực…'),
           error: (e, _) => FeedbackPanel(
             errorMessage(e),
             tone: AdminNoticeTone.error,
@@ -123,26 +124,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
         ),
         ...data.when(
           loading: () => [
-            Paper(
-              child: Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AdminColors.resolve(context, AdminColors.primary),
-                    ),
-                  ),
-                  const SizedBox(width: AdminSpacing.md),
-                  Expanded(
-                    child: Text(
-                      'Đang tải khung năng lực…',
-                      style: AdminTypography.body(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const AdminSkeleton.cards(label: 'Đang tải khung năng lực…'),
           ],
           error: (e, _) => [
             FeedbackPanel(

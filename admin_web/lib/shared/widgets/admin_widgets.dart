@@ -7,6 +7,8 @@ import '../../core/network/admin_api.dart';
 import '../../core/theme/admin_theme.dart';
 import 'admin_scroll_view.dart';
 
+export 'admin_skeleton.dart';
+
 class AdminPage extends StatelessWidget {
   const AdminPage({
     super.key,
