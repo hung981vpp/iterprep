@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:kite_ui/kite_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,4 +83,45 @@ void main() {
     expect(find.byType(KiteDataTable), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  for (final width in [375.0, 1440.0]) {
+    testWidgets('Account dropdown stays reachable at width $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final auth = FakeAuth()..login();
+      final api = FixtureApi();
+      await mountAdmin(tester, auth: auth, adapter: Adapter(api.respond));
+      final trigger = find.byKey(const ValueKey('admin-account-menu'));
+      expect(trigger, findsOneWidget);
+      if (width > 1000) {
+        expect(
+          find.descendant(
+            of: trigger,
+            matching: find.text('Chuyên gia thử nghiệm'),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.getRect(trigger).left, lessThan(248));
+        expect(tester.getRect(trigger).top, greaterThan(750));
+        expect(find.byType(KiteAvatar), findsOneWidget);
+      }
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      final signOut = find.text('Đăng xuất');
+      expect(signOut.hitTestable(), findsOneWidget);
+      expect(find.text('Kiểm tra quyền').hitTestable(), findsOneWidget);
+      final bounds = tester.getRect(signOut);
+      expect(bounds.top, greaterThanOrEqualTo(0));
+      expect(bounds.bottom, lessThanOrEqualTo(900));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Đăng xuất'), findsNothing);
+      expect(auth.current.userId, 'user-1');
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
