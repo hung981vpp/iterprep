@@ -320,9 +320,9 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           const SizedBox(width: KiteSpace.sm),
-          AdminThemeSelector(
-            key: const ValueKey('admin-theme-selector'),
-            compact: !fullControls,
+          const AdminThemeSelector(
+            key: ValueKey('admin-theme-selector'),
+            compact: true,
           ),
           const SizedBox(width: KiteSpace.sm),
           const _AccountMenu(),

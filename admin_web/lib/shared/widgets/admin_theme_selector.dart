@@ -21,6 +21,7 @@ class AdminThemeSelector extends ConsumerWidget {
     };
     void change() => ref.read(adminBrightnessProvider.notifier).set(next);
     return Semantics(
+      container: true,
       label: compact ? label : null,
       hint: 'Nhấn để đổi giao diện sáng, tối hoặc theo hệ thống',
       child: compact
