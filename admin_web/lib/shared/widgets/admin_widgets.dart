@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/network/admin_api.dart';
 import '../../core/theme/admin_theme.dart';
+import 'admin_scroll_view.dart';
 
 class AdminPage extends StatelessWidget {
   const AdminPage({
@@ -29,7 +30,7 @@ class AdminPage extends StatelessWidget {
         width >= 1200 &&
         MediaQuery.textScalerOf(context).scale(14) <= 18 &&
         actions.isNotEmpty;
-    return SingleChildScrollView(
+    return AdminScrollView(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? AdminSpacing.lg : AdminSpacing.page,
         vertical: compact ? AdminSpacing.xl : AdminSpacing.section,

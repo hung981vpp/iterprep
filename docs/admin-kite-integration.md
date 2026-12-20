@@ -75,3 +75,18 @@ Không sửa worktree Gemini, mobile, backend, `.env`, `.vscode` hoặc dữ li�
   narrow/tablet, command palette và auth dùng fixture synthetic.
 - Chưa xác nhận lại đăng nhập và từng module với backend live; chưa deploy.
   GitHub Actions lấy theo exact HEAD của Draft PR, không suy từ kiểm thử local.
+
+### Sửa cuộn con lăn cả trang
+
+`AdminPage` dùng `AdminScrollView` để nội suy nấc con lăn trong 160 ms, cộng dồn
+các nấc liên tiếp và đổi hướng từ vị trí hiện tại. Dùng ticker của ScrollPosition,
+không polling/timer hoặc rebuild cả trang cho mỗi frame. Bảng và ô nhập bên trong
+vẫn được Flutter pointer-signal resolver ưu tiên; không xử lý lại cùng một sự kiện.
+Touchpad, kéo cảm ứng, bàn phím, cuộn ngang/phím bổ trợ giữ đường native.
+`disableAnimations` dùng cuộn tức thời. Pointer-down dừng animation; rời màn hình
+giải phóng controller. Không thay dependency hay component Kite.
+
+Hồi quy sau sửa: **135 PASS**, gồm 9 case cuộn (nội suy, cộng dồn/đảo chiều,
+hai biên, reduced motion, trackpad, scrollable lồng, touch/bàn phím, dispose và
+pointer-down). Analyze PASS. Đây là xác nhận hành vi theo frame trong widget tests,
+không phải đo FPS thực tế của trình duyệt hoặc kết luận mọi thiết bị đã mượt.
