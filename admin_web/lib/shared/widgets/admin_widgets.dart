@@ -15,7 +15,7 @@ class AdminPage extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.eyebrow = 'ITERPREP · QUẢN TRỊ',
-    this.maxWidth = 1080,
+    this.maxWidth = 1360,
   });
   final String title, eyebrow;
   final String? subtitle;
