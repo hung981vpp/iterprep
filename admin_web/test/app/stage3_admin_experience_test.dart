@@ -257,9 +257,9 @@ void main() {
             .read(adminBrightnessProvider.notifier)
             .set(dark ? Brightness.dark : Brightness.light);
         await tester.pumpAndSettle();
-        expect(find.text('Không gian quản trị.'), findsOneWidget);
+        expect(find.text('Đăng nhập'), findsOneWidget);
         expect(find.text('Đăng nhập với Google'), findsOneWidget);
-        expect(find.text('Đăng nhập với GitHub'), findsOneWidget);
+        expect(find.text('Đăng nhập với GitHub'), findsNothing);
         expect(tester.takeException(), isNull);
         await _capture(
           tester,

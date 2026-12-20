@@ -26,11 +26,9 @@ class AccessGate extends ConsumerWidget {
       final unavailable = ref.watch(adminAuthProvider).unavailableReason;
       final sessionMessage = session.asData?.value.message;
       return _AuthScaffold(
-        eyebrow: 'ITERPREP · XÁC THỰC QUẢN TRỊ',
-        title: 'Không gian quản trị.',
-        subtitle:
-            'Đăng nhập bằng tài khoản được cấp quyền quản trị hoặc chuyên gia.',
-        footer: 'Quyền truy cập được xác thực từ máy chủ · Dành cho quản trị viên và chuyên gia nội dung.',
+        title: 'Đăng nhập',
+        subtitle: 'Sử dụng tài khoản Google được cấp quyền để tiếp tục.',
+        footer: 'Chỉ dành cho Admin và Chuyên gia nội dung.',
         child: session.isLoading
             ? const AdminSkeleton.compact(label: 'Đang khôi phục phiên…')
             : Column(
@@ -40,6 +38,7 @@ class AccessGate extends ConsumerWidget {
                     FeedbackPanel(unavailable, tone: AdminNoticeTone.warning),
                   AdminButton(
                     'Đăng nhập với Google',
+                    secondary: true,
                     expand: true,
                     busy: action.busy,
                     leading: _GoogleMark(
@@ -47,7 +46,7 @@ class AccessGate extends ConsumerWidget {
                         context,
                         unavailable != null
                             ? AdminColors.disabledInk
-                            : AdminColors.onInteractivePrimary,
+                            : AdminColors.headingInk,
                       ),
                     ),
                     onPressed: unavailable != null
@@ -55,28 +54,6 @@ class AccessGate extends ConsumerWidget {
                         : () => ref
                               .read(authActionProvider.notifier)
                               .signIn(LoginProvider.google),
-                  ),
-                  const SizedBox(height: AdminSpacing.md),
-                  AdminButton(
-                    'Đăng nhập với GitHub',
-                    secondary: true,
-                    expand: true,
-                    busy: action.busy,
-                    leading: Icon(
-                      LucideIcons.gitBranch,
-                      size: 16,
-                      color: AdminColors.resolve(
-                        context,
-                        unavailable != null
-                            ? AdminColors.disabledInk
-                            : AdminColors.onInteractiveSecondary,
-                      ),
-                    ),
-                    onPressed: unavailable != null
-                        ? null
-                        : () => ref
-                              .read(authActionProvider.notifier)
-                              .signIn(LoginProvider.github),
                   ),
                   if (action.message case final message?) ...[
                     const SizedBox(height: AdminSpacing.lg),
@@ -110,7 +87,6 @@ class AccessGate extends ConsumerWidget {
                     : 'Tài khoản chưa được cấp quyền chuyên gia hoặc quản trị. Vui lòng liên hệ người quản lý hệ thống.');
       return _AuthScaffold(
         maxWidth: 480,
-        eyebrow: 'ITERPREP · KIỂM TRA QUYỀN',
         title: 'Kiểm tra quyền truy cập.',
         subtitle: 'Máy chủ xác minh vai trò quản trị viên hoặc chuyên gia nội dung trước khi mở dữ liệu.',
         child: Column(
@@ -159,14 +135,13 @@ class AccessGate extends ConsumerWidget {
 
 class _AuthScaffold extends StatelessWidget {
   const _AuthScaffold({
-    required this.eyebrow,
     required this.title,
     required this.child,
     this.subtitle,
     this.footer,
-    this.maxWidth = 440,
+    this.maxWidth = 400,
   });
-  final String eyebrow, title;
+  final String title;
   final String? subtitle, footer;
   final Widget child;
   final double maxWidth;
@@ -178,68 +153,104 @@ class _AuthScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: c.background,
       body: SafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(KiteSpace.md),
-              child: Align(
-                alignment: Alignment.topRight,
-                child: AdminThemeSelector(
-                  key: ValueKey('admin-gate-theme-selector'),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(KiteSpace.xl),
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KiteSpace.xl,
+                    vertical: 80,
+                  ),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxWidth),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    constraints: BoxConstraints(
+                      minHeight: (constraints.maxHeight - 160).clamp(
+                        0,
+                        double.infinity,
+                      ),
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxWidth),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const AdminLogo(size: 40),
-                            const SizedBox(width: KiteSpace.sm),
-                            Flexible(child: Text('IterPrep', style: t.h4)),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const AdminLogo(size: 32),
+                                const SizedBox(width: KiteSpace.sm),
+                                Flexible(child: Text('IterPrep', style: t.h4)),
+                              ],
+                            ),
+                            const SizedBox(height: KiteSpace.xxl),
+                            KiteCard(
+                              padding: const EdgeInsets.all(KiteSpace.xl),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Semantics(
+                                    header: true,
+                                    child: Text(title, style: t.h3),
+                                  ),
+                                  if (subtitle != null) ...[
+                                    const SizedBox(height: KiteSpace.sm),
+                                    Text(
+                                      subtitle!,
+                                      style: t.muted.copyWith(height: 1.6),
+                                    ),
+                                  ],
+                                  const SizedBox(height: KiteSpace.xl),
+                                  child,
+                                ],
+                              ),
+                            ),
+                            if (footer != null) ...[
+                              const SizedBox(height: KiteSpace.xl),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: ExcludeSemantics(
+                                      child: Icon(
+                                        Icons.lock_outline,
+                                        size: 14,
+                                        color: c.mutedForeground,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: KiteSpace.sm),
+                                  Flexible(
+                                    child: Text(
+                                      footer!,
+                                      textAlign: TextAlign.center,
+                                      style: t.small.copyWith(
+                                        color: c.mutedForeground,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
-                        const SizedBox(height: KiteSpace.xxl),
-                        KiteCard(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(eyebrow, style: t.muted),
-                              const SizedBox(height: KiteSpace.sm),
-                              Semantics(
-                                header: true,
-                                child: Text(title, style: t.h3),
-                              ),
-                              if (subtitle != null) ...[
-                                const SizedBox(height: KiteSpace.xs),
-                                Text(subtitle!, style: t.muted),
-                              ],
-                              const SizedBox(height: KiteSpace.xl),
-                              child,
-                            ],
-                          ),
-                        ),
-                        if (footer != null) ...[
-                          const SizedBox(height: KiteSpace.xl),
-                          Text(
-                            footer!,
-                            textAlign: TextAlign.center,
-                            style: t.small.copyWith(color: c.mutedForeground),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
+              ),
+            ),
+            const Positioned(
+              top: KiteSpace.md,
+              right: KiteSpace.md,
+              child: AdminThemeSelector(
+                key: ValueKey('admin-gate-theme-selector'),
+                compact: true,
               ),
             ),
           ],

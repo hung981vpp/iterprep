@@ -27,7 +27,71 @@ Finder field(String label) => find.descendant(
   matching: find.byType(ShadInput),
 );
 
+class _PendingGoogleAuth extends FakeAuth {
+  _PendingGoogleAuth({this.unavailable = false});
+  final bool unavailable;
+  final pending = Completer<void>();
+  @override
+  String? get unavailableReason =>
+      unavailable ? 'Chưa có cấu hình đăng nhập.' : null;
+  @override
+  Future<void> signIn(LoginProvider provider) {
+    logins.add(provider);
+    return pending.future;
+  }
+}
+
 void main() {
+  testWidgets(
+    'Google sign-in stays single-flight and failure never grants access',
+    (tester) async {
+      final auth = _PendingGoogleAuth();
+      final adapter = Adapter(FixtureApi().respond);
+      await mountAdmin(tester, auth: auth, adapter: adapter);
+      final button = find.text('Đăng nhập với Google');
+      expect(find.text('Đăng nhập với GitHub'), findsNothing);
+      await tester.tap(button);
+      await tester.pump();
+      expect(
+        tester
+            .widget<AdminButton>(
+              find.widgetWithText(AdminButton, 'Đăng nhập với Google'),
+            )
+            .busy,
+        isTrue,
+      );
+      await tester.tap(button, warnIfMissed: false);
+      expect(auth.logins, [LoginProvider.google]);
+      auth.pending.completeError(const AuthFailure('Đăng nhập thử thất bại.'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đăng nhập thử thất bại.'), findsOneWidget);
+      expect(
+        tester
+            .widget<AdminButton>(
+              find.widgetWithText(AdminButton, 'Đăng nhập với Google'),
+            )
+            .busy,
+        isFalse,
+      );
+      expect(auth.current.userId, isNull);
+      expect(adapter.requests, isEmpty);
+    },
+  );
+
+  testWidgets('Unavailable Google configuration cannot dispatch sign-in', (
+    tester,
+  ) async {
+    final auth = _PendingGoogleAuth(unavailable: true);
+    final adapter = Adapter(FixtureApi().respond);
+    await mountAdmin(tester, auth: auth, adapter: adapter);
+    expect(find.text('Chưa có cấu hình đăng nhập.'), findsOneWidget);
+    await tester.tap(find.text('Đăng nhập với Google'), warnIfMissed: false);
+    await tester.pump();
+    expect(auth.logins, isEmpty);
+    expect(adapter.requests, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Empty, loading and retry states never invent catalog data', (
     tester,
   ) async {
@@ -100,12 +164,12 @@ void main() {
       final container = await mountAdmin(tester, auth: auth, adapter: adapter);
       container.read(routerProvider).go('/frameworks/frame-1');
       await tester.pumpAndSettle();
-      expect(find.text('Không gian quản trị.'), findsOneWidget);
+      expect(find.text('Đăng nhập'), findsOneWidget);
       expect(find.text('SQL'), findsNothing);
       expect(adapter.requests, isEmpty);
       await tapText(tester, 'Đăng nhập với Google');
-      await tapText(tester, 'Đăng nhập với GitHub');
-      expect(auth.logins, [LoginProvider.google, LoginProvider.github]);
+      expect(find.text('Đăng nhập với GitHub'), findsNothing);
+      expect(auth.logins, [LoginProvider.google]);
     },
   );
 
@@ -129,7 +193,7 @@ void main() {
       await tester.enterText(field('Tên'), 'Private draft');
       await auth.signOut();
       await tester.pumpAndSettle();
-      expect(find.text('Không gian quản trị.'), findsOneWidget);
+      expect(find.text('Đăng nhập'), findsOneWidget);
       expect(find.byType(ShadInput), findsNothing);
     },
   );

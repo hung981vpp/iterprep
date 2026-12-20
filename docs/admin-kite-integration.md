@@ -155,3 +155,17 @@ vẫn truy cập được khi chữ lớn. Đăng xuất có nhãn hành động
 các thao tác destructive khác giữ cảnh báo/nút destructive mặc định. Hủy, Escape
 hoặc đóng dialog vẫn trả false; chỉ bấm nút xác nhận mới trả true. Không đổi command,
 audit, quyền hoặc lifecycle. Ảnh review dùng fixture synthetic ở hai theme và chữ 2×.
+
+### Đăng nhập Google
+
+Màn đăng nhập dùng bố cục auth của Kite: logo IterPrep, card giữa trang rộng tối đa
+400 px, tiêu đề/mô tả ngắn và một nút Google. Bỏ nút GitHub khỏi giao diện Admin,
+bỏ eyebrow in hoa và thu nút theme còn icon. Khối auth căn giữa cả viewport, cuộn
+được khi thiếu chiều cao. Loading, lỗi OAuth, thiếu cấu hình, phiên và kiểm tra quyền
+giữ nguyên; không thêm email/password, đăng ký, demo hoặc API mới.
+
+OAuth/PKCE, callback, adapter tương thích cũ và quyền server không thay đổi; không
+sửa cấu hình Supabase hoặc thu hồi phiên hiện có. Kiểm tra local: **149 PASS,
+0 FAIL, 0 SKIP**, analyze PASS; gồm Google single-flight, lỗi không cấp quyền truy
+cập, thiếu cấu hình không dispatch và deep-link chưa đăng nhập không gọi API.
+Ảnh sáng/tối desktop/narrow là synthetic; không tự mở OAuth live hoặc đăng nhập hộ.
