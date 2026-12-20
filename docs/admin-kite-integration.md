@@ -169,3 +169,10 @@ sửa cấu hình Supabase hoặc thu hồi phiên hiện có. Kiểm tra local:
 0 FAIL, 0 SKIP**, analyze PASS; gồm Google single-flight, lỗi không cấp quyền truy
 cập, thiếu cấu hình không dispatch và deep-link chưa đăng nhập không gọi API.
 Ảnh sáng/tối desktop/narrow là synthetic; không tự mở OAuth live hoặc đăng nhập hộ.
+
+Biểu tượng Google dùng nguyên các path/màu SVG từ HTML configurator trong
+[Google Identity branding guidelines](https://developers.google.com/identity/branding-guidelines),
+thay cho painter tự vẽ. Nguồn mã mẫu Google ghi Apache-2.0. SVG được khai báo inline
+trong component và đọc bằng `SvgPicture` đã có qua shadcn; không thêm dependency,
+request ảnh ngoài, file ảnh vào Git hoặc thay manifest 50 assets/R2. Logo không bị
+tint theo theme; nút đã có nhãn Google nên SVG không tạo nhãn accessibility lặp.
