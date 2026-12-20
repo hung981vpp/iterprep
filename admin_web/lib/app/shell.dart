@@ -194,11 +194,6 @@ class _Sidebar extends ConsumerWidget {
             ],
           ),
         ),
-        const Divider(height: 1),
-        const Padding(
-          padding: EdgeInsets.all(KiteSpace.sm),
-          child: _AccountMenu(expanded: true),
-        ),
       ],
     );
   }
@@ -329,10 +324,8 @@ class _TopBar extends StatelessWidget {
             key: const ValueKey('admin-theme-selector'),
             compact: !fullControls,
           ),
-          if (mobile) ...[
-            const SizedBox(width: KiteSpace.sm),
-            const _AccountMenu(),
-          ],
+          const SizedBox(width: KiteSpace.sm),
+          const _AccountMenu(),
         ],
       ),
     );
@@ -340,8 +333,7 @@ class _TopBar extends StatelessWidget {
 }
 
 class _AccountMenu extends ConsumerWidget {
-  const _AccountMenu({this.expanded = false});
-  final bool expanded;
+  const _AccountMenu();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(adminAccountProvider).asData?.value;
@@ -403,26 +395,17 @@ class _AccountMenu extends ConsumerWidget {
         button: true,
         label: 'Menu tài khoản',
         child: InkWell(
-          key: ValueKey(
-            expanded && KiteBreak.isMobile(context)
-                ? 'admin-sidebar-account-menu'
-                : 'admin-account-menu',
-          ),
+          key: const ValueKey('admin-account-menu'),
           onTap: open,
           borderRadius: KiteRadius.allSm,
           child: Padding(
             padding: const EdgeInsets.all(KiteSpace.sm),
             child: Row(
-              mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                KiteAvatar(name: name, size: expanded ? 32 : 28),
-                if (expanded) ...[
-                  const SizedBox(width: KiteSpace.md),
-                  Expanded(child: identity()),
-                  const SizedBox(width: KiteSpace.xs),
-                ],
+                KiteAvatar(name: name, size: 28),
                 Icon(
-                  expanded ? Icons.unfold_more : Icons.keyboard_arrow_down,
+                  Icons.keyboard_arrow_down,
                   size: 16,
                   color: KiteColors.of(context).mutedForeground,
                 ),

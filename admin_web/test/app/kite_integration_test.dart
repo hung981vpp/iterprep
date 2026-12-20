@@ -97,20 +97,14 @@ void main() {
       await mountAdmin(tester, auth: auth, adapter: Adapter(api.respond));
       final trigger = find.byKey(const ValueKey('admin-account-menu'));
       expect(trigger, findsOneWidget);
-      if (width > 1000) {
-        expect(
-          find.descendant(
-            of: trigger,
-            matching: find.text('Chuyên gia thử nghiệm'),
-          ),
-          findsOneWidget,
-        );
-        expect(tester.getRect(trigger).left, lessThan(248));
-        expect(tester.getRect(trigger).top, greaterThan(750));
-        expect(find.byType(KiteAvatar), findsOneWidget);
-      }
+      expect(find.text('Chuyên gia thử nghiệm'), findsNothing);
+      expect(tester.getRect(trigger).top, lessThan(80));
+      expect(tester.getRect(trigger).right, greaterThan(width - 80));
+      expect(find.byType(KiteAvatar), findsOneWidget);
       await tester.tap(trigger);
       await tester.pumpAndSettle();
+      expect(find.text('Chuyên gia thử nghiệm').hitTestable(), findsOneWidget);
+      expect(find.text('Content Expert').hitTestable(), findsOneWidget);
       final signOut = find.text('Đăng xuất');
       expect(signOut.hitTestable(), findsOneWidget);
       expect(find.text('Kiểm tra quyền').hitTestable(), findsOneWidget);

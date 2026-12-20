@@ -139,10 +139,10 @@ bảng bị thu nhỏ, năm dạng skeleton trên hai theme và viewport 375/144
 Regression tải → lỗi/trống/dữ liệu giữ nguyên, chỉ đổi assertion từ chữ nhìn thấy
 sang nhãn accessibility. Ảnh skeleton trong `tmp/admin-kite/screenshots` là fixture.
 
-### Dropdown tài khoản ở sidebar
+### Dropdown tài khoản trên topbar
 
-Toàn bộ ô avatar/tên/vai trò ở cuối sidebar mở `KiteMenu` hiện có, gồm kiểm tra
-quyền và đăng xuất có xác nhận. Desktop bỏ trigger tài khoản trùng trên topbar;
-mobile giữ trigger topbar và có thêm ô đầy đủ trong drawer. Không thay kiểm tra
-quyền, dữ liệu tài khoản hay cơ chế đăng xuất. Kiểm thử xác nhận vị trí menu nằm
-trong viewport 375/1440, thao tác truy cập được và Escape đóng menu.
+Avatar ở góc phải topbar mở `KiteMenu` hiện có. Tên và vai trò nằm trong header
+của dropdown, cùng kiểm tra quyền và đăng xuất có xác nhận; bỏ ô tài khoản ở cuối
+sidebar. Desktop và mobile dùng chung vị trí trên topbar. Không thay kiểm tra quyền,
+dữ liệu tài khoản hay cơ chế đăng xuất. Kiểm thử xác nhận vị trí trigger ở góc trên,
+thông tin chỉ hiện khi mở menu, thao tác nằm trong viewport 375/1440 và Escape đóng menu.
