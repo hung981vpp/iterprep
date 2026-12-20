@@ -255,6 +255,7 @@ class _NavTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
         color: active ? c.accent : Colors.transparent,
+        animationDuration: AdminMotion.resolve(context),
         borderRadius: KiteRadius.allSm,
         child: InkWell(
           borderRadius: KiteRadius.allSm,

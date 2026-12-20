@@ -90,3 +90,12 @@ Hồi quy sau sửa: **135 PASS**, gồm 9 case cuộn (nội suy, cộng dồn/
 hai biên, reduced motion, trackpad, scrollable lồng, touch/bàn phím, dispose và
 pointer-down). Analyze PASS. Đây là xác nhận hành vi theo frame trong widget tests,
 không phải đo FPS thực tế của trình duyệt hoặc kết luận mọi thiết bị đã mượt.
+
+### Chuyển mục trong Admin
+
+Theme route thay zoom/slide mặc định bằng fade-through 160 ms: nội dung cũ mờ
+trong 20% đầu, nội dung mới hiện trong phần còn lại để tránh chữ hai trang chồng
+nhau. Sidebar/topbar không chuyển vị trí; nền mục được chọn đổi màu trong 160 ms.
+`disableAnimations` hiển thị nội dung ngay và tắt animation nền mục chọn.
+Chỉ đổi presentation theme, không thay route key, navigator, controller, cache hoặc
+cách lưu biểu mẫu. Không dùng AnimatedSwitcher giữ thêm một bản màn hình cũ.

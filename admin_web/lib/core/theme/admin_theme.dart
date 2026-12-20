@@ -251,6 +251,38 @@ abstract final class AdminMotion {
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }
 
+/// Fade through the content pane; the persistent admin shell stays still.
+class AdminPageTransitionsBuilder extends PageTransitionsBuilder {
+  const AdminPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => AdminMotion.fast;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return FadeTransition(
+      opacity: animation.drive(
+        CurveTween(curve: const Interval(.2, 1, curve: AdminMotion.curve)),
+      ),
+      child: FadeTransition(
+        opacity: secondaryAnimation.drive(
+          Tween<double>(begin: 1, end: 0).chain(
+            CurveTween(curve: const Interval(0, .2, curve: Curves.easeOut)),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 abstract final class AdminTypography {
   static const family = 'BeVietnamPro';
 
@@ -371,6 +403,12 @@ ThemeData buildAdminMaterialTheme(Brightness brightness) {
   );
   return base.copyWith(
     brightness: brightness,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const AdminPageTransitionsBuilder(),
+      },
+    ),
     scaffoldBackgroundColor: scheme.background,
     canvasColor: scheme.card,
     cardColor: scheme.card,
