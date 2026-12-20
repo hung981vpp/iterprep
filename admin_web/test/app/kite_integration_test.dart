@@ -76,7 +76,7 @@ void main() {
     await tester.tap(find.text('Đăng xuất'));
     await tester.pumpAndSettle();
     expect(auth.current.userId, 'user-1');
-    await tester.tap(find.text('Xác nhận'));
+    await tester.tap(find.text('Đăng xuất'));
     await tester.pumpAndSettle();
     expect(auth.current.userId, isNull);
     expect(find.text('Đăng nhập với Google'), findsOneWidget);

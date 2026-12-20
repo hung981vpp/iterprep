@@ -382,8 +382,11 @@ class _AccountMenu extends ConsumerWidget {
               : () async {
                   if (await confirmAction(
                         context,
-                        'Đăng xuất?',
-                        'Biểu mẫu chưa lưu sẽ được đóng.',
+                        'Đăng xuất khỏi IterPrep?',
+                        'Bạn sẽ quay về màn hình đăng nhập. Những thay đổi chưa lưu sẽ không được giữ lại.',
+                        confirmLabel: 'Đăng xuất',
+                        destructive: false,
+                        icon: Icons.logout_rounded,
                       ) &&
                       context.mounted) {
                     ref.read(authActionProvider.notifier).signOut();

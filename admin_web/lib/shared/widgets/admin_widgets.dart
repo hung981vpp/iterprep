@@ -655,6 +655,8 @@ Future<bool> confirmAction(
   String title,
   String message, {
   bool destructive = true,
+  String confirmLabel = 'Xác nhận',
+  IconData? icon,
 }) async {
   final reduced = AdminMotion.resolve(context) == Duration.zero;
   return await showShadDialog<bool>(
@@ -662,10 +664,56 @@ Future<bool> confirmAction(
         animateIn: reduced ? const [] : null,
         animateOut: reduced ? const [] : null,
         builder: (dialogContext) => ShadDialog.alert(
-          title: Text(title, style: AdminTypography.cardTitle(dialogContext)),
-          description: Padding(
-            padding: const EdgeInsets.only(top: AdminSpacing.sm),
-            child: Text(message, style: AdminTypography.body(dialogContext)),
+          key: const ValueKey('admin-confirm-dialog'),
+          constraints: BoxConstraints.tightFor(
+            width: (MediaQuery.sizeOf(dialogContext).width - 48)
+                .clamp(0, 440)
+                .toDouble(),
+          ),
+          radius: BorderRadius.circular(16),
+          removeBorderRadiusWhenTiny: false,
+          padding: const EdgeInsets.all(24),
+          gap: 16,
+          actionsGap: 12,
+          titleTextAlign: TextAlign.start,
+          descriptionTextAlign: TextAlign.start,
+          title: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: destructive
+                      ? KiteColors.of(dialogContext).destructive
+                            .withValues(alpha: .1)
+                      : KiteColors.of(dialogContext).muted,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: ExcludeSemantics(
+                  child: Icon(
+                    icon ??
+                        (destructive
+                            ? Icons.warning_amber_rounded
+                            : Icons.info_outline),
+                    size: 24,
+                    color: destructive
+                        ? KiteColors.of(dialogContext).destructive
+                        : KiteColors.of(dialogContext).foreground,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                title,
+                style: KiteText.of(dialogContext).h4.copyWith(height: 1.3),
+              ),
+            ],
+          ),
+          description: Text(
+            message,
+            style: KiteText.of(dialogContext).muted.copyWith(height: 1.6),
           ),
           actions: [
             AdminButton(
@@ -674,7 +722,7 @@ Future<bool> confirmAction(
               onPressed: () => Navigator.pop(dialogContext, false),
             ),
             AdminButton(
-              'Xác nhận',
+              confirmLabel,
               destructive: destructive,
               onPressed: () => Navigator.pop(dialogContext, true),
             ),

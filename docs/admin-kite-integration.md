@@ -146,3 +146,12 @@ của dropdown, cùng kiểm tra quyền và đăng xuất có xác nhận; bỏ
 sidebar. Desktop và mobile dùng chung vị trí trên topbar. Không thay kiểm tra quyền,
 dữ liệu tài khoản hay cơ chế đăng xuất. Kiểm thử xác nhận vị trí trigger ở góc trên,
 thông tin chỉ hiện khi mở menu, thao tác nằm trong viewport 375/1440 và Escape đóng menu.
+
+### Hộp xác nhận
+
+Hộp xác nhận dùng ShadDialog hiện có, rộng tối đa 440 px, bo góc 16 px, có biểu tượng
+và phân cấp tiêu đề/mô tả rõ hơn. Responsive theo viewport; nội dung dài cuộn và nút
+vẫn truy cập được khi chữ lớn. Đăng xuất có nhãn hành động riêng và màu trung tính;
+các thao tác destructive khác giữ cảnh báo/nút destructive mặc định. Hủy, Escape
+hoặc đóng dialog vẫn trả false; chỉ bấm nút xác nhận mới trả true. Không đổi command,
+audit, quyền hoặc lifecycle. Ảnh review dùng fixture synthetic ở hai theme và chữ 2×.
