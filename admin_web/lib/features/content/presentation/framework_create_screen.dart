@@ -102,6 +102,7 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
   Widget build(BuildContext context) {
     final action = ref.watch(contentCommandsProvider);
     return AdminPage(
+      isForm: true,
       eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
       title: 'Tạo bản nháp',
       subtitle: 'Phiên bản do hệ thống cấp. Trọng số và mức mục tiêu cần được chuyên gia xác định.',
@@ -118,10 +119,7 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AdminSectionHeader(
-                kicker: 'PHẠM VI KHUNG',
-                title: 'Vị trí, cấp độ và công nghệ',
-              ),
+              const AdminSectionHeader(title: 'Vị trí, cấp độ và công nghệ'),
               Wrap(
                 spacing: AdminSpacing.md,
                 runSpacing: AdminSpacing.md,
@@ -175,6 +173,7 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
         if (validation ?? action.error case final error?)
           AdminToastNotice(error, tone: AdminNoticeTone.error),
         Wrap(
+          alignment: WrapAlignment.end,
           spacing: AdminSpacing.md,
           runSpacing: AdminSpacing.md,
           children: [

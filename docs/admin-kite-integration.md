@@ -351,3 +351,25 @@ Giao diện dùng `KiteAvatar` gốc qua `AdminAvatar`, giữ chữ viết tắt
 URL không hợp lệ hoặc tải ảnh lỗi. Ảnh gắn theo exact account ID, đổi phiên không
 hiển thị lại ảnh tài khoản trước. Không dùng ảnh như bằng chứng định danh/phân quyền.
 Regression ảnh dùng HTTP fixture offline; không gọi Google hay provider thật.
+
+### Biểu mẫu tạo và chỉnh sửa
+
+Bố cục tham khảo trực tiếp Forms và Resource Form của Kite tại commit đã ghim:
+nhãn ở ngoài input, card với tiêu đề rõ, form đơn giản giới hạn chiều rộng và
+nhóm trường cạnh nhau khi đủ chỗ. Không thay palette, typography hoặc package.
+
+- Nhập nguồn: hai cặp card cho xuất xứ/phạm vi và Markdown/cấu hình chỉ mục;
+  placeholder và hint thay cho nhãn kỹ thuật dài. Điều kiện sử dụng, policy,
+  permit, quota và xác nhận dùng Embedding vẫn được giữ; không có default vận hành.
+- Câu hỏi: tách phân loại khỏi đề bài; các phương án và nguồn tham khảo xếp hai
+  cột trên desktop. Giữ nguyên option ID, controller, đáp án đúng và gửi kiểm duyệt riêng.
+- Khung năng lực: card kỹ năng chia cột; draft giữ nguyên trọng số, theta, trạng thái
+  bắt buộc, CAS và publication checks. Kỹ năng/công nghệ dùng form gọn tối đa 760px.
+- Form AI: dùng nhãn/hint Kite và nhóm trường responsive; giữ field key, obscure,
+  giới hạn đầu vào, xóa secret khi lỗi/đổi phiên, impact preview và xác nhận thao tác.
+
+`AdminFormGrid` chỉ lo bố cục, tự xếp dọc ở màn hẹp hoặc cỡ chữ lớn. Header form
+nhỏ gọn, canh đầu vùng nội dung; trang danh sách không đổi. Không thêm endpoint,
+đổi repository/controller, payload, database hay quy trình quyền.
+Regression fixture kiểm tra chuyển desktop ↔ mobile vẫn giữ đúng controller và
+nội dung đang nhập, GET-only khi xem form và ảnh nguồn/câu hỏi sáng/tối.

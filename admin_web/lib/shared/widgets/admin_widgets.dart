@@ -9,6 +9,7 @@ import 'admin_error_state.dart';
 import 'admin_scroll_view.dart';
 
 export 'admin_skeleton.dart';
+export 'admin_form_grid.dart';
 
 class AdminPage extends StatelessWidget {
   const AdminPage({
@@ -19,11 +20,13 @@ class AdminPage extends StatelessWidget {
     this.actions = const [],
     this.eyebrow = 'ITERPREP · QUẢN TRỊ',
     this.maxWidth = 1360,
+    this.isForm = false,
   });
   final String title, eyebrow;
   final String? subtitle;
   final List<Widget> children, actions;
   final double maxWidth;
+  final bool isForm;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +42,7 @@ class AdminPage extends StatelessWidget {
         vertical: compact ? AdminSpacing.xl : AdminSpacing.section,
       ),
       child: Align(
-        alignment: Alignment.topCenter,
+        alignment: isForm ? Alignment.topLeft : Alignment.topCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: Column(
@@ -49,7 +52,14 @@ class AdminPage extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Expanded(child: _PageHeading(eyebrow, title, subtitle)),
+                    Expanded(
+                      child: _PageHeading(
+                        isForm ? '' : eyebrow,
+                        title,
+                        subtitle,
+                        compact: isForm,
+                      ),
+                    ),
                     const SizedBox(width: AdminSpacing.xl),
                     Flexible(
                       flex: 0,
@@ -66,7 +76,12 @@ class AdminPage extends StatelessWidget {
                   ],
                 )
               else ...[
-                _PageHeading(eyebrow, title, subtitle),
+                _PageHeading(
+                  isForm ? '' : eyebrow,
+                  title,
+                  subtitle,
+                  compact: isForm,
+                ),
                 if (actions.isNotEmpty) ...[
                   const SizedBox(height: AdminSpacing.lg),
                   Wrap(
@@ -93,18 +108,31 @@ class AdminPage extends StatelessWidget {
 }
 
 class _PageHeading extends StatelessWidget {
-  const _PageHeading(this.eyebrow, this.title, this.subtitle);
+  const _PageHeading(
+    this.eyebrow,
+    this.title,
+    this.subtitle, {
+    this.compact = false,
+  });
   final String eyebrow, title;
   final String? subtitle;
+  final bool compact;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(eyebrow, style: AdminTypography.kicker(context)),
-      const SizedBox(height: AdminSpacing.sm),
+      if (eyebrow.isNotEmpty) ...[
+        Text(eyebrow, style: AdminTypography.kicker(context)),
+        const SizedBox(height: AdminSpacing.sm),
+      ],
       Semantics(
         header: true,
-        child: Text(title, style: AdminTypography.display(context)),
+        child: Text(
+          title,
+          style: compact
+              ? KiteText.of(context).h2
+              : AdminTypography.display(context),
+        ),
       ),
       if (subtitle != null) ...[
         const SizedBox(height: AdminSpacing.sm),

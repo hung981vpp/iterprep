@@ -10,6 +10,7 @@ import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 import 'package:iterprep_admin/shared/widgets/admin_logo.dart';
+import 'package:iterprep_admin/shared/widgets/admin_form_grid.dart';
 import 'package:kite_ui/kite_ui.dart';
 import 'package:kite_ui/shadcn.dart' show ShadDialog;
 import 'package:material_ui/material_ui.dart';
@@ -617,6 +618,64 @@ void main() {
           await _capture(tester, key, '$tag-${entry.key}-light');
         }
       }
+    },
+  );
+  testWidgets(
+    'Kite create/edit forms adapt without changing draft or dispatching writes',
+    (tester) async {
+      const key = ValueKey('kite-form-capture');
+      tester.view.physicalSize = const Size(1440, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final adapter = _fullSyntheticAdapter();
+      final container = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+        captureKey: key,
+      );
+      for (final dark in [false, true]) {
+        container
+            .read(adminBrightnessProvider.notifier)
+            .set(dark ? Brightness.dark : Brightness.light);
+        final mode = dark ? 'dark' : 'light';
+        for (final (name, path) in [
+          ('source', '/sources/new'),
+          ('question', '/questions/new'),
+          ('framework', '/frameworks/new'),
+          ('skill', '/skills/new'),
+          ('technology', '/technologies/new'),
+        ]) {
+          container.read(routerProvider).go(path);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$name $mode');
+          if (name == 'source') {
+            final title = find.byKey(const ValueKey('source-field-title'));
+            final scope = find.byKey(const ValueKey('source-field-skill_ids'));
+            final before = tester.widget<KiteInput>(title).controller!;
+            expect(
+              tester.getRect(scope).left,
+              greaterThan(tester.getRect(title).right),
+            );
+            await _capture(tester, key, 'kite-form-source-$mode');
+            before.text = 'SYNTHETIC source draft';
+            tester.view.physicalSize = const Size(375, 1100);
+            await tester.pumpAndSettle();
+            expect(tester.getRect(scope).left, tester.getRect(title).left);
+            expect(tester.widget<KiteInput>(title).controller, same(before));
+            expect(before.text, 'SYNTHETIC source draft');
+            expect(tester.takeException(), isNull);
+            tester.view.physicalSize = const Size(1440, 1200);
+            await tester.pumpAndSettle();
+          }
+          if (name == 'question') {
+            expect(find.byType(AdminFormGrid), findsWidgets);
+            await _capture(tester, key, 'kite-form-question-$mode');
+          }
+        }
+      }
+      expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
     },
   );
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
@@ -278,21 +279,8 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       'validate-index' => 'Chấp nhận chất lượng index',
       _ => 'Gắn index vào bản nháp',
     };
-    final radius = BorderRadius.circular(AdminRadius.input);
-    final fill = AdminColors.resolve(
-      context,
-      !command.busy ? AdminColors.inputSurface : AdminColors.disabledFill,
-    );
-    final border = AdminColors.resolve(
-      context,
-      !command.busy ? AdminColors.borderStrong : AdminColors.disabledBorder,
-    );
-    final ring = AdminColors.resolve(context, AdminColors.primary);
-    final ink = AdminColors.resolve(
-      context,
-      !command.busy ? AdminColors.ink : AdminColors.disabledInk,
-    );
     return AiPageFrame(
+      isForm: true,
       title: title,
       children: [
         if (widget.mode == 'create-provider') ...[
@@ -331,83 +319,57 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final f in fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AdminSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(f.label, style: AdminTypography.bodyStrong(context)),
-                      const SizedBox(height: AdminSpacing.sm),
-                      if (f.choices != null)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: AdminDropdown(
-                            f.choices![controllers[f.key]!.text] ?? 'Chọn…',
-                            key: ValueKey('ai-choice-${f.key}'),
-                            value: controllers[f.key]!.text,
-                            choices: f.choices!,
-                            onChanged: command.busy
-                                ? null
-                                : (picked) {
-                                    setState(() {
-                                      controllers[f.key]!.text = picked;
-                                      preview = null;
-                                      key = aiUuid();
-                                    });
-                                  },
-                          ),
-                        )
-                      else
-                        ShadInput(
-                          key: ValueKey('ai-field-${f.key}'),
-                          controller: controllers[f.key],
-                          enabled: !command.busy,
-                          placeholder: f.optional
-                              ? Text(
-                                  'Không bắt buộc',
-                                  style: AdminTypography.body(context).copyWith(
-                                    color: AdminColors.resolve(
-                                      context,
-                                      AdminColors.disabledInk,
-                                    ),
-                                  ),
-                                )
-                              : null,
-                          obscureText: f.type == 'secret',
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          maxLines: f.type == 'uuids' ? 3 : 1,
-                          maxLength: f.type == 'secret' ? 8192 : 2048,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 11,
-                          ),
-                          style: AdminTypography.body(context)
-                              .copyWith(color: ink),
-                          cursorColor: ring,
-                          decoration: ShadDecoration(
-                            color: fill,
-                            border: ShadBorder.all(
-                              color: border,
-                              width: 1,
-                              radius: radius,
+              AdminFormGrid(
+                minColumnWidth: 320,
+                children: [
+                  for (final f in fields)
+                    KiteField(
+                      label: f.label,
+                      hint: f.hint,
+                      child: f.choices != null
+                          ? Align(
+                              alignment: Alignment.centerLeft,
+                              child: AdminDropdown(
+                                f.choices![controllers[f.key]!.text] ?? 'Chọn…',
+                                key: ValueKey('ai-choice-${f.key}'),
+                                value: controllers[f.key]!.text,
+                                choices: f.choices!,
+                                onChanged: command.busy
+                                    ? null
+                                    : (picked) {
+                                        setState(() {
+                                          controllers[f.key]!.text = picked;
+                                          preview = null;
+                                          key = aiUuid();
+                                        });
+                                      },
+                              ),
+                            )
+                          : ShadInput(
+                              key: ValueKey('ai-field-${f.key}'),
+                              controller: controllers[f.key],
+                              enabled: !command.busy,
+                              placeholder: f.optional
+                                  ? const Text('Không bắt buộc')
+                                  : null,
+                              obscureText: f.type == 'secret',
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              maxLines: f.type == 'uuids' ? 3 : 1,
+                              maxLength: f.type == 'secret' ? 8192 : 2048,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              onChanged: (_) {
+                                if (preview != null) {
+                                  setState(() => preview = null);
+                                }
+                              },
                             ),
-                            focusedBorder: ShadBorder.all(
-                              color: ring,
-                              width: 1.6,
-                              radius: radius,
-                            ),
-                            secondaryFocusedBorder: ShadBorder.none,
-                            disableSecondaryBorder: true,
-                          ),
-                          onChanged: (_) {
-                            if (preview != null) setState(() => preview = null);
-                          },
-                        ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
+              ),
               if (error != null)
                 AdminToastNotice(error!, tone: AdminNoticeTone.error),
               if (command.error != null)
@@ -429,6 +391,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                   ),
                 ),
               Wrap(
+                alignment: WrapAlignment.end,
                 spacing: AdminSpacing.md,
                 runSpacing: AdminSpacing.md,
                 children: [

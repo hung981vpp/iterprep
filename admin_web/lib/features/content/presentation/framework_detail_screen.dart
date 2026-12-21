@@ -75,6 +75,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
         ref.watch(adminAccountProvider).asData?.value?.canPublish ?? false;
     final report = requestedCheck ? ref.watch(publicationProvider(f.id)) : null;
     return AdminPage(
+      isForm: f.draft,
       eyebrow: 'CHUYÊN GIA NỘI DUNG · CHI TIẾT KHUNG',
       title: f.role,
       subtitle:

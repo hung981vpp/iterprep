@@ -209,6 +209,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
     final skillRows = skills.asData?.value ?? [],
         techRows = techs.asData?.value ?? [];
     return AdminPage(
+      isForm: true,
       eyebrow: 'CHUYÊN GIA NỘI DUNG · BIÊN SOẠN CÂU HỎI',
       title: widget.original == null ? 'Soạn câu hỏi' : 'Sửa bản nháp',
       subtitle: 'Lưu bản nháp trước. Gửi kiểm duyệt là thao tác riêng.',
@@ -233,216 +234,233 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
               ref.invalidate(catalogProvider);
             },
           ),
-        Paper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AdminSectionHeader(
-                kicker: 'PHẦN 1 · PHÂN LOẠI & ĐỀ BÀI',
-                title: 'Kỹ năng, cấp độ và nội dung câu hỏi',
-              ),
-              Wrap(
-                spacing: AdminSpacing.sm,
-                runSpacing: AdminSpacing.sm,
+        AdminFormGrid(
+          minColumnWidth: 440,
+          children: [
+            Paper(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AdminDropdown(
-                    'Kỹ năng: ${skillRows.where((s) => s.id == skill).firstOrNull?.name ?? 'Chưa chọn'}',
-                    value: skill,
-                    choices: {
-                      for (final s in skillRows)
-                        if (s.active) s.id: s.name,
-                    },
-                    onChanged: command.busy
-                        ? null
-                        : (v) => setState(() => skill = v),
+                  const AdminSectionHeader(title: 'Phân loại câu hỏi'),
+                  Wrap(
+                    spacing: AdminSpacing.sm,
+                    runSpacing: AdminSpacing.sm,
+                    children: [
+                      AdminDropdown(
+                        'Kỹ năng: ${skillRows.where((s) => s.id == skill).firstOrNull?.name ?? 'Chưa chọn'}',
+                        value: skill,
+                        choices: {
+                          for (final s in skillRows)
+                            if (s.active) s.id: s.name,
+                        },
+                        onChanged: command.busy
+                            ? null
+                            : (v) => setState(() => skill = v),
+                      ),
+                      AdminDropdown(
+                        'Cấp độ: ${levelLabels[level]}',
+                        value: level,
+                        choices: levelLabels,
+                        onChanged: command.busy
+                            ? null
+                            : (v) => setState(() => level = v),
+                      ),
+                      AdminDropdown(
+                        'Thêm công nghệ',
+                        choices: {
+                          for (final t in techRows)
+                            if (t.active && !technologies.contains(t.code))
+                              t.code: t.name,
+                        },
+                        leading: const Icon(LucideIcons.plus, size: 14),
+                        onChanged: command.busy
+                            ? null
+                            : (v) => setState(() => technologies.add(v)),
+                      ),
+                    ],
                   ),
-                  AdminDropdown(
-                    'Cấp độ: ${levelLabels[level]}',
-                    value: level,
-                    choices: levelLabels,
-                    onChanged: command.busy
-                        ? null
-                        : (v) => setState(() => level = v),
+                  if (technologies.isNotEmpty) ...[
+                    const SizedBox(height: AdminSpacing.md),
+                    Wrap(
+                      spacing: AdminSpacing.sm,
+                      runSpacing: AdminSpacing.sm,
+                      children: [
+                        for (final t in technologies.toList())
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AdminColors.resolve(
+                                context,
+                                AdminColors.tint,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                AdminRadius.input,
+                              ),
+                              border: Border.all(
+                                color: AdminColors.resolve(
+                                  context,
+                                  AdminColors.line,
+                                ),
+                              ),
+                            ),
+                            child: Wrap(
+                              spacing: AdminSpacing.sm,
+                              runSpacing: AdminSpacing.xs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  techRows
+                                          .where((x) => x.code == t)
+                                          .firstOrNull
+                                          ?.name ??
+                                      t,
+                                  style: AdminTypography.bodyStrong(context)
+                                      .copyWith(fontSize: 13),
+                                ),
+                                AdminButton(
+                                  'Bỏ công nghệ',
+                                  ghost: true,
+                                  compact: true,
+                                  onPressed: command.busy
+                                      ? null
+                                      : () => setState(
+                                          () => technologies.remove(t),
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: AdminSpacing.lg),
+                  LabeledField(
+                    'Mã họ câu hỏi',
+                    controller: family,
+                    enabled: widget.original == null && !command.busy,
                   ),
-                  AdminDropdown(
-                    'Thêm công nghệ',
-                    choices: {
-                      for (final t in techRows)
-                        if (t.active && !technologies.contains(t.code))
-                          t.code: t.name,
-                    },
-                    leading: const Icon(LucideIcons.plus, size: 14),
-                    onChanged: command.busy
-                        ? null
-                        : (v) => setState(() => technologies.add(v)),
+                  LabeledField(
+                    'Mục tiêu kiến thức',
+                    controller: objective,
+                    maxLines: 2,
+                    enabled: !command.busy,
                   ),
                 ],
               ),
-              if (technologies.isNotEmpty) ...[
-                const SizedBox(height: AdminSpacing.md),
-                Wrap(
-                  spacing: AdminSpacing.sm,
-                  runSpacing: AdminSpacing.sm,
-                  children: [
-                    for (final t in technologies.toList())
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AdminColors.resolve(context, AdminColors.tint),
-                          borderRadius: BorderRadius.circular(
-                            AdminRadius.input,
-                          ),
-                          border: Border.all(
-                            color: AdminColors.resolve(
-                              context,
-                              AdminColors.line,
-                            ),
-                          ),
-                        ),
-                        child: Wrap(
-                          spacing: AdminSpacing.sm,
-                          runSpacing: AdminSpacing.xs,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              techRows
-                                      .where((x) => x.code == t)
-                                      .firstOrNull
-                                      ?.name ??
-                                  t,
-                              style: AdminTypography.bodyStrong(context)
-                                  .copyWith(fontSize: 13),
-                            ),
-                            AdminButton(
-                              'Bỏ công nghệ',
-                              ghost: true,
-                              compact: true,
-                              onPressed: command.busy
-                                  ? null
-                                  : () =>
-                                        setState(() => technologies.remove(t)),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: AdminSpacing.lg),
-              LabeledField(
-                'Mã họ câu hỏi',
-                controller: family,
-                enabled: widget.original == null && !command.busy,
-              ),
-              LabeledField(
-                'Mục tiêu kiến thức',
-                controller: objective,
-                maxLines: 2,
-                enabled: !command.busy,
-              ),
-              LabeledField(
-                'Nội dung câu hỏi',
-                controller: stem,
-                maxLines: 7,
-                enabled: !command.busy,
-              ),
-              LabeledField(
-                'Đoạn mã (nếu có)',
-                controller: code,
-                maxLines: 7,
-                enabled: !command.busy,
-              ),
-            ],
-          ),
-        ),
-        const AdminSectionHeader(
-          kicker: 'PHẦN 2 · PHƯƠNG ÁN TRẢ LỜI',
-          title: 'Các phương án và giải thích nhiễu',
-        ),
-        for (final choice in choices)
-          Paper(
-            borderColor: correct == choice.id
-                ? AdminColors.successBorder
-                : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: AdminSpacing.sm,
-                  runSpacing: AdminSpacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    AdminStatusBadge(
-                      correct == choice.id
-                          ? 'Phương án ${choice.id} · Đáp án đúng'
-                          : 'Phương án ${choice.id}',
-                      tone: correct == choice.id
-                          ? AdminStatusTone.success
-                          : AdminStatusTone.neutral,
-                    ),
-                    if (choices.length > 2)
-                      AdminButton(
-                        'Bỏ phương án ${choice.id}',
-                        secondary: true,
-                        compact: true,
-                        leading: const Icon(LucideIcons.x, size: 14),
-                        onPressed: command.busy
-                            ? null
-                            : () {
-                                setState(() {
-                                  choices.remove(choice);
-                                  if (correct == choice.id) correct = '';
-                                });
-                                choice.dispose();
-                              },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AdminSpacing.md),
-                LabeledField(
-                  'Phương án ${choice.id}',
-                  controller: choice.text,
-                  maxLines: 3,
-                  enabled: !command.busy,
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AdminButton(
-                    correct == choice.id
-                        ? '${choice.id} là đáp án đúng'
-                        : 'Chọn ${choice.id} làm đáp án đúng',
-                    secondary: correct != choice.id,
-                    compact: true,
-                    leading: Icon(
-                      correct == choice.id
-                          ? LucideIcons.circleCheck
-                          : LucideIcons.circle,
-                      size: 14,
-                    ),
-                    onPressed: command.busy
-                        ? null
-                        : () => setState(() => correct = choice.id),
-                  ),
-                ),
-                const SizedBox(height: AdminSpacing.md),
-                LabeledField(
-                  'Giải thích phương án ${choice.id}',
-                  controller: choice.why,
-                  maxLines: 3,
-                  enabled: !command.busy,
-                ),
-                if (correct != choice.id)
+            ),
+            Paper(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const AdminSectionHeader(title: 'Đề bài và đoạn mã'),
                   LabeledField(
-                    'Nhãn hiểu sai ${choice.id}',
-                    controller: choice.misconception,
+                    'Nội dung câu hỏi',
+                    controller: stem,
+                    minLines: 6,
+                    maxLines: 7,
                     enabled: !command.busy,
                   ),
-              ],
+                  LabeledField(
+                    'Đoạn mã (nếu có)',
+                    controller: code,
+                    maxLines: 7,
+                    enabled: !command.busy,
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
+        ),
+        const AdminSectionHeader(title: 'Các phương án và giải thích nhiễu'),
+        AdminFormGrid(
+          minColumnWidth: 420,
+          children: [
+            for (final choice in choices)
+              Paper(
+                borderColor: correct == choice.id
+                    ? AdminColors.successBorder
+                    : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Wrap(
+                      spacing: AdminSpacing.sm,
+                      runSpacing: AdminSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AdminStatusBadge(
+                          correct == choice.id
+                              ? 'Phương án ${choice.id} · Đáp án đúng'
+                              : 'Phương án ${choice.id}',
+                          tone: correct == choice.id
+                              ? AdminStatusTone.success
+                              : AdminStatusTone.neutral,
+                        ),
+                        if (choices.length > 2)
+                          AdminButton(
+                            'Bỏ phương án ${choice.id}',
+                            secondary: true,
+                            compact: true,
+                            leading: const Icon(LucideIcons.x, size: 14),
+                            onPressed: command.busy
+                                ? null
+                                : () {
+                                    setState(() {
+                                      choices.remove(choice);
+                                      if (correct == choice.id) correct = '';
+                                    });
+                                    choice.dispose();
+                                  },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AdminSpacing.md),
+                    LabeledField(
+                      'Phương án ${choice.id}',
+                      controller: choice.text,
+                      maxLines: 3,
+                      enabled: !command.busy,
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AdminButton(
+                        correct == choice.id
+                            ? '${choice.id} là đáp án đúng'
+                            : 'Chọn ${choice.id} làm đáp án đúng',
+                        secondary: correct != choice.id,
+                        compact: true,
+                        leading: Icon(
+                          correct == choice.id
+                              ? LucideIcons.circleCheck
+                              : LucideIcons.circle,
+                          size: 14,
+                        ),
+                        onPressed: command.busy
+                            ? null
+                            : () => setState(() => correct = choice.id),
+                      ),
+                    ),
+                    const SizedBox(height: AdminSpacing.md),
+                    LabeledField(
+                      'Giải thích phương án ${choice.id}',
+                      controller: choice.why,
+                      maxLines: 3,
+                      enabled: !command.busy,
+                    ),
+                    if (correct != choice.id)
+                      LabeledField(
+                        'Nhãn hiểu sai ${choice.id}',
+                        controller: choice.misconception,
+                        enabled: !command.busy,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
         if (choices.length < 8)
           Padding(
             padding: const EdgeInsets.only(bottom: AdminSpacing.lg),
@@ -474,10 +492,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AdminSectionHeader(
-                kicker: 'PHẦN 3 · GIẢI THÍCH TỔNG QUÁT',
-                title: 'Giải thích đáp án đúng',
-              ),
+              const AdminSectionHeader(title: 'Giải thích đáp án đúng'),
               LabeledField(
                 'Giải thích đáp án đúng',
                 controller: explanation,
@@ -487,59 +502,61 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
             ],
           ),
         ),
-        const AdminSectionHeader(
-          kicker: 'PHẦN 4 · NGUỒN THAM KHẢO',
-          title: 'Dẫn chứng và ghi chú bản quyền',
-        ),
-        for (final source in sources)
-          Paper(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (source.original?.chunkId != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AdminSpacing.md),
-                    child: Text(
-                      'Nguồn nội bộ: ${source.original!.chunkId}',
-                      style: AdminTypography.code(context),
+        const AdminSectionHeader(title: 'Dẫn chứng và ghi chú bản quyền'),
+        AdminFormGrid(
+          minColumnWidth: 420,
+          children: [
+            for (final source in sources)
+              Paper(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (source.original?.chunkId != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AdminSpacing.md),
+                        child: Text(
+                          'Nguồn nội bộ: ${source.original!.chunkId}',
+                          style: AdminTypography.code(context),
+                        ),
+                      )
+                    else ...[
+                      LabeledField(
+                        'Tên nguồn',
+                        controller: source.title,
+                        enabled: !command.busy,
+                      ),
+                      LabeledField(
+                        'URL nguồn',
+                        controller: source.url,
+                        enabled: !command.busy,
+                      ),
+                      LabeledField(
+                        'Ghi chú sử dụng nguồn',
+                        controller: source.license,
+                        maxLines: 2,
+                        enabled: !command.busy,
+                      ),
+                    ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AdminButton(
+                        'Bỏ nguồn',
+                        secondary: true,
+                        compact: true,
+                        leading: const Icon(LucideIcons.trash2, size: 14),
+                        onPressed: command.busy
+                            ? null
+                            : () {
+                                setState(() => sources.remove(source));
+                                source.dispose();
+                              },
+                      ),
                     ),
-                  )
-                else ...[
-                  LabeledField(
-                    'Tên nguồn',
-                    controller: source.title,
-                    enabled: !command.busy,
-                  ),
-                  LabeledField(
-                    'URL nguồn',
-                    controller: source.url,
-                    enabled: !command.busy,
-                  ),
-                  LabeledField(
-                    'Ghi chú sử dụng nguồn',
-                    controller: source.license,
-                    maxLines: 2,
-                    enabled: !command.busy,
-                  ),
-                ],
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AdminButton(
-                    'Bỏ nguồn',
-                    secondary: true,
-                    compact: true,
-                    leading: const Icon(LucideIcons.trash2, size: 14),
-                    onPressed: command.busy
-                        ? null
-                        : () {
-                            setState(() => sources.remove(source));
-                            source.dispose();
-                          },
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+          ],
+        ),
         Align(
           alignment: Alignment.centerLeft,
           child: AdminButton(
@@ -555,6 +572,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
         Paper(
           padding: const EdgeInsets.all(AdminSpacing.lg),
           child: Wrap(
+            alignment: WrapAlignment.end,
             spacing: AdminSpacing.md,
             runSpacing: AdminSpacing.md,
             children: [

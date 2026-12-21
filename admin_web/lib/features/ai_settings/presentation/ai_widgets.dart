@@ -158,10 +158,12 @@ class AiPageFrame extends ConsumerWidget {
     this.actions = const [],
     this.table,
     this.footer,
+    this.isForm = false,
   });
   final String title;
   final List<Widget> children, actions;
   final Widget? table, footer;
+  final bool isForm;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -230,6 +232,20 @@ class AiPageFrame extends ConsumerWidget {
         ],
       ),
     );
+    if (isForm) {
+      return AdminPage(
+        isForm: true,
+        title: title,
+        actions: actions,
+        children: [
+          navigation,
+          const SizedBox(height: KiteSpace.md),
+          safetyNotice,
+          const SizedBox(height: KiteSpace.lg),
+          ...children,
+        ],
+      );
+    }
     if (useAdminListTable(context)) {
       if (table != null) {
         return AdminListPage(

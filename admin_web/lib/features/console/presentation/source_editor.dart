@@ -47,18 +47,29 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
     super.dispose();
   }
 
-  Widget _field(String key, String label, {int maxLines = 1}) => LabeledField(
+  Widget _field(
+    String key,
+    String label, {
+    int maxLines = 1,
+    String? placeholder,
+    String? helper,
+  }) => LabeledField(
     label,
     controller: fields[key]!,
+    fieldKey: ValueKey('source-field-$key'),
     enabled: !busy,
     maxLines: maxLines,
+    minLines: maxLines > 1 ? 6 : null,
+    placeholder: placeholder,
+    helper: helper,
   );
 
   @override
   Widget build(BuildContext context) => AdminPage(
-    eyebrow: 'CHUYÊN GIA NỘI DUNG · NHẬP NGUỒN TRI THỨC',
-    title: 'Nhập nguồn văn bản có chỉ mục',
-    subtitle: 'Khai báo đầy đủ giấy phép sử dụng, phạm vi áp dụng, nội dung Markdown và cấu hình chỉ mục Embedding do operator cấp.',
+    isForm: true,
+    title: 'Nhập nguồn tri thức',
+    subtitle:
+        'Thêm tài liệu Markdown, khai báo quyền sử dụng và phạm vi kiến thức.',
     actions: [
       AdminButton(
         'Về nguồn tri thức',
@@ -74,82 +85,141 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
           tone: AdminNoticeTone.warning,
         )
       else ...[
-        const FeedbackPanel(
-          'Chỉ nhập văn bản/Markdown có quyền sử dụng. Cần provider Embedding, policy, permit, quota và storage đủ điều kiện trên máy chủ. Không có giá trị vận hành mặc định. Không gọi provider từ trình duyệt.',
-          title: 'Điều kiện nhập nguồn có chỉ mục',
-          tone: AdminNoticeTone.warning,
+        AdminFormGrid(
+          minColumnWidth: 440,
+          children: [
+            Paper(
+              title: const Text('Thông tin nguồn tài liệu'),
+              description: const Text('Xuất xứ và quyền sử dụng nội dung.'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _field('title', 'Tiêu đề', placeholder: 'Tên tài liệu'),
+                  _field(
+                    'origin_uri',
+                    'URL gốc HTTPS (không bắt buộc)',
+                    placeholder: 'https://...',
+                    helper: 'Đường dẫn tới tài liệu gốc, nếu có.',
+                  ),
+                  _field(
+                    'license_note',
+                    'Giấy phép / ghi chú sử dụng',
+                    placeholder: 'Giấy phép hoặc điều khoản cho phép sử dụng',
+                  ),
+                  _field(
+                    'usage_evidence',
+                    'Bằng chứng quyền sử dụng',
+                    placeholder: 'Tham chiếu xác nhận quyền sử dụng',
+                  ),
+                ],
+              ),
+            ),
+            Paper(
+              title: const Text('Phạm vi kiến thức'),
+              description: const Text(
+                'Liên kết tài liệu với danh mục hiện có.',
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _field(
+                    'skill_ids',
+                    'Kỹ năng',
+                    placeholder: 'Skill ID',
+                    helper: 'Nhiều ID phân cách bằng dấu phẩy.',
+                  ),
+                  _field(
+                    'framework_ids',
+                    'Khung năng lực',
+                    placeholder: 'Framework ID',
+                    helper: 'Nhiều ID phân cách bằng dấu phẩy.',
+                  ),
+                  _field(
+                    'levels',
+                    'Cấp độ',
+                    placeholder: 'INTERN, FRESHER, JUNIOR',
+                    helper: 'Chỉ nhập các cấp độ được phép áp dụng.',
+                  ),
+                  _field(
+                    'technologies',
+                    'Công nghệ',
+                    placeholder: 'Mã công nghệ',
+                    helper: 'Nhiều mã phân cách bằng dấu phẩy.',
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        Paper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AdminSectionHeader(
-                kicker: 'PHẦN 1 · XUẤT XỨ & BẢN QUYỀN',
-                title: 'Thông tin nguồn tài liệu',
+        AdminFormGrid(
+          minColumnWidth: 440,
+          children: [
+            Paper(
+              title: const Text('Nội dung tài liệu'),
+              description: const Text('Văn bản Markdown và cách tách đoạn.'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _field(
+                    'text',
+                    'Nội dung Markdown',
+                    maxLines: 10,
+                    placeholder: '# Tiêu đề tài liệu\n\nNội dung…',
+                  ),
+                  AdminFormGrid(
+                    maxColumns: 3,
+                    minColumnWidth: 150,
+                    children: [
+                      _field('chunk_version', 'Phiên bản chunking'),
+                      _field(
+                        'size_chars',
+                        'Ký tự / đoạn',
+                        helper: '100–12000 ký tự',
+                      ),
+                      _field(
+                        'overlap_chars',
+                        'Ký tự chồng lấp',
+                        helper: '0–1000 ký tự',
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              _field('title', 'Tiêu đề'),
-              _field('origin_uri', 'URL gốc HTTPS (không bắt buộc)'),
-              _field('license_note', 'Giấy phép / ghi chú sử dụng'),
-              _field('usage_evidence', 'Bằng chứng quyền sử dụng'),
-            ],
-          ),
-        ),
-        Paper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AdminSectionHeader(
-                kicker: 'PHẦN 2 · PHẠM VI GẮN KẾT',
-                title: 'Kỹ năng, khung năng lực và công nghệ',
+            ),
+            Paper(
+              title: const Text('Cấu hình chỉ mục'),
+              description: const Text(
+                'Dùng thông số Embedding do operator cấp.',
               ),
-              _field('skill_ids', 'Skill IDs, phân cách bằng dấu phẩy'),
-              _field('framework_ids', 'Framework IDs, phân cách bằng dấu phẩy'),
-              _field(
-                'levels',
-                'Levels: INTERN / FRESHER / JUNIOR, phân cách bằng dấu phẩy',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _field(
+                    'build',
+                    'IngestionBuild JSON',
+                    maxLines: 10,
+                    placeholder:
+                        '{\n  "provider_id": "…",\n  "check_id": "…"\n}',
+                    helper: 'provider_id, check_id, budget_id, permit_id, deadline_seconds, index_key và mode=EMBED_ALL.',
+                  ),
+                  const FeedbackPanel(
+                    'Chỉ nhập văn bản/Markdown có quyền sử dụng. Cần provider Embedding, policy, permit, quota và storage đủ điều kiện trên máy chủ. Không có giá trị vận hành mặc định. Không gọi provider từ trình duyệt.',
+                    title: 'Điều kiện nhập nguồn có chỉ mục',
+                    tone: AdminNoticeTone.warning,
+                  ),
+                ],
               ),
-              _field('technologies', 'Mã công nghệ, phân cách bằng dấu phẩy'),
-            ],
-          ),
-        ),
-        Paper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AdminSectionHeader(
-                kicker: 'PHẦN 3 · NỘI DUNG & CHUNKING',
-                title: 'Tài liệu Markdown và tham số tách đoạn',
-              ),
-              _field('text', 'Nội dung Markdown', maxLines: 6),
-              _field('chunk_version', 'Phiên bản chunking'),
-              _field('size_chars', 'Số ký tự / đoạn (100–12000)'),
-              _field('overlap_chars', 'Ký tự chồng lấp (0–1000)'),
-            ],
-          ),
-        ),
-        Paper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AdminSectionHeader(
-                kicker: 'PHẦN 4 · CẤU HÌNH INGESTION',
-                title: 'Thông số dựng chỉ mục Embedding (JSON)',
-                subtitle: 'Không có giá trị mặc định. Điền chính xác tham số do operator cấp.',
-              ),
-              _field(
-                'build',
-                'IngestionBuild JSON: provider_id, check_id, budget_id, permit_id, deadline_seconds, index_key, mode=EMBED_ALL',
-                maxLines: 6,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         if (error != null)
           AdminToastNotice(
             error!,
             tone: submitted ? AdminNoticeTone.success : AdminNoticeTone.error,
           ),
+        const Divider(height: 32),
         Wrap(
+          alignment: WrapAlignment.end,
           spacing: AdminSpacing.md,
           runSpacing: AdminSpacing.md,
           children: [

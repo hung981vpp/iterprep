@@ -357,6 +357,8 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
     final skill = widget.kind == CatalogKind.skill;
     final action = ref.watch(contentCommandsProvider);
     return AdminPage(
+      isForm: true,
+      maxWidth: 760,
       eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
       title:
           '${widget.item == null ? 'Thêm' : 'Sửa'} ${skill ? 'kỹ năng' : 'công nghệ'}',
@@ -372,6 +374,7 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
       ],
       children: [
         Paper(
+          title: Text(skill ? 'Thông tin kỹ năng' : 'Thông tin công nghệ'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -417,6 +420,7 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
               ],
               const SizedBox(height: AdminSpacing.lg),
               Wrap(
+                alignment: WrapAlignment.end,
                 spacing: AdminSpacing.md,
                 runSpacing: AdminSpacing.md,
                 children: [

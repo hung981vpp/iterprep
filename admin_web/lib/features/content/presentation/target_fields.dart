@@ -55,65 +55,67 @@ class TargetFields extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const AdminSectionHeader(
-        kicker: 'MỤC TIÊU KỸ NĂNG',
-        title: 'Kỹ năng trong khung',
-      ),
+      const AdminSectionHeader(title: 'Kỹ năng trong khung'),
       if (targets.isEmpty)
         const FeedbackPanel(
           'Chưa có kỹ năng. Bạn có thể lưu bản nháp trống; cần bổ sung trước khi công bố.',
         ),
-      for (final target in targets)
-        Paper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+      AdminFormGrid(
+        minColumnWidth: 420,
+        children: [
+          for (final target in targets)
+            Paper(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Text(
-                      target.name,
-                      style: AdminTypography.cardTitle(context),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          target.name,
+                          style: AdminTypography.cardTitle(context),
+                        ),
+                      ),
+                      if (enabled)
+                        AdminButton(
+                          'Bỏ ${target.name}',
+                          secondary: true,
+                          compact: true,
+                          leading: const Icon(LucideIcons.x, size: 14),
+                          onPressed: () => onRemove(target),
+                        ),
+                    ],
                   ),
-                  if (enabled)
-                    AdminButton(
-                      'Bỏ ${target.name}',
-                      secondary: true,
-                      compact: true,
-                      leading: const Icon(LucideIcons.x, size: 14),
-                      onPressed: () => onRemove(target),
-                    ),
+                  const SizedBox(height: AdminSpacing.md),
+                  LabeledField(
+                    'Trọng số · ${target.name}',
+                    controller: target.weight,
+                    enabled: enabled,
+                    onChanged: (_) => onChanged(),
+                    placeholder: 'Nhập số lớn hơn 0',
+                  ),
+                  LabeledField(
+                    'Mức mục tiêu (theta) · ${target.name}',
+                    controller: target.theta,
+                    enabled: enabled,
+                    onChanged: (_) => onChanged(),
+                    placeholder: 'Nhập giá trị do chuyên gia xác định',
+                  ),
+                  AdminSwitch(
+                    label: 'Kỹ năng bắt buộc',
+                    value: target.required,
+                    onChanged: enabled
+                        ? (v) {
+                            target.required = v;
+                            onChanged();
+                          }
+                        : null,
+                  ),
                 ],
               ),
-              const SizedBox(height: AdminSpacing.md),
-              LabeledField(
-                'Trọng số · ${target.name}',
-                controller: target.weight,
-                enabled: enabled,
-                onChanged: (_) => onChanged(),
-                placeholder: 'Nhập số lớn hơn 0',
-              ),
-              LabeledField(
-                'Mức mục tiêu (theta) · ${target.name}',
-                controller: target.theta,
-                enabled: enabled,
-                onChanged: (_) => onChanged(),
-                placeholder: 'Nhập giá trị do chuyên gia xác định',
-              ),
-              AdminSwitch(
-                label: 'Kỹ năng bắt buộc',
-                value: target.required,
-                onChanged: enabled
-                    ? (v) {
-                        target.required = v;
-                        onChanged();
-                      }
-                    : null,
-              ),
-            ],
-          ),
-        ),
+            ),
+        ],
+      ),
       if (enabled)
         Align(
           alignment: Alignment.centerLeft,
