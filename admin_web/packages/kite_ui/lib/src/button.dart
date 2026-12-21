@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../shadcn.dart';
+import 'tokens.dart';
 
 enum KiteButtonVariant { primary, secondary, outline, ghost, destructive, link }
 
@@ -72,8 +73,9 @@ class KiteButton extends StatelessWidget {
     // looking identical to an active one.
     final press = enabled ? onPressed : null;
     final width = expands ? double.infinity : null;
+    final height = KiteBreak.controlHeight(context);
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      constraints: BoxConstraints(minWidth: height, minHeight: height),
       child: switch (variant) {
         KiteButtonVariant.primary => ShadButton(
           onPressed: press,

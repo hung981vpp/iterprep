@@ -392,6 +392,12 @@ ShadThemeData buildAdminShadTheme(Brightness brightness) => ShadThemeData(
   brightness: brightness,
   colorScheme: buildAdminColorScheme(brightness),
   textTheme: ShadTextTheme(family: AdminTypography.family),
+  buttonSizesTheme: const ShadButtonSizesTheme(
+    regular: ShadButtonSizeTheme(
+      height: 36,
+      padding: EdgeInsets.symmetric(horizontal: 12),
+    ),
+  ),
   primaryToastTheme: const ShadToastTheme(
     alignment: Alignment.topRight,
     showCloseIconOnlyWhenHovered: false,

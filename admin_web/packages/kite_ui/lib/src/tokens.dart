@@ -30,6 +30,9 @@ abstract final class KiteBreak {
   static const double tablet = 1024;
 
   static bool isMobile(BuildContext c) => MediaQuery.sizeOf(c).width < mobile;
+
+  // IterPrep: compact desktop controls, full-size targets on narrow/touch layouts.
+  static double controlHeight(BuildContext c) => isMobile(c) ? 48 : 36;
   static bool isTablet(BuildContext c) {
     final w = MediaQuery.sizeOf(c).width;
     return w >= mobile && w < tablet;

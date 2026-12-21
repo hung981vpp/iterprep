@@ -357,6 +357,63 @@ void main() {
       );
     });
 
+    for (final width in [390.0, 1440.0]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets(
+          'Controls are compact on desktop and fit scaled text: $width $scale',
+          (t) async {
+            t.view.physicalSize = Size(width, 900);
+            t.view.devicePixelRatio = 1;
+            addTearDown(t.view.resetPhysicalSize);
+            addTearDown(t.view.resetDevicePixelRatio);
+            final controller = TextEditingController();
+            addTearDown(controller.dispose);
+            await t.pumpWidget(
+              host(
+                SizedBox(
+                  width: 320,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AdminButton('Lưu thay đổi', onPressed: () {}),
+                      KiteInput(
+                        controller: controller,
+                        placeholder: 'Tìm kiếm…',
+                        leading: const Icon(Icons.search, size: 16),
+                      ),
+                    ],
+                  ),
+                ),
+                scale: scale,
+              ),
+            );
+            await t.pumpAndSettle();
+            final button = t.getRect(find.byType(AdminButton));
+            final input = t.getRect(find.byType(ShadInput));
+            final minimum = width < 640 ? 48.0 : 36.0;
+            expect(button.height, greaterThanOrEqualTo(minimum));
+            expect(input.height, greaterThanOrEqualTo(minimum));
+            if (width >= 640 && scale == 1) {
+              expect(button.height, lessThanOrEqualTo(36));
+              expect(input.height, lessThanOrEqualTo(40));
+            }
+            expect(
+              t.getRect(find.text('Tìm kiếm…')).center.dy,
+              closeTo(input.center.dy, 1),
+            );
+            await t.enterText(find.byType(ShadInput), 'Python');
+            await t.pumpAndSettle();
+            final text = t.getRect(find.byType(EditableText));
+            final filled = t.getRect(find.byType(ShadInput));
+            expect(text.center.dy, closeTo(filled.center.dy, 1));
+            expect(text.top, greaterThanOrEqualTo(filled.top));
+            expect(text.bottom, lessThanOrEqualTo(filled.bottom));
+            expect(t.takeException(), isNull);
+          },
+        );
+      }
+    }
+
     testWidgets('AdminButton enabled, disabled and busy states', (t) async {
       var taps = 0;
       await t.pumpWidget(

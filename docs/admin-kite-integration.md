@@ -5,8 +5,9 @@ Admin Web sử dụng trực tiếp package `kite_ui` từ
 commit `a208119a4fb2adfcf8b3d243c5bd2bc56b09e1e4`, theo MIT.
 Source nằm ngay trong `admin_web/packages/kite_ui`; không cần checkout riêng khi build.
 `packages/kite-upstream.json` ghi hash upstream và bản local của 23 file.
-Sáu import legacy Material chỉ được thêm chú thích analyzer cho Flutter 3.50;
-không đổi hành vi component hoặc assertion upstream.
+Sáu import legacy Material có chú thích analyzer cho Flutter 3.50. Riêng ba file
+button/input/tokens có chỉnh mật độ control desktop theo yêu cầu owner; hash local,
+hash upstream và nội dung patch được ghi riêng. Assertion upstream giữ nguyên.
 
 ## Thành phần đã nối
 
@@ -234,3 +235,17 @@ Giữ kiểm tra đúng account/role từ server; không mở nội dung quản 
 Local: 159 PASS, 0 FAIL, 0 SKIP; analyze, format và web release build PASS.
 Regression giữ `/me` ở trạng thái pending để kiểm tra không có request nội dung
 trước khi được cấp quyền, rồi kiểm tra success/error và ảnh fixture sáng/tối.
+
+### Button và input gọn hơn
+
+Desktop từ 640 px dùng button tối thiểu 36 px và input một dòng khoảng 36–40 px,
+padding button ngang 12 px. Dưới breakpoint này giữ tối thiểu 48 px. Textarea vẫn
+theo số dòng; control tự tăng chiều cao khi tăng cỡ chữ. Giữ nguyên font, palette,
+focus, enabled/busy, validation và API. Đây là chỉnh density của IterPrep trên
+component Kite hiện có, không phải thay phiên bản hoặc dependency.
+
+Kiểm tra riêng đo kích thước, căn giữa placeholder/text/leading icon, chữ 2× và
+toàn bộ assertion component upstream: 47 PASS. File provenance có 23/23 hash
+local khớp; upstream hash và test gốc được bảo toàn.
+Toàn bộ regression Admin sau chỉnh density: 163 PASS, 0 FAIL, 0 SKIP; analyze và
+format PASS. Ảnh fixture sáng/tối được kiểm tra lại trên toolbar và biểu mẫu.

@@ -27,7 +27,9 @@
     },
     {
       "path": "lib/src/button.dart",
-      "sha256": "552423a1128f4bdbeb12b44a4c985b3d2f0f74b95711901c85961f6ba71aabc1"
+      "sha256": "2c08bcb35db91c2f2cf98bc1a5407c6055ace921bd41b9109724e0dff711f947",
+      "upstream_sha256": "552423a1128f4bdbeb12b44a4c985b3d2f0f74b95711901c85961f6ba71aabc1",
+      "patch": "IterPrep adaptive control density: 36px desktop minimum and 48px below 640px; input padding remains centered and grows for large text. Existing legacy Material import annotation is retained where applicable."
     },
     {
       "path": "lib/src/card.dart",
@@ -65,9 +67,9 @@
     },
     {
       "path": "lib/src/inputs.dart",
-      "sha256": "49af94e69a3e79f41763bf56b9c1286ee0790f82af77aa0e50d2da0fd231ee67",
+      "sha256": "731c71ea4756f8f8ca6d019917bfbe899876081995cfb20c95c6077617927181",
       "upstream_sha256": "5a11966f4892d5cf71a97c76997cbf890750e9acf65fc5d74d178695615e2a73",
-      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+      "patch": "IterPrep adaptive control density: 36px desktop minimum and 48px below 640px; input padding remains centered and grows for large text. Existing legacy Material import annotation is retained where applicable."
     },
     {
       "path": "lib/src/menu.dart",
@@ -85,7 +87,9 @@
     },
     {
       "path": "lib/src/tokens.dart",
-      "sha256": "f7f42710de3edd6e37a0afe9eba123a480814517bc2bfb2e4634003a45507d3d"
+      "sha256": "8d0355e5b970f80a243d239a2d846fda6b0b6272f89734c44b1e7753f150129f",
+      "upstream_sha256": "f7f42710de3edd6e37a0afe9eba123a480814517bc2bfb2e4634003a45507d3d",
+      "patch": "IterPrep adaptive control density: 36px desktop minimum and 48px below 640px; input padding remains centered and grows for large text. Existing legacy Material import annotation is retained where applicable."
     },
     {
       "path": "LICENSE",
@@ -110,6 +114,6 @@
       "sha256": "bff5525f2588334c7f2704ab7265037fa79d7ab092c01fa7aa7cfb897b24909f"
     }
   ],
-  "modifications": "Only six import-site analyzer annotations for Flutter 3.50 legacy Material compatibility. All component behavior and upstream tests are unchanged.",
+  "modifications": "Six import-site analyzer annotations for Flutter 3.50 legacy Material compatibility, plus adaptive control density in button.dart, inputs.dart and tokens.dart. Upstream component assertions remain unchanged.",
   "hash_representation": "Exact Git blob bytes, LF line endings enforced by packages/.gitattributes."
 }

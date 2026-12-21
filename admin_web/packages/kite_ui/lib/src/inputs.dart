@@ -105,9 +105,12 @@ class KiteInput extends StatelessWidget {
     final lineHeight =
         MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14) *
         (style.height ?? 1.5);
-    // Account for the minimum touch target with equal space above and below
-    // the text. Larger accessibility text keeps at least 8px of padding.
-    final verticalPadding = ((48 - lineHeight) / 2).clamp(8.0, double.infinity);
+    final height = KiteBreak.controlHeight(context);
+    // IterPrep: center compact desktop text; grow naturally for accessibility.
+    final verticalPadding = ((height - lineHeight) / 2).clamp(
+      6.0,
+      double.infinity,
+    );
     return Semantics(
       label: semanticLabel,
       enabled: enabled,
@@ -125,7 +128,7 @@ class KiteInput extends StatelessWidget {
         inputFormatters: inputFormatters,
         focusNode: focusNode,
         enabled: enabled,
-        constraints: const BoxConstraints(minHeight: 48),
+        constraints: BoxConstraints(minHeight: height),
         padding: EdgeInsets.symmetric(
           horizontal: 12,
           vertical: verticalPadding,
