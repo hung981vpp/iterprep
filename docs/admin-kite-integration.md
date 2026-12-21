@@ -267,3 +267,15 @@ Không thêm dependency hoặc đổi package Kite/backend/API. Regression thêm
 lớn trên viewport hẹp và query giữ search/reset cursor sau đổi cấp độ.
 Toàn bộ Admin: 169 PASS, 0 FAIL, 0 SKIP; analyze/format PASS. Ảnh dropdown sáng/tối
 được chụp và review bằng fixture cô lập, không gọi provider hoặc thay dữ liệu thật.
+
+### Trạng thái trống có minh họa
+
+Danh sách Khung năng lực dùng empty state giữa vùng nội dung: minh họa tài liệu/
+kính lúp SVG gốc khai báo inline, tiêu đề và mô tả theo theme Kite sáng/tối.
+Không có kết quả lọc cung cấp “Xóa bộ lọc” để xóa cả từ khóa và trạng thái; danh
+sách thực sự trống dẫn tới biểu mẫu tạo nháp hiện có, không tự tạo dữ liệu.
+Lỗi request vẫn giữ error/retry, không bị đổi thành trạng thái trống hoặc toast.
+Hình trang trí được loại khỏi semantics; bố cục cuộn khi chữ lớn/viewport ngắn.
+Không thêm file ảnh, dependency, request ảnh ngoài, sửa manifest hoặc object R2.
+Kiểm tra local: 175 PASS, 0 FAIL, 0 SKIP; analyze/format PASS. Gồm desktop/mobile,
+chữ lớn, xóa từ khóa/trạng thái, mở form không POST và không che lỗi API.

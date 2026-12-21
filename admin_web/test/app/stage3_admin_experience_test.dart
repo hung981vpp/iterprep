@@ -204,6 +204,54 @@ Adapter _fullSyntheticAdapter({
 void main() {
   setUpAll(_loadFonts);
 
+  testWidgets(
+    'Illustrated framework empty state renders in both themes and widths',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const key = ValueKey('framework-empty-capture');
+      for (final width in [390.0, 1440.0]) {
+        tester.view.physicalSize = Size(width, 900);
+        final container = await mountAdmin(
+          tester,
+          auth: FakeAuth()..login(),
+          adapter: _fullSyntheticAdapter(),
+          captureKey: key,
+        );
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage(AdminLogo.asset),
+            tester.element(find.byKey(key)),
+          ),
+        );
+        await tester.tap(find.text('Trạng thái: Tất cả'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Đã công bố'));
+        await tester.pumpAndSettle();
+        for (final dark in [false, true]) {
+          container
+              .read(adminBrightnessProvider.notifier)
+              .set(dark ? Brightness.dark : Brightness.light);
+          await tester.pumpAndSettle();
+          expect(find.text('Không tìm thấy khung phù hợp'), findsOneWidget);
+          expect(find.text('Xóa bộ lọc'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('admin-empty-illustration')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+          await _capture(
+            tester,
+            key,
+            'framework-empty-${width.toInt()}-${dark ? 'dark' : 'light'}',
+          );
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+  );
+
   testWidgets('Anchored status dropdown renders in both themes', (
     tester,
   ) async {

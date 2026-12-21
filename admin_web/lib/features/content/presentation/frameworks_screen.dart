@@ -7,6 +7,7 @@ import 'package:kite_ui/kite_ui.dart';
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../../shared/widgets/admin_list_page.dart';
+import '../../../shared/widgets/admin_empty_state.dart';
 import '../content_providers.dart';
 import '../domain/content_models.dart';
 
@@ -81,11 +82,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
             onRetry: () => ref.invalidate(frameworksProvider),
           ),
           data: (items) => _filtered(items).isEmpty
-              ? FeedbackPanel(
-                  items.isEmpty
-                      ? 'Chưa có khung năng lực. Tạo bản nháp từ danh mục và nội dung đã chuẩn bị.'
-                      : 'Không có khung phù hợp bộ lọc.',
-                )
+              ? _emptyState(context, items.isEmpty)
               : _table(context, _filtered(items)),
         ),
       );
@@ -130,13 +127,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
           data: (items) {
             final filtered = _filtered(items);
             if (filtered.isEmpty) {
-              return [
-                FeedbackPanel(
-                  items.isEmpty
-                      ? 'Chưa có khung năng lực. Tạo bản nháp từ danh mục và nội dung đã chuẩn bị.'
-                      : 'Không có khung phù hợp bộ lọc.',
-                ),
-              ];
+              return [_emptyState(context, items.isEmpty)];
             }
             return [
               for (final f in filtered)
@@ -200,6 +191,23 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
       ],
     );
   }
+
+  Widget _emptyState(BuildContext context, bool noData) => AdminEmptyState(
+    title: noData ? 'Chưa có khung năng lực' : 'Không tìm thấy khung phù hợp',
+    description: noData
+        ? 'Tạo bản nháp đầu tiên từ danh mục và nội dung đã chuẩn bị.'
+        : 'Thử đổi từ khóa hoặc xóa bộ lọc để xem thêm khung năng lực.',
+    actionLabel: noData ? 'Tạo bản nháp' : 'Xóa bộ lọc',
+    onAction: noData
+        ? () => context.go('/frameworks/new')
+        : () {
+            _search.clear();
+            setState(() {
+              status = 'ALL';
+              query = '';
+            });
+          },
+  );
 
   List<ContentFramework> _filtered(List<ContentFramework> items) => items
       .where(
