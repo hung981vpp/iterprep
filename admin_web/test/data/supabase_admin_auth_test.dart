@@ -48,6 +48,49 @@ String fixtureSession({bool expired = false}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Consumed local and production callbacks use the root hash route', () {
+    for (final origin in [
+      'http://localhost:8081',
+      'https://admin.tracnghiem247.click',
+    ]) {
+      expect(
+        AdminCallback.navigationTarget(Uri.parse('$origin/auth/callback')),
+        '/#/frameworks',
+      );
+      expect(
+        AdminCallback.navigationTarget(
+          Uri.parse('$origin/auth/callback#/skills'),
+        ),
+        '/#/skills',
+      );
+    }
+  });
+  test('Pending PKCE codes, errors and token fragments are not consumed', () {
+    for (final suffix in [
+      '?code=synthetic',
+      '?code=synthetic#/frameworks',
+      '?error=access_denied&error_description=synthetic',
+      '?other=value#/skills',
+      '#access_token=synthetic',
+    ]) {
+      expect(
+        AdminCallback.navigationTarget(
+          Uri.parse('http://localhost:8081/auth/callback$suffix'),
+        ),
+        isNull,
+      );
+    }
+  });
+  test('Regular deep links and non-web callbacks remain unchanged', () {
+    for (final url in [
+      'http://localhost:8081/#/questions',
+      'https://admin.tracnghiem247.click/frameworks',
+      'http://localhost:8081/auth/callback/other#/skills',
+      'click.hwungg.iterprep://login-callback',
+    ]) {
+      expect(AdminCallback.navigationTarget(Uri.parse(url)), isNull);
+    }
+  });
   test('Google/GitHub use PKCE with the admin callback and do not claim a browser launch is sign-in', () async {
     final storage = MemoryPkce();
     final client = SupabaseClient(

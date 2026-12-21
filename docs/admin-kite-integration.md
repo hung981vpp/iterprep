@@ -191,3 +191,17 @@ không tràn màn và màu nền; chặn mọi request ngoài loopback trong bro
 Console lỗi tải bootstrap trong ba ảnh loader là chặn có chủ đích để chụp HTML;
 case cuối mở bootstrap local và xác minh event thật. Không chạy lại suite Dart cho
 thay đổi chỉ HTML/CSS này; không suy kết quả backend/Auth live từ các kiểm tra đó.
+
+### Dọn URL sau đăng nhập
+
+Giữ callback PKCE `/auth/callback` theo origin local/production. Sau khi SDK xử lý
+xong, thay history entry về root hash route trước khi GoRouter khởi động, không
+để lại `/auth/callback#/frameworks`. Giữ route đang mở, phiên và history state;
+không reload hoặc thêm history entry. Query/code/error chưa được SDK dọn và token
+fragment không bị chuẩn hóa.
+
+Admin **152 PASS, 0 FAIL, 0 SKIP**, analyze/format/web release build PASS. Edge
+cô lập **4/4 PASS**: URL callback cũ + reload giữ trang; deep link bình thường;
+PKCE synthetic trì hoãn vẫn giữ code trước exchange rồi giữ phiên qua reload,
+không exchange lại; exchange thất bại giữ callback. Chặn mọi request tới Auth/API
+thật trong kiểm tra browser. Bản sửa chưa deploy production.

@@ -4,6 +4,18 @@ import '../domain/admin_auth.dart';
 
 abstract final class AdminCallback {
   static String redirect(Uri base) => '${base.origin}/auth/callback';
+
+  /// Only normalize a consumed callback. Pending codes/errors belong to the SDK.
+  static String? navigationTarget(Uri uri) {
+    if ((uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.path != '/auth/callback' ||
+        uri.hasQuery ||
+        (uri.fragment.isNotEmpty && !uri.fragment.startsWith('/'))) {
+      return null;
+    }
+    return '/#${uri.fragment.isEmpty ? '/frameworks' : uri.fragment}';
+  }
+
   static bool accepts(Uri uri, Uri base) =>
       (uri.scheme == 'http' || uri.scheme == 'https') &&
       uri.origin == base.origin &&

@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config/app_config.dart';
 import '../features/auth/auth_providers.dart';
+import '../features/auth/data/admin_callback_location.dart'
+    if (dart.library.js_interop) '../features/auth/data/admin_callback_location_web.dart';
 import '../features/auth/data/supabase_admin_auth.dart';
 import '../features/auth/domain/admin_auth.dart';
 
@@ -38,6 +40,8 @@ Future<void> bootstrap() async {
       );
     }
   }
+  // Supabase has finished consuming the PKCE URL before hash routing starts.
+  normalizeAdminCallbackLocation();
   runApp(
     ProviderScope(
       overrides: [adminAuthProvider.overrideWithValue(auth)],

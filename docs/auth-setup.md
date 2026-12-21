@@ -2,18 +2,29 @@
 
 ## Admin Web
 
-Admin dùng Google/GitHub PKCE với cùng project Supabase; không dùng native Google SDK.
-Redirect local chính xác là `http://localhost:8081/auth/callback` và cần có trong
-Auth → URL Configuration → Redirect URLs. Khi deploy thêm origin HTTPS Admin tương ứng;
-server cần SPA fallback cho path callback. Callback tại Google/GitHub vẫn giữ
+Admin hiện chỉ hiển thị đăng nhập Google, dùng PKCE với cùng project Supabase;
+không dùng native Google SDK. Adapter GitHub cũ vẫn giữ tương thích.
+Site URL là `https://admin.tracnghiem247.click`. Auth → URL Configuration → Redirect
+URLs cần có cả `http://localhost:8081/auth/callback` và
+`https://admin.tracnghiem247.click/auth/callback`; giữ nguyên các callback mobile.
+Redirect được tạo theo origin trang đang mở, không ép local về production.
+Server cần SPA fallback cho path callback. Callback tại Google/GitHub vẫn giữ
 `https://yfckoueypahwxajjhqmb.supabase.co/auth/v1/callback`.
 
 Admin đọc profile/role từ backend `/v1/me`, chỉ mở UI cho admin/expert. Tài khoản
 Google/GitHub mới vẫn chỉ có learner. Grant admin không tự đồng nghĩa expert:
 người duyệt công bố khung cần expert. Client không cấp quyền hoặc tin user metadata.
 Web session dùng browser storage prefix riêng; logout không đăng xuất mobile.
-Đã test SDK PKCE/refresh/logout và gate bằng fixture; chưa xác minh callback/login
-thật trên browser. Xem [hướng dẫn Admin](../admin_web/README.md).
+Owner đã xác nhận đăng nhập Google thật thành công ở cả local và production sau
+khi lưu hai redirect URLs. Local API dùng cổng 8000, Admin dùng 8081; production
+gọi API HTTPS riêng. Không đổi URL API chỉ vì callback dùng HTTPS.
+
+Sau khi SDK xử lý xong callback, Admin thay history entry về `/#/frameworks`
+(hoặc giữ hash route hiện có), tránh `/auth/callback#/frameworks`. Không reload,
+không đổi session/cache key, không xóa code/error chưa được xử lý. Regression
+Edge cô lập dùng PKCE synthetic xác minh thứ tự exchange → dọn URL, giữ phiên
+khi reload và không exchange lại; đây không phải lần đăng nhập Google live mới.
+Xem [hướng dẫn Admin](../admin_web/README.md).
 
 App chỉ có Google và GitHub. Google trên iOS/Android dùng SDK native `google_sign_in`
 để nhận ID token/access token rồi đổi lấy phiên Supabase bằng `signInWithIdToken`.
