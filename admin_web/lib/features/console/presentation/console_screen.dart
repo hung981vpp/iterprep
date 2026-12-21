@@ -8,6 +8,8 @@ import 'package:kite_ui/kite_ui.dart';
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../../shared/widgets/admin_empty_state.dart';
+import '../../../shared/widgets/admin_list_page.dart';
+import '../../../shared/widgets/admin_scroll_view.dart';
 import '../../auth/account_provider.dart';
 import '../../auth/auth_providers.dart';
 import '../console_providers.dart';
@@ -211,38 +213,185 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       'sources',
       'reports',
     ].contains(widget.section);
+    final pageActions = <Widget>[
+      AdminButton(
+        'Tải lại',
+        secondary: true,
+        leading: const Icon(LucideIcons.refreshCw, size: 15),
+        onPressed: busy ? null : reload,
+      ),
+      if (widget.section == 'sources' && allowed)
+        AdminButton(
+          'Nhập nguồn có chỉ mục',
+          leading: const Icon(LucideIcons.plus, size: 15),
+          onPressed: () => context.go('/sources/new'),
+        ),
+      if (widget.section == 'sources')
+        AdminButton(
+          'Chỉ mục và reindex · Admin',
+          secondary: true,
+          leading: const Icon(LucideIcons.database, size: 15),
+          onPressed: () => context.go('/settings/ai/indexes'),
+        ),
+      if (widget.section == 'overview')
+        AdminButton(
+          'Lịch sử import',
+          secondary: true,
+          leading: const Icon(LucideIcons.history, size: 15),
+          onPressed: () => context.go('/overview/imports'),
+        ),
+    ];
+    final controls = <Widget>[
+      if (hasSearch) ...[
+        SizedBox(
+          width: 280,
+          child: KiteInput(
+            semanticLabel: 'Tìm kiếm',
+            controller: searchController,
+            placeholder: 'Nhập từ khóa, ID hoặc tiêu đề…',
+            leading: const Icon(LucideIcons.search, size: 16),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _applySearch(),
+            inputFormatters: [LengthLimitingTextInputFormatter(160)],
+          ),
+        ),
+        AdminButton(
+          'Tìm kiếm',
+          compact: true,
+          leading: const Icon(LucideIcons.search, size: 14),
+          onPressed: _applySearch,
+        ),
+      ],
+      if (hasStatusFilter)
+        AdminDropdown(
+          'Trạng thái: ${_filterLabels[status] ?? 'Tất cả'}',
+          value: status ?? '',
+          leading: const Icon(LucideIcons.listFilter, size: 14),
+          choices: {
+            '': 'Tất cả',
+            for (final value in switch (widget.section) {
+              'accounts' => ['ACTIVE', 'LOCKED'],
+              'sources' => [
+                'DRAFT',
+                'PROCESSING',
+                'READY',
+                'ACTIVE',
+                'FAILED',
+                'RETIRED',
+              ],
+              _ => ['OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED'],
+            })
+              value: _filterLabels[value]!,
+          },
+          onChanged: (value) => setState(() {
+            status = value.isEmpty ? null : value;
+            after = null;
+            cursors.clear();
+          }),
+        ),
+      if (hasFilters)
+        AdminButton(
+          'Xóa bộ lọc',
+          secondary: true,
+          leading: const Icon(LucideIcons.filterX, size: 14),
+          onPressed: clearFilters,
+        ),
+    ];
+    if (useAdminListTable(context)) {
+      final notice = <Widget>[
+        if (error != null)
+          AdminToastNotice(error!, tone: AdminNoticeTone.error),
+        if (repository.pending != null)
+          FeedbackPanel(
+            'Có thao tác chưa rõ kết quả. Không gửi thao tác mới.',
+            tone: AdminNoticeTone.warning,
+            onRetry: busy ? null : () => run((r) => r.retry()),
+          ),
+        if (widget.section == 'imports')
+          const FeedbackPanel(
+            'Nhập gói bằng importer của operator. Lịch sử nhập không phải quyết định phê duyệt hay công bố.',
+          ),
+      ];
+      Widget? access;
+      if (ref.watch(adminAccountProvider).isLoading) {
+        access = const AdminSkeleton(label: 'Đang kiểm tra quyền…');
+      } else if (!allowed) {
+        access = const FeedbackPanel(
+          'Không có quyền. Admin và Chuyên gia nội dung là hai quyền độc lập.',
+          tone: AdminNoticeTone.warning,
+        );
+      }
+      if (widget.section == 'overview') {
+        return AdminScrollView(
+          padding: const EdgeInsets.all(KiteSpace.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(spacing: KiteSpace.sm, children: pageActions),
+              const SizedBox(height: KiteSpace.lg),
+              if (access == null) ...notice,
+              if (access != null)
+                access
+              else
+                ...ref
+                    .watch(consoleOverviewProvider)
+                    .when(
+                      loading: () => [
+                        const AdminSkeleton(
+                          layout: AdminSkeletonLayout.overview,
+                        ),
+                      ],
+                      error: (e, _) => [
+                        FeedbackPanel(
+                          errorMessage(e),
+                          tone: AdminNoticeTone.error,
+                          onRetry: reload,
+                        ),
+                      ],
+                      data: (r) => _buildOverview(context, r),
+                    ),
+            ],
+          ),
+        );
+      }
+      final page = access == null
+          ? ref.watch(consolePageProvider(query))
+          : null;
+      return AdminListPage(
+        description: _consoleSubtitles[widget.section],
+        header: access == null ? notice : const [],
+        toolbar: [...controls, ...pageActions],
+        footer: page?.asData == null
+            ? null
+            : Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${page!.asData!.value.items.length} bản ghi trên trang này',
+                      style: KiteText.of(context).muted,
+                    ),
+                  ),
+                  _pagination(page.asData!.value),
+                ],
+              ),
+        child:
+            access ??
+            page!.when(
+              loading: () => const AdminSkeleton.table(),
+              error: (e, _) => FeedbackPanel(
+                errorMessage(e),
+                tone: AdminNoticeTone.error,
+                onRetry: reload,
+              ),
+              data: (p) => p.items.isEmpty ? _emptyState() : _table(p.items),
+            ),
+      );
+    }
     return AdminPage(
       eyebrow: _consoleEyebrows[widget.section] ?? 'ITERPREP · QUẢN TRỊ',
       title: consoleTitles[widget.section]!,
       subtitle: _consoleSubtitles[widget.section],
-      actions: [
-        AdminButton(
-          'Tải lại',
-          secondary: true,
-          leading: const Icon(LucideIcons.refreshCw, size: 15),
-          onPressed: busy ? null : reload,
-        ),
-        if (widget.section == 'sources' && allowed)
-          AdminButton(
-            'Nhập nguồn có chỉ mục',
-            leading: const Icon(LucideIcons.plus, size: 15),
-            onPressed: () => context.go('/sources/new'),
-          ),
-        if (widget.section == 'sources')
-          AdminButton(
-            'Chỉ mục và reindex · Admin',
-            secondary: true,
-            leading: const Icon(LucideIcons.database, size: 15),
-            onPressed: () => context.go('/settings/ai/indexes'),
-          ),
-        if (widget.section == 'overview')
-          AdminButton(
-            'Lịch sử import',
-            secondary: true,
-            leading: const Icon(LucideIcons.history, size: 15),
-            onPressed: () => context.go('/overview/imports'),
-          ),
-      ],
+      actions: pageActions,
       children: [
         if (ref.watch(adminAccountProvider).isLoading)
           const AdminSkeleton(label: 'Đang kiểm tra quyền…')
@@ -302,64 +451,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                   spacing: AdminSpacing.sm,
                   runSpacing: AdminSpacing.sm,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (hasSearch) ...[
-                      SizedBox(
-                        width: 280,
-                        child: KiteInput(
-                          semanticLabel: 'Tìm kiếm',
-                          controller: searchController,
-                          placeholder: 'Nhập từ khóa, ID hoặc tiêu đề…',
-                          leading: const Icon(LucideIcons.search, size: 16),
-                          onChanged: (_) => setState(() {}),
-                          onSubmitted: (_) => _applySearch(),
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(160),
-                          ],
-                        ),
-                      ),
-                      AdminButton(
-                        'Tìm kiếm',
-                        compact: true,
-                        leading: const Icon(LucideIcons.search, size: 14),
-                        onPressed: _applySearch,
-                      ),
-                    ],
-                    if (hasStatusFilter)
-                      AdminDropdown(
-                        'Trạng thái: ${_filterLabels[status] ?? 'Tất cả'}',
-                        value: status ?? '',
-                        leading: const Icon(LucideIcons.listFilter, size: 14),
-                        choices: {
-                          '': 'Tất cả',
-                          for (final value in switch (widget.section) {
-                            'accounts' => ['ACTIVE', 'LOCKED'],
-                            'sources' => [
-                              'DRAFT',
-                              'PROCESSING',
-                              'READY',
-                              'ACTIVE',
-                              'FAILED',
-                              'RETIRED',
-                            ],
-                            _ => ['OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED'],
-                          })
-                            value: _filterLabels[value]!,
-                        },
-                        onChanged: (value) => setState(() {
-                          status = value.isEmpty ? null : value;
-                          after = null;
-                          cursors.clear();
-                        }),
-                      ),
-                    if (hasFilters)
-                      AdminButton(
-                        'Xóa bộ lọc',
-                        secondary: true,
-                        leading: const Icon(LucideIcons.filterX, size: 14),
-                        onPressed: clearFilters,
-                      ),
-                  ],
+                  children: controls,
                 ),
               ),
             if (widget.section == 'imports')
@@ -381,31 +473,9 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                     ),
                   ],
                   data: (page) => [
-                    if (page.items.isEmpty)
-                      AdminEmptyState(
-                        title: hasFilters
-                            ? 'Không tìm thấy kết quả phù hợp'
-                            : 'Chưa có dữ liệu phù hợp.',
-                        description: hasFilters
-                            ? 'Thử đổi từ khóa hoặc xóa bộ lọc để xem lại danh sách.'
-                            : 'Các bản ghi sẽ xuất hiện tại đây khi có dữ liệu.',
-                        actionLabel: hasFilters ? 'Xóa bộ lọc' : null,
-                        onAction: hasFilters ? clearFilters : null,
-                      ),
+                    if (page.items.isEmpty) _emptyState(),
                     for (final row in page.items) _buildRowCard(context, row),
-                    AdminPaginationBar(
-                      canPrevious: cursors.isNotEmpty,
-                      canNext: page.next != null,
-                      onPrevious: () {
-                        setState(() => after = cursors.removeLast());
-                      },
-                      onNext: () {
-                        setState(() {
-                          cursors.add(after);
-                          after = page.next;
-                        });
-                      },
-                    ),
+                    _pagination(page),
                   ],
                 ),
           ],
@@ -414,178 +484,517 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
     );
   }
 
+  Widget _emptyState() => AdminEmptyState(
+    title: hasFilters
+        ? 'Không tìm thấy kết quả phù hợp'
+        : 'Chưa có dữ liệu phù hợp.',
+    description: hasFilters
+        ? 'Thử đổi từ khóa hoặc xóa bộ lọc để xem lại danh sách.'
+        : 'Các bản ghi sẽ xuất hiện tại đây khi có dữ liệu.',
+    actionLabel: hasFilters ? 'Xóa bộ lọc' : null,
+    onAction: hasFilters ? clearFilters : null,
+  );
+
+  Widget _pagination(ConsolePage page) => AdminPaginationBar(
+    canPrevious: cursors.isNotEmpty,
+    canNext: page.next != null,
+    onPrevious: () => setState(() => after = cursors.removeLast()),
+    onNext: () => setState(() {
+      cursors.add(after);
+      after = page.next;
+    }),
+  );
+
+  Widget _table(List<Map<String, dynamic>> rows) {
+    final fields = switch (widget.section) {
+      'accounts' => ['display_name', 'roles', 'account_status', 'id'],
+      'audit' => [
+        'action',
+        'entity_type',
+        'actor_user_id',
+        'outcome',
+        'created_at',
+      ],
+      'imports' => [
+        'package_name',
+        'package_version',
+        'data_class',
+        'item_count',
+        'created_at',
+      ],
+      'reports' => ['reason', 'status', 'question_version_id', 'created_at'],
+      _ => ['title', 'status', 'version', 'chunk_count'],
+    };
+    return KiteDataTable(
+      key: ValueKey((
+        widget.section,
+        Object.hashAll(rows.map((r) => r.toString())),
+        busy,
+      )),
+      paginate: false,
+      columns: [
+        for (final field in fields)
+          TrinaColumn(
+            title: consoleFields[field]!,
+            field: field,
+            width: field == fields.first ? 300 : 220,
+            type: TrinaColumnType.text(),
+            readOnly: true,
+            enableSorting: false,
+            enableColumnDrag: false,
+            enableContextMenu: false,
+            renderer: ['status', 'account_status', 'outcome'].contains(field)
+                ? (cell) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: AdminStatusBadge(
+                      _filterLabels[cell.cell.value.toString()] ??
+                          format(cell.cell.value),
+                      tone: _statusTone(cell.cell.value.toString()),
+                    ),
+                  )
+                : null,
+          ),
+        TrinaColumn(
+          title: '',
+          field: '_menu',
+          width: 64,
+          minWidth: 64,
+          type: TrinaColumnType.text(),
+          readOnly: true,
+          enableSorting: false,
+          enableColumnDrag: false,
+          enableContextMenu: false,
+          enableDropToResize: false,
+          renderer: (cell) => _rowMenu(rows[cell.rowIdx]),
+        ),
+      ],
+      rows: [
+        for (final row in rows)
+          TrinaRow(
+            cells: {
+              for (final field in fields)
+                field: TrinaCell(
+                  value: row[field] == null ? '—' : format(row[field]),
+                ),
+              '_menu': TrinaCell(value: ''),
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _rowMenu(Map<String, dynamic> row) {
+    final origin = ref.read(consoleRepositoryProvider);
+    final session = ref.read(adminSessionProvider);
+    bool current() =>
+        mounted &&
+        !busy &&
+        identical(origin, ref.read(consoleRepositoryProvider)) &&
+        identical(session, ref.read(adminSessionProvider));
+    return Center(
+      child: KiteMenu(
+        trigger: (context, open) => KiteTooltip(
+          message: 'Thao tác',
+          child: ShadIconButton.ghost(
+            icon: const Icon(LucideIcons.ellipsis, size: 16),
+            enabled: !busy,
+            onPressed: open,
+            // The row ID keeps multiple equal display names distinguishable.
+            key: ValueKey('console-row-${row['id']}'),
+          ),
+        ),
+        items: [
+          KiteMenuItem(
+            label: 'Xem chi tiết',
+            icon: LucideIcons.eye,
+            onPressed: () {
+              if (!current()) return;
+              showShadDialog<void>(
+                context: context,
+                builder: (_) => Consumer(
+                  builder: (context, modalRef, _) {
+                    final valid =
+                        identical(
+                          origin,
+                          modalRef.watch(consoleRepositoryProvider),
+                        ) &&
+                        identical(
+                          session,
+                          modalRef.watch(adminSessionProvider),
+                        );
+                    return ShadDialog(
+                      title: Text(
+                        valid ? 'Chi tiết bản ghi' : 'Phiên đã thay đổi',
+                      ),
+                      actions: [
+                        AdminButton(
+                          'Đóng',
+                          secondary: true,
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                      child: SizedBox(
+                        width: 520,
+                        child: valid
+                            ? _buildRowCard(context, row, readOnly: true)
+                            : const Text(
+                                'Đóng cửa sổ và tải lại dữ liệu của tài khoản hiện tại.',
+                              ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+          for (final action in actions(row))
+            KiteMenuItem(
+              label: action.label,
+              icon: action.leading is Icon
+                  ? (action.leading as Icon).icon
+                  : null,
+              destructive: action.destructive,
+              onPressed: busy || action.onPressed == null
+                  ? null
+                  : () {
+                      if (current()) action.onPressed!();
+                    },
+            ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _buildOverview(BuildContext context, Map<String, dynamic> r) {
-    final scalarSpecs = [
-      ('accounts', 'Tài khoản', LucideIcons.users, AdminStatusTone.info),
-      (
-        'locked_accounts',
-        'Tài khoản khóa',
-        LucideIcons.lock,
-        (r['locked_accounts'] is num && (r['locked_accounts'] as num) > 0)
-            ? AdminStatusTone.warning
-            : AdminStatusTone.neutral,
-      ),
-      (
-        'open_reports',
-        'Phản ánh mở',
-        LucideIcons.flag,
-        (r['open_reports'] is num && (r['open_reports'] as num) > 0)
-            ? AdminStatusTone.warning
-            : AdminStatusTone.neutral,
-      ),
-      (
-        'expired_ai_jobs',
-        'AI jobs quá hạn',
-        LucideIcons.clockAlert,
-        (r['expired_ai_jobs'] is num && (r['expired_ai_jobs'] as num) > 0)
-            ? AdminStatusTone.error
-            : AdminStatusTone.neutral,
-      ),
-      (
-        'ai_average_duration_seconds',
-        'Thời gian AI trung bình (giây)',
-        LucideIcons.gauge,
-        AdminStatusTone.neutral,
-      ),
+    final t = KiteText.of(context);
+    final c = KiteColors.of(context);
+    Map<String, num>? counts(String key) {
+      final raw = r[key];
+      if (raw is! Map ||
+          raw.values.any((v) => v is! num || !v.isFinite || v < 0)) {
+        return null;
+      }
+      return {for (final e in raw.entries) e.key.toString(): e.value as num};
+    }
+
+    num? total(String key) => counts(key)?.values.fold<num>(0, (a, b) => a + b);
+    String number(num? value) => value == null ? '—' : format(value);
+    const labels = {
+      'COMPLETED': 'Hoàn thành',
+      'IN_PROGRESS': 'Đang đánh giá',
+      'PAUSED': 'Tạm dừng',
+      'CANCELLED': 'Đã hủy',
+      'EXPIRED': 'Hết hạn',
+      'APPROVED': 'Đã duyệt',
+      'IN_REVIEW': 'Chờ duyệt',
+      'DRAFT': 'Bản nháp',
+      'REJECTED': 'Từ chối',
+      'ACTIVE': 'Đang sử dụng',
+      'READY': 'Sẵn sàng',
+      'PROCESSING': 'Đang xử lý',
+      'FAILED': 'Thất bại',
+      'RETIRED': 'Ngừng sử dụng',
+      'QUEUED': 'Đang chờ',
+      'RUNNING': 'Đang chạy',
+      'SUCCEEDED': 'Hoàn tất',
+    };
+    // The same categorical palette as Kite's original dashboard, not a trend.
+    const colors = [
+      Color(0xFF0C6B62),
+      Color(0xFF2A9D8F),
+      Color(0xFFC08A19),
+      Color(0xFF0663CE),
+      Color(0xFFB03D0B),
     ];
-    final breakdownSpecs = [
-      (
-        'assessments',
-        'Phiên đánh giá',
-        LucideIcons.clipboardCheck,
-        AdminStatusTone.accent,
+    Widget fact(String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: KiteSpace.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: t.muted)),
+          const SizedBox(width: KiteSpace.md),
+          Text(
+            value,
+            style: t.small.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
-      (
-        'questions',
-        'Ngân hàng câu hỏi',
-        LucideIcons.fileText,
-        AdminStatusTone.info,
-      ),
-      (
-        'sources',
-        'Nguồn tri thức',
-        LucideIcons.bookOpen,
-        AdminStatusTone.success,
-      ),
-      ('ai_jobs', 'AI jobs', LucideIcons.cpu, AdminStatusTone.accent),
-    ];
+    );
+    Widget distribution(
+      String key,
+      String title, {
+      bool donut = false,
+      Widget? footer,
+    }) {
+      final data = counts(key);
+      final sum = total(key);
+      return KiteCard(
+        title: title,
+        trailing: sum == null ? null : KiteBadge('${number(sum)} bản ghi'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Builder(
+              builder: (context) {
+                if (data == null || data.isEmpty || sum == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: KiteSpace.xxl,
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          LucideIcons.chartNoAxesCombined,
+                          size: 28,
+                          color: c.mutedForeground,
+                        ),
+                        const SizedBox(height: KiteSpace.md),
+                        Text(
+                          data == null
+                              ? 'Chưa có số liệu từ máy chủ'
+                              : 'Chưa có bản ghi',
+                          style: t.muted,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                if (donut &&
+                    MediaQuery.sizeOf(context).width >= 1280 &&
+                    MediaQuery.textScalerOf(context).scale(14) <= 17) {
+                  final entries = data.entries
+                      .where((e) => e.value > 0)
+                      .toList();
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: KiteSpace.sm),
+                    child: KiteDonut(
+                      centerLabel: 'câu hỏi',
+                      centerValue: number(sum),
+                      size: 176,
+                      slices: [
+                        for (var i = 0; i < entries.length; i++)
+                          KiteSlice(
+                            label: labels[entries[i].key] ?? entries[i].key,
+                            value: entries[i].value.toDouble(),
+                            color: colors[i % colors.length],
+                          ),
+                      ],
+                    ),
+                  );
+                }
+                final max = data.values.fold<num>(0, (a, b) => a > b ? a : b);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final e in data.entries)
+                      if (MediaQuery.sizeOf(context).width < 640 ||
+                          MediaQuery.textScalerOf(context).scale(14) > 21 ||
+                          e.value == 0)
+                        fact(labels[e.key] ?? e.key, number(e.value))
+                      else
+                        Semantics(
+                          label:
+                              '${labels[e.key] ?? e.key}: ${number(e.value)}',
+                          child: KiteBarRow(
+                            label: labels[e.key] ?? e.key,
+                            value: e.value.toDouble(),
+                            max: max.toDouble(),
+                            display: number(e.value),
+                          ),
+                        ),
+                  ],
+                );
+              },
+            ),
+            if (footer != null) ...[
+              const SizedBox(height: KiteSpace.md),
+              const KiteSeparator(),
+              const SizedBox(height: KiteSpace.sm),
+              footer,
+            ],
+          ],
+        ),
+      );
+    }
+
+    Widget pair(
+      Widget left,
+      Widget right, {
+      int leftFlex = 1,
+      int rightFlex = 1,
+    }) => LayoutBuilder(
+      builder: (context, box) =>
+          box.maxWidth >= 900 &&
+              MediaQuery.textScalerOf(context).scale(14) <= 21
+          ? IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: leftFlex, child: left),
+                  const SizedBox(width: KiteSpace.xl),
+                  Expanded(flex: rightFlex, child: right),
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                left,
+                const SizedBox(height: KiteSpace.xl),
+                right,
+              ],
+            ),
+    );
     return [
       Padding(
-        padding: const EdgeInsets.only(bottom: AdminSpacing.lg),
-        child: Row(
+        padding: const EdgeInsets.only(bottom: KiteSpace.xl),
+        child: Wrap(
+          spacing: KiteSpace.md,
+          runSpacing: KiteSpace.sm,
           children: [
-            Icon(
-              LucideIcons.clock,
-              size: 15,
-              color: AdminColors.resolve(context, AdminColors.muted),
-            ),
-            const SizedBox(width: AdminSpacing.sm),
-            Expanded(
-              child: Text(
-                'Quan sát tại: ${r['observed_at']}',
-                style: AdminTypography.caption(context)
-                    .copyWith(fontWeight: FontWeight.w600),
-              ),
+            Icon(LucideIcons.clock, size: 15, color: c.mutedForeground),
+            Text(
+              'Quan sát tại: ${r['observed_at'] ?? 'Chưa có thời điểm'}',
+              style: t.muted,
             ),
           ],
         ),
       ),
       AdminStatGrid(
         items: [
-          for (final (key, label, icon, tone) in scalarSpecs)
-            AdminStatItem(
-              label: label,
-              value: format(r[key]),
-              combinedText: '$label: ${format(r[key])}',
-              icon: icon,
-              tone: tone,
-            ),
+          AdminStatItem(
+            label: 'Tài khoản',
+            value: format(r['accounts']),
+            footnote: '${format(r['locked_accounts'])} tài khoản khóa',
+          ),
+          AdminStatItem(
+            label: 'Phiên đánh giá',
+            value: number(total('assessments')),
+            footnote: 'Theo trạng thái phiên',
+          ),
+          AdminStatItem(
+            label: 'Ngân hàng câu hỏi',
+            value: number(total('questions')),
+            footnote: '${format(r['open_reports'])} phản ánh đang mở',
+          ),
+          AdminStatItem(
+            label: 'Tác vụ AI',
+            value: number(total('ai_jobs')),
+            footnote: '${format(r['expired_ai_jobs'])} tác vụ quá hạn',
+          ),
         ],
       ),
-      const AdminSectionHeader(
-        kicker: 'PHÂN BỔ THEO TRẠNG THÁI',
-        title: 'Chi tiết tài nguyên máy chủ',
+      const SizedBox(height: KiteSpace.sm),
+      pair(
+        distribution(
+          'questions',
+          'Ngân hàng câu hỏi',
+          donut: true,
+          footer: fact('Phản ánh cần xử lý', format(r['open_reports'])),
+        ),
+        distribution(
+          'ai_jobs',
+          'Hoạt động AI',
+          footer: Column(
+            children: [
+              fact(
+                'Thời gian trung bình',
+                r['ai_average_duration_seconds'] == null
+                    ? 'Chưa có dữ liệu'
+                    : '${format(r['ai_average_duration_seconds'])} giây',
+              ),
+              fact('Tác vụ quá hạn', format(r['expired_ai_jobs'])),
+            ],
+          ),
+        ),
+        leftFlex: 5,
+        rightFlex: 3,
       ),
-      AdminStatGrid(
-        items: [
-          for (final (key, label, icon, tone) in breakdownSpecs)
-            AdminStatItem(
-              label: label,
-              // Sum only the status counts explicitly returned by the server.
-              value:
-                  r[key] is Map && (r[key] as Map).values.every((v) => v is num)
-                  ? (r[key] as Map).values
-                        .fold<num>(0, (sum, value) => sum + (value as num))
-                        .toString()
-                  : '—',
-              breakdown: r[key] is Map
-                  ? Map<String, dynamic>.from(r[key] as Map)
-                  : const <String, dynamic>{},
-              icon: icon,
-              tone: tone,
+      const SizedBox(height: KiteSpace.xl),
+      pair(
+        distribution('assessments', 'Phiên đánh giá'),
+        distribution('sources', 'Nguồn tri thức'),
+      ),
+      const SizedBox(height: KiteSpace.xl),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(LucideIcons.info, size: 15, color: c.mutedForeground),
+          const SizedBox(width: KiteSpace.sm),
+          Expanded(
+            child: Text(
+              'Chi phí thực tế: chưa có dữ liệu đáng tin cậy. Không suy ra chi phí từ reservation.',
+              style: t.muted.copyWith(fontSize: 12),
             ),
+          ),
         ],
-      ),
-      const FeedbackPanel(
-        'Chi phí thực tế: chưa có dữ liệu đáng tin cậy. Không suy ra chi phí từ reservation.',
-        title: 'Trạng thái chi phí thực tế',
-        tone: AdminNoticeTone.warning,
       ),
     ];
   }
 
-  Widget _buildRowCard(BuildContext context, Map<String, dynamic> row) {
+  Widget _buildRowCard(
+    BuildContext context,
+    Map<String, dynamic> row, {
+    bool readOnly = false,
+  }) {
     final badgeValue =
         (row['status'] ?? row['account_status'] ?? row['outcome'])?.toString();
     final entries = [
       for (final e in row.entries)
         if (consoleFields.containsKey(e.key) && e.value != null) e,
     ];
-    final rowActions = actions(row);
-    return Paper(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (badgeValue != null) ...[
-            Wrap(
-              spacing: AdminSpacing.sm,
-              runSpacing: AdminSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                AdminStatusBadge(badgeValue, tone: _statusTone(badgeValue)),
-              ],
-            ),
-            const SizedBox(height: AdminSpacing.md),
-          ],
-          for (var i = 0; i < entries.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                '${consoleFields[entries[i].key]}: ${format(entries[i].value)}',
-                style: i == 0
-                    ? AdminTypography.bodyStrong(context)
-                    : AdminTypography.body(context).copyWith(fontSize: 14),
+    final rowActions = readOnly ? <AdminButton>[] : actions(row);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (badgeValue != null) ...[
+          Wrap(
+            spacing: AdminSpacing.sm,
+            runSpacing: AdminSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AdminStatusBadge(
+                _filterLabels[badgeValue] ?? badgeValue,
+                tone: _statusTone(badgeValue),
               ),
-            ),
-          if (rowActions.isNotEmpty) ...[
-            const SizedBox(height: AdminSpacing.md),
-            Divider(
-              height: 1,
-              color: AdminColors.resolve(context, AdminColors.line),
-            ),
-            const SizedBox(height: AdminSpacing.md),
-            Wrap(
-              spacing: AdminSpacing.sm,
-              runSpacing: AdminSpacing.sm,
-              children: rowActions,
-            ),
-          ],
+            ],
+          ),
+          const SizedBox(height: AdminSpacing.md),
         ],
-      ),
+        for (var i = 0; i < entries.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              '${consoleFields[entries[i].key]}: ${format(entries[i].value)}',
+              style: i == 0
+                  ? AdminTypography.bodyStrong(context)
+                  : AdminTypography.body(context).copyWith(fontSize: 14),
+            ),
+          ),
+        if (rowActions.isNotEmpty) ...[
+          const SizedBox(height: AdminSpacing.md),
+          Divider(
+            height: 1,
+            color: AdminColors.resolve(context, AdminColors.line),
+          ),
+          const SizedBox(height: AdminSpacing.md),
+          Wrap(
+            spacing: AdminSpacing.sm,
+            runSpacing: AdminSpacing.sm,
+            children: rowActions,
+          ),
+        ],
+      ],
     );
+    return readOnly ? content : Paper(child: content);
   }
 
-  List<Widget> actions(Map<String, dynamic> row) => switch (widget.section) {
+  List<AdminButton> actions(
+    Map<String, dynamic> row,
+  ) => switch (widget.section) {
     'accounts' => [
       AdminButton(
         row['account_status'] == 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa',

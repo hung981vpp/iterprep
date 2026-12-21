@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
@@ -257,24 +258,31 @@ class _AiListState extends ConsumerState<AiListScreen> {
     final q = (widget.resource, cursors.last, purpose, status);
     final page = ref.watch(aiPageProvider(q));
     final title = switch (widget.resource) {
-      'providers' => 'Provider & lịch sử revision',
+      'providers' => 'Nhà cung cấp AI',
       'configs' => 'Lịch sử cấu hình vận hành',
-      _ => 'Derived embedding indexes',
+      _ => 'Chỉ mục embedding',
     };
     return AiPageFrame(
       title: title,
+      table: AiAsync(
+        page,
+        retry: () => ref.invalidate(aiPageProvider(q)),
+        data: (p) => p.items.isEmpty ? _emptyState() : _table(context, p.items),
+      ),
+      footer: page.asData == null
+          ? null
+          : Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${page.asData!.value.items.length} bản ghi trên trang này',
+                    style: KiteText.of(context).muted,
+                  ),
+                ),
+                _pagination(page.asData!.value),
+              ],
+            ),
       actions: [
-        AiButton(
-          'Tải lại',
-          onPressed: () {
-            setState(() {
-              cursors
-                ..clear()
-                ..add(null);
-            });
-            ref.invalidate(aiPageProvider);
-          },
-        ),
         if (widget.resource == 'providers') ...[
           AdminDropdown(
             'Mục đích: ${purpose == null ? 'Tất cả' : aiLabel(purpose!)}',
@@ -293,13 +301,6 @@ class _AiListState extends ConsumerState<AiListScreen> {
                   ..add(null);
               });
             },
-          ),
-          AiButton(
-            'Tạo provider',
-            primary: true,
-            onPressed: () => context.go(
-              '/settings/ai/providers/new?purpose=${purpose ?? 'GENERATION'}',
-            ),
           ),
         ],
         if (widget.resource != 'indexes')
@@ -337,6 +338,14 @@ class _AiListState extends ConsumerState<AiListScreen> {
             leading: const Icon(LucideIcons.filterX, size: 14),
             onPressed: clearFilters,
           ),
+        if (widget.resource == 'providers')
+          AiButton(
+            'Tạo provider',
+            primary: true,
+            onPressed: () => context.go(
+              '/settings/ai/providers/new?purpose=${purpose ?? 'GENERATION'}',
+            ),
+          ),
         if (widget.resource == 'configs')
           AiButton(
             'Tạo bản nháp',
@@ -349,6 +358,17 @@ class _AiListState extends ConsumerState<AiListScreen> {
             primary: true,
             onPressed: () => context.go('/settings/ai/reindex'),
           ),
+        AiButton(
+          'Tải lại',
+          onPressed: () {
+            setState(() {
+              cursors
+                ..clear()
+                ..add(null);
+            });
+            ref.invalidate(aiPageProvider);
+          },
+        ),
       ],
       children: [
         AiAsync(
@@ -357,21 +377,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
           data: (p) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (p.items.isEmpty)
-                AdminEmptyState(
-                  title: purpose != null || status != null
-                      ? 'Không tìm thấy kết quả phù hợp'
-                      : 'Chưa có bản ghi phù hợp',
-                  description: purpose != null || status != null
-                      ? 'Thử đổi hoặc xóa bộ lọc để xem lại danh sách.'
-                      : 'Các bản ghi sẽ xuất hiện tại đây sau khi được tạo.',
-                  actionLabel: purpose != null || status != null
-                      ? 'Xóa bộ lọc'
-                      : null,
-                  onAction: purpose != null || status != null
-                      ? clearFilters
-                      : null,
-                ),
+              if (p.items.isEmpty) _emptyState(),
               for (final item in p.items)
                 AiCard(
                   child: Column(
@@ -424,33 +430,106 @@ class _AiListState extends ConsumerState<AiListScreen> {
                     ],
                   ),
                 ),
-              Wrap(
-                spacing: AdminSpacing.md,
-                runSpacing: AdminSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  AiButton(
-                    'Trang trước',
-                    onPressed: cursors.length == 1
-                        ? null
-                        : () => setState(() => cursors.removeLast()),
-                  ),
-                  Text(
-                    'Trang ${cursors.length}',
-                    style: AdminTypography.caption(context),
-                  ),
-                  AiButton(
-                    'Trang tiếp',
-                    onPressed: p.cursor == null
-                        ? null
-                        : () => setState(() => cursors.add(p.cursor)),
-                  ),
-                ],
-              ),
+              _pagination(p),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _emptyState() => AdminEmptyState(
+    title: purpose != null || status != null
+        ? 'Không tìm thấy kết quả phù hợp'
+        : 'Chưa có bản ghi phù hợp',
+    description: purpose != null || status != null
+        ? 'Thử đổi hoặc xóa bộ lọc để xem lại danh sách.'
+        : 'Các bản ghi sẽ xuất hiện tại đây sau khi được tạo.',
+    actionLabel: purpose != null || status != null ? 'Xóa bộ lọc' : null,
+    onAction: purpose != null || status != null ? clearFilters : null,
+  );
+
+  Widget _pagination(AiPage page) => AdminPaginationBar(
+    currentPage: cursors.length,
+    canPrevious: cursors.length > 1,
+    canNext: page.cursor != null,
+    onPrevious: () => setState(() => cursors.removeLast()),
+    onNext: () => setState(() => cursors.add(page.cursor)),
+  );
+
+  Widget _table(BuildContext context, List<AiRecord> items) {
+    final columns = switch (widget.resource) {
+      'providers' => {
+        'model': 'Model',
+        'purpose': 'Mục đích',
+        '_status': 'Trạng thái',
+        'version': 'Phiên bản',
+        'base_url': 'Endpoint',
+      },
+      'configs' => {
+        'version': 'Phiên bản',
+        'ai_contract': 'Hợp đồng AI',
+        '_status': 'Trạng thái',
+        'created_at': 'Thời điểm tạo',
+      },
+      _ => {
+        'version': 'Phiên bản',
+        'embedding_space_id': 'Không gian embedding',
+        'dimensions': 'Số chiều',
+        '_coverage': 'Độ phủ corpus',
+        '_status': 'Trạng thái',
+      },
+    };
+    String value(AiRecord item, String key) => switch (key) {
+      '_status' => item.status.isEmpty ? 'UNKNOWN' : item.status,
+      '_coverage' =>
+        item.fields.containsKey('stored_count') &&
+                item.fields.containsKey('expected_count')
+            ? '${item.number('stored_count')} / ${item.number('expected_count')} đoạn'
+            : '—',
+      'purpose' => aiLabel(item.text(key)),
+      'version' => item.fields.containsKey(key) ? 'v${item.number(key)}' : '—',
+      _ => item.text(key).isEmpty ? '—' : item.text(key),
+    };
+    return KiteDataTable(
+      key: ValueKey((
+        widget.resource,
+        Object.hashAll(items.map((i) => i.fields.toString())),
+      )),
+      paginate: false,
+      columns: [
+        for (final c in columns.entries)
+          TrinaColumn(
+            title: c.value,
+            field: c.key,
+            width: c.key == 'base_url' || c.key == 'embedding_space_id'
+                ? 320
+                : 210,
+            type: TrinaColumnType.text(),
+            readOnly: true,
+            enableSorting: false,
+            enableColumnDrag: false,
+            enableContextMenu: false,
+            renderer: c.key == '_status'
+                ? (cell) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: AiStatus(cell.cell.value.toString()),
+                  )
+                : null,
+          ),
+      ],
+      rows: [
+        for (final item in items)
+          TrinaRow(
+            cells: {
+              for (final key in columns.keys)
+                key: TrinaCell(value: value(item, key)),
+            },
+          ),
+      ],
+      rowActionTooltip: 'Xem chi tiết',
+      onRowTap: (index) =>
+          context.go('/settings/ai/${widget.resource}/${items[index].id}'),
     );
   }
 }

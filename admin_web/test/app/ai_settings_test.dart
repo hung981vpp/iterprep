@@ -192,7 +192,10 @@ void main() {
             c.read(routerProvider).go(route);
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: route);
-            expect(find.textContaining('Activation đang khóa'), findsOneWidget);
+            expect(
+              find.textContaining('Kích hoạt cần đủ xác minh'),
+              findsOneWidget,
+            );
           }
           expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
           expect(

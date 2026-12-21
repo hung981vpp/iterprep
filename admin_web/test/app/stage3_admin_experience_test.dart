@@ -521,6 +521,17 @@ void main() {
             );
           }
           await _capture(tester, key, '${entry.key}-$mode');
+          if (entry.key == 'accounts') {
+            await tester.tap(
+              find.byKey(const ValueKey('console-row-acct-001')),
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('Khóa tài khoản'), findsOneWidget);
+            await _capture(tester, key, 'accounts-menu-$mode');
+            await tester.tapAt(const Offset(900, 70));
+            await tester.pumpAndSettle();
+            expect(find.text('Khóa tài khoản'), findsNothing);
+          }
         }
       }
 

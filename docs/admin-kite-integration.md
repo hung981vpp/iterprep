@@ -298,3 +298,25 @@ trong trang chi tiết, xác nhận và guard hiện có; bản công bố dùng
 Kiểm tra local: 187 PASS, 0 FAIL, 0 SKIP; analyze/format PASS. 12 regression mới
 kiểm tra reset search/status/purpose/cursor, giữ phạm vi review, clear từ khóa
 chưa áp dụng và không phát sinh mutation. Chỉ thay UI/test, không đổi API/backend.
+
+### Quản trị hệ thống theo bố cục Kite
+
+Desktop Tổng quan dùng cùng nhịp 24 px và cách phối card của dashboard Kite gốc:
+bốn thẻ số liệu chính, donut phân bố câu hỏi, bar theo trạng thái AI, đánh giá và
+nguồn tri thức. Chỉ dùng số liệu server; không có đường xu hướng, tỷ lệ tăng trưởng
+hoặc dữ liệu thay thế. Dữ liệu thiếu hiển thị chưa có số liệu; tổng bằng 0 không
+dựng donut hoặc chia cho 0. Viewport hẹp/chữ lớn dùng danh sách số liệu dễ đọc.
+
+Tài khoản, Nhật ký, lịch sử nhập, Nguồn và Phản ánh dùng bảng Kite desktop với
+menu từng dòng, safe detail và cursor server; màn hẹp giữ card. Menu dùng lại
+callback xác nhận/CAS/idempotency cũ, gắn đúng ID và bị chặn khi phiên thay đổi.
+Chi tiết chỉ đọc không tạo mutation. Danh sách Provider, cấu hình và index cũng
+dùng bảng; exact ID dẫn tới trang chi tiết hiện có. Tab AI bỏ card bọc menu và
+banner kỹ thuật lớn; hướng dẫn xác minh gọn vẫn hiện cố định, chi tiết có tooltip.
+Không thay đổi điều kiện activation hoặc phân quyền phía client/server.
+
+Kiểm tra local: 197 PASS, 0 FAIL, 0 SKIP; Flutter analyze/format PASS. Gồm menu
+account/CAS/confirmation/session fence, safe detail/cursor, exact AI ID, deny Expert
+và chart từ số liệu server/zero counts. Ảnh fixture sáng/tối và viewport nhỏ được
+kiểm tra; chưa xác nhận lại kết nối Operations thật hoặc deploy UI production.
+Package Kite giữ nguyên 23/23 hash local; không đổi backend, API, dependency hay DB.

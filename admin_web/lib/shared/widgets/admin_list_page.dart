@@ -15,9 +15,10 @@ class AdminListPage extends StatelessWidget {
     required this.child,
     this.footer,
     this.description,
+    this.header = const [],
   });
 
-  final List<Widget> toolbar;
+  final List<Widget> toolbar, header;
   final Widget child;
   final Widget? footer;
   final String? description;
@@ -28,6 +29,10 @@ class AdminListPage extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        for (final item in header) ...[
+          item,
+          const SizedBox(height: KiteSpace.md),
+        ],
         Wrap(
           spacing: KiteSpace.md,
           runSpacing: KiteSpace.md,

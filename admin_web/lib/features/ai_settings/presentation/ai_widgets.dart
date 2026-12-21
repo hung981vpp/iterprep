@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/network/admin_api.dart';
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../shared/widgets/admin_list_page.dart';
+import '../../../shared/widgets/admin_scroll_view.dart';
 import '../ai_settings_providers.dart';
 
 abstract final class AiColors {
@@ -153,9 +156,12 @@ class AiPageFrame extends ConsumerWidget {
     required this.title,
     required this.children,
     this.actions = const [],
+    this.table,
+    this.footer,
   });
   final String title;
   final List<Widget> children, actions;
+  final Widget? table, footer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -178,47 +184,94 @@ class AiPageFrame extends ConsumerWidget {
             .uri
             .path ??
         '';
+    final navigation = Wrap(
+      spacing: AdminSpacing.sm,
+      runSpacing: AdminSpacing.sm,
+      children: [
+        for (final e in const {
+          '/settings/ai': ('Tổng quan', LucideIcons.layoutGrid),
+          '/settings/ai/providers': ('Nhà cung cấp', LucideIcons.server),
+          '/settings/ai/configs': (
+            'Phiên bản vận hành',
+            LucideIcons.slidersHorizontal,
+          ),
+          '/settings/ai/indexes': ('Chỉ mục embedding', LucideIcons.database),
+          '/settings/ai/jobs': ('Tra cứu tác vụ', LucideIcons.search),
+        }.entries)
+          AdminButton(
+            e.value.$1,
+            compact: true,
+            secondary:
+                !(currentPath == e.key ||
+                    (e.key != '/settings/ai' &&
+                        currentPath.startsWith('${e.key}/'))),
+            leading: Icon(e.value.$2, size: 14),
+            onPressed: () => context.go(e.key),
+          ),
+      ],
+    );
+    final safetyNotice = KiteTooltip(
+      message: 'Activation yêu cầu signed grants, exact evidence và index đủ điều kiện. TEST không chứng minh tương thích live hoặc chất lượng ngữ nghĩa AI.',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            LucideIcons.lockKeyhole,
+            size: 15,
+            color: KiteColors.of(context).mutedForeground,
+          ),
+          const SizedBox(width: KiteSpace.sm),
+          Expanded(
+            child: Text(
+              'Kích hoạt cần đủ xác minh. Dữ liệu TEST không chứng minh tương thích thực tế hay chất lượng AI.',
+              style: KiteText.of(context).muted.copyWith(fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (useAdminListTable(context)) {
+      if (table != null) {
+        return AdminListPage(
+          header: [navigation, safetyNotice],
+          toolbar: actions,
+          description: title,
+          footer: footer,
+          child: table!,
+        );
+      }
+      return AdminScrollView(
+        padding: const EdgeInsets.all(KiteSpace.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: KiteSpace.md,
+              runSpacing: KiteSpace.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(title, style: KiteText.of(context).large),
+                ...actions,
+              ],
+            ),
+            const SizedBox(height: KiteSpace.lg),
+            navigation,
+            const SizedBox(height: KiteSpace.md),
+            safetyNotice,
+            const SizedBox(height: KiteSpace.lg),
+            ...children,
+          ],
+        ),
+      );
+    }
     return AdminPage(
       eyebrow: 'ITERPREP · CẤU HÌNH AI',
       title: title,
       actions: actions,
       children: [
-        Paper(
-          padding: const EdgeInsets.all(AdminSpacing.md),
-          child: Wrap(
-            spacing: AdminSpacing.sm,
-            runSpacing: AdminSpacing.sm,
-            children: [
-              for (final e in const {
-                '/settings/ai': ('Tổng quan', LucideIcons.layoutGrid),
-                '/settings/ai/providers': ('Provider', LucideIcons.server),
-                '/settings/ai/configs': (
-                  'Phiên bản vận hành',
-                  LucideIcons.slidersHorizontal,
-                ),
-                '/settings/ai/indexes': (
-                  'Embedding index',
-                  LucideIcons.database,
-                ),
-                '/settings/ai/jobs': ('Tra cứu tác vụ', LucideIcons.search),
-              }.entries)
-                AdminButton(
-                  e.value.$1,
-                  compact: true,
-                  secondary:
-                      !(currentPath == e.key ||
-                          (e.key != '/settings/ai' &&
-                              currentPath.startsWith('${e.key}/'))),
-                  leading: Icon(e.value.$2, size: 14),
-                  onPressed: () => context.go(e.key),
-                ),
-            ],
-          ),
-        ),
-        const AiNotice(
-          'Activation đang khóa khi thiếu signed grants, exact evidence hoặc index đủ điều kiện. TEST chỉ dùng fixture cô lập, không chứng minh tương thích live hoặc chất lượng ngữ nghĩa AI.',
-          tone: AdminNoticeTone.warning,
-        ),
+        navigation,
+        const SizedBox(height: KiteSpace.md),
+        safetyNotice,
         ...children,
       ],
     );
