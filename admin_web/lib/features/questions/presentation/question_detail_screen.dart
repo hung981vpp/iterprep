@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../auth/account_provider.dart';
+import '../../content/domain/content_models.dart' show levelLabels;
 import '../domain/question_models.dart';
 import '../question_providers.dart';
 import 'question_preview.dart';
@@ -21,7 +23,7 @@ class QuestionDetailScreen extends ConsumerWidget {
     final expert =
         ref.watch(adminAccountProvider).asData?.value?.canPublish ?? false;
     return AdminPage(
-      eyebrow: 'CHUYÊN GIA NỘI DUNG · NGÂN HÀNG CÂU HỎI',
+      isForm: true,
       title: 'Chi tiết câu hỏi',
       actions: [
         AdminButton(
@@ -44,277 +46,325 @@ class QuestionDetailScreen extends ConsumerWidget {
             ),
           ],
           data: (q) => [
-            Paper(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            Padding(
+              padding: const EdgeInsets.only(bottom: AdminSpacing.lg),
+              child: Wrap(
+                spacing: AdminSpacing.sm,
+                runSpacing: AdminSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Wrap(
-                    spacing: AdminSpacing.sm,
-                    runSpacing: AdminSpacing.sm,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        '${q.skillName} · ${q.level} · Phiên bản ${q.version} · ${questionStatuses[q.retired ? 'RETIRED' : q.status]}',
-                        style: AdminTypography.cardTitle(context),
+                  Text(q.skillName, style: KiteText.of(context).large),
+                  KiteBadge(levelLabels[q.level] ?? q.level),
+                  KiteBadge('Phiên bản ${q.version}'),
+                  AdminStatusBadge(
+                    questionStatuses[q.retired ? 'RETIRED' : q.status] ??
+                        q.status,
+                    tone: q.retired
+                        ? AdminStatusTone.neutral
+                        : switch (q.status) {
+                            'APPROVED' => AdminStatusTone.success,
+                            'IN_REVIEW' => AdminStatusTone.info,
+                            'DRAFT' => AdminStatusTone.accent,
+                            'REJECTED' => AdminStatusTone.error,
+                            _ => AdminStatusTone.neutral,
+                          },
+                  ),
+                ],
+              ),
+            ),
+            if (q.scope == 'RESEARCH')
+              const FeedbackPanel(
+                'Phạm vi nghiên cứu. Không được đưa vào đánh giá năng lực chính thức.',
+                tone: AdminNoticeTone.warning,
+              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final wide =
+                    constraints.maxWidth >= 1000 &&
+                    MediaQuery.textScalerOf(context).scale(14) <= 21;
+                final mainWidth = wide
+                    ? constraints.maxWidth - 344
+                    : constraints.maxWidth;
+                // Keep both subtrees in the same slots when resizing, including the review draft.
+                return Wrap(
+                  spacing: 24,
+                  children: [
+                    SizedBox(
+                      width: mainWidth,
+                      child: Column(
+                        key: const ValueKey('question-detail-content'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          QuestionPreview(
+                            title: 'Nội dung câu hỏi',
+                            stem: q.stem,
+                            choices: q.choices,
+                            correct: q.correct,
+                            explanation: q.explanation,
+                            code: q.code,
+                          ),
+                          _sources(context, q),
+                          if (expert && q.status == 'IN_REVIEW' && !q.retired)
+                            QuestionReviewForm(
+                              key: ValueKey('${q.id}:${q.revision}'),
+                              item: q,
+                            ),
+                          if (!expert && q.status == 'IN_REVIEW')
+                            const FeedbackPanel(
+                              'Chỉ chuyên gia được ghi quyết định kiểm duyệt.',
+                              tone: AdminNoticeTone.info,
+                            ),
+                        ],
                       ),
-                      AdminStatusBadge(
-                        questionStatuses[q.retired ? 'RETIRED' : q.status] ??
-                            q.status,
-                        tone: q.retired
-                            ? AdminStatusTone.neutral
-                            : switch (q.status) {
-                                'APPROVED' => AdminStatusTone.success,
-                                'IN_REVIEW' => AdminStatusTone.info,
-                                'DRAFT' => AdminStatusTone.accent,
-                                'REJECTED' => AdminStatusTone.error,
-                                _ => AdminStatusTone.neutral,
-                              },
+                    ),
+                    SizedBox(
+                      width: wide ? 320 : constraints.maxWidth,
+                      child: Column(
+                        key: const ValueKey('question-detail-sidebar'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _metadata(context, q),
+                          _actions(context, ref, q, expert, command.busy),
+                          _history(context, q),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: AdminSpacing.md),
-                  Text(
-                    'Họ câu hỏi: ${q.familyKey}',
-                    style: AdminTypography.code(context),
-                  ),
-                  const SizedBox(height: AdminSpacing.sm),
-                  Text(
-                    q.origin == 'AI'
-                        ? 'Nguồn gốc: AI biên soạn, cần thẩm định độc lập.'
-                        : 'Nguồn gốc: chuyên gia biên soạn.',
-                    style: AdminTypography.body(context),
-                  ),
-                  if (q.scope == 'RESEARCH') ...[
-                    const SizedBox(height: AdminSpacing.sm),
-                    const FeedbackPanel(
-                      'Phạm vi nghiên cứu. Không được đưa vào đánh giá năng lực chính thức.',
-                      tone: AdminNoticeTone.warning,
                     ),
                   ],
-                  const SizedBox(height: AdminSpacing.xs),
-                  Text(
-                    'Số phiên bản tham số đo: ${q.parameterCount}. Phê duyệt nội dung không tự tạo tham số.',
-                    style: AdminTypography.caption(context),
-                  ),
-                  const SizedBox(height: AdminSpacing.lg),
-                  Divider(
-                    height: 1,
-                    color: AdminColors.resolve(context, AdminColors.line),
-                  ),
-                  const SizedBox(height: AdminSpacing.lg),
-                  Wrap(
-                    spacing: AdminSpacing.sm,
-                    runSpacing: AdminSpacing.sm,
-                    children: [
-                      if (expert &&
-                          !q.retired &&
-                          q.scope == 'OPERATIONAL' &&
-                          q.origin == 'AI' &&
-                          q.status == 'APPROVED')
-                        AdminButton(
-                          'Thẩm định phát hành luyện tập',
-                          secondary: true,
-                          leading: const Icon(LucideIcons.send, size: 15),
-                          onPressed: () =>
-                              context.go('/questions/$id/practice-release'),
-                        ),
-                      if (q.editable)
-                        AdminButton(
-                          'Sửa bản nháp',
-                          leading: const Icon(LucideIcons.pencil, size: 15),
-                          onPressed: command.busy
-                              ? null
-                              : () => context.go('/questions/$id/edit'),
-                        ),
-                      AdminButton(
-                        'Tạo phiên bản mới',
-                        secondary: true,
-                        busy: command.busy,
-                        leading: const Icon(LucideIcons.copy, size: 15),
-                        onPressed: q.retired
-                            ? null
-                            : () async {
-                                final result = await ref
-                                    .read(questionCommandsProvider.notifier)
-                                    .action(q, 'clone');
-                                if (result != null && context.mounted) {
-                                  context.go('/questions/${result.id}/edit');
-                                }
-                              },
-                      ),
-                      if (q.editable)
-                        AdminButton(
-                          'Gửi kiểm duyệt',
-                          secondary: true,
-                          busy: command.busy,
-                          leading: const Icon(LucideIcons.badgeCheck, size: 15),
-                          onPressed: () => ref
-                              .read(questionCommandsProvider.notifier)
-                              .action(q, 'submit'),
-                        ),
-                      AdminButton(
-                        'Ngừng sử dụng',
-                        secondary: true,
-                        busy: command.busy,
-                        leading: const Icon(LucideIcons.archive, size: 15),
-                        onPressed: q.retired
-                            ? null
-                            : () async {
-                                if (await confirmAction(
-                                  context,
-                                  'Ngừng sử dụng câu hỏi?',
-                                  'Giữ nguyên phiên bản và lịch sử; không cấp câu này cho phiên mới.',
-                                )) {
-                                  if (context.mounted) {
-                                    await ref
-                                        .read(questionCommandsProvider.notifier)
-                                        .action(q, 'retire');
-                                  }
-                                }
-                              },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            QuestionPreview(
-              stem: q.stem,
-              choices: q.choices,
-              correct: q.correct,
-              explanation: q.explanation,
-              code: q.code,
-            ),
-            Paper(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const AdminSectionHeader(
-                    kicker: 'DẪN CHỨNG',
-                    title: 'Nguồn tham khảo',
-                  ),
-                  if (q.sources.isEmpty)
-                    const FeedbackPanel(
-                      'Chưa có nguồn. Bổ sung nguồn trước khi gửi kiểm duyệt.',
-                      tone: AdminNoticeTone.warning,
-                    ),
-                  for (final s in q.sources)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: AdminSpacing.sm),
-                      padding: const EdgeInsets.all(AdminSpacing.md),
-                      decoration: BoxDecoration(
-                        color: AdminColors.resolve(
-                          context,
-                          AdminColors.inputSurface,
-                        ),
-                        borderRadius: BorderRadius.circular(AdminRadius.input),
-                        border: Border.all(
-                          color: AdminColors.resolve(context, AdminColors.line),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.title ?? 'Tham chiếu nguồn nội bộ',
-                            style: AdminTypography.bodyStrong(context),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            s.url ?? 'Chunk: ${s.chunkId}',
-                            style: AdminTypography.code(context)
-                                .copyWith(fontSize: 12.5),
-                          ),
-                          if (s.licenseNote != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              s.licenseNote!,
-                              style: AdminTypography.caption(context),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (expert && q.status == 'IN_REVIEW' && !q.retired)
-              QuestionReviewForm(
-                key: ValueKey('${q.id}:${q.revision}'),
-                item: q,
-              ),
-            if (!expert && q.status == 'IN_REVIEW')
-              const FeedbackPanel(
-                'Chỉ chuyên gia được ghi quyết định kiểm duyệt.',
-                tone: AdminNoticeTone.info,
-              ),
-            Paper(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const AdminSectionHeader(
-                    kicker: 'LỊCH SỬ',
-                    title: 'Lịch sử phiên bản',
-                  ),
-                  Wrap(
-                    spacing: AdminSpacing.sm,
-                    runSpacing: AdminSpacing.sm,
-                    children: [
-                      for (final v in q.history)
-                        AdminButton(
-                          'v${v.version} · ${questionStatuses[v.status]}',
-                          secondary: v.id != q.id,
-                          compact: true,
-                          onPressed: () => context.go('/questions/${v.id}'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AdminSpacing.xl),
-                  Text(
-                    'Lịch sử kiểm duyệt',
-                    style: AdminTypography.cardTitle(context)
-                        .copyWith(fontSize: 16),
-                  ),
-                  const SizedBox(height: AdminSpacing.sm),
-                  if (q.reviews.isEmpty)
-                    Text(
-                      'Chưa có quyết định kiểm duyệt nào.',
-                      style: AdminTypography.caption(context),
-                    ),
-                  for (final r in q.reviews)
-                    Container(
-                      margin: const EdgeInsets.only(top: AdminSpacing.sm),
-                      padding: const EdgeInsets.all(AdminSpacing.md),
-                      decoration: BoxDecoration(
-                        color: AdminColors.resolve(
-                          context,
-                          AdminColors.inputSurface,
-                        ),
-                        borderRadius: BorderRadius.circular(AdminRadius.input),
-                        border: Border.all(
-                          color: AdminColors.resolve(context, AdminColors.line),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${r.decision} · ${r.date}',
-                            style: AdminTypography.bodyStrong(context),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(r.reason, style: AdminTypography.body(context)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+                );
+              },
             ),
           ],
         ),
       ],
     );
   }
+
+  Widget _metadata(BuildContext context, QuestionItem q) => Paper(
+    title: const Text('Thông tin câu hỏi'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Nguồn gốc', style: KiteText.of(context).muted),
+        const SizedBox(height: 6),
+        Text(
+          q.origin == 'AI'
+              ? 'AI biên soạn, cần thẩm định độc lập.'
+              : 'Chuyên gia biên soạn.',
+        ),
+        if (q.technologies.isNotEmpty) ...[
+          const SizedBox(height: AdminSpacing.lg),
+          Text('Công nghệ', style: KiteText.of(context).muted),
+          const SizedBox(height: AdminSpacing.sm),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [for (final t in q.technologies) KiteBadge(t)],
+          ),
+        ],
+        const SizedBox(height: AdminSpacing.lg),
+        Text('Họ câu hỏi', style: KiteText.of(context).muted),
+        const SizedBox(height: 6),
+        SelectableText(
+          q.familyKey,
+          style: AdminTypography.code(context).copyWith(fontSize: 12),
+        ),
+        const SizedBox(height: AdminSpacing.lg),
+        Divider(height: 1, color: KiteColors.of(context).border),
+        const SizedBox(height: AdminSpacing.lg),
+        Text(
+          'Số phiên bản tham số đo: ${q.parameterCount}. Phê duyệt nội dung không tự tạo tham số.',
+          style: KiteText.of(context).muted.copyWith(fontSize: 12, height: 1.6),
+        ),
+      ],
+    ),
+  );
+
+  Widget _actions(
+    BuildContext context,
+    WidgetRef ref,
+    QuestionItem q,
+    bool expert,
+    bool busy,
+  ) => Paper(
+    title: const Text('Thao tác'),
+    child: Wrap(
+      spacing: AdminSpacing.sm,
+      runSpacing: AdminSpacing.sm,
+      children: [
+        if (expert &&
+            !q.retired &&
+            q.scope == 'OPERATIONAL' &&
+            q.origin == 'AI' &&
+            q.status == 'APPROVED')
+          AdminButton(
+            'Thẩm định phát hành luyện tập',
+            secondary: true,
+            leading: const Icon(LucideIcons.send, size: 15),
+            onPressed: () => context.go('/questions/$id/practice-release'),
+          ),
+        if (q.editable)
+          AdminButton(
+            'Sửa bản nháp',
+            leading: const Icon(LucideIcons.pencil, size: 15),
+            onPressed: busy ? null : () => context.go('/questions/$id/edit'),
+          ),
+        AdminButton(
+          'Tạo phiên bản mới',
+          secondary: true,
+          busy: busy,
+          leading: const Icon(LucideIcons.copy, size: 15),
+          onPressed: q.retired
+              ? null
+              : () async {
+                  final result = await ref
+                      .read(questionCommandsProvider.notifier)
+                      .action(q, 'clone');
+                  if (result != null && context.mounted) {
+                    context.go('/questions/${result.id}/edit');
+                  }
+                },
+        ),
+        if (q.editable)
+          AdminButton(
+            'Gửi kiểm duyệt',
+            secondary: true,
+            busy: busy,
+            leading: const Icon(LucideIcons.badgeCheck, size: 15),
+            onPressed: () =>
+                ref.read(questionCommandsProvider.notifier).action(q, 'submit'),
+          ),
+        AdminButton(
+          'Ngừng sử dụng',
+          secondary: true,
+          busy: busy,
+          leading: const Icon(LucideIcons.archive, size: 15),
+          onPressed: q.retired
+              ? null
+              : () async {
+                  if (await confirmAction(
+                    context,
+                    'Ngừng sử dụng câu hỏi?',
+                    'Giữ nguyên phiên bản và lịch sử; không cấp câu này cho phiên mới.',
+                  )) {
+                    if (context.mounted) {
+                      await ref
+                          .read(questionCommandsProvider.notifier)
+                          .action(q, 'retire');
+                    }
+                  }
+                },
+        ),
+      ],
+    ),
+  );
+
+  Widget _sources(BuildContext context, QuestionItem q) => Paper(
+    title: const Text('Nguồn tham khảo'),
+    trailing: KiteBadge('${q.sources.length} nguồn'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (q.sources.isEmpty)
+          const FeedbackPanel(
+            'Chưa có nguồn. Bổ sung nguồn trước khi gửi kiểm duyệt.',
+            tone: AdminNoticeTone.warning,
+          ),
+        for (var i = 0; i < q.sources.length; i++) ...[
+          if (i > 0) Divider(height: 32, color: KiteColors.of(context).border),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2, right: 12),
+                child: Icon(
+                  LucideIcons.bookOpen,
+                  size: 18,
+                  color: KiteColors.of(context).mutedForeground,
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      q.sources[i].title ?? 'Tham chiếu nguồn nội bộ',
+                      style: KiteText.of(context).small,
+                    ),
+                    const SizedBox(height: 6),
+                    SelectableText(
+                      q.sources[i].url ?? 'Chunk: ${q.sources[i].chunkId}',
+                      style: AdminTypography.code(context)
+                          .copyWith(fontSize: 12, height: 1.6),
+                    ),
+                    if (q.sources[i].licenseNote != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        q.sources[i].licenseNote!,
+                        style: KiteText.of(context).muted
+                            .copyWith(fontSize: 12),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
+
+  Widget _history(BuildContext context, QuestionItem q) => Paper(
+    title: const Text('Lịch sử'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Lịch sử phiên bản', style: KiteText.of(context).muted),
+        const SizedBox(height: AdminSpacing.sm),
+        Wrap(
+          spacing: AdminSpacing.sm,
+          runSpacing: AdminSpacing.sm,
+          children: [
+            for (final v in q.history)
+              AdminButton(
+                'v${v.version} · ${questionStatuses[v.status]}',
+                secondary: v.id != q.id,
+                compact: true,
+                onPressed: () => context.go('/questions/${v.id}'),
+              ),
+          ],
+        ),
+        const SizedBox(height: AdminSpacing.lg),
+        Divider(height: 1, color: KiteColors.of(context).border),
+        const SizedBox(height: AdminSpacing.lg),
+        Text('Lịch sử kiểm duyệt', style: KiteText.of(context).muted),
+        const SizedBox(height: AdminSpacing.sm),
+        if (q.reviews.isEmpty)
+          Text(
+            'Chưa có quyết định kiểm duyệt nào.',
+            style: KiteText.of(context).muted.copyWith(fontSize: 12),
+          ),
+        for (final r in q.reviews)
+          Padding(
+            padding: const EdgeInsets.only(top: AdminSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${r.decision} · ${r.date}',
+                  style: KiteText.of(context).small,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  r.reason,
+                  style: KiteText.of(context).muted.copyWith(height: 1.6),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class QuestionReviewForm extends ConsumerStatefulWidget {

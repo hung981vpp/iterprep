@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
@@ -12,90 +13,129 @@ class QuestionPreview extends StatelessWidget {
     required this.correct,
     required this.explanation,
     this.code,
+    this.title = 'Xem trước nội dung',
   });
-  final String stem, correct, explanation;
+  final String stem, correct, explanation, title;
   final String? code;
   final List<QuestionChoice> choices;
 
   @override
   Widget build(BuildContext context) => Paper(
+    title: Text(title),
+    trailing: KiteBadge('${choices.length} phương án'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AdminSectionHeader(
-          kicker: 'BẢN XEM TRƯỚC',
-          title: 'Xem trước nội dung',
+        Text(
+          stem,
+          style: KiteText.of(context).p.copyWith(fontSize: 16, height: 1.65),
         ),
-        Text(stem, style: AdminTypography.body(context).copyWith(fontSize: 15)),
         if ((code ?? '').isNotEmpty) ...[
-          const SizedBox(height: AdminSpacing.md),
-          AdminCodeBlock(code!, label: 'ĐOẠN MÃ'),
-        ],
-        const SizedBox(height: AdminSpacing.lg),
-        for (final c in choices)
+          const SizedBox(height: AdminSpacing.lg),
           Container(
-            margin: const EdgeInsets.only(bottom: AdminSpacing.sm),
-            padding: const EdgeInsets.all(AdminSpacing.md),
+            padding: const EdgeInsets.all(AdminSpacing.lg),
             decoration: BoxDecoration(
-              color: AdminColors.resolve(
-                context,
-                c.id == correct
-                    ? AdminColors.successSurface
-                    : AdminColors.inputSurface,
-              ),
+              color: KiteColors.of(context).muted.withValues(alpha: .5),
               borderRadius: BorderRadius.circular(AdminRadius.input),
-              border: Border.all(
-                color: AdminColors.resolve(
-                  context,
-                  c.id == correct
-                      ? AdminColors.successBorder
-                      : AdminColors.line,
-                ),
-              ),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '${c.id}. ${c.text}${c.id == correct ? ' — Đáp án đúng' : ''}',
-                  style: AdminTypography.body(context).copyWith(
-                    fontWeight: c.id == correct
-                        ? FontWeight.w600
-                        : FontWeight.w400,
+                  'Đoạn mã',
+                  style: KiteText.of(context).muted.copyWith(fontSize: 12),
+                ),
+                const SizedBox(height: AdminSpacing.sm),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SelectableText(
+                    code!,
+                    style: AdminTypography.code(context),
                   ),
                 ),
-                if (c.explanation.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(c.explanation, style: AdminTypography.caption(context)),
-                ],
-                if (c.tag.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Nhãn hiểu sai dự thảo: ${c.tag}',
-                    style: AdminTypography.caption(context).copyWith(
-                      color: AdminColors.resolve(context, AdminColors.warning),
-                    ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: AdminSpacing.xl),
+        for (final c in choices)
+          Container(
+            key: ValueKey('question-preview-option-${c.id}'),
+            margin: const EdgeInsets.only(bottom: AdminSpacing.sm),
+            padding: const EdgeInsets.all(AdminSpacing.lg),
+            decoration: BoxDecoration(
+              color: c.id == correct
+                  ? AdminColors.resolve(context, AdminColors.successSurface)
+                  : KiteColors.of(context).card,
+              borderRadius: BorderRadius.circular(AdminRadius.input),
+              border: Border.all(
+                color: c.id == correct
+                    ? AdminColors.resolve(context, AdminColors.successBorder)
+                    : KiteColors.of(context).border,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.id == correct
+                        ? AdminColors.resolve(
+                            context,
+                            AdminColors.successBorder,
+                          ).withValues(alpha: .15)
+                        : KiteColors.of(context).muted,
+                    borderRadius: BorderRadius.circular(7),
                   ),
-                ],
+                  child: Text(c.id, style: KiteText.of(context).small),
+                ),
+                const SizedBox(width: AdminSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (c.id == correct) ...[
+                        const KiteBadge('Đáp án đúng', tone: KiteTone.success),
+                        const SizedBox(height: AdminSpacing.sm),
+                      ],
+                      Text(
+                        c.text,
+                        style: KiteText.of(context).p.copyWith(height: 1.6),
+                      ),
+                      if (c.explanation.isNotEmpty) ...[
+                        const SizedBox(height: AdminSpacing.sm),
+                        Text(
+                          c.explanation,
+                          style: KiteText.of(context).muted
+                              .copyWith(fontSize: 13, height: 1.6),
+                        ),
+                      ],
+                      if (c.tag.isNotEmpty) ...[
+                        const SizedBox(height: AdminSpacing.sm),
+                        Text(
+                          'Nhãn hiểu sai dự thảo: ${c.tag}',
+                          style: KiteText.of(context).muted
+                              .copyWith(fontSize: 12, height: 1.6),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
         if (explanation.isNotEmpty) ...[
           const SizedBox(height: AdminSpacing.md),
-          Container(
-            padding: const EdgeInsets.all(AdminSpacing.md),
-            decoration: BoxDecoration(
-              color: AdminColors.resolve(context, AdminColors.tint),
-              borderRadius: BorderRadius.circular(AdminRadius.input),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Giải thích', style: AdminTypography.bodyStrong(context)),
-                const SizedBox(height: AdminSpacing.xs),
-                Text(explanation, style: AdminTypography.body(context)),
-              ],
-            ),
+          Divider(height: 1, color: KiteColors.of(context).border),
+          const SizedBox(height: AdminSpacing.lg),
+          Text('Giải thích', style: KiteText.of(context).large),
+          const SizedBox(height: AdminSpacing.sm),
+          Text(
+            explanation,
+            style: KiteText.of(context).p.copyWith(height: 1.65),
           ),
         ],
       ],

@@ -407,3 +407,25 @@ Kiểm tra local sau cập nhật: Admin 217 PASS, 0 FAIL, 0 SKIP; analyze/forma
 release web build PASS. Preview localhost:8081 trả đúng bytes index/JS của build
 hiện tại, HTTP 200 và no-cache.
 Không dùng Computer Use, không thay đổi backend hoặc dữ liệu thật.
+
+
+### Chi tiết câu hỏi ưu tiên nội dung
+
+Trang chi tiết dùng bố cục Kite hai cột: nội dung, phương án, giải thích và nguồn
+ở cột chính; nguồn gốc, họ câu hỏi, tham số đo, thao tác và lịch sử ở cột phụ.
+Trạng thái/cấp độ/phiên bản hiển thị một lần bằng badge. Cảnh báo RESEARCH luôn
+hiện trước nội dung; không che provenance AI hoặc điều kiện đo lường.
+Phương án giữ nguyên ID, đáp án, giải thích và nhãn hiểu sai dự thảo; đoạn code
+có nền nhẹ, chọn/copy và cuộn ngang. Preview trong editor dùng cùng trình bày.
+
+Màn hẹp/chữ lớn tự xếp dọc, giữ subtree của phiếu kiểm duyệt để không mất nhận
+xét chưa lưu khi resize. Không đổi điều kiện Expert, CAS, payload, xác nhận
+ngừng sử dụng, clone, lịch sử hoặc điều kiện phát hành luyện tập. Kiểm tra bằng
+fixture synthetic; không đọc/sửa câu hỏi production khi nghiệm thu giao diện.
+
+Kiểm tra local: Admin 218 PASS, 0 FAIL, 0 SKIP; luồng câu hỏi riêng 6 PASS;
+analyze/format PASS. Fixture sáng/tối, màn hẹp với chữ lớn, cảnh báo nghiên cứu,
+nguồn, giải thích và bản nháp kiểm duyệt được kiểm tra; không dùng Computer Use.
+
+Release web build PASS; localhost:8081 trả HTTP 200, no-cache và đúng bytes
+index/JS của build mới. Không deploy production hoặc thay đổi dữ liệu/backend.

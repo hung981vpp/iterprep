@@ -729,4 +729,103 @@ void main() {
       expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
     },
   );
+  testWidgets(
+    'Question detail keeps safe content and review draft across responsive layouts',
+    (tester) async {
+      const key = ValueKey('question-detail-capture');
+      tester.view.physicalSize = const Size(1600, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final api = FixtureApi();
+      final question = {
+        ...fixtureQuestion(status: 'IN_REVIEW', revision: 2),
+        'skill_name': 'Thiết kế API backend · Synthetic',
+        'origin': 'AI',
+        'data_scope': 'RESEARCH',
+        'stem': 'Ví dụ synthetic: API đang được nhiều ứng dụng sử dụng. Thay đổi nào giữ tương thích với các client hiện tại?',
+        'options': [
+          {'id': 'A', 'text': 'Thêm một trường tùy chọn với giá trị mặc định.'},
+          {'id': 'B', 'text': 'Đổi tên một trường đang được client sử dụng.'},
+          {'id': 'C', 'text': 'Xóa trường bắt buộc khỏi phản hồi.'},
+          {'id': 'D', 'text': 'Đổi kiểu dữ liệu của trường hiện có.'},
+        ],
+        'authoring_meta': {
+          'explanation_distractors': {
+            'B': 'Ví dụ synthetic: client vẫn đọc tên trường cũ.',
+          },
+        },
+      };
+      final adapter = Adapter(
+        (r) => r.uri.path.endsWith('/admin/questions/question-1')
+            ? jsonResponse(question)
+            : api.respond(r),
+      );
+      final container = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+        captureKey: key,
+      );
+      container.read(routerProvider).go('/questions/question-1');
+      await tester.pumpAndSettle();
+      for (final dark in [false, true]) {
+        container
+            .read(adminBrightnessProvider.notifier)
+            .set(dark ? Brightness.dark : Brightness.light);
+        final mode = dark ? 'dark' : 'light';
+        await tester.pumpAndSettle();
+        final content = find.byKey(const ValueKey('question-detail-content'));
+        final sidebar = find.byKey(const ValueKey('question-detail-sidebar'));
+        expect(
+          tester.getRect(sidebar).left,
+          greaterThan(tester.getRect(content).right),
+        );
+        expect(find.textContaining('Phạm vi nghiên cứu.'), findsOneWidget);
+        expect(
+          find.textContaining('AI biên soạn, cần thẩm định độc lập.'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Số phiên bản tham số đo: 0'),
+          findsOneWidget,
+        );
+        expect(find.text('Đáp án đúng'), findsOneWidget);
+        expect(
+          find.text('Nhãn hiểu sai dự thảo: fixture_label'),
+          findsOneWidget,
+        );
+        expect(find.text('Fixture source'), findsOneWidget);
+        expect(find.text('Tạo phiên bản mới'), findsOneWidget);
+        expect(find.text('Sửa bản nháp'), findsNothing);
+        await _capture(tester, key, 'kite-question-detail-$mode');
+        final reason = find.descendant(
+          of: find.widgetWithText(LabeledField, 'Nhận xét và căn cứ'),
+          matching: find.byType(ShadInput),
+        );
+        final controller = tester.widget<ShadInput>(reason).controller!;
+        await tester.enterText(reason, 'SYNTHETIC unsaved expert review');
+        tester.view.physicalSize = const Size(375, 1000);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        await tester.pumpAndSettle();
+        expect(tester.getRect(sidebar).left, tester.getRect(content).left);
+        expect(
+          tester.getRect(sidebar).top,
+          greaterThanOrEqualTo(tester.getRect(content).bottom),
+        );
+        expect(tester.widget<ShadInput>(reason).controller, same(controller));
+        expect(controller.text, 'SYNTHETIC unsaved expert review');
+        expect(tester.takeException(), isNull);
+        tester.view.physicalSize = const Size(1600, 1200);
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        await tester.pumpAndSettle();
+        expect(tester.widget<ShadInput>(reason).controller, same(controller));
+        Scrollable.of(tester.element(find.text('Nội dung câu hỏi'))).position
+            .jumpTo(0);
+        await tester.pumpAndSettle();
+      }
+      expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+    },
+  );
 }
