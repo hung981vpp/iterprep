@@ -224,3 +224,13 @@ thị tại trang; không biến kết quả nghiệp vụ cần đọc thành t
 Regression gồm bốn mức thông báo, hết hạn/đóng toast, rebuild, validation trước
 ghi, retry Google, không gọi API khi chưa có phiên và fixture sáng/tối cho loading
 và lỗi. Ảnh/log local ở `tmp/admin-kite`, không chứa phiên hoặc dữ liệu thật.
+
+### Kiểm tra quyền tự động
+
+Trong lúc chờ `/me`, màn hình chỉ có spinner nhỏ và “Đang kiểm tra quyền…”,
+không logo, card, skeleton, mô tả kỹ thuật hoặc nút kiểm tra lại/đăng xuất.
+Chỉ khi request thất bại hoặc không đủ quyền mới hiện recovery hiện có.
+Giữ kiểm tra đúng account/role từ server; không mở nội dung quản trị khi đang chờ.
+Local: 159 PASS, 0 FAIL, 0 SKIP; analyze, format và web release build PASS.
+Regression giữ `/me` ở trạng thái pending để kiểm tra không có request nội dung
+trước khi được cấp quyền, rồi kiểm tra success/error và ảnh fixture sáng/tối.

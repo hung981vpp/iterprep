@@ -98,19 +98,18 @@ class AccessGate extends ConsumerWidget {
     final allowed =
         account.asData?.value?.id == user &&
         (account.asData?.value?.canManage ?? false);
+    if (account.isLoading && block == null) {
+      return const _AccessCheckLoading();
+    }
     if (block != null || account.hasError || account.isLoading || !allowed) {
-      final checking = account.isLoading && block == null;
-      final noticeTone = checking
-          ? AdminNoticeTone.info
-          : block != null || account.hasError
+      final noticeTone = block != null || account.hasError
           ? AdminNoticeTone.error
           : AdminNoticeTone.warning;
-      final noticeMessage = checking
-          ? 'Đang kiểm tra tài khoản…'
-          : block?.message ??
-                (account.hasError
-                    ? errorMessage(account.error!)
-                    : 'Tài khoản chưa được cấp quyền chuyên gia hoặc quản trị. Vui lòng liên hệ người quản lý hệ thống.');
+      final noticeMessage =
+          block?.message ??
+          (account.hasError
+              ? errorMessage(account.error!)
+              : 'Tài khoản chưa được cấp quyền chuyên gia hoặc quản trị. Vui lòng liên hệ người quản lý hệ thống.');
       return _AuthScaffold(
         maxWidth: 480,
         title: 'Kiểm tra quyền truy cập.',
@@ -118,13 +117,7 @@ class AccessGate extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (checking)
-              const Padding(
-                padding: EdgeInsets.only(bottom: AdminSpacing.lg),
-                child: AdminSkeleton.compact(label: 'Đang kiểm tra tài khoản…'),
-              )
-            else
-              FeedbackPanel(noticeMessage, tone: noticeTone),
+            FeedbackPanel(noticeMessage, tone: noticeTone),
             Wrap(
               spacing: AdminSpacing.md,
               runSpacing: AdminSpacing.md,
@@ -153,6 +146,33 @@ class AccessGate extends ConsumerWidget {
     }
     return child;
   }
+}
+
+class _AccessCheckLoading extends StatelessWidget {
+  const _AccessCheckLoading();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: KiteColors.of(context).background,
+    body: SafeArea(
+      child: Center(
+        child: Semantics(
+          liveRegion: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(height: KiteSpace.md),
+              Text('Đang kiểm tra quyền…', style: KiteText.of(context).muted),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _AuthScaffold extends StatelessWidget {

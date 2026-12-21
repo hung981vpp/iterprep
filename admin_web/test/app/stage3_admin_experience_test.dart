@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -235,6 +236,60 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Quiet permission loading renders without branding in both themes',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const key = ValueKey('permission-loading-capture');
+      for (final dark in [false, true]) {
+        final auth = FakeAuth();
+        final pending = Completer<ResponseBody>();
+        final delegate = _fullSyntheticAdapter();
+        final adapter = Adapter(
+          (r) =>
+              r.uri.path.endsWith('/me') ? pending.future : delegate.respond(r),
+        );
+        final container = await mountAdmin(
+          tester,
+          auth: auth,
+          adapter: adapter,
+          captureKey: key,
+        );
+        container
+            .read(adminBrightnessProvider.notifier)
+            .set(dark ? Brightness.dark : Brightness.light);
+        await tester.pumpAndSettle();
+        auth.login();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        for (var i = 0; i < 20 && adapter.requests.isEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+        expect(find.text('Đang kiểm tra quyền…'), findsOneWidget);
+        expect(find.byType(AdminLogo), findsNothing);
+        expect(find.text('Kiểm tra lại quyền'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await _capture(
+          tester,
+          key,
+          'permission-loading-${dark ? 'dark' : 'light'}',
+        );
+        pending.complete(
+          jsonResponse({
+            'id': 'user-1',
+            'display_name': 'Fixture admin',
+            'roles': ['admin'],
+          }),
+        );
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox());
+      }
+    },
+  );
 
   testWidgets('Login waiting and failure toast render in both themes', (
     tester,

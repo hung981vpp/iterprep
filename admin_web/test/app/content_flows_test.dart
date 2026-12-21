@@ -7,6 +7,7 @@ import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/features/auth/account_provider.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:iterprep_admin/shared/widgets/admin_logo.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
@@ -42,6 +43,69 @@ class _PendingGoogleAuth extends FakeAuth {
 }
 
 void main() {
+  for (final failing in [false, true]) {
+    testWidgets('Permission check is quiet and fails closed: error=$failing', (
+      tester,
+    ) async {
+      final auth = FakeAuth();
+      final api = FixtureApi();
+      final pending = Completer<ResponseBody>();
+      final adapter = Adapter(
+        (r) => r.uri.path.endsWith('/me') ? pending.future : api.respond(r),
+      );
+      await mountAdmin(tester, auth: auth, adapter: adapter);
+      auth.login();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      for (var i = 0; i < 20 && adapter.requests.isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(find.text('Đang kiểm tra quyền…'), findsOneWidget);
+      expect(find.byType(AdminLogo), findsNothing);
+      expect(find.byType(AdminSkeleton), findsNothing);
+      expect(find.text('Kiểm tra lại quyền'), findsNothing);
+      expect(find.text('Đăng xuất'), findsNothing);
+      expect(find.text('Khung năng lực'), findsNothing);
+      expect(adapter.requests.map((r) => r.uri.path), ['/v1/me']);
+      pending.complete(
+        failing
+            ? jsonResponse({
+                'detail': {
+                  'code': 'database_unavailable',
+                  'message': 'private diagnostic',
+                },
+              }, status: 503)
+            : jsonResponse({
+                'id': 'user-1',
+                'display_name': 'Fixture admin',
+                'roles': ['admin', 'expert'],
+              }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Đang kiểm tra quyền…'), findsNothing);
+      if (failing) {
+        expect(find.text('Kiểm tra lại quyền'), findsOneWidget);
+        expect(find.text('Đăng xuất'), findsOneWidget);
+        expect(
+          find.textContaining('Chưa kết nối được máy chủ'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('private diagnostic'), findsNothing);
+        expect(
+          adapter.requests.where((r) => r.uri.path.contains('/admin/')),
+          isEmpty,
+        );
+      } else {
+        expect(find.text('Kiểm tra lại quyền'), findsNothing);
+        expect(
+          adapter.requests.any((r) => r.uri.path.contains('/admin/')),
+          isTrue,
+        );
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'Google sign-in stays single-flight and failure never grants access',
     (tester) async {
