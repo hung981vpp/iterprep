@@ -527,6 +527,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
             },
           ),
       ],
+      rowActionIcon: LucideIcons.eye,
       rowActionTooltip: 'Xem chi tiết',
       onRowTap: (index) =>
           context.go('/settings/ai/${widget.resource}/${items[index].id}'),

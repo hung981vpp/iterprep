@@ -9,6 +9,8 @@ import '../../../shared/widgets/admin_widgets.dart';
 import '../../../shared/widgets/admin_list_page.dart';
 import '../../../shared/widgets/admin_empty_state.dart';
 import '../content_providers.dart';
+import '../../auth/auth_providers.dart';
+import 'content_commands.dart';
 import '../domain/content_models.dart';
 
 class FrameworksScreen extends ConsumerStatefulWidget {
@@ -29,6 +31,75 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
     });
   }
 
+  Widget _rowMenu(ContentFramework frame) {
+    final origin = ref.read(contentRepositoryProvider);
+    final session = ref.read(adminSessionProvider);
+    final command = ref.read(contentCommandsProvider);
+    bool current() =>
+        mounted &&
+        identical(origin, ref.read(contentRepositoryProvider)) &&
+        identical(session, ref.read(adminSessionProvider)) &&
+        !ref.read(contentCommandsProvider).busy;
+    return KiteMenu(
+      trigger: (context, open) => KiteTooltip(
+        message: 'Thao tác khung',
+        child: ShadIconButton.ghost(
+          key: ValueKey('framework-actions-${frame.id}'),
+          enabled: !command.busy,
+          icon: const Icon(LucideIcons.ellipsis, size: 16),
+          onPressed: open,
+        ),
+      ),
+      items: [
+        KiteMenuItem(
+          label: 'Xem chi tiết',
+          icon: LucideIcons.eye,
+          onPressed: () {
+            if (current()) context.go('/frameworks/${frame.id}');
+          },
+        ),
+        if (frame.draft) ...[
+          KiteMenuItem(
+            label: 'Chỉnh sửa bản nháp',
+            icon: LucideIcons.pencil,
+            onPressed: () {
+              if (current()) context.go('/frameworks/${frame.id}');
+            },
+          ),
+          const KiteMenuItem.separator(),
+          KiteMenuItem(
+            label: 'Xóa bản nháp',
+            icon: LucideIcons.trash2,
+            destructive: true,
+            onPressed: () async {
+              if (!current()) return;
+              final accepted = await confirmAction(
+                context,
+                'Xóa bản nháp?',
+                'Thao tác này xóa bản nháp cùng các kỹ năng đã gắn.',
+                confirmLabel: 'Xóa bản nháp',
+                icon: LucideIcons.trash2,
+              );
+              if (!accepted || !current()) return;
+              final deleted = await ref
+                  .read(contentCommandsProvider.notifier)
+                  .delete(frame);
+              if (deleted &&
+                  mounted &&
+                  identical(origin, ref.read(contentRepositoryProvider))) {
+                KiteToast.show(
+                  context,
+                  title: 'Đã xóa bản nháp',
+                  tone: KiteTone.success,
+                );
+              }
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -38,6 +109,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(frameworksProvider);
+    final command = ref.watch(contentCommandsProvider);
     final actions = <Widget>[
       if (status != 'ALL' || query.isNotEmpty)
         AdminButton(
@@ -67,6 +139,10 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
     );
     if (useAdminListTable(context)) {
       return AdminListPage(
+        header: [
+          if (command.error != null)
+            AdminToastNotice(command.error!, tone: AdminNoticeTone.error),
+        ],
         description: 'Bản nháp → chuyên gia duyệt → công bố. Giữ nguyên phiên bản đã công bố.',
         toolbar: [
           SizedBox(
@@ -108,6 +184,8 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
       subtitle: 'Bản nháp → chuyên gia duyệt → công bố. Các phiên bản đã công bố được giữ nguyên.',
       actions: actions,
       children: [
+        if (command.error != null)
+          AdminToastNotice(command.error!, tone: AdminNoticeTone.error),
         Paper(
           padding: const EdgeInsets.all(AdminSpacing.lg),
           child: Column(
@@ -155,6 +233,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
                         runSpacing: AdminSpacing.sm,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
+                          _rowMenu(f),
                           Text(
                             f.role,
                             style: AdminTypography.cardTitle(context)
@@ -189,10 +268,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
                             'Mở khung',
                             secondary: true,
                             compact: true,
-                            leading: const Icon(
-                              LucideIcons.arrowUpRight,
-                              size: 14,
-                            ),
+                            leading: const Icon(LucideIcons.eye, size: 14),
                             onPressed: () => context.go('/frameworks/${f.id}'),
                           ),
                         ],
@@ -245,11 +321,25 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
               enableColumnDrag: false,
               enableContextMenu: false,
             ),
+          TrinaColumn(
+            title: '',
+            field: '_menu',
+            width: 64,
+            minWidth: 64,
+            type: TrinaColumnType.text(),
+            readOnly: true,
+            enableSorting: false,
+            enableColumnDrag: false,
+            enableContextMenu: false,
+            enableDropToResize: false,
+            renderer: (cell) => Center(child: _rowMenu(filtered[cell.rowIdx])),
+          ),
         ],
         rows: [
           for (final f in filtered)
             TrinaRow(
               cells: {
+                '_menu': TrinaCell(value: ''),
                 'role': TrinaCell(value: f.role),
                 'technology': TrinaCell(value: f.technologyName),
                 'level': TrinaCell(value: levelLabels[f.level] ?? f.level),
@@ -259,6 +349,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
               },
             ),
         ],
+        rowActionIcon: LucideIcons.eye,
         rowActionTooltip: 'Mở khung',
         onRowTap: (index) => context.go('/frameworks/${filtered[index].id}'),
       );

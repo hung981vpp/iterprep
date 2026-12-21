@@ -9,6 +9,7 @@ import '../../../shared/widgets/admin_widgets.dart';
 import '../../../shared/widgets/admin_list_page.dart';
 import '../../../shared/widgets/admin_empty_state.dart';
 import '../content_providers.dart';
+import '../../auth/auth_providers.dart';
 import '../domain/content_models.dart';
 import 'content_commands.dart';
 
@@ -40,6 +41,119 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     actionLabel: noData ? null : 'Xóa bộ lọc',
     onAction: noData ? null : clearFilters,
   );
+
+  void _details(CatalogItem item) {
+    final origin = ref.read(contentRepositoryProvider);
+    final session = ref.read(adminSessionProvider);
+    showShadDialog<void>(
+      context: context,
+      builder: (_) => Consumer(
+        builder: (context, modalRef, _) {
+          final valid =
+              identical(origin, modalRef.watch(contentRepositoryProvider)) &&
+              identical(session, modalRef.watch(adminSessionProvider));
+          return ShadDialog(
+            title: Text(valid ? item.name : 'Phiên đã thay đổi'),
+            actions: [
+              AdminButton(
+                'Đóng',
+                secondary: true,
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+            child: SizedBox(
+              width: 520,
+              child: valid
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * .55,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AdminStatusBadge(
+                              item.active ? 'Đang hoạt động' : 'Ngừng sử dụng',
+                              tone: item.active
+                                  ? AdminStatusTone.success
+                                  : AdminStatusTone.neutral,
+                            ),
+                            const SizedBox(height: AdminSpacing.lg),
+                            AdminMetaRow(label: 'Mã', value: item.code),
+                            AdminMetaRow(label: 'ID', value: item.id),
+                            if (item.description case final description?) ...[
+                              const SizedBox(height: AdminSpacing.md),
+                              Text(
+                                'Mô tả',
+                                style: AdminTypography.bodyStrong(context),
+                              ),
+                              const SizedBox(height: AdminSpacing.sm),
+                              Text(description),
+                            ],
+                            if (item.misconceptions.isNotEmpty) ...[
+                              const SizedBox(height: AdminSpacing.md),
+                              Text(
+                                'Hiểu nhầm thường gặp',
+                                style: AdminTypography.bodyStrong(context),
+                              ),
+                              for (final text in item.misconceptions)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text('• $text'),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    )
+                  : const Text(
+                      'Đóng cửa sổ và tải lại dữ liệu của tài khoản hiện tại.',
+                    ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _rowMenu(CatalogItem item) {
+    final origin = ref.read(contentRepositoryProvider);
+    final session = ref.read(adminSessionProvider);
+    bool current() =>
+        mounted &&
+        identical(origin, ref.read(contentRepositoryProvider)) &&
+        identical(session, ref.read(adminSessionProvider));
+    return KiteMenu(
+      trigger: (context, open) => KiteTooltip(
+        message: 'Thao tác danh mục',
+        child: ShadIconButton.ghost(
+          key: ValueKey('catalog-actions-${item.id}'),
+          icon: const Icon(LucideIcons.ellipsis, size: 16),
+          onPressed: open,
+        ),
+      ),
+      items: [
+        KiteMenuItem(
+          label: 'Xem chi tiết',
+          icon: LucideIcons.eye,
+          onPressed: () {
+            if (current()) _details(item);
+          },
+        ),
+        KiteMenuItem(
+          label: 'Chỉnh sửa',
+          icon: LucideIcons.pencil,
+          onPressed: () {
+            if (current()) {
+              context.go(
+                '${widget.kind == CatalogKind.skill ? '/skills' : '/technologies'}/${item.id}',
+              );
+            }
+          },
+        ),
+      ],
+    );
+  }
 
   @override
   void dispose() {
@@ -144,11 +258,26 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                     enableColumnDrag: false,
                     enableContextMenu: false,
                   ),
+                TrinaColumn(
+                  title: '',
+                  field: '_menu',
+                  width: 64,
+                  minWidth: 64,
+                  type: TrinaColumnType.text(),
+                  readOnly: true,
+                  enableSorting: false,
+                  enableColumnDrag: false,
+                  enableContextMenu: false,
+                  enableDropToResize: false,
+                  renderer: (cell) =>
+                      Center(child: _rowMenu(rows[cell.rowIdx])),
+                ),
               ],
               rows: [
                 for (final item in rows)
                   TrinaRow(
                     cells: {
+                      '_menu': TrinaCell(value: ''),
                       'name': TrinaCell(value: item.name),
                       'code': TrinaCell(value: item.code),
                       'description': TrinaCell(value: item.description ?? '—'),
@@ -158,6 +287,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                     },
                   ),
               ],
+              rowActionIcon: LucideIcons.pencil,
               rowActionTooltip: 'Chỉnh sửa',
               onRowTap: (i) => context.go('$path/${rows[i].id}'),
             );
@@ -225,6 +355,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         runSpacing: AdminSpacing.sm,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
+                          _rowMenu(item),
                           Text(
                             item.name,
                             style: AdminTypography.cardTitle(context),

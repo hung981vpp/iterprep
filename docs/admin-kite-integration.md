@@ -373,3 +373,22 @@ nhỏ gọn, canh đầu vùng nội dung; trang danh sách không đổi. Khôn
 đổi repository/controller, payload, database hay quy trình quyền.
 Regression fixture kiểm tra chuyển desktop ↔ mobile vẫn giữ đúng controller và
 nội dung đang nhập, GET-only khi xem form và ảnh nguồn/câu hỏi sáng/tối.
+
+### Thao tác trên từng bản ghi
+
+Danh mục Kỹ năng/Công nghệ có menu `…` để xem chi tiết chỉ đọc hoặc chỉnh sửa;
+icon bút mở form sửa, icon mắt dùng cho xem. Chi tiết giữ exact ID, mã, mô tả và
+hiểu nhầm; đóng quyền hiển thị dữ liệu cũ khi phiên thay đổi. API danh mục chưa
+hỗ trợ DELETE; ngừng sử dụng vẫn qua trạng thái đang hoạt động trong form sửa.
+
+Khung năng lực có menu xem/sửa và xóa bản nháp ngay từ danh sách desktop/card.
+Chỉ DRAFT có xóa: xác nhận trước, giữ kiểm tra phiên/single-flight hiện có và
+DELETE với expected_revision qua ContentCommands. Bản đã công bố không hiện
+xóa hoặc sửa trực tiếp; ngừng sử dụng giữ trong chi tiết với guard gốc.
+Câu hỏi, AI và nội dung có lịch sử giữ workflow withdrawal/revocation hiện có;
+không tạo endpoint DELETE mới. Xem ở bảng dùng mắt, sửa dùng bút, xóa dùng
+thùng rác, cấp/thu hồi vai trò dùng khiên cộng/trừ, khóa dùng ổ khóa.
+
+Tests fixture kiểm tra icon đúng thao tác, xem không ghi dữ liệu, xác nhận/hủy
+xóa, exact revision, xung đột revision giữ dòng, ẩn xóa bản đã công bố và đổi
+phiên vô hiệu hóa xác nhận/chi tiết cũ. Không xóa dữ liệu thật khi nghiệm thu UI.

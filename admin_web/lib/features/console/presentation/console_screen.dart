@@ -1049,6 +1049,12 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       for (final role in ['learner', 'expert', 'admin'])
         AdminButton(
           '${(row['roles'] as List).contains(role) ? 'Thu hồi' : 'Cấp'} $role',
+          leading: Icon(
+            (row['roles'] as List).contains(role)
+                ? LucideIcons.shieldMinus
+                : LucideIcons.shieldPlus,
+            size: 14,
+          ),
           secondary: true,
           compact: true,
           busy: busy,
@@ -1071,7 +1077,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         'Xem câu hỏi',
         secondary: true,
         compact: true,
-        leading: const Icon(LucideIcons.externalLink, size: 14),
+        leading: const Icon(LucideIcons.eye, size: 14),
         onPressed: () => context.go('/questions/${row['question_version_id']}'),
       ),
       if (['OPEN', 'IN_REVIEW'].contains(row['status']))
