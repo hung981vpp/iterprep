@@ -173,7 +173,7 @@ class ReviewDraft {
       ? 'Nhập nhận xét và căn cứ quyết định.'
       : decision == 'APPROVE' &&
             !(keyConfirmed && sourceChecked && familyChecked)
-      ? 'Xác nhận đáp án, nguồn và họ câu hỏi trước khi chấp nhận.'
+      ? 'Kiểm tra đáp án, nguồn và nhóm câu hỏi trước khi chấp nhận.'
       : null;
 }
 

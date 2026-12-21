@@ -157,7 +157,7 @@ void main() {
       for (final label in [
         'Phù hợp: Chưa chọn',
         'Rõ ràng: Chưa chọn',
-        'Phương án nhiễu: Chưa chọn',
+        'Chất lượng đáp án sai: Chưa chọn',
       ]) {
         await tapLabel(tester, label);
         await tester.tap(find.widgetWithText(AdminChoiceOption, '3 / 4'));
@@ -173,14 +173,14 @@ void main() {
       await tapLabel(tester, 'Lưu quyết định');
       expect(writes, 0);
       expect(
-        find.textContaining('Xác nhận đáp án, nguồn và họ câu hỏi'),
+        find.textContaining('Kiểm tra đáp án, nguồn và nhóm câu hỏi'),
         findsOneWidget,
       );
       await dismissAdminToast(tester);
       for (final label in [
         'Đã xác nhận đáp án đúng',
         'Đã đối chiếu nguồn',
-        'Đã kiểm tra họ câu hỏi và trùng lặp',
+        'Đã kiểm tra nhóm câu hỏi và nội dung trùng lặp',
       ]) {
         final row = find
             .ancestor(of: find.text(label), matching: find.byType(AdminSwitch))
@@ -196,7 +196,10 @@ void main() {
       await tapLabel(tester, 'Lưu quyết định');
       expect(writes, 1);
       expect(find.text('Sửa bản nháp'), findsNothing);
-      expect(find.textContaining('Số phiên bản tham số đo: 0'), findsOneWidget);
+      expect(
+        find.textContaining('Thông số dùng để đánh giá: 0 phiên bản'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -219,7 +222,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Phiếu kiểm duyệt chuyên gia'), findsNothing);
       expect(
-        find.text('Chỉ chuyên gia được ghi quyết định kiểm duyệt.'),
+        find.text('Cần quyền chuyên gia để duyệt câu hỏi.'),
         findsOneWidget,
       );
       c.read(routerProvider).go('/questions/new');

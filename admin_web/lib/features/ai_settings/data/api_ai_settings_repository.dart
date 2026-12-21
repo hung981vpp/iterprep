@@ -136,7 +136,7 @@ class ApiAiSettingsRepository implements AiSettingsRepository {
       'validate-index' => 'indexes/${_id(id!)}/validate',
       'bind-index' => 'index-operation-drafts',
       _ => throw const ApiFailure(
-        'Thao tác chưa được hỗ trợ. Activation chờ nghiệm thu A6.',
+        'Thao tác này chưa được hỗ trợ. Cần hoàn tất kiểm tra vận hành trước khi cho phép kích hoạt AI.',
       ),
     };
     if (['retire', 'revoke', 'rollback', 'activate'].contains(command)) {

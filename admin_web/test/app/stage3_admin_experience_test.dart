@@ -574,7 +574,7 @@ void main() {
               findsOneWidget,
             );
             expect(
-              find.textContaining('Chi phí thực tế: chưa có dữ liệu'),
+              find.textContaining('Chưa có số liệu chi phí thực tế'),
               findsOneWidget,
             );
           }
@@ -690,7 +690,7 @@ void main() {
             final weight = find.widgetWithText(LabeledField, 'Trọng số · SQL');
             final theta = find.widgetWithText(
               LabeledField,
-              'Mức mục tiêu (theta) · SQL',
+              'Mức năng lực cần đạt · SQL',
             );
             final input = find.descendant(
               of: weight,
@@ -786,20 +786,22 @@ void main() {
           tester.getRect(sidebar).right,
           closeTo(1920 - AdminSpacing.page, .1),
         );
-        expect(find.textContaining('Phạm vi nghiên cứu.'), findsOneWidget);
         expect(
-          find.textContaining('AI biên soạn, cần thẩm định độc lập.'),
+          find.textContaining('Câu hỏi chỉ dùng cho nghiên cứu'),
           findsOneWidget,
         );
         expect(
-          find.textContaining('Số phiên bản tham số đo: 0'),
+          find.textContaining(
+            'Do AI soạn. Cần chuyên gia kiểm tra trước khi sử dụng.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Thông số dùng để đánh giá: 0 phiên bản'),
           findsOneWidget,
         );
         expect(find.text('Đáp án đúng'), findsOneWidget);
-        expect(
-          find.text('Nhãn hiểu sai dự thảo: fixture_label'),
-          findsOneWidget,
-        );
+        expect(find.text('Hiểu nhầm dự kiến: fixture_label'), findsOneWidget);
         expect(find.text('Fixture source'), findsOneWidget);
         expect(find.text('Tạo phiên bản mới'), findsOneWidget);
         expect(find.text('Sửa bản nháp'), findsNothing);

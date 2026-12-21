@@ -354,7 +354,8 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                   ],
                   const SizedBox(height: AdminSpacing.lg),
                   LabeledField(
-                    'Mã họ câu hỏi',
+                    'Mã nhóm câu hỏi',
+                    helper: 'Dùng để nhóm các phiên bản và câu hỏi tương tự. Mã theo định dạng UUID.',
                     controller: family,
                     enabled: widget.original == null && !command.busy,
                   ),
@@ -468,7 +469,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                     ),
                     if (correct != choice.id)
                       LabeledField(
-                        'Nhãn hiểu sai ${choice.id}',
+                        'Hiểu nhầm có thể gặp · ${choice.id}',
                         controller: choice.misconception,
                         enabled: !command.busy,
                       ),
@@ -531,7 +532,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: AdminSpacing.md),
                         child: Text(
-                          'Nguồn nội bộ: ${source.original!.chunkId}',
+                          'Mã đoạn tài liệu nội bộ: ${source.original!.chunkId}',
                           style: AdminTypography.code(context),
                         ),
                       )
@@ -611,7 +612,7 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                     r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
                   ).hasMatch(value.familyKey)) {
                     setState(
-                      () => error = 'Mã họ câu hỏi cần đúng định dạng UUID.',
+                      () => error = 'Mã nhóm câu hỏi cần đúng định dạng UUID (36 ký tự, gồm chữ, số và dấu gạch nối).',
                     );
                     return;
                   }

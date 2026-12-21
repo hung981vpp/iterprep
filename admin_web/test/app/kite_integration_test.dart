@@ -104,7 +104,7 @@ void main() {
       await tester.tap(trigger);
       await tester.pumpAndSettle();
       expect(find.text('Chuyên gia thử nghiệm').hitTestable(), findsOneWidget);
-      expect(find.text('Content Expert').hitTestable(), findsOneWidget);
+      expect(find.text('Chuyên gia nội dung').hitTestable(), findsOneWidget);
       final signOut = find.text('Đăng xuất');
       expect(signOut.hitTestable(), findsOneWidget);
       expect(find.text('Kiểm tra quyền').hitTestable(), findsOneWidget);

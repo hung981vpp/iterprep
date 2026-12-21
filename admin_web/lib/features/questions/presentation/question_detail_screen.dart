@@ -75,7 +75,7 @@ class QuestionDetailScreen extends ConsumerWidget {
             ),
             if (q.scope == 'RESEARCH')
               const FeedbackPanel(
-                'Phạm vi nghiên cứu. Không được đưa vào đánh giá năng lực chính thức.',
+                'Câu hỏi chỉ dùng cho nghiên cứu, không dùng để đánh giá năng lực chính thức.',
                 tone: AdminNoticeTone.warning,
               ),
             LayoutBuilder(
@@ -112,7 +112,7 @@ class QuestionDetailScreen extends ConsumerWidget {
                             ),
                           if (!expert && q.status == 'IN_REVIEW')
                             const FeedbackPanel(
-                              'Chỉ chuyên gia được ghi quyết định kiểm duyệt.',
+                              'Cần quyền chuyên gia để duyệt câu hỏi.',
                               tone: AdminNoticeTone.info,
                             ),
                         ],
@@ -149,7 +149,7 @@ class QuestionDetailScreen extends ConsumerWidget {
         const SizedBox(height: 6),
         Text(
           q.origin == 'AI'
-              ? 'AI biên soạn, cần thẩm định độc lập.'
+              ? 'Do AI soạn. Cần chuyên gia kiểm tra trước khi sử dụng.'
               : 'Chuyên gia biên soạn.',
         ),
         if (q.technologies.isNotEmpty) ...[
@@ -163,7 +163,7 @@ class QuestionDetailScreen extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: AdminSpacing.lg),
-        Text('Họ câu hỏi', style: KiteText.of(context).muted),
+        Text('Nhóm câu hỏi', style: KiteText.of(context).muted),
         const SizedBox(height: 6),
         SelectableText(
           q.familyKey,
@@ -173,7 +173,7 @@ class QuestionDetailScreen extends ConsumerWidget {
         Divider(height: 1, color: KiteColors.of(context).border),
         const SizedBox(height: AdminSpacing.lg),
         Text(
-          'Số phiên bản tham số đo: ${q.parameterCount}. Phê duyệt nội dung không tự tạo tham số.',
+          'Thông số dùng để đánh giá: ${q.parameterCount} phiên bản. Duyệt nội dung không đồng nghĩa với đủ điều kiện đánh giá năng lực.',
           style: KiteText.of(context).muted.copyWith(fontSize: 12, height: 1.6),
         ),
       ],
@@ -198,7 +198,7 @@ class QuestionDetailScreen extends ConsumerWidget {
             q.origin == 'AI' &&
             q.status == 'APPROVED')
           AdminButton(
-            'Thẩm định phát hành luyện tập',
+            'Duyệt để dùng cho luyện tập',
             secondary: true,
             leading: const Icon(LucideIcons.send, size: 15),
             onPressed: () => context.go('/questions/$id/practice-release'),
@@ -293,7 +293,8 @@ class QuestionDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 6),
                     SelectableText(
-                      q.sources[i].url ?? 'Chunk: ${q.sources[i].chunkId}',
+                      q.sources[i].url ??
+                          'Mã đoạn tài liệu: ${q.sources[i].chunkId}',
                       style: AdminTypography.code(context)
                           .copyWith(fontSize: 12, height: 1.6),
                     ),
@@ -352,7 +353,7 @@ class QuestionDetailScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${r.decision} · ${r.date}',
+                  '${const {'APPROVE': 'Chấp nhận', 'REVISE': 'Yêu cầu chỉnh sửa', 'REJECT': 'Từ chối'}[r.decision] ?? r.decision} · ${r.date}',
                   style: KiteText.of(context).small,
                 ),
                 const SizedBox(height: 6),
@@ -397,7 +398,7 @@ class _ReviewState extends ConsumerState<QuestionReviewForm> {
           const AdminSectionHeader(
             kicker: 'THẨM ĐỊNH NỘI DUNG',
             title: 'Phiếu kiểm duyệt chuyên gia',
-            subtitle: 'Đánh giá nội dung và phương án. Các điểm này không phải độ khó IRT.',
+            subtitle: 'Kiểm tra câu hỏi và các đáp án. Điểm nhận xét không thay thế dữ liệu về độ khó của câu hỏi.',
           ),
           Wrap(
             spacing: AdminSpacing.sm,
@@ -420,7 +421,7 @@ class _ReviewState extends ConsumerState<QuestionReviewForm> {
                     : (v) => setState(() => clarity = int.parse(v)),
               ),
               AdminDropdown(
-                'Phương án nhiễu: ${quality ?? 'Chưa chọn'}',
+                'Chất lượng đáp án sai: ${quality ?? 'Chưa chọn'}',
                 value: quality?.toString(),
                 choices: {for (var i = 1; i <= 4; i++) '$i': '$i / 4'},
                 onChanged: command.busy
@@ -445,7 +446,7 @@ class _ReviewState extends ConsumerState<QuestionReviewForm> {
                 : (v) => setState(() => sourceChecked = v),
           ),
           AdminSwitch(
-            label: 'Đã kiểm tra họ câu hỏi và trùng lặp',
+            label: 'Đã kiểm tra nhóm câu hỏi và nội dung trùng lặp',
             value: familyChecked,
             onChanged: command.busy
                 ? null

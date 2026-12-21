@@ -124,10 +124,10 @@ void main() {
         final c = await mountAdmin(tester, auth: auth, adapter: adapter);
         c.read(routerProvider).go('/settings/ai/configs/$cId');
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Kích hoạt theo guards'));
-        await tester.tap(find.text('Kích hoạt theo guards'));
+        await tester.ensureVisible(find.text('Kích hoạt cấu hình'));
+        await tester.tap(find.text('Kích hoạt cấu hình'));
         await tester.pumpAndSettle();
-        expect(find.text('Kích hoạt cấu hình theo guards'), findsOneWidget);
+        expect(find.text('Kích hoạt khi đủ điều kiện'), findsOneWidget);
         expect(adapter.requests.any((r) => r.method == 'POST'), isFalse);
         if (choice == 'new-session') {
           auth.login();
@@ -193,7 +193,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: route);
             expect(
-              find.textContaining('Kích hoạt cần đủ xác minh'),
+              find.textContaining('Cần xác minh đầy đủ trước khi kích hoạt'),
               findsOneWidget,
             );
           }
@@ -224,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-          'Chỉ kiểm tra hợp đồng tổng hợp; không xác minh live',
+          'Chỉ kiểm tra bằng dữ liệu mô phỏng, chưa xác nhận dịch vụ thật',
         ),
         findsOneWidget,
       );
@@ -296,9 +296,9 @@ void main() {
       );
       c.read(routerProvider).go('/settings/ai/providers/$pId');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Ngừng dùng provider'));
+      await tester.ensureVisible(find.text('Ngừng dùng dịch vụ AI'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ngừng dùng provider'));
+      await tester.tap(find.text('Ngừng dùng dịch vụ AI'));
       await tester.pumpAndSettle();
       expect(find.byType(ShadDialog), findsOneWidget);
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
@@ -374,7 +374,7 @@ void main() {
         find.descendant(of: choice, matching: find.byType(Text)).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Lộ trình PLAN'));
+      await tester.tap(find.text('Tạo lộ trình học'));
       await tester.pumpAndSettle();
       for (final e in {
         'budget_policy_id': cId,
@@ -392,7 +392,10 @@ void main() {
       await tester.tap(find.text('Gửi yêu cầu kiểm tra'));
       await tester.pumpAndSettle();
       expect(writes, isEmpty);
-      expect(find.textContaining('reservation và deadline'), findsOneWidget);
+      expect(
+        find.textContaining('giữ chỗ hạn mức và áp dụng thời hạn'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Xác nhận').last);
       await tester.pumpAndSettle();
       expect(writes.single, {
@@ -405,7 +408,7 @@ void main() {
       });
       expect(
         find.textContaining(
-          'Chỉ kiểm tra hợp đồng tổng hợp; không xác minh live',
+          'Chỉ kiểm tra bằng dữ liệu mô phỏng, chưa xác nhận dịch vụ thật',
         ),
         findsOneWidget,
       );
@@ -454,23 +457,25 @@ void main() {
         find.descendant(of: choice, matching: find.byType(Text)).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Chỉ copy đã xác minh (0 provider calls)'));
+      await tester.tap(
+        find.text('Chỉ dùng lại dữ liệu đã xác minh (không gọi dịch vụ AI)'),
+      );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Xem trước corpus'));
+      await tester.ensureVisible(find.text('Xem trước tập tài liệu'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xem trước corpus'));
+      await tester.tap(find.text('Xem trước tập tài liệu'));
       await tester.pumpAndSettle();
-      expect(find.text('Corpus đã xem trước'), findsOneWidget);
+      expect(find.text('Tập tài liệu đã xem trước'), findsOneWidget);
       expect(writes.single.containsKey('expected_corpus_sha256'), isFalse);
       final deadline = find.byKey(const ValueKey('ai-field-deadline_seconds'));
       await tester.ensureVisible(deadline);
       await tester.pumpAndSettle();
       await tester.enterText(deadline, '29');
       await tester.pump();
-      expect(find.text('Corpus đã xem trước'), findsNothing);
-      await tester.ensureVisible(find.text('Xem trước corpus'));
+      expect(find.text('Tập tài liệu đã xem trước'), findsNothing);
+      await tester.ensureVisible(find.text('Xem trước tập tài liệu'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xem trước corpus'));
+      await tester.tap(find.text('Xem trước tập tài liệu'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Xác nhận'));
       await tester.pumpAndSettle();
@@ -545,7 +550,7 @@ void main() {
           'adapter': 'Responses API',
           'profile': 'Chuẩn OpenAI-compatible',
           'bearer_mode': 'Bắt buộc',
-          'credential_mode': 'Nhập khóa mới / rotation',
+          'credential_mode': 'Thay bằng khóa mới',
         }.entries) {
           final f = find.byKey(ValueKey('ai-choice-${e.key}'));
           await tester.ensureVisible(f);

@@ -122,16 +122,17 @@ class TargetFields extends StatelessWidget {
                             placeholder: 'Nhập số lớn hơn 0',
                           ),
                           LabeledField(
-                            'Mức mục tiêu (theta) · ${target.name}',
+                            'Mức năng lực cần đạt · ${target.name}',
                             controller: target.theta,
                             enabled: enabled,
                             onChanged: (_) => onChanged(),
                             placeholder: 'Do chuyên gia xác định',
+                            helper: 'Giá trị trên thang năng lực (theta), không phải điểm phần trăm.',
                           ),
                         ],
                       ),
                       AdminSwitch(
-                        label: 'Kỹ năng bắt buộc',
+                        label: 'Bắt buộc đánh giá kỹ năng này',
                         value: target.required,
                         onChanged: enabled
                             ? (v) {

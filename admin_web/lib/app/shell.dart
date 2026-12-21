@@ -344,8 +344,8 @@ class _AccountMenu extends ConsumerWidget {
     final roles = account == null
         ? 'Đang kiểm tra quyền'
         : [
-            if (account.roles.contains('admin')) 'Admin',
-            if (account.roles.contains('expert')) 'Content Expert',
+            if (account.roles.contains('admin')) 'Quản trị viên',
+            if (account.roles.contains('expert')) 'Chuyên gia nội dung',
           ].join(' · ');
     Widget identity() => Column(
       mainAxisSize: MainAxisSize.min,

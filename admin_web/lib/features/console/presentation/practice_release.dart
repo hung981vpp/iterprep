@@ -11,7 +11,7 @@ import '../console_providers.dart';
 final releaseQuestionProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, String>((ref, id) {
       if (!ref.watch(consoleAllowedProvider('release'))) {
-        throw StateError('Expert required');
+        throw StateError('Cần quyền chuyên gia.');
       }
       return ref.watch(consoleRepositoryProvider).detail('admin/questions/$id');
     }, retry: (n, e) => null);
@@ -51,7 +51,7 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
   Widget build(BuildContext context) => AdminPage(
     eyebrow: 'CHUYÊN GIA NỘI DUNG · PHÁT HÀNH LUYỆN TẬP',
     title: 'Chuyên gia xác nhận phát hành luyện tập',
-    subtitle: 'Đối chiếu toàn bộ câu hỏi, đáp án, nguồn tham khảo và hoàn tất rubric trước khi phát hành luyện tập.',
+    subtitle: 'Kiểm tra đầy đủ câu hỏi, đáp án, nguồn tham khảo và các tiêu chí chất lượng trước khi duyệt cho luyện tập.',
     actions: [
       AdminButton(
         'Về chi tiết câu hỏi',
@@ -62,8 +62,8 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
     ],
     children: [
       const FeedbackPanel(
-        'Phê duyệt cấu trúc không chứng minh nội dung đúng. Xem đầy đủ câu hỏi, đáp án và nguồn trước khi xác nhận. Phát hành luyện tập không tạo calibration và không mở quyền đánh giá chính thức.',
-        title: 'Yêu cầu xác minh ngữ nghĩa',
+        'Đúng định dạng chưa có nghĩa là nội dung đúng. Hãy kiểm tra câu hỏi, đáp án và nguồn trước khi xác nhận. Duyệt để luyện tập không tạo dữ liệu hiệu chuẩn và không cho phép dùng trong đánh giá chính thức.',
+        title: 'Kiểm tra nội dung trước khi phát hành',
         tone: AdminNoticeTone.warning,
       ),
       if (error != null) AdminToastNotice(error!, tone: AdminNoticeTone.error),
@@ -87,15 +87,15 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     AdminSectionHeader(
-                      kicker: 'PHIÊN BẢN ĐƯỢC GHIM',
+                      kicker: 'PHIÊN BẢN ĐANG KIỂM TRA',
                       title: 'Nội dung câu hỏi & nguồn dẫn chứng',
                       trailing: AdminStatusBadge(
-                        'Revision ${q['revision']}',
+                        'Lần sửa ${q['revision']}',
                         tone: AdminStatusTone.info,
                       ),
                     ),
                     AdminCodeBlock(
-                      'Phiên bản ${q['version']} · revision ${q['revision']} · hash ${q['content_hash']}',
+                      'Phiên bản ${q['version']} · Lần sửa ${q['revision']} · Mã kiểm tra nội dung ${q['content_hash']}',
                     ),
                     const SizedBox(height: AdminSpacing.lg),
                     Text(
@@ -183,11 +183,11 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
                     for (final e in {
                       'key_confirmed': 'Đã kiểm tra đáp án đúng',
                       'source_checked': 'Đã kiểm tra nguồn',
-                      'family_checked': 'Đã kiểm tra họ câu hỏi',
+                      'family_checked': 'Đã kiểm tra nhóm câu hỏi',
                       'semantic_correctness_confirmed':
-                          'Nội dung đúng về ngữ nghĩa',
+                          'Nội dung chính xác về chuyên môn',
                       'grounding_checked': 'Nội dung bám nguồn',
-                      'distractors_checked': 'Phương án nhiễu phù hợp',
+                      'distractors_checked': 'Các đáp án sai phù hợp và hợp lý',
                     }.entries)
                       AdminSwitch(
                         label: e.value,
@@ -210,7 +210,7 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
                     for (final e in {
                       'relevance': 'Phù hợp',
                       'clarity': 'Rõ ràng',
-                      'distractor_quality': 'Chất lượng phương án nhiễu',
+                      'distractor_quality': 'Chất lượng các đáp án sai',
                     }.entries)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AdminSpacing.md),
@@ -265,7 +265,7 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
                                 if (await confirmAction(
                                           context,
                                           'Phát hành đúng phiên bản',
-                                          'Máy chủ kiểm tra lại revision, hash, nguồn và trạng thái. Không tự phê duyệt cho assessment.',
+                                          'Máy chủ sẽ kiểm tra lại lần sửa, mã kiểm tra nội dung, nguồn và trạng thái. Thao tác này không duyệt câu hỏi cho đánh giá năng lực chính thức.',
                                           destructive: false,
                                         ) !=
                                         true ||

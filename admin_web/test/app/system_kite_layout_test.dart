@@ -118,7 +118,7 @@ void main() {
       expect(find.byType(KiteDataTable), findsOneWidget);
       expect(find.text('Khóa tài khoản'), findsNothing);
       await press(tester, find.byKey(const ValueKey('console-row-target')));
-      await press(tester, find.text('Cấp expert'));
+      await press(tester, find.text('Cấp quyền chuyên gia nội dung'));
       expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
       await press(tester, find.text('Xác nhận'));
       final write = adapter.requests.singleWhere((r) => r.method == 'POST');
@@ -253,7 +253,7 @@ void main() {
         expect(find.byType(KiteDataTable), findsOneWidget);
         expect(find.text('1 bản ghi trên trang này'), findsOneWidget);
         expect(
-          find.textContaining('Kích hoạt cần đủ xác minh'),
+          find.textContaining('Cần xác minh đầy đủ trước khi kích hoạt'),
           findsOneWidget,
         );
         await press(tester, find.byTooltip('Xem chi tiết'));

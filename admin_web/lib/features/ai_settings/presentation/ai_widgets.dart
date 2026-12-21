@@ -24,15 +24,23 @@ abstract final class AiColors {
 
 String aiLabel(String code) =>
     const {
-      'GENERATION': 'Sinh nội dung',
-      'EMBEDDING': 'Embedding',
+      'security_id': 'Bộ quy tắc bảo mật',
+      'test_budget_id': 'Ngân sách kiểm tra',
+      'ingestion_budget_id': 'Ngân sách nhập tài liệu',
+      'execution_budget_id': 'Ngân sách vận hành AI',
+      'generation': 'Tạo nội dung',
+      'embedding': 'Tìm kiếm ngữ nghĩa',
+      'TEST': 'Thử nghiệm mô phỏng',
+      'OPERATIONAL': 'Vận hành thực tế',
+      'GENERATION': 'Tạo nội dung',
+      'EMBEDDING': 'Tìm kiếm ngữ nghĩa',
       'DRAFT': 'Bản nháp',
       'VERIFIED': 'Đã xác minh',
       'RETIRED': 'Ngừng sử dụng',
       'REVOKED': 'Đã thu hồi',
       'ACTIVE': 'Đang áp dụng',
-      'READY': 'Build hoàn tất',
-      'AVAILABLE': 'Đã chấp nhận index',
+      'READY': 'Đã tạo xong',
+      'AVAILABLE': 'Đã duyệt dữ liệu tìm kiếm',
       'BUILDING': 'Đang xây dựng',
       'QUEUED': 'Đang chờ',
       'RUNNING': 'Đang chạy',
@@ -40,31 +48,34 @@ String aiLabel(String code) =>
       'FAILED': 'Thất bại',
       'CANCELLED': 'Đã hủy',
       'EXPIRED': 'Hết hạn',
-      'runtime_v2': 'Runtime AI v2',
-      'derived_index': 'Embedding index',
-      'live_compatibility': 'Tương thích live',
+      'runtime_v2': 'Bộ xử lý AI phiên bản 2',
+      'derived_index': 'Dữ liệu tìm kiếm ngữ nghĩa',
+      'live_compatibility': 'Tương thích với dịch vụ thật',
       'UNKNOWN': 'Chưa xác định',
       'NOT_RUN': 'Chưa kiểm tra',
       'PASS': 'Đạt kiểm tra',
       'BLOCKED': 'Bị chặn',
-      'LIVE_COMPATIBILITY': 'Tương thích live',
-      'SYNTHETIC_CONTRACT': 'Dữ liệu kiểm thử tổng hợp',
+      'LIVE_COMPATIBILITY': 'Tương thích với dịch vụ thật',
+      'SYNTHETIC_CONTRACT': 'Dữ liệu thử nghiệm mô phỏng',
       'STAGED': 'Khóa đang chờ',
       'USABLE': 'Khóa còn hiệu lực',
-      'COPY_ONLY': 'Chỉ tái sử dụng vector',
-      'MIXED': 'Tái sử dụng và embed phần thiếu',
-      'EMBED_ALL': 'Embed toàn bộ',
-      'A6_LIVE_ACCEPTANCE_REQUIRED': 'Chờ nghiệm thu live A6',
-      'LIVE_VERIFICATION_REQUIRED': 'Chưa có xác minh live hợp lệ',
-      'LIVE_CHECK_REQUIRED': 'Cần kiểm tra live riêng',
-      'POLICY_BOOTSTRAP_REQUIRED': 'Operator cần cấu hình policy trước',
-      'POLICY_UNAVAILABLE': 'Policy thiếu, hết hạn hoặc bị thu hồi',
-      'A6_AUTHORIZATION_REQUIRED': 'Cần cấp quyền kiểm tra ở A6',
+      'COPY_ONLY': 'Chỉ dùng lại dữ liệu tìm kiếm đã có',
+      'MIXED': 'Dùng lại dữ liệu đã có và xử lý phần còn thiếu',
+      'EMBED_ALL': 'Xử lý lại toàn bộ văn bản',
+      'A6_LIVE_ACCEPTANCE_REQUIRED':
+          'Chờ kiểm tra với dịch vụ thật trước khi vận hành',
+      'LIVE_VERIFICATION_REQUIRED': 'Chưa có xác nhận hợp lệ từ dịch vụ thật',
+      'LIVE_CHECK_REQUIRED': 'Cần kiểm tra riêng với dịch vụ thật',
+      'POLICY_BOOTSTRAP_REQUIRED': 'Người vận hành cần thiết lập quy tắc trước',
+      'POLICY_UNAVAILABLE':
+          'Quy tắc sử dụng chưa có, đã hết hạn hoặc bị thu hồi',
+      'A6_AUTHORIZATION_REQUIRED': 'Cần người vận hành cấp phép kiểm tra',
       'synthetic_contract_only':
-          'Chỉ kiểm tra hợp đồng tổng hợp; không xác minh live',
-      'probe_succeeded': 'Probe hoàn tất; không phải thẩm định chất lượng AI',
-      'outcome_unknown': 'Kết quả external call chưa xác định',
-      'provider_failed': 'Provider không đáp ứng hợp đồng',
+          'Chỉ kiểm tra bằng dữ liệu mô phỏng, chưa xác nhận dịch vụ thật',
+      'probe_succeeded':
+          'Đã kiểm tra xong; chưa đánh giá chất lượng nội dung AI',
+      'outcome_unknown': 'Chưa rõ kết quả yêu cầu đã gửi tới dịch vụ bên ngoài',
+      'provider_failed': 'Dịch vụ AI chưa đáp ứng yêu cầu của hệ thống',
     }[code] ??
     code;
 
@@ -173,7 +184,7 @@ class AiPageFrame extends ConsumerWidget {
         title: 'Quyền quản trị AI',
         children: [
           FeedbackPanel(
-            'Chỉ quản trị viên được phép quản lý provider, khóa và cấu hình AI.',
+            'Chỉ quản trị viên được quản lý nhà cung cấp, khóa truy cập và cấu hình AI.',
             tone: AdminNoticeTone.warning,
           ),
         ],
@@ -197,7 +208,7 @@ class AiPageFrame extends ConsumerWidget {
             'Phiên bản vận hành',
             LucideIcons.slidersHorizontal,
           ),
-          '/settings/ai/indexes': ('Chỉ mục embedding', LucideIcons.database),
+          '/settings/ai/indexes': ('Dữ liệu tìm kiếm', LucideIcons.database),
           '/settings/ai/jobs': ('Tra cứu tác vụ', LucideIcons.search),
         }.entries)
           AdminButton(
@@ -213,7 +224,7 @@ class AiPageFrame extends ConsumerWidget {
       ],
     );
     final safetyNotice = KiteTooltip(
-      message: 'Activation yêu cầu signed grants, exact evidence và index đủ điều kiện. TEST không chứng minh tương thích live hoặc chất lượng ngữ nghĩa AI.',
+      message: 'Chỉ được kích hoạt khi có quyền đã xác thực, bằng chứng khớp đúng phiên bản và dữ liệu tìm kiếm đủ điều kiện. Thử nghiệm mô phỏng chưa chứng minh dịch vụ thật hoạt động hay nội dung AI có chất lượng.',
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -225,7 +236,7 @@ class AiPageFrame extends ConsumerWidget {
           const SizedBox(width: KiteSpace.sm),
           Expanded(
             child: Text(
-              'Kích hoạt cần đủ xác minh. Dữ liệu TEST không chứng minh tương thích thực tế hay chất lượng AI.',
+              'Cần xác minh đầy đủ trước khi kích hoạt. Kết quả thử nghiệm mô phỏng chưa chứng minh chất lượng AI hoặc khả năng hoạt động với dịch vụ thật.',
               style: KiteText.of(context).muted.copyWith(fontSize: 12),
             ),
           ),

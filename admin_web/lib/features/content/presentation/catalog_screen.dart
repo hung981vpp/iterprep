@@ -80,7 +80,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                             ),
                             const SizedBox(height: AdminSpacing.lg),
                             AdminMetaRow(label: 'Mã', value: item.code),
-                            AdminMetaRow(label: 'ID', value: item.id),
+                            AdminMetaRow(label: 'Mã định danh', value: item.id),
                             if (item.description case final description?) ...[
                               const SizedBox(height: AdminSpacing.md),
                               Text(

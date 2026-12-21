@@ -27,13 +27,12 @@ const consoleTitles = {
 
 const _consoleSubtitles = {
   'overview': 'Số liệu tổng hợp đọc trực tiếp từ máy chủ; không ước lượng hoặc tự tính chi phí.',
-  'accounts': 'Quản lý trạng thái hoạt động và phân tách vai trò learner, expert, admin.',
+  'accounts': 'Quản lý trạng thái tài khoản và các quyền người học, chuyên gia, quản trị viên.',
   'reports':
       'Xem xét và xử lý phản ánh của người học gắn với đúng phiên bản câu hỏi.',
-  'sources':
-      'Quản lý tài liệu Markdown, chỉ mục dẫn xuất và vòng đời nguồn tri thức.',
+  'sources': 'Quản lý tài liệu, dữ liệu tìm kiếm và trạng thái sử dụng của nguồn tri thức.',
   'audit': 'Tra cứu lịch sử thao tác quản trị, người thực hiện, kết quả và mã lý do.',
-  'imports': 'Theo dõi lịch sử nhập gói câu hỏi từ công cụ operator; không phải phê duyệt công bố.',
+  'imports': 'Theo dõi các lần người vận hành nhập gói câu hỏi. Nhập thành công chưa có nghĩa là nội dung được duyệt hoặc công bố.',
 };
 
 const _consoleEyebrows = {
@@ -46,8 +45,8 @@ const _consoleEyebrows = {
 };
 
 const consoleFields = {
-  'id': 'ID',
-  'indexes': 'Chỉ mục dẫn xuất (ID / trạng thái / số đoạn)',
+  'id': 'Mã định danh',
+  'indexes': 'Dữ liệu tìm kiếm (mã / trạng thái / số đoạn)',
   'display_name': 'Tên hiển thị',
   'account_status': 'Trạng thái tài khoản',
   'roles': 'Quyền',
@@ -97,6 +96,10 @@ const _filterLabels = {
   'READY': 'Sẵn sàng',
   'FAILED': 'Thất bại',
   'RETIRED': 'Ngừng sử dụng',
+  'ALLOWED': 'Được phép',
+  'DENIED': 'Bị từ chối',
+  'SUCCESS': 'Thành công',
+  'ERROR': 'Có lỗi',
   'OPEN': 'Mới',
   'IN_REVIEW': 'Đang xem xét',
   'RESOLVED': 'Đã xử lý',
@@ -229,7 +232,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         ),
       if (widget.section == 'sources')
         AdminButton(
-          'Chỉ mục và reindex · Admin',
+          'Quản lý và tạo lại dữ liệu tìm kiếm',
           secondary: true,
           leading: const Icon(LucideIcons.database, size: 15),
           onPressed: () => context.go('/settings/ai/indexes'),
@@ -304,13 +307,13 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           AdminToastNotice(error!, tone: AdminNoticeTone.error),
         if (repository.pending != null)
           FeedbackPanel(
-            'Có thao tác chưa rõ kết quả. Không gửi thao tác mới.',
+            'Chưa rõ thao tác trước đã hoàn tất hay chưa. Hãy kiểm tra lại thao tác đó trước khi thực hiện việc khác.',
             tone: AdminNoticeTone.warning,
             onRetry: busy ? null : () => run((r) => r.retry()),
           ),
         if (widget.section == 'imports')
           const FeedbackPanel(
-            'Nhập gói bằng importer của operator. Lịch sử nhập không phải quyết định phê duyệt hay công bố.',
+            'Người vận hành nhập gói qua công cụ nhập liệu. Lịch sử nhập không thay thế việc duyệt và công bố nội dung.',
           ),
       ];
       Widget? access;
@@ -318,7 +321,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         access = const AdminSkeleton(label: 'Đang kiểm tra quyền…');
       } else if (!allowed) {
         access = const FeedbackPanel(
-          'Không có quyền. Admin và Chuyên gia nội dung là hai quyền độc lập.',
+          'Bạn chưa có quyền thực hiện thao tác này. Quyền quản trị viên và chuyên gia nội dung được cấp riêng.',
           tone: AdminNoticeTone.warning,
         );
       }
@@ -399,7 +402,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         else if (!allowed)
           const Paper(
             child: FeedbackPanel(
-              'Không có quyền. Admin và Chuyên gia nội dung là hai quyền độc lập.',
+              'Bạn chưa có quyền thực hiện thao tác này. Quyền quản trị viên và chuyên gia nội dung được cấp riêng.',
               tone: AdminNoticeTone.warning,
             ),
           )
@@ -413,12 +416,12 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Có thao tác chưa rõ kết quả. Không gửi thao tác mới.',
+                    'Chưa rõ thao tác trước đã hoàn tất hay chưa. Hãy kiểm tra lại thao tác đó trước khi thực hiện việc khác.',
                     style: AdminTypography.bodyStrong(context),
                   ),
                   const SizedBox(height: AdminSpacing.md),
                   AdminButton(
-                    'Thử lại đúng yêu cầu',
+                    'Thử lại thao tác trước',
                     busy: busy,
                     leading: const Icon(LucideIcons.rotateCcw, size: 15),
                     onPressed: () => run((r) => r.retry()),
@@ -457,7 +460,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
               ),
             if (widget.section == 'imports')
               const FeedbackPanel(
-                'Nhập gói bằng importer của operator, dry-run mặc định. Không tải ngân hàng kèm đáp án qua Web. Bản ghi dưới đây không phải phê duyệt hay công bố.',
+                'Người vận hành nhập gói qua công cụ nhập liệu và kiểm tra thử trước khi ghi. Không tải ngân hàng kèm đáp án qua trang này. Nhập thành công không thay thế việc duyệt và công bố nội dung.',
                 tone: AdminNoticeTone.info,
               ),
             ...ref
@@ -577,7 +580,12 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             cells: {
               for (final field in fields)
                 field: TrinaCell(
-                  value: row[field] == null ? '—' : format(row[field]),
+                  value: row[field] == null
+                      ? '—'
+                      : format(
+                          row[field],
+                          field: field == 'roles' ? field : null,
+                        ),
                 ),
               '_menu': TrinaCell(value: ''),
             },
@@ -878,7 +886,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           children: [
             Icon(LucideIcons.clock, size: 15, color: c.mutedForeground),
             Text(
-              'Quan sát tại: ${r['observed_at'] ?? 'Chưa có thời điểm'}',
+              'Cập nhật lúc: ${r['observed_at'] ?? 'Chưa có thời điểm'}',
               style: t.muted,
             ),
           ],
@@ -947,7 +955,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           const SizedBox(width: KiteSpace.sm),
           Expanded(
             child: Text(
-              'Chi phí thực tế: chưa có dữ liệu đáng tin cậy. Không suy ra chi phí từ reservation.',
+              'Chưa có số liệu chi phí thực tế đáng tin cậy. Hạn mức đã giữ chỗ không phải số tiền đã chi.',
               style: t.muted.copyWith(fontSize: 12),
             ),
           ),
@@ -996,7 +1004,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              '${consoleFields[entries[i].key]}: ${format(entries[i].value)}',
+              '${consoleFields[entries[i].key]}: ${format(entries[i].value, field: entries[i].key)}',
               style: i == 0
                   ? AdminTypography.bodyStrong(context)
                   : AdminTypography.body(context).copyWith(fontSize: 14),
@@ -1043,12 +1051,12 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             'status': row['account_status'] == 'ACTIVE' ? 'LOCKED' : 'ACTIVE',
             'reason_code': 'ADMINISTRATIVE',
           },
-          'Thay đổi quyền truy cập của tài khoản này? Máy chủ kiểm tra Admin cuối cùng.',
+          'Thay đổi quyền truy cập của tài khoản này? Máy chủ sẽ bảo đảm hệ thống vẫn còn ít nhất một quản trị viên.',
         ),
       ),
       for (final role in ['learner', 'expert', 'admin'])
         AdminButton(
-          '${(row['roles'] as List).contains(role) ? 'Thu hồi' : 'Cấp'} $role',
+          '${(row['roles'] as List).contains(role) ? 'Thu hồi' : 'Cấp'} quyền ${_roleLabels[role] ?? role}',
           leading: Icon(
             (row['roles'] as List).contains(role)
                 ? LucideIcons.shieldMinus
@@ -1068,7 +1076,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
               'grant': !(row['roles'] as List).contains(role),
               'reason_code': 'ADMINISTRATIVE',
             },
-            'Xác nhận thay đổi quyền $role? Quyền Admin không tự cấp quyền Expert.',
+            'Xác nhận thay đổi quyền ${_roleLabels[role] ?? role}? Quyền quản trị không tự bao gồm quyền chuyên gia.',
           ),
         ),
     ],
@@ -1167,7 +1175,17 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
   };
 }
 
-String format(dynamic v) => v == null
+const _roleLabels = {
+  'learner': 'người học',
+  'expert': 'chuyên gia nội dung',
+  'admin': 'quản trị viên',
+};
+
+String format(dynamic v, {String? field}) => field == 'roles' && v is List
+    ? v.map((role) => _roleLabels[role] ?? role).join(', ')
+    : ['status', 'account_status', 'outcome'].contains(field) && v is String
+    ? _filterLabels[v] ?? v
+    : v == null
     ? 'Chưa có dữ liệu'
     : v is Map
     ? v.entries.map((e) => '${e.key}: ${e.value}').join(' · ')
@@ -1221,12 +1239,12 @@ class _ReportDialogState extends State<ReportDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AdminDropdown(
-            'Trạng thái: $status',
+            'Trạng thái: ${_filterLabels[status] ?? status}',
             value: status,
             choices: const {
-              'IN_REVIEW': 'IN_REVIEW',
-              'RESOLVED': 'RESOLVED',
-              'REJECTED': 'REJECTED',
+              'IN_REVIEW': 'Đang xem xét',
+              'RESOLVED': 'Đã xử lý',
+              'REJECTED': 'Từ chối',
             },
             onChanged: (s) => setState(() => status = s),
           ),

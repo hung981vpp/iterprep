@@ -269,7 +269,7 @@ void main() {
       await tester.tap(find.widgetWithText(AdminChoiceOption, 'SQL'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Lưu bản nháp');
-      expect(find.textContaining('Nhập trọng số dương'), findsOneWidget);
+      expect(find.textContaining('Nhập trọng số lớn hơn 0'), findsOneWidget);
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
     },
   );
@@ -384,7 +384,7 @@ void main() {
       await tester.tap(find.widgetWithText(AdminChoiceOption, 'SQL'));
       await tester.pumpAndSettle();
       await tester.enterText(field('Trọng số · SQL'), '1.5');
-      await tester.enterText(field('Mức mục tiêu (theta) · SQL'), '-0.2');
+      await tester.enterText(field('Mức năng lực cần đạt · SQL'), '-0.2');
       await tapText(tester, 'Lưu bản nháp');
       final create = adapter.requests.firstWhere(
         (r) => r.method == 'POST' && r.uri.path.endsWith('/frameworks'),

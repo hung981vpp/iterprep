@@ -436,3 +436,27 @@ phụ chạm đúng lề phải; responsive và bản nháp kiểm duyệt giữ
 
 Kiểm tra cập nhật chiều rộng: 7 regression PASS, analyze/format/build PASS;
 preview 8081 trả đúng index/JS mới, HTTP 200 và no-cache.
+
+
+### Câu chữ Admin dễ hiểu
+
+Rà các màn hình đăng nhập, menu tài khoản, Khung/Kỹ năng/Công nghệ, Ngân hàng
+câu hỏi/Kiểm duyệt, Nguồn tri thức, Phản ánh, Tổng quan, Tài khoản, Nhật ký và
+Cấu hình AI. Thay hướng dẫn pha tiếng Anh và từ dành cho lập trình viên bằng
+tiếng Việt: nhóm câu hỏi, hiểu nhầm dự kiến, mức năng lực cần đạt, phiên bản,
+điều kiện sử dụng, giấy phép, hạn mức giữ chỗ, dữ liệu tìm kiếm. Vai trò và lựa
+chọn xử lý phản ánh hiển thị tiếng Việt; giá trị gửi lên máy chủ giữ nguyên.
+
+Các mã UUID/SHA-256, tên mô hình/giao thức và khóa JSON bắt buộc nhập vẫn giữ
+chính xác, có nhãn/hướng dẫn giải thích. Không dịch hoặc sửa nội dung câu hỏi,
+đáp án, giải thích, nhãn hiểu nhầm do tác giả nhập, mã định danh và kết quả đo.
+Thông báo tiếp tục phân biệt nghiên cứu với đánh giá chính thức, duyệt nội dung
+với đủ điều kiện đo, kiểm thử mô phỏng với dịch vụ thật và hạn mức với chi phí.
+Không đổi quyền, payload, CAS, idempotency, tiêu chí duyệt/phát hành hoặc thuật toán.
+
+Kiểm tra local: Admin 218 PASS, AI kiểm tra lại sau hai chỉnh sửa câu chữ cuối
+25 PASS; analyze/format/release build PASS. 71 mã trường cấu hình AI và các mã
+lựa chọn giữ nguyên; test quyền, payload, ngân sách, CAS/idempotency giữ assertion.
+Ảnh fixture câu hỏi/form sáng-tối đã kiểm tra. Bundle chứa đúng câu chữ cuối;
+preview 8081 trả HTTP 200, no-cache và đúng bytes index/JS. Không dùng Computer Use,
+không đổi dữ liệu hoặc deploy production.

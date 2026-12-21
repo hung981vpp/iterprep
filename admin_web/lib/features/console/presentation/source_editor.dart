@@ -125,13 +125,13 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
                   _field(
                     'skill_ids',
                     'Kỹ năng',
-                    placeholder: 'Skill ID',
+                    placeholder: 'Mã kỹ năng',
                     helper: 'Nhiều ID phân cách bằng dấu phẩy.',
                   ),
                   _field(
                     'framework_ids',
                     'Khung năng lực',
-                    placeholder: 'Framework ID',
+                    placeholder: 'Mã khung năng lực',
                     helper: 'Nhiều ID phân cách bằng dấu phẩy.',
                   ),
                   _field(
@@ -170,7 +170,7 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
                     maxColumns: 3,
                     minColumnWidth: 150,
                     children: [
-                      _field('chunk_version', 'Phiên bản chunking'),
+                      _field('chunk_version', 'Phiên bản cách tách đoạn'),
                       _field(
                         'size_chars',
                         'Ký tự / đoạn',
@@ -178,7 +178,7 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
                       ),
                       _field(
                         'overlap_chars',
-                        'Ký tự chồng lấp',
+                        'Số ký tự lặp giữa hai đoạn',
                         helper: '0–1000 ký tự',
                       ),
                     ],
@@ -189,21 +189,21 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
             Paper(
               title: const Text('Cấu hình chỉ mục'),
               description: const Text(
-                'Dùng thông số Embedding do operator cấp.',
+                'Dùng cấu hình xử lý văn bản do người vận hành cấp.',
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _field(
                     'build',
-                    'IngestionBuild JSON',
+                    'Cấu hình nhập tài liệu (JSON)',
                     maxLines: 10,
                     placeholder:
                         '{\n  "provider_id": "…",\n  "check_id": "…"\n}',
-                    helper: 'provider_id, check_id, budget_id, permit_id, deadline_seconds, index_key và mode=EMBED_ALL.',
+                    helper: 'Dán JSON do người vận hành cấp. Giữ nguyên các khóa provider_id, check_id, budget_id, permit_id, deadline_seconds, index_key và mode=EMBED_ALL.',
                   ),
                   const FeedbackPanel(
-                    'Chỉ nhập văn bản/Markdown có quyền sử dụng. Cần provider Embedding, policy, permit, quota và storage đủ điều kiện trên máy chủ. Không có giá trị vận hành mặc định. Không gọi provider từ trình duyệt.',
+                    'Chỉ nhập tài liệu có quyền sử dụng. Máy chủ phải có dịch vụ xử lý văn bản, quy tắc, giấy phép, hạn mức và kho lưu trữ hợp lệ. Cần người vận hành cấp đủ cấu hình; trình duyệt không gọi dịch vụ AI trực tiếp.',
                     title: 'Điều kiện nhập nguồn có chỉ mục',
                     tone: AdminNoticeTone.warning,
                   ),
@@ -277,7 +277,7 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
                 if (await confirmAction(
                           context,
                           'Nhập nguồn',
-                          'Thao tác có thể sử dụng quota Embedding do operator cấp. Chỉ tiếp tục khi đã được phép.',
+                          'Thao tác có thể sử dụng hạn mức xử lý văn bản đã được cấp. Chỉ tiếp tục khi được người vận hành cho phép.',
                           destructive: false,
                         ) !=
                         true ||

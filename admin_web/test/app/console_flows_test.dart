@@ -64,7 +64,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('Không suy ra chi phí'), findsOneWidget);
+      expect(
+        find.textContaining('Hạn mức đã giữ chỗ không phải số tiền đã chi'),
+        findsOneWidget,
+      );
       c.read(routerProvider).go('/accounts');
       await tester.pumpAndSettle();
       expect(find.textContaining('Synthetic account'), findsOneWidget);
@@ -95,7 +98,10 @@ void main() {
       );
       c.read(routerProvider).go('/accounts');
       await tester.pumpAndSettle();
-      expect(find.textContaining('Không có quyền.'), findsOneWidget);
+      expect(
+        find.textContaining('Bạn chưa có quyền thực hiện thao tác này.'),
+        findsOneWidget,
+      );
       expect(
         adapter.requests.where((r) => r.path == 'admin/console/accounts'),
         isEmpty,

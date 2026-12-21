@@ -50,7 +50,7 @@ class AccessGate extends ConsumerWidget {
         title: 'Đăng nhập',
         centerHeading: true,
         subtitle: 'Sử dụng tài khoản được cấp quyền để tiếp tục.',
-        footer: 'Chỉ dành cho Admin và Chuyên gia nội dung.',
+        footer: 'Chỉ dành cho quản trị viên và chuyên gia nội dung.',
         child: session.isLoading
             ? const AdminSkeleton.compact(label: 'Đang khôi phục phiên…')
             : Column(

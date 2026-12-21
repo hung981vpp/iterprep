@@ -210,7 +210,7 @@ void main() {
         c.read(routerProvider).go('/settings/ai/$resource');
         await tester.pumpAndSettle();
         if (resource == 'providers') {
-          await select(tester, 'Mục đích: Tất cả', 'Embedding');
+          await select(tester, 'Mục đích: Tất cả', 'Tìm kiếm ngữ nghĩa');
         }
         await select(tester, 'Trạng thái: Tất cả', 'Bản nháp');
         expect(

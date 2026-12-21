@@ -93,11 +93,13 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
           vendor = input.remove('vendor'),
           credentialId = input.remove('credential_id');
       if (mode == 'reuse' && credentialId == null) {
-        throw const FormatException('Cần credential ID để dùng lại khóa.');
+        throw const FormatException(
+          'Nhập mã khóa truy cập để dùng lại khóa đã lưu.',
+        );
       }
       if (mode == 'reuse' && (bearer != null || vendor != null)) {
         throw const FormatException(
-          'Không nhập khóa mới khi dùng lại credential.',
+          'Không nhập khóa mới khi chọn dùng lại khóa đã lưu.',
         );
       }
       final sec = {
@@ -131,7 +133,9 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         'EMBEDDING',
       );
       if (embeddingProbe != (widget.purpose == 'EMBEDDING')) {
-        throw const FormatException('Probe phải cùng mục đích của provider.');
+        throw const FormatException(
+          'Loại tác vụ kiểm tra phải phù hợp với dịch vụ AI đã chọn.',
+        );
       }
       return {...input, 'reason': 'ADMIN_EXPLICIT_PROVIDER_TEST'};
     }
@@ -152,7 +156,9 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     }
     if (widget.mode == 'build') {
       if (input['mode'] == 'COPY_ONLY' && input['reuse_index_id'] == null) {
-        throw const FormatException('COPY_ONLY cần index gốc.');
+        throw const FormatException(
+          'Chọn bộ dữ liệu tìm kiếm gốc để dùng lại.',
+        );
       }
       return {...input, 'index_key': indexKey};
     }
@@ -201,7 +207,10 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     }
     if (widget.mode == 'build' && !previewOnly) {
       if (preview == null) {
-        setState(() => error = 'Cần xem trước corpus trước khi tạo build.');
+        setState(
+          () =>
+              error = 'Xem trước tập tài liệu trước khi tạo dữ liệu tìm kiếm.',
+        );
         return;
       }
       data['expected_corpus_sha256'] = preview!['corpus_sha256'];
@@ -211,10 +220,10 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
           context,
           widget.mode == 'test' ? 'Gửi tác vụ kiểm tra?' : 'Xác nhận thay đổi?',
           widget.mode == 'test'
-              ? 'Đây là tác vụ backend có reservation và deadline tường minh. Worker chỉ được thực thi khi operator cấp quyền/ngân sách phù hợp. Không tự xác minh hay activate provider.'
+              ? 'Máy chủ sẽ giữ chỗ hạn mức và áp dụng thời hạn đã nhập. Tác vụ chỉ được chạy khi có quyền và ngân sách phù hợp. Kiểm tra này không tự xác minh hoặc kích hoạt dịch vụ AI.'
               : widget.mode == 'validate-index'
-              ? 'Chỉ chấp nhận nếu đã có review chất lượng retrieval phù hợp. Thao tác này không activate AI.'
-              : 'Tạo thay đổi có phiên bản theo các tham chiếu đã nhập. Không tự activate AI.',
+              ? 'Chỉ chấp nhận khi chất lượng tìm kiếm đã được đánh giá và có bằng chứng phù hợp. Thao tác này không kích hoạt AI.'
+              : 'Tạo phiên bản mới theo các mã đã nhập. Thao tác này không tự kích hoạt AI.',
         )) {
       if (mounted) clearSecrets();
       data.clear();
@@ -268,16 +277,16 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     });
     final command = ref.watch(aiCommandsProvider);
     final title = switch (widget.mode) {
-      'verify' => 'Xác minh exact evidence bằng signed grant',
+      'verify' => 'Xác minh bằng quyền và bằng chứng đã được cấp',
       'create-provider' =>
         widget.parent == null
-            ? 'Provider ${aiLabel(widget.purpose)} mới'
-            : 'Revision mới / rotation credential',
-      'test' => 'Kiểm tra hợp đồng provider',
+            ? 'Thêm dịch vụ ${aiLabel(widget.purpose)}'
+            : 'Tạo phiên bản và thay khóa truy cập',
+      'test' => 'Kiểm tra kết nối và định dạng phản hồi',
       'create-config' => 'Bản nháp vận hành',
-      'build' => 'Xem trước và tạo reindex',
-      'validate-index' => 'Chấp nhận chất lượng index',
-      _ => 'Gắn index vào bản nháp',
+      'build' => 'Xem trước và tạo lại dữ liệu tìm kiếm',
+      'validate-index' => 'Duyệt chất lượng dữ liệu tìm kiếm',
+      _ => 'Gắn dữ liệu tìm kiếm vào bản nháp',
     };
     return AiPageFrame(
       isForm: true,
@@ -285,7 +294,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       children: [
         if (widget.mode == 'create-provider') ...[
           const AiNotice(
-            'Khóa chỉ được gửi tới backend IterPrep qua phiên Admin. Không đọc lại khóa đã lưu; lỗi hoặc đóng biểu mẫu sẽ xóa ô khóa. Mỗi revision cần đầy đủ giới hạn được operator cho phép.',
+            'Khóa chỉ được gửi tới máy chủ qua tài khoản quản trị và không thể xem lại sau khi lưu. Ô khóa sẽ được xóa khi có lỗi hoặc đóng biểu mẫu. Mỗi phiên bản phải có đủ giới hạn đã được người vận hành cho phép.',
           ),
           if (widget.purpose == 'GENERATION' && widget.parent == null)
             Padding(
@@ -313,7 +322,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         ],
         if (widget.mode == 'build')
           const AiNotice(
-            'COPY_ONLY không tạo provider call mới. Chỉ hỗ trợ copy từ index gốc một hop; không suy luận tương đương từ model hoặc dimensions. Xem trước không gọi provider.',
+            'Chế độ chỉ dùng lại không gọi dịch vụ AI. Chỉ được lấy trực tiếp dữ liệu từ một bộ dữ liệu gốc đã xác minh; cùng mô hình hoặc số chiều chưa chứng minh hai bộ dữ liệu tương đương. Xem trước không gọi dịch vụ AI.',
           ),
         AiCard(
           child: Column(
@@ -398,7 +407,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                 children: [
                   if (widget.mode == 'build')
                     AiButton(
-                      'Xem trước corpus',
+                      'Xem trước tập tài liệu',
                       onPressed: command.busy
                           ? null
                           : () => submit(previewOnly: true),
@@ -433,15 +442,18 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
               children: [
                 const AdminSectionHeader(
                   kicker: 'KẾT QUẢ XEM TRƯỚC',
-                  title: 'Corpus đã xem trước',
+                  title: 'Tập tài liệu đã xem trước',
                 ),
                 AiMeta('SHA-256', '${p['corpus_sha256']}'),
-                AiMeta('Tổng chunk', '${p['expected_count']}'),
+                AiMeta('Tổng số đoạn tài liệu', '${p['expected_count']}'),
                 AiMeta(
-                  'Vector copy / cần embed',
+                  'Số đoạn dùng lại / cần xử lý',
                   '${p['copy_count']} / ${p['embed_count']}',
                 ),
-                AiMeta('Provider calls dự kiến', '${p['planned_calls']}'),
+                AiMeta(
+                  'Số lần dự kiến gọi dịch vụ AI',
+                  '${p['planned_calls']}',
+                ),
               ],
             ),
           ),

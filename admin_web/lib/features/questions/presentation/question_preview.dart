@@ -116,7 +116,7 @@ class QuestionPreview extends StatelessWidget {
                       if (c.tag.isNotEmpty) ...[
                         const SizedBox(height: AdminSpacing.sm),
                         Text(
-                          'Nhãn hiểu sai dự thảo: ${c.tag}',
+                          'Hiểu nhầm dự kiến: ${c.tag}',
                           style: KiteText.of(context).muted
                               .copyWith(fontSize: 12, height: 1.6),
                         ),
