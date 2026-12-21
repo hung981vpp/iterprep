@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
@@ -242,40 +243,55 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const AdminSectionHeader(title: 'Phân loại câu hỏi'),
-                  Wrap(
-                    spacing: AdminSpacing.sm,
-                    runSpacing: AdminSpacing.sm,
+                  AdminFormGrid(
+                    minColumnWidth: 220,
                     children: [
-                      AdminDropdown(
-                        'Kỹ năng: ${skillRows.where((s) => s.id == skill).firstOrNull?.name ?? 'Chưa chọn'}',
-                        value: skill,
-                        choices: {
-                          for (final s in skillRows)
-                            if (s.active) s.id: s.name,
-                        },
-                        onChanged: command.busy
-                            ? null
-                            : (v) => setState(() => skill = v),
+                      KiteField(
+                        label: 'Kỹ năng',
+                        child: AdminDropdown(
+                          skillRows
+                                  .where((s) => s.id == skill)
+                                  .firstOrNull
+                                  ?.name ??
+                              'Chưa chọn',
+                          expand: true,
+                          value: skill,
+                          choices: {
+                            for (final s in skillRows)
+                              if (s.active) s.id: s.name,
+                          },
+                          onChanged: command.busy
+                              ? null
+                              : (v) => setState(() => skill = v),
+                        ),
                       ),
-                      AdminDropdown(
-                        'Cấp độ: ${levelLabels[level]}',
-                        value: level,
-                        choices: levelLabels,
-                        onChanged: command.busy
-                            ? null
-                            : (v) => setState(() => level = v),
+                      KiteField(
+                        label: 'Cấp độ',
+                        child: AdminDropdown(
+                          levelLabels[level]!,
+                          expand: true,
+                          value: level,
+                          choices: levelLabels,
+                          onChanged: command.busy
+                              ? null
+                              : (v) => setState(() => level = v),
+                        ),
                       ),
-                      AdminDropdown(
-                        'Thêm công nghệ',
-                        choices: {
-                          for (final t in techRows)
-                            if (t.active && !technologies.contains(t.code))
-                              t.code: t.name,
-                        },
-                        leading: const Icon(LucideIcons.plus, size: 14),
-                        onChanged: command.busy
-                            ? null
-                            : (v) => setState(() => technologies.add(v)),
+                      KiteField(
+                        label: 'Công nghệ',
+                        child: AdminDropdown(
+                          'Thêm công nghệ',
+                          expand: true,
+                          choices: {
+                            for (final t in techRows)
+                              if (t.active && !technologies.contains(t.code))
+                                t.code: t.name,
+                          },
+                          leading: const Icon(LucideIcons.plus, size: 14),
+                          onChanged: command.busy
+                              ? null
+                              : (v) => setState(() => technologies.add(v)),
+                        ),
                       ),
                     ],
                   ),

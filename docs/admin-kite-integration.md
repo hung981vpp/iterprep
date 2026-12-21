@@ -392,3 +392,18 @@ thùng rác, cấp/thu hồi vai trò dùng khiên cộng/trừ, khóa dùng ổ
 Tests fixture kiểm tra icon đúng thao tác, xem không ghi dữ liệu, xác nhận/hủy
 xóa, exact revision, xung đột revision giữ dòng, ẩn xóa bản đã công bố và đổi
 phiên vô hiệu hóa xác nhận/chi tiết cũ. Không xóa dữ liệu thật khi nghiệm thu UI.
+
+
+Form khung năng lực dùng select đầy chiều rộng với nhãn tách riêng cho vị trí,
+cấp độ và công nghệ; ba cột ở desktop và tự xếp dọc ở màn hẹp. Kỹ năng dùng một
+card chung, badge số lượng, minh họa SVG trạng thái trống đã có của Admin và nút
+thêm ngay bên dưới. Khi thêm kỹ năng, trọng số/theta xếp cạnh nhau, công tắc bắt
+buộc và thao tác bỏ dùng icon riêng. Câu hỏi và form cấu hình AI cũng dùng select
+đầy chiều rộng trong nhóm trường, còn bộ lọc danh sách giữ kích thước gọn.
+Regression kiểm tra lựa chọn exact value, bản nháp/controller giữ nguyên khi resize,
+form không tự phát sinh mutation và ảnh fixture khung trống/có kỹ năng sáng/tối.
+
+Kiểm tra local sau cập nhật: Admin 217 PASS, 0 FAIL, 0 SKIP; analyze/format và
+release web build PASS. Preview localhost:8081 trả đúng bytes index/JS của build
+hiện tại, HTTP 200 và no-cache.
+Không dùng Computer Use, không thay đổi backend hoặc dữ liệu thật.

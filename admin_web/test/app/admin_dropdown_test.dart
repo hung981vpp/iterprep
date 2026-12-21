@@ -57,6 +57,36 @@ void main() {
     },
   );
 
+  testWidgets('Form select fills its field and preserves exact selection', (
+    tester,
+  ) async {
+    final selected = <String>[];
+    await tester.pumpWidget(
+      host(
+        Center(
+          child: SizedBox(
+            width: 480,
+            child: AdminDropdown(
+              'Bản nháp',
+              expand: true,
+              value: 'DRAFT',
+              choices: choices,
+              onChanged: selected.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    final select = find.byType(ShadSelect<String>);
+    expect(tester.getSize(select).width, 480);
+    await tester.tap(find.text('Bản nháp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(AdminChoiceOption, 'Đã công bố'));
+    await tester.pumpAndSettle();
+    expect(selected, ['PUBLISHED']);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Escape and outside dismissal do not change the selected value', (
     tester,
   ) async {

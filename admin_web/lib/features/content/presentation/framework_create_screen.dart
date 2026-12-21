@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
@@ -104,8 +105,9 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
     return AdminPage(
       isForm: true,
       eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
-      title: 'Tạo bản nháp',
-      subtitle: 'Phiên bản do hệ thống cấp. Trọng số và mức mục tiêu cần được chuyên gia xác định.',
+      maxWidth: 1120,
+      title: 'Tạo khung năng lực',
+      subtitle: 'Chọn phạm vi áp dụng và thêm các kỹ năng cần đánh giá.',
       actions: [
         AdminButton(
           'Về danh sách',
@@ -116,44 +118,54 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
       ],
       children: [
         Paper(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          title: const Text('Thông tin khung'),
+          description: const Text(
+            'Xác định vị trí nghề nghiệp, cấp độ và công nghệ.',
+          ),
+          child: AdminFormGrid(
+            maxColumns: 3,
+            minColumnWidth: 220,
             children: [
-              const AdminSectionHeader(title: 'Vị trí, cấp độ và công nghệ'),
-              Wrap(
-                spacing: AdminSpacing.md,
-                runSpacing: AdminSpacing.md,
-                children: [
-                  AdminDropdown(
-                    'Vị trí: ${widget.roles.firstWhere((r) => r.id == role).name}',
-                    value: role,
-                    choices: {for (final r in widget.roles) r.id: r.name},
-                    leading: const Icon(LucideIcons.briefcase, size: 15),
-                    onChanged: action.busy
-                        ? null
-                        : (v) => setState(() => role = v),
-                  ),
-                  AdminDropdown(
-                    'Cấp độ: ${levelLabels[level]}',
-                    value: level,
-                    choices: levelLabels,
-                    leading: const Icon(LucideIcons.graduationCap, size: 15),
-                    onChanged: action.busy
-                        ? null
-                        : (v) => setState(() => level = v),
-                  ),
-                  AdminDropdown(
-                    'Công nghệ: ${widget.technologies.firstWhere((t) => t.id == technology).name}',
-                    value: technology,
-                    choices: {
-                      for (final t in widget.technologies) t.id: t.name,
-                    },
-                    leading: const Icon(LucideIcons.codeXml, size: 15),
-                    onChanged: action.busy
-                        ? null
-                        : (v) => setState(() => technology = v),
-                  ),
-                ],
+              KiteField(
+                label: 'Vị trí nghề nghiệp',
+                child: AdminDropdown(
+                  widget.roles.firstWhere((r) => r.id == role).name,
+                  key: const ValueKey('framework-role-select'),
+                  expand: true,
+                  value: role,
+                  choices: {for (final r in widget.roles) r.id: r.name},
+                  onChanged: action.busy
+                      ? null
+                      : (v) => setState(() => role = v),
+                ),
+              ),
+              KiteField(
+                label: 'Cấp độ',
+                child: AdminDropdown(
+                  levelLabels[level]!,
+                  key: const ValueKey('framework-level-select'),
+                  expand: true,
+                  value: level,
+                  choices: levelLabels,
+                  onChanged: action.busy
+                      ? null
+                      : (v) => setState(() => level = v),
+                ),
+              ),
+              KiteField(
+                label: 'Công nghệ',
+                child: AdminDropdown(
+                  widget.technologies
+                      .firstWhere((t) => t.id == technology)
+                      .name,
+                  key: const ValueKey('framework-technology-select'),
+                  expand: true,
+                  value: technology,
+                  choices: {for (final t in widget.technologies) t.id: t.name},
+                  onChanged: action.busy
+                      ? null
+                      : (v) => setState(() => technology = v),
+                ),
               ),
             ],
           ),
@@ -169,41 +181,54 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
             t.dispose();
           }),
         ),
-        const SizedBox(height: AdminSpacing.xl),
+        const SizedBox(height: AdminSpacing.sm),
         if (validation ?? action.error case final error?)
           AdminToastNotice(error, tone: AdminNoticeTone.error),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: AdminSpacing.md,
-          runSpacing: AdminSpacing.md,
-          children: [
-            AdminButton(
-              'Lưu bản nháp',
-              busy: action.busy,
-              leading: const Icon(LucideIcons.save, size: 15),
-              onPressed: () async {
-                final values = targets.map((t) => t.parse()).toList();
-                if (values.any((t) => t == null)) {
-                  setState(
-                    () => validation = 'Nhập trọng số dương và mức mục tiêu hữu hạn cho từng kỹ năng.',
-                  );
-                  return;
-                }
-                setState(() => validation = null);
-                final result = await ref
-                    .read(contentCommandsProvider.notifier)
-                    .create(
-                      role,
-                      level,
-                      technology,
-                      values.cast<SkillTarget>(),
-                    );
-                if (result != null && context.mounted) {
-                  context.go('/frameworks/${result.id}');
-                }
-              },
-            ),
-          ],
+        Paper(
+          padding: const EdgeInsets.all(AdminSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Phiên bản do hệ thống cấp. Trọng số và mức mục tiêu cần được chuyên gia xác định.',
+                style: KiteText.of(context).muted.copyWith(fontSize: 12),
+              ),
+              const SizedBox(height: AdminSpacing.md),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: AdminSpacing.md,
+                runSpacing: AdminSpacing.md,
+                children: [
+                  AdminButton(
+                    'Lưu bản nháp',
+                    busy: action.busy,
+                    leading: const Icon(LucideIcons.save, size: 15),
+                    onPressed: () async {
+                      final values = targets.map((t) => t.parse()).toList();
+                      if (values.any((t) => t == null)) {
+                        setState(
+                          () => validation = 'Nhập trọng số dương và mức mục tiêu hữu hạn cho từng kỹ năng.',
+                        );
+                        return;
+                      }
+                      setState(() => validation = null);
+                      final result = await ref
+                          .read(contentCommandsProvider.notifier)
+                          .create(
+                            role,
+                            level,
+                            technology,
+                            values.cast<SkillTarget>(),
+                          );
+                      if (result != null && context.mounted) {
+                        context.go('/frameworks/${result.id}');
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ],
     );

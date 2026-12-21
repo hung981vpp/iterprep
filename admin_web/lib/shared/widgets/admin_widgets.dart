@@ -778,17 +778,19 @@ class AdminDropdown extends StatelessWidget {
     required this.onChanged,
     this.value,
     this.leading,
+    this.expand = false,
   });
   final String label;
   final Map<String, String> choices;
   final ValueChanged<String>? onChanged;
   final String? value;
   final Widget? leading;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final width = (size.width - 32).clamp(1.0, 260.0);
+    final defaultWidth = (size.width - 32).clamp(1.0, 260.0);
     Widget trigger() => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -796,7 +798,7 @@ class AdminDropdown extends StatelessWidget {
         Flexible(child: Text(label)),
       ],
     );
-    return Align(
+    Widget select(double width) => Align(
       alignment: Alignment.centerLeft,
       widthFactor: 1,
       child: Semantics(
@@ -805,7 +807,7 @@ class AdminDropdown extends StatelessWidget {
           key: ValueKey((value, Object.hashAll(choices.keys))),
           initialValue: choices.containsKey(value) ? value : null,
           enabled: onChanged != null && choices.isNotEmpty,
-          minWidth: width < 180 ? width : 180,
+          minWidth: expand ? width : (width < 180 ? width : 180),
           maxWidth: width,
           maxHeight: (size.height - 96).clamp(48.0, 360.0),
           effects: AdminMotion.resolve(context) == Duration.zero
@@ -827,6 +829,12 @@ class AdminDropdown extends StatelessWidget {
             }
           },
         ),
+      ),
+    );
+    if (!expand) return select(defaultWidth);
+    return LayoutBuilder(
+      builder: (context, constraints) => select(
+        constraints.hasBoundedWidth ? constraints.maxWidth : defaultWidth,
       ),
     );
   }

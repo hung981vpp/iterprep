@@ -10,9 +10,9 @@ import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 import 'package:iterprep_admin/shared/widgets/admin_logo.dart';
-import 'package:iterprep_admin/shared/widgets/admin_form_grid.dart';
+import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
 import 'package:kite_ui/kite_ui.dart';
-import 'package:kite_ui/shadcn.dart' show ShadDialog;
+import 'package:kite_ui/shadcn.dart' show ShadDialog, ShadInput;
 import 'package:material_ui/material_ui.dart';
 
 import '../support/ai_fixtures.dart';
@@ -665,6 +665,57 @@ void main() {
             expect(tester.getRect(scope).left, tester.getRect(title).left);
             expect(tester.widget<KiteInput>(title).controller, same(before));
             expect(before.text, 'SYNTHETIC source draft');
+            expect(tester.takeException(), isNull);
+            tester.view.physicalSize = const Size(1440, 1200);
+            await tester.pumpAndSettle();
+          }
+          if (name == 'framework') {
+            final role = find.byKey(const ValueKey('framework-role-select'));
+            final level = find.byKey(const ValueKey('framework-level-select'));
+            final technology = find.byKey(
+              const ValueKey('framework-technology-select'),
+            );
+            expect(tester.getRect(role).top, tester.getRect(level).top);
+            expect(tester.getRect(level).top, tester.getRect(technology).top);
+            expect(tester.getSize(role).width, greaterThan(300));
+            expect(
+              find.byKey(const ValueKey('admin-empty-illustration')),
+              findsOneWidget,
+            );
+            await _capture(tester, key, 'kite-form-framework-empty-$mode');
+            await tester.tap(find.text('Thêm kỹ năng vào khung'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.widgetWithText(AdminChoiceOption, 'SQL'));
+            await tester.pumpAndSettle();
+            final weight = find.widgetWithText(LabeledField, 'Trọng số · SQL');
+            final theta = find.widgetWithText(
+              LabeledField,
+              'Mức mục tiêu (theta) · SQL',
+            );
+            final input = find.descendant(
+              of: weight,
+              matching: find.byType(ShadInput),
+            );
+            final controller = tester.widget<ShadInput>(input).controller!;
+            await tester.enterText(input, '1.5');
+            await tester.pumpAndSettle();
+            expect(
+              tester.getRect(theta).left,
+              greaterThan(tester.getRect(weight).right),
+            );
+            await _capture(tester, key, 'kite-form-framework-skill-$mode');
+            tester.view.physicalSize = const Size(375, 1100);
+            await tester.pumpAndSettle();
+            expect(
+              tester.getRect(level).top,
+              greaterThan(tester.getRect(role).bottom),
+            );
+            expect(tester.getRect(theta).left, tester.getRect(weight).left);
+            expect(
+              tester.widget<ShadInput>(input).controller,
+              same(controller),
+            );
+            expect(controller.text, '1.5');
             expect(tester.takeException(), isNull);
             tester.view.physicalSize = const Size(1440, 1200);
             await tester.pumpAndSettle();

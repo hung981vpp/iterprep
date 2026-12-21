@@ -332,6 +332,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                               child: AdminDropdown(
                                 f.choices![controllers[f.key]!.text] ?? 'Chọn…',
                                 key: ValueKey('ai-choice-${f.key}'),
+                                expand: true,
                                 value: controllers[f.key]!.text,
                                 choices: f.choices!,
                                 onChanged: command.busy

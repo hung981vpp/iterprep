@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../shared/widgets/admin_empty_state.dart';
 import '../domain/content_models.dart';
 
 class TargetDraft {
@@ -51,84 +53,104 @@ class TargetFields extends StatelessWidget {
   final void Function(CatalogItem) onAdd;
   final void Function(TargetDraft) onRemove;
 
+  Widget _addSkill() => AdminDropdown(
+    'Thêm kỹ năng vào khung',
+    key: const ValueKey('framework-add-skill'),
+    choices: {
+      for (final s in skills)
+        if (s.active && !targets.any((t) => t.id == s.id)) s.id: s.name,
+    },
+    leading: const Icon(LucideIcons.plus, size: 15),
+    onChanged: (id) => onAdd(skills.firstWhere((s) => s.id == id)),
+  );
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const AdminSectionHeader(title: 'Kỹ năng trong khung'),
-      if (targets.isEmpty)
-        const FeedbackPanel(
-          'Chưa có kỹ năng. Bạn có thể lưu bản nháp trống; cần bổ sung trước khi công bố.',
-        ),
-      AdminFormGrid(
-        minColumnWidth: 420,
-        children: [
-          for (final target in targets)
-            Paper(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+  Widget build(BuildContext context) => Paper(
+    title: const Text('Kỹ năng trong khung'),
+    trailing: KiteBadge('${targets.length} kỹ năng'),
+    child: targets.isEmpty
+        ? Column(
+            children: [
+              AdminEmptyState(
+                title: 'Chưa chọn kỹ năng',
+                description: enabled
+                    ? 'Bạn có thể lưu bản nháp trống; cần bổ sung kỹ năng trước khi công bố.'
+                    : 'Khung này chưa có kỹ năng.',
+              ),
+              if (enabled) ...[
+                _addSkill(),
+                const SizedBox(height: AdminSpacing.lg),
+              ],
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final target in targets)
+                Padding(
+                  key: ValueKey('framework-target-${target.id}'),
+                  padding: const EdgeInsets.only(bottom: AdminSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Text(
-                          target.name,
-                          style: AdminTypography.cardTitle(context),
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              target.name,
+                              style: AdminTypography.bodyStrong(context),
+                            ),
+                          ),
+                          if (enabled)
+                            KiteTooltip(
+                              message: 'Bỏ ${target.name}',
+                              child: ShadIconButton.ghost(
+                                icon: const Icon(LucideIcons.x, size: 16),
+                                onPressed: () => onRemove(target),
+                              ),
+                            ),
+                        ],
                       ),
-                      if (enabled)
-                        AdminButton(
-                          'Bỏ ${target.name}',
-                          secondary: true,
-                          compact: true,
-                          leading: const Icon(LucideIcons.x, size: 14),
-                          onPressed: () => onRemove(target),
-                        ),
+                      const SizedBox(height: AdminSpacing.md),
+                      AdminFormGrid(
+                        children: [
+                          LabeledField(
+                            'Trọng số · ${target.name}',
+                            controller: target.weight,
+                            enabled: enabled,
+                            onChanged: (_) => onChanged(),
+                            placeholder: 'Nhập số lớn hơn 0',
+                          ),
+                          LabeledField(
+                            'Mức mục tiêu (theta) · ${target.name}',
+                            controller: target.theta,
+                            enabled: enabled,
+                            onChanged: (_) => onChanged(),
+                            placeholder: 'Do chuyên gia xác định',
+                          ),
+                        ],
+                      ),
+                      AdminSwitch(
+                        label: 'Kỹ năng bắt buộc',
+                        value: target.required,
+                        onChanged: enabled
+                            ? (v) {
+                                target.required = v;
+                                onChanged();
+                              }
+                            : null,
+                      ),
+                      Divider(
+                        height: 24,
+                        thickness: 1,
+                        color: KiteColors.of(context).border,
+                      ),
                     ],
                   ),
-                  const SizedBox(height: AdminSpacing.md),
-                  LabeledField(
-                    'Trọng số · ${target.name}',
-                    controller: target.weight,
-                    enabled: enabled,
-                    onChanged: (_) => onChanged(),
-                    placeholder: 'Nhập số lớn hơn 0',
-                  ),
-                  LabeledField(
-                    'Mức mục tiêu (theta) · ${target.name}',
-                    controller: target.theta,
-                    enabled: enabled,
-                    onChanged: (_) => onChanged(),
-                    placeholder: 'Nhập giá trị do chuyên gia xác định',
-                  ),
-                  AdminSwitch(
-                    label: 'Kỹ năng bắt buộc',
-                    value: target.required,
-                    onChanged: enabled
-                        ? (v) {
-                            target.required = v;
-                            onChanged();
-                          }
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-      if (enabled)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AdminDropdown(
-            'Thêm kỹ năng vào khung',
-            choices: {
-              for (final s in skills)
-                if (s.active && !targets.any((t) => t.id == s.id)) s.id: s.name,
-            },
-            leading: const Icon(LucideIcons.plus, size: 15),
-            onChanged: (id) => onAdd(skills.firstWhere((s) => s.id == id)),
+                ),
+              if (enabled)
+                Align(alignment: Alignment.centerLeft, child: _addSkill()),
+            ],
           ),
-        ),
-    ],
   );
 }
