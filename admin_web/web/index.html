@@ -46,14 +46,92 @@
   <style>
     @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
     @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+    :root {
+      color-scheme: light dark;
+      --loading-background: #ffffff;
+      --loading-foreground: #020817;
+      --loading-muted: #475569;
+      --loading-track: #e2e8f0;
+      --loading-indicator: #475569;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --loading-background: #020817;
+        --loading-foreground: #f8fafc;
+        --loading-muted: #94a3b8;
+        --loading-track: #1e293b;
+        --loading-indicator: #cbd5e1;
+      }
+    }
+    body { margin: 0; background: var(--loading-background); }
+    #app-loading {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      box-sizing: border-box;
+      padding: 32px 24px;
+      background: var(--loading-background);
+      color: var(--loading-foreground);
+      font-family: BeVietnamPro, sans-serif;
+      text-align: center;
+    }
+    .loading-logo {
+      display: block;
+      border-radius: 15px;
+      box-shadow: 0 4px 20px rgb(2 8 23 / 8%);
+    }
+    .loading-title {
+      margin: 20px 0 8px;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.3;
+      letter-spacing: -0.6px;
+    }
+    .loading-description {
+      max-width: 280px;
+      margin: 0;
+      color: var(--loading-muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .loading-track {
+      width: 120px;
+      height: 3px;
+      margin-top: 28px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--loading-track);
+    }
+    .loading-indicator {
+      width: 40%;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--loading-indicator);
+      animation: loading-slide 1.6s ease-in-out infinite;
+    }
+    @keyframes loading-slide {
+      from { transform: translateX(-100%); }
+      to { transform: translateX(350%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .loading-indicator {
+        animation: none;
+        margin-inline: auto;
+      }
+    }
   </style>
 </head>
 <body>
-  <div id="app-loading" role="status" aria-live="polite"
-       style="position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;background:#f7f4ee;color:#302d28;font-family:BeVietnamPro,sans-serif;text-align:center">
-    <div style="font-size:12px;letter-spacing:2px;color:#8c492d">IterPrep</div>
-    <div style="font-size:30px;font-weight:700;margin-top:16px">Không gian quản trị.</div>
-    <div style="font-size:15px;margin-top:16px;color:#70685d">Đang mở ứng dụng…</div>
+  <div id="app-loading" role="status" aria-live="polite">
+    <img class="loading-logo" src="mobile/assets/branding/app-logo-v1.png"
+         width="64" height="64" alt="" draggable="false">
+    <h1 class="loading-title">IterPrep</h1>
+    <p class="loading-description">Đang chuẩn bị không gian quản trị…</p>
+    <div class="loading-track" aria-hidden="true">
+      <div class="loading-indicator"></div>
+    </div>
   </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {

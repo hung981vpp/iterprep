@@ -176,3 +176,18 @@ thay cho painter tự vẽ. Nguồn mã mẫu Google ghi Apache-2.0. SVG đượ
 trong component và đọc bằng `SvgPicture` đã có qua shadcn; không thêm dependency,
 request ảnh ngoài, file ảnh vào Git hoặc thay manifest 50 assets/R2. Logo không bị
 tint theo theme; nút đã có nhãn Google nên SVG không tạo nhãn accessibility lặp.
+
+### Màn khởi động web
+
+HTML trước frame Flutter đầu tiên dùng logo IterPrep, Be Vietnam Pro và màu nền
+Slate sáng/tối theo hệ thống. Thanh chờ indeterminate chỉ dùng CSS transform, tĩnh
+khi giảm chuyển động; không hiển thị phần trăm hoặc thêm thời gian chờ. Giữ nguyên
+listener `flutter-first-frame` để gỡ loader ngay khi Flutter vẽ; không đổi Auth,
+bootstrap, route hoặc lưu trữ theme.
+
+Web build PASS. Kiểm tra Edge cô lập: **4/4 PASS** gồm light, dark, viewport 375×320
+với reduced motion và Flutter khởi động thật tự gỡ loader. Kiểm tra logo/font tải đủ,
+không tràn màn và màu nền; chặn mọi request ngoài loopback trong browser nghiệm thu.
+Console lỗi tải bootstrap trong ba ảnh loader là chặn có chủ đích để chụp HTML;
+case cuối mở bootstrap local và xác minh event thật. Không chạy lại suite Dart cho
+thay đổi chỉ HTML/CSS này; không suy kết quả backend/Auth live từ các kiểm tra đó.
