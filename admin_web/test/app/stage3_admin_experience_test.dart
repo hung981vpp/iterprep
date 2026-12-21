@@ -11,6 +11,7 @@ import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 import 'package:iterprep_admin/shared/widgets/admin_logo.dart';
 import 'package:kite_ui/kite_ui.dart';
+import 'package:kite_ui/shadcn.dart' show ShadDialog;
 import 'package:material_ui/material_ui.dart';
 
 import '../support/ai_fixtures.dart';
@@ -202,6 +203,42 @@ Adapter _fullSyntheticAdapter({
 
 void main() {
   setUpAll(_loadFonts);
+
+  testWidgets('Anchored status dropdown renders in both themes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const key = ValueKey('status-dropdown-capture');
+    final container = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: _fullSyntheticAdapter(),
+      captureKey: key,
+    );
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage(AdminLogo.asset),
+        tester.element(find.byKey(key)),
+      ),
+    );
+    for (final dark in [false, true]) {
+      container
+          .read(adminBrightnessProvider.notifier)
+          .set(dark ? Brightness.dark : Brightness.light);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trạng thái: Tất cả'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadDialog), findsNothing);
+      expect(find.text('Hủy'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await _capture(tester, key, 'status-dropdown-${dark ? 'dark' : 'light'}');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+  });
 
   testWidgets('Command palette opens with Ctrl+K and navigates by keyboard', (
     tester,

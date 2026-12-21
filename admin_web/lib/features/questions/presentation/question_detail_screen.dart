@@ -339,13 +339,6 @@ class _ReviewState extends ConsumerState<QuestionReviewForm> {
   @override
   Widget build(BuildContext context) {
     final command = ref.watch(questionCommandsProvider);
-    Future<void> rate(String title, ValueChanged<int> update) async {
-      final value = await chooseValue(context, title, {
-        for (var i = 1; i <= 4; i++) '$i': '$i / 4',
-      });
-      if (value != null && mounted) setState(() => update(int.parse(value)));
-    }
-
     return Paper(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -359,29 +352,29 @@ class _ReviewState extends ConsumerState<QuestionReviewForm> {
             spacing: AdminSpacing.sm,
             runSpacing: AdminSpacing.sm,
             children: [
-              AdminButton(
+              AdminDropdown(
                 'Phù hợp: ${relevance ?? 'Chưa chọn'}',
-                secondary: true,
-                compact: true,
-                onPressed: command.busy
+                value: relevance?.toString(),
+                choices: {for (var i = 1; i <= 4; i++) '$i': '$i / 4'},
+                onChanged: command.busy
                     ? null
-                    : () => rate('Mức phù hợp', (v) => relevance = v),
+                    : (v) => setState(() => relevance = int.parse(v)),
               ),
-              AdminButton(
+              AdminDropdown(
                 'Rõ ràng: ${clarity ?? 'Chưa chọn'}',
-                secondary: true,
-                compact: true,
-                onPressed: command.busy
+                value: clarity?.toString(),
+                choices: {for (var i = 1; i <= 4; i++) '$i': '$i / 4'},
+                onChanged: command.busy
                     ? null
-                    : () => rate('Độ rõ ràng', (v) => clarity = v),
+                    : (v) => setState(() => clarity = int.parse(v)),
               ),
-              AdminButton(
+              AdminDropdown(
                 'Phương án nhiễu: ${quality ?? 'Chưa chọn'}',
-                secondary: true,
-                compact: true,
-                onPressed: command.busy
+                value: quality?.toString(),
+                choices: {for (var i = 1; i <= 4; i++) '$i': '$i / 4'},
+                onChanged: command.busy
                     ? null
-                    : () => rate('Chất lượng nhiễu', (v) => quality = v),
+                    : (v) => setState(() => quality = int.parse(v)),
               ),
             ],
           ),
@@ -418,23 +411,17 @@ class _ReviewState extends ConsumerState<QuestionReviewForm> {
             spacing: AdminSpacing.md,
             runSpacing: AdminSpacing.md,
             children: [
-              AdminButton(
+              AdminDropdown(
                 'Quyết định: ${const {'APPROVE': 'Chấp nhận', 'REJECT': 'Từ chối', 'REVISE': 'Yêu cầu chỉnh sửa'}[decision] ?? 'Chưa chọn'}',
-                secondary: true,
-                onPressed: command.busy
+                value: decision,
+                choices: const {
+                  'APPROVE': 'Chấp nhận',
+                  'REJECT': 'Từ chối',
+                  'REVISE': 'Yêu cầu chỉnh sửa',
+                },
+                onChanged: command.busy
                     ? null
-                    : () async {
-                        final v = await chooseValue(
-                          context,
-                          'Quyết định kiểm duyệt',
-                          {
-                            'APPROVE': 'Chấp nhận',
-                            'REJECT': 'Từ chối',
-                            'REVISE': 'Yêu cầu chỉnh sửa',
-                          },
-                        );
-                        if (v != null && mounted) setState(() => decision = v);
-                      },
+                    : (v) => setState(() => decision = v),
               ),
               AdminButton(
                 'Lưu quyết định',

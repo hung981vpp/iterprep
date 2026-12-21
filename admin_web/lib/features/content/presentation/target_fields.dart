@@ -117,50 +117,14 @@ class TargetFields extends StatelessWidget {
       if (enabled)
         Align(
           alignment: Alignment.centerLeft,
-          child: AdminButton(
+          child: AdminDropdown(
             'Thêm kỹ năng vào khung',
-            secondary: true,
-            leading: const Icon(LucideIcons.plus, size: 15),
-            onPressed: () async {
-              final available = skills
-                  .where((s) => s.active && !targets.any((t) => t.id == s.id))
-                  .toList();
-              if (available.isEmpty) {
-                final reduced = AdminMotion.resolve(context) == Duration.zero;
-                await showShadDialog<void>(
-                  context: context,
-                  animateIn: reduced ? const [] : null,
-                  animateOut: reduced ? const [] : null,
-                  builder: (dialogContext) => ShadDialog.alert(
-                    title: Text(
-                      'Chưa có kỹ năng để thêm',
-                      style: AdminTypography.cardTitle(dialogContext),
-                    ),
-                    description: Padding(
-                      padding: const EdgeInsets.only(top: AdminSpacing.sm),
-                      child: Text(
-                        'Tạo hoặc kích hoạt kỹ năng trong danh mục trước.',
-                        style: AdminTypography.body(dialogContext),
-                      ),
-                    ),
-                    actions: [
-                      AdminButton(
-                        'Đóng',
-                        secondary: true,
-                        onPressed: () => Navigator.pop(dialogContext),
-                      ),
-                    ],
-                  ),
-                );
-                return;
-              }
-              final id = await chooseValue(context, 'Chọn kỹ năng', {
-                for (final s in available) s.id: s.name,
-              });
-              if (id != null && context.mounted) {
-                onAdd(available.firstWhere((s) => s.id == id));
-              }
+            choices: {
+              for (final s in skills)
+                if (s.active && !targets.any((t) => t.id == s.id)) s.id: s.name,
             },
+            leading: const Icon(LucideIcons.plus, size: 15),
+            onChanged: (id) => onAdd(skills.firstWhere((s) => s.id == id)),
           ),
         ),
     ],

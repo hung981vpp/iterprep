@@ -245,61 +245,36 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
                 spacing: AdminSpacing.sm,
                 runSpacing: AdminSpacing.sm,
                 children: [
-                  AdminButton(
+                  AdminDropdown(
                     'Kỹ năng: ${skillRows.where((s) => s.id == skill).firstOrNull?.name ?? 'Chưa chọn'}',
-                    secondary: true,
-                    compact: true,
-                    onPressed: command.busy
+                    value: skill,
+                    choices: {
+                      for (final s in skillRows)
+                        if (s.active) s.id: s.name,
+                    },
+                    onChanged: command.busy
                         ? null
-                        : () async {
-                            final v = await chooseValue(
-                              context,
-                              'Chọn kỹ năng',
-                              {
-                                for (final s in skillRows)
-                                  if (s.active) s.id: s.name,
-                              },
-                            );
-                            if (v != null && mounted) setState(() => skill = v);
-                          },
+                        : (v) => setState(() => skill = v),
                   ),
-                  AdminButton(
+                  AdminDropdown(
                     'Cấp độ: ${levelLabels[level]}',
-                    secondary: true,
-                    compact: true,
-                    onPressed: command.busy
+                    value: level,
+                    choices: levelLabels,
+                    onChanged: command.busy
                         ? null
-                        : () async {
-                            final v = await chooseValue(
-                              context,
-                              'Chọn cấp độ',
-                              levelLabels,
-                            );
-                            if (v != null && mounted) setState(() => level = v);
-                          },
+                        : (v) => setState(() => level = v),
                   ),
-                  AdminButton(
+                  AdminDropdown(
                     'Thêm công nghệ',
-                    secondary: true,
-                    compact: true,
+                    choices: {
+                      for (final t in techRows)
+                        if (t.active && !technologies.contains(t.code))
+                          t.code: t.name,
+                    },
                     leading: const Icon(LucideIcons.plus, size: 14),
-                    onPressed: command.busy
+                    onChanged: command.busy
                         ? null
-                        : () async {
-                            final v = await chooseValue(
-                              context,
-                              'Chọn công nghệ',
-                              {
-                                for (final t in techRows)
-                                  if (t.active &&
-                                      !technologies.contains(t.code))
-                                    t.code: t.name,
-                              },
-                            );
-                            if (v != null && mounted) {
-                              setState(() => technologies.add(v));
-                            }
-                          },
+                        : (v) => setState(() => technologies.add(v)),
                   ),
                 ],
               ),

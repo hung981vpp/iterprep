@@ -342,24 +342,19 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                       if (f.choices != null)
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: AiButton(
+                          child: AdminDropdown(
                             f.choices![controllers[f.key]!.text] ?? 'Chọn…',
                             key: ValueKey('ai-choice-${f.key}'),
-                            onPressed: command.busy
+                            value: controllers[f.key]!.text,
+                            choices: f.choices!,
+                            onChanged: command.busy
                                 ? null
-                                : () async {
-                                    final picked = await chooseValue(
-                                      context,
-                                      f.label,
-                                      f.choices!,
-                                    );
-                                    if (picked != null && mounted) {
-                                      setState(() {
-                                        controllers[f.key]!.text = picked;
-                                        preview = null;
-                                        key = aiUuid();
-                                      });
-                                    }
+                                : (picked) {
+                                    setState(() {
+                                      controllers[f.key]!.text = picked;
+                                      preview = null;
+                                      key = aiUuid();
+                                    });
                                   },
                           ),
                         )

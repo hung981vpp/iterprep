@@ -126,48 +126,34 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
                 spacing: AdminSpacing.md,
                 runSpacing: AdminSpacing.md,
                 children: [
-                  AdminButton(
+                  AdminDropdown(
                     'Vị trí: ${widget.roles.firstWhere((r) => r.id == role).name}',
-                    secondary: true,
+                    value: role,
+                    choices: {for (final r in widget.roles) r.id: r.name},
                     leading: const Icon(LucideIcons.briefcase, size: 15),
-                    onPressed: action.busy
+                    onChanged: action.busy
                         ? null
-                        : () async {
-                            final v = await chooseValue(context, 'Vị trí', {
-                              for (final r in widget.roles) r.id: r.name,
-                            });
-                            if (v != null && mounted) setState(() => role = v);
-                          },
+                        : (v) => setState(() => role = v),
                   ),
-                  AdminButton(
+                  AdminDropdown(
                     'Cấp độ: ${levelLabels[level]}',
-                    secondary: true,
+                    value: level,
+                    choices: levelLabels,
                     leading: const Icon(LucideIcons.graduationCap, size: 15),
-                    onPressed: action.busy
+                    onChanged: action.busy
                         ? null
-                        : () async {
-                            final v = await chooseValue(
-                              context,
-                              'Cấp độ',
-                              levelLabels,
-                            );
-                            if (v != null && mounted) setState(() => level = v);
-                          },
+                        : (v) => setState(() => level = v),
                   ),
-                  AdminButton(
+                  AdminDropdown(
                     'Công nghệ: ${widget.technologies.firstWhere((t) => t.id == technology).name}',
-                    secondary: true,
+                    value: technology,
+                    choices: {
+                      for (final t in widget.technologies) t.id: t.name,
+                    },
                     leading: const Icon(LucideIcons.codeXml, size: 15),
-                    onPressed: action.busy
+                    onChanged: action.busy
                         ? null
-                        : () async {
-                            final v = await chooseValue(context, 'Công nghệ', {
-                              for (final t in widget.technologies) t.id: t.name,
-                            });
-                            if (v != null && mounted) {
-                              setState(() => technology = v);
-                            }
-                          },
+                        : (v) => setState(() => technology = v),
                   ),
                 ],
               ),

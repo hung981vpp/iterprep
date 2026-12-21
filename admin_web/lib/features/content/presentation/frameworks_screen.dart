@@ -42,18 +42,12 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
         onPressed: () => ref.invalidate(frameworksProvider),
       ),
     ];
-    final statusFilter = AdminButton(
+    final statusFilter = AdminDropdown(
       'Trạng thái: ${statusLabels[status] ?? 'Tất cả'}',
-      secondary: true,
-      compact: true,
+      value: status,
+      choices: {'ALL': 'Tất cả', ...statusLabels},
       leading: const Icon(LucideIcons.listFilter, size: 14),
-      onPressed: () async {
-        final v = await chooseValue(context, 'Lọc trạng thái', {
-          'ALL': 'Tất cả',
-          ...statusLabels,
-        });
-        if (v != null && mounted) setState(() => status = v);
-      },
+      onChanged: (v) => setState(() => status = v),
     );
     if (useAdminListTable(context)) {
       return AdminListPage(

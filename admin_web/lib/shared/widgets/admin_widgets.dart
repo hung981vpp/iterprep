@@ -694,21 +694,72 @@ class AdminPaginationBar extends StatelessWidget {
   );
 }
 
-/// Selectable choice item rendered inside `chooseValue` dialogs.
-class AdminChoiceOption extends StatelessWidget {
-  const AdminChoiceOption({
+/// Native single-select option from the same shadcn components used by Kite.
+class AdminChoiceOption extends ShadOption<String> {
+  AdminChoiceOption({super.key, required String label, required super.value})
+    : super(child: Text(label));
+}
+
+class AdminDropdown extends StatelessWidget {
+  const AdminDropdown(
+    this.label, {
     super.key,
-    required this.label,
-    required this.onPressed,
-    this.compact = false,
+    required this.choices,
+    required this.onChanged,
+    this.value,
+    this.leading,
   });
   final String label;
-  final VoidCallback onPressed;
-  final bool compact;
+  final Map<String, String> choices;
+  final ValueChanged<String>? onChanged;
+  final String? value;
+  final Widget? leading;
 
   @override
-  Widget build(BuildContext context) =>
-      KiteButton.ghost(expands: true, onPressed: onPressed, child: Text(label));
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final width = (size.width - 32).clamp(1.0, 260.0);
+    Widget trigger() => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (leading != null) ...[leading!, const SizedBox(width: KiteSpace.sm)],
+        Flexible(child: Text(label)),
+      ],
+    );
+    return Align(
+      alignment: Alignment.centerLeft,
+      widthFactor: 1,
+      child: Semantics(
+        container: true,
+        child: ShadSelect<String>(
+          key: ValueKey((value, Object.hashAll(choices.keys))),
+          initialValue: choices.containsKey(value) ? value : null,
+          enabled: onChanged != null && choices.isNotEmpty,
+          minWidth: width < 180 ? width : 180,
+          maxWidth: width,
+          maxHeight: (size.height - 96).clamp(48.0, 360.0),
+          effects: AdminMotion.resolve(context) == Duration.zero
+              ? const []
+              : null,
+          popoverReverseDuration: AdminMotion.resolve(context) == Duration.zero
+              ? Duration.zero
+              : null,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          placeholder: trigger(),
+          selectedOptionBuilder: (_, _) => trigger(),
+          options: [
+            for (final entry in choices.entries)
+              AdminChoiceOption(label: entry.value, value: entry.key),
+          ],
+          onChanged: (selected) {
+            if (selected != null && choices.containsKey(selected)) {
+              onChanged?.call(selected);
+            }
+          },
+        ),
+      ),
+    );
+  }
 }
 
 String errorMessage(Object error) => error is ApiFailure
@@ -795,44 +846,4 @@ Future<bool> confirmAction(
         ),
       ) ??
       false;
-}
-
-Future<String?> chooseValue(
-  BuildContext context,
-  String title,
-  Map<String, String> choices,
-) {
-  final reduced = AdminMotion.resolve(context) == Duration.zero;
-  return showShadDialog<String>(
-    context: context,
-    animateIn: reduced ? const [] : null,
-    animateOut: reduced ? const [] : null,
-    builder: (dialogContext) => ShadDialog(
-      title: Text(title, style: AdminTypography.cardTitle(dialogContext)),
-      actions: [
-        AdminButton(
-          'Hủy',
-          secondary: true,
-          onPressed: () => Navigator.pop(dialogContext),
-        ),
-      ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 360),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: AdminSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final entry in choices.entries)
-                AdminChoiceOption(
-                  label: entry.value,
-                  onPressed: () => Navigator.pop(dialogContext, entry.key),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 }

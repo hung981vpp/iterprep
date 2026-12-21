@@ -307,13 +307,14 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                       const SizedBox(height: AdminSpacing.md),
                     ],
                     if (hasStatusFilter)
-                      Wrap(
-                        spacing: AdminSpacing.sm,
-                        runSpacing: AdminSpacing.sm,
-                        children: [
-                          for (final value in [
-                            null,
-                            ...switch (widget.section) {
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: AdminDropdown(
+                          'Trạng thái: ${status ?? 'Tất cả'}',
+                          value: status ?? '',
+                          choices: {
+                            '': 'Tất cả',
+                            for (final value in switch (widget.section) {
                               'accounts' => ['ACTIVE', 'LOCKED'],
                               'sources' => [
                                 'DRAFT',
@@ -329,20 +330,17 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                                 'RESOLVED',
                                 'REJECTED',
                               ],
-                            },
-                          ])
-                            _FilterChip(
-                              label: value ?? 'Tất cả',
-                              selected: status == value,
-                              onPressed: () {
-                                setState(() {
-                                  status = value;
-                                  after = null;
-                                  cursors.clear();
-                                });
-                              },
-                            ),
-                        ],
+                            })
+                              value: value,
+                          },
+                          onChanged: (value) {
+                            setState(() {
+                              status = value.isEmpty ? null : value;
+                              after = null;
+                              cursors.clear();
+                            });
+                          },
+                        ),
                       ),
                   ],
                 ),
@@ -720,59 +718,6 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
   };
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = AdminColors.resolve(
-      context,
-      selected ? AdminColors.interactivePrimary : AdminColors.inputSurface,
-    );
-    final fg = AdminColors.resolve(
-      context,
-      selected ? AdminColors.onInteractivePrimary : AdminColors.headingInk,
-    );
-    final border = AdminColors.resolve(
-      context,
-      selected ? AdminColors.interactivePrimary : AdminColors.line,
-    );
-    final radius = BorderRadius.circular(AdminRadius.pill);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: ShadButton.outline(
-        height: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        backgroundColor: bg,
-        hoverBackgroundColor: selected
-            ? bg.withValues(alpha: .92)
-            : AdminColors.resolve(context, AdminColors.tint),
-        foregroundColor: fg,
-        hoverForegroundColor: fg,
-        decoration: ShadDecoration(
-          border: ShadBorder.all(color: border, width: 1, radius: radius),
-          secondaryFocusedBorder: ShadBorder.none,
-          disableSecondaryBorder: true,
-        ),
-        onPressed: onPressed,
-        child: Text(
-          label,
-          style: AdminTypography.caption(context)
-              .copyWith(fontWeight: FontWeight.w600, color: fg),
-        ),
-      ),
-    );
-  }
-}
-
 String format(dynamic v) => v == null
     ? 'Chưa có dữ liệu'
     : v is Map
@@ -826,17 +771,15 @@ class _ReportDialogState extends State<ReportDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AdminSpacing.sm,
-            runSpacing: AdminSpacing.sm,
-            children: [
-              for (final s in ['IN_REVIEW', 'RESOLVED', 'REJECTED'])
-                _FilterChip(
-                  label: '${status == s ? '✓ ' : ''}$s',
-                  selected: status == s,
-                  onPressed: () => setState(() => status = s),
-                ),
-            ],
+          AdminDropdown(
+            'Trạng thái: $status',
+            value: status,
+            choices: const {
+              'IN_REVIEW': 'IN_REVIEW',
+              'RESOLVED': 'RESOLVED',
+              'REJECTED': 'REJECTED',
+            },
+            onChanged: (s) => setState(() => status = s),
           ),
           const SizedBox(height: AdminSpacing.lg),
           LabeledField(

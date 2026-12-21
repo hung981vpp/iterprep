@@ -268,22 +268,21 @@ class _AiListState extends ConsumerState<AiListScreen> {
           },
         ),
         if (widget.resource == 'providers') ...[
-          AiButton(
+          AdminDropdown(
             purpose == null ? 'Mọi mục đích' : aiLabel(purpose!),
-            onPressed: () async {
-              final v = await chooseValue(context, 'Mục đích', const {
-                '': 'Mọi mục đích',
-                'GENERATION': 'Sinh nội dung',
-                'EMBEDDING': 'Embedding',
+            value: purpose ?? '',
+            choices: const {
+              '': 'Mọi mục đích',
+              'GENERATION': 'Sinh nội dung',
+              'EMBEDDING': 'Embedding',
+            },
+            onChanged: (v) {
+              setState(() {
+                purpose = v.isEmpty ? null : v;
+                cursors
+                  ..clear()
+                  ..add(null);
               });
-              if (v != null && mounted) {
-                setState(() {
-                  purpose = v.isEmpty ? null : v;
-                  cursors
-                    ..clear()
-                    ..add(null);
-                });
-              }
             },
           ),
           AiButton(
@@ -295,35 +294,30 @@ class _AiListState extends ConsumerState<AiListScreen> {
           ),
         ],
         if (widget.resource != 'indexes')
-          AiButton(
+          AdminDropdown(
             status == null ? 'Mọi trạng thái' : aiLabel(status!),
-            onPressed: () async {
-              final v = await chooseValue(
-                context,
-                'Trạng thái',
-                widget.resource == 'providers'
-                    ? const {
-                        '': 'Mọi trạng thái',
-                        'DRAFT': 'Bản nháp',
-                        'VERIFIED': 'Đã xác minh',
-                        'RETIRED': 'Ngừng dùng',
-                        'REVOKED': 'Đã thu hồi',
-                      }
-                    : const {
-                        '': 'Mọi trạng thái',
-                        'DRAFT': 'Bản nháp',
-                        'ACTIVE': 'Đang áp dụng',
-                        'RETIRED': 'Lịch sử',
-                      },
-              );
-              if (v != null && mounted) {
-                setState(() {
-                  status = v.isEmpty ? null : v;
-                  cursors
-                    ..clear()
-                    ..add(null);
-                });
-              }
+            value: status ?? '',
+            choices: widget.resource == 'providers'
+                ? const {
+                    '': 'Mọi trạng thái',
+                    'DRAFT': 'Bản nháp',
+                    'VERIFIED': 'Đã xác minh',
+                    'RETIRED': 'Ngừng dùng',
+                    'REVOKED': 'Đã thu hồi',
+                  }
+                : const {
+                    '': 'Mọi trạng thái',
+                    'DRAFT': 'Bản nháp',
+                    'ACTIVE': 'Đang áp dụng',
+                    'RETIRED': 'Lịch sử',
+                  },
+            onChanged: (v) {
+              setState(() {
+                status = v.isEmpty ? null : v;
+                cursors
+                  ..clear()
+                  ..add(null);
+              });
             },
           ),
         if (widget.resource == 'configs')

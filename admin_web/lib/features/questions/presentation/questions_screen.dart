@@ -68,18 +68,6 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
         ref.watch(catalogProvider(CatalogKind.skill)).asData?.value ?? [];
     final techs =
         ref.watch(catalogProvider(CatalogKind.technology)).asData?.value ?? [];
-    Future<void> choose(
-      String title,
-      Map<String, String> values,
-      void Function(String) apply,
-    ) async {
-      final result = await chooseValue(context, title, {
-        '': 'Tất cả',
-        ...values,
-      });
-      if (result != null && mounted) change(() => apply(result));
-    }
-
     final actions = <Widget>[
       if (ref.watch(adminAccountProvider).asData?.value?.canPublish == true)
         AdminButton(
@@ -101,35 +89,30 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
         leading: const Icon(LucideIcons.search, size: 14),
         onPressed: () => change(() => query = search.text.trim()),
       ),
-      AdminButton(
+      AdminDropdown(
         'Kỹ năng: ${skills.where((s) => s.id == skill).firstOrNull?.name ?? 'Tất cả'}',
-        secondary: true,
-        compact: true,
-        onPressed: () => choose('Lọc kỹ năng', {
-          for (final s in skills) s.id: s.name,
-        }, (v) => skill = v),
+        value: skill,
+        choices: {'': 'Tất cả', for (final s in skills) s.id: s.name},
+        onChanged: (v) => change(() => skill = v),
       ),
-      AdminButton(
+      AdminDropdown(
         'Công nghệ: ${techs.where((t) => t.code == technology).firstOrNull?.name ?? 'Tất cả'}',
-        secondary: true,
-        compact: true,
-        onPressed: () => choose('Lọc công nghệ', {
-          for (final t in techs) t.code: t.name,
-        }, (v) => technology = v),
+        value: technology,
+        choices: {'': 'Tất cả', for (final t in techs) t.code: t.name},
+        onChanged: (v) => change(() => technology = v),
       ),
-      AdminButton(
+      AdminDropdown(
         'Cấp độ: ${levelLabels[level] ?? 'Tất cả'}',
-        secondary: true,
-        compact: true,
-        onPressed: () => choose('Lọc cấp độ', levelLabels, (v) => level = v),
+        value: level,
+        choices: {'': 'Tất cả', ...levelLabels},
+        onChanged: (v) => change(() => level = v),
       ),
       if (!widget.reviewQueue)
-        AdminButton(
+        AdminDropdown(
           'Trạng thái: ${questionStatuses[status] ?? 'Tất cả'}',
-          secondary: true,
-          compact: true,
-          onPressed: () =>
-              choose('Lọc trạng thái', questionStatuses, (v) => status = v),
+          value: status,
+          choices: {'': 'Tất cả', ...questionStatuses},
+          onChanged: (v) => change(() => status = v),
         ),
     ];
     if (useAdminListTable(context)) {

@@ -110,6 +110,12 @@ void main() {
       expect(requests.last.queryParameters['search'], 'needle');
       await tapLabel(tester, 'Trang sau');
       expect(requests.last.queryParameters['cursor'], 'next-question');
+      await tapLabel(tester, 'Cấp độ: Tất cả');
+      await tester.tap(find.widgetWithText(AdminChoiceOption, 'Fresher'));
+      await tester.pumpAndSettle();
+      expect(requests.last.queryParameters['level'], 'FRESHER');
+      expect(requests.last.queryParameters['cursor'], isNull);
+      expect(requests.last.queryParameters['search'], 'needle');
       await tapLabel(tester, 'Xem câu hỏi');
       expect(find.text('print("fixture")'), findsOneWidget);
       expect(find.textContaining('Đáp án đúng'), findsOneWidget);

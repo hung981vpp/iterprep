@@ -249,3 +249,21 @@ toàn bộ assertion component upstream: 47 PASS. File provenance có 23/23 hash
 local khớp; upstream hash và test gốc được bảo toàn.
 Toàn bộ regression Admin sau chỉnh density: 163 PASS, 0 FAIL, 0 SKIP; analyze và
 format PASS. Ảnh fixture sáng/tối được kiểm tra lại trên toolbar và biểu mẫu.
+
+### Dropdown chọn đơn
+
+Toàn bộ hộp `chooseValue` được thay bằng `AdminDropdown` neo tại ô chọn, dùng
+`ShadSelect`/`ShadOption` qua export của Kite (cùng component với `KiteSelect`).
+Mục đang chọn có checkmark bên phải; bấm ngoài/Escape đóng và không đổi giá trị.
+Danh sách dài cuộn trong viewport, menu rộng tối đa 260 px; bỏ tiêu đề dialog và
+nút Hủy. Áp dụng cho bộ lọc Khung/Câu hỏi/Console/AI và lựa chọn trong biểu mẫu,
+rubric/decision chuyên gia. Biểu mẫu xử lý phản ánh, xác nhận nhạy cảm, preview
+và command palette vẫn dùng dialog có mục đích riêng.
+
+Giữ exact ID/code, callback cập nhật state, reset cursor, khóa khi busy và tất cả
+confirmation trước mutation. Khi không có lựa chọn hợp lệ, dropdown bị vô hiệu.
+Không thêm dependency hoặc đổi package Kite/backend/API. Regression thêm chọn
+đúng giá trị một lần, checkmark, đóng không chọn, disabled, danh sách 50 mục/chữ
+lớn trên viewport hẹp và query giữ search/reset cursor sau đổi cấp độ.
+Toàn bộ Admin: 169 PASS, 0 FAIL, 0 SKIP; analyze/format PASS. Ảnh dropdown sáng/tối
+được chụp và review bằng fixture cô lập, không gọi provider hoặc thay dữ liệu thật.
