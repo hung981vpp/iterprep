@@ -86,7 +86,8 @@ class SupabaseTokenVerifier:
             email=_display_text(claims.get("email")),
             display_name=_display_text(metadata.get("full_name"))
             or _display_text(metadata.get("name")),
-            avatar_url=_display_text(metadata.get("avatar_url")),
+            avatar_url=_display_text(metadata.get("avatar_url"))
+            or _display_text(metadata.get("picture")),
         )
 
 

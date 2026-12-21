@@ -11,6 +11,7 @@ import '../features/auth/account_provider.dart';
 import '../features/auth/auth_providers.dart';
 import '../shared/navigation/admin_section.dart';
 import '../shared/widgets/admin_logo.dart';
+import '../shared/widgets/admin_avatar.dart';
 import '../shared/widgets/admin_theme_selector.dart';
 import '../shared/widgets/admin_widgets.dart';
 import 'sections.dart';
@@ -406,7 +407,11 @@ class _AccountMenu extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                KiteAvatar(name: name, size: 28),
+                AdminAvatar(
+                  id: account?.id ?? '',
+                  name: name,
+                  url: account?.avatarUrl,
+                ),
                 Icon(
                   Icons.keyboard_arrow_down,
                   size: 16,

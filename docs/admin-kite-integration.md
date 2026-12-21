@@ -336,3 +336,18 @@ Regression kiểm tra exact GET retry, không mutation, không lộ trace, dữ 
 khác empty state, warning giữ tiêu đề/nội dung và chữ lớn/viewport ngắn. Ảnh lỗi
 Tổng quan, Khung và AI được kiểm tra bằng fixture cô lập cả sáng/tối.
 Kiểm tra local của thay đổi này: 203 PASS, 0 FAIL, 0 SKIP; analyze/format PASS.
+
+### Avatar Google trong Admin
+
+Menu tài khoản lấy `avatar_url` từ `/me`; bảng/card Tài khoản và quyền lấy
+`avatar_url` từ projection `console_read('accounts')` đã kiểm tra quyền Admin.
+Migration `20261221090000_admin_account_avatars.sql` chỉ bổ sung trường ảnh:
+đọc `avatar_url` hoặc `picture` từ metadata của đúng Auth user, giới hạn URL
+HTTPS trên `lh*.googleusercontent.com` và độ dài 2048. Không trả metadata khác,
+không thêm quyền Auth cho runtime, không thay đổi dữ liệu hoặc quyền người dùng.
+`CREATE OR REPLACE` giữ owner/ACL/search_path của Console hiện có.
+
+Giao diện dùng `KiteAvatar` gốc qua `AdminAvatar`, giữ chữ viết tắt khi thiếu ảnh,
+URL không hợp lệ hoặc tải ảnh lỗi. Ảnh gắn theo exact account ID, đổi phiên không
+hiển thị lại ảnh tài khoản trước. Không dùng ảnh như bằng chứng định danh/phân quyền.
+Regression ảnh dùng HTTP fixture offline; không gọi Google hay provider thật.

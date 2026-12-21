@@ -11,6 +11,7 @@ class ApiAdminAccountRepository implements AdminAccountRepository {
       id: json['id'] as String,
       name: json['display_name'] as String,
       roles: (json['roles'] as List).cast<String>(),
+      avatarUrl: json['avatar_url'] as String?,
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:kite_ui/kite_ui.dart';
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../../shared/widgets/admin_empty_state.dart';
+import '../../../shared/widgets/admin_avatar.dart';
 import '../../../shared/widgets/admin_list_page.dart';
 import '../../../shared/widgets/admin_scroll_view.dart';
 import '../../auth/account_provider.dart';
@@ -543,7 +544,9 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             enableSorting: false,
             enableColumnDrag: false,
             enableContextMenu: false,
-            renderer: ['status', 'account_status', 'outcome'].contains(field)
+            renderer: widget.section == 'accounts' && field == 'display_name'
+                ? (cell) => _accountIdentity(rows[cell.rowIdx])
+                : ['status', 'account_status', 'outcome'].contains(field)
                 ? (cell) => Align(
                     alignment: Alignment.centerLeft,
                     child: AdminStatusBadge(
@@ -582,6 +585,24 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       ],
     );
   }
+
+  Widget _accountIdentity(Map<String, dynamic> row) => Row(
+    children: [
+      AdminAvatar(
+        id: row['id'] as String,
+        name: row['display_name'] as String? ?? 'Tài khoản',
+        url: row['avatar_url'] as String?,
+      ),
+      const SizedBox(width: KiteSpace.sm),
+      Expanded(
+        child: Text(
+          row['display_name'] as String? ?? 'Tài khoản',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ],
+  );
 
   Widget _rowMenu(Map<String, dynamic> row) {
     final origin = ref.read(consoleRepositoryProvider);
@@ -944,12 +965,19 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         (row['status'] ?? row['account_status'] ?? row['outcome'])?.toString();
     final entries = [
       for (final e in row.entries)
-        if (consoleFields.containsKey(e.key) && e.value != null) e,
+        if (consoleFields.containsKey(e.key) &&
+            e.value != null &&
+            !(widget.section == 'accounts' && e.key == 'display_name'))
+          e,
     ];
     final rowActions = readOnly ? <AdminButton>[] : actions(row);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.section == 'accounts') ...[
+          _accountIdentity(row),
+          const SizedBox(height: AdminSpacing.md),
+        ],
         if (badgeValue != null) ...[
           Wrap(
             spacing: AdminSpacing.sm,

@@ -401,3 +401,11 @@ def test_missing_database_config_fails_closed(auth):
     response = get_me(auth, auth.token())
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "database_unavailable"
+
+
+def test_google_picture_is_display_metadata_only(auth):
+    picture = "https://lh3.googleusercontent.com/a/SYNTHETIC=s96-c"
+    response = get_me(auth, auth.token({"user_metadata": {"picture": picture, "role": "admin"}}))
+    assert response.status_code == 200
+    assert response.json()["avatar_url"] == picture
+    assert response.json()["roles"] == ["learner"]

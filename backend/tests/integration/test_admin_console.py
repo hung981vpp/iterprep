@@ -285,3 +285,52 @@ def test_http_console_authorization_and_strict_contract(env):
             == 422
         )
         assert db.scalar("select count(*) id from app_private.request_receipts") == 0
+
+
+@pytest.mark.parametrize(
+    ("metadata", "expected"),
+    [
+        (
+            {"avatar_url": "https://lh3.googleusercontent.com/a/SYNTHETIC=s96-c"},
+            "https://lh3.googleusercontent.com/a/SYNTHETIC=s96-c",
+        ),
+        (
+            {"picture": "https://lh4.googleusercontent.com/a/SYNTHETIC"},
+            "https://lh4.googleusercontent.com/a/SYNTHETIC",
+        ),
+        (
+            {"avatar_url": "invalid", "picture": "https://lh3.googleusercontent.com/a/OK"},
+            "https://lh3.googleusercontent.com/a/OK",
+        ),
+        ({"avatar_url": "http://lh3.googleusercontent.com/a/NO"}, None),
+        ({"avatar_url": "https://lh3.googleusercontent.com.evil.test/a/NO"}, None),
+        ({"avatar_url": {"secret": "SYNTHETIC"}}, None),
+        ({"avatar_url": "https://lh3.googleusercontent.com/a/" + "x" * 2048}, None),
+        ({}, None),
+    ],
+)
+def test_account_avatars_are_bounded_display_metadata(env, metadata, expected):
+    from psycopg.types.json import Jsonb
+
+    db, (admin, _, learner, _), repo = env
+    db.execute(
+        "update auth.users set raw_user_meta_data=%s where id=%s",
+        (Jsonb(metadata | {"access_token": "SYNTHETIC_PRIVATE_CANARY"}), learner),
+    )
+    rows = repo.read(admin, "accounts", limit=100)["items"]
+    row = next(r for r in rows if r["id"] == str(learner))
+    assert row["avatar_url"] == expected
+    assert set(row) == {"id", "display_name", "account_status", "updated_at", "roles", "avatar_url"}
+    assert "SYNTHETIC_PRIVATE_CANARY" not in json.dumps(rows)
+    assert row["roles"] == ["learner"]
+
+
+def test_avatar_projection_does_not_grant_runtime_auth_access(env):
+    db, (admin, expert, _, _), repo = env
+    assert "items" in repo.read(admin, "accounts")
+    with pytest.raises(Exception) as denied:
+        repo.read(expert, "accounts")
+    assert denied.value.status_code == 403
+    with pytest.raises(Exception):
+        with Database(db, "tn_operations").transaction(admin) as c:
+            c.execute("select raw_user_meta_data from auth.users")
