@@ -24,6 +24,7 @@ class QuestionDetailScreen extends ConsumerWidget {
         ref.watch(adminAccountProvider).asData?.value?.canPublish ?? false;
     return AdminPage(
       isForm: true,
+      maxWidth: double.infinity,
       title: 'Chi tiết câu hỏi',
       actions: [
         AdminButton(

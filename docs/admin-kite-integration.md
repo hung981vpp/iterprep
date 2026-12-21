@@ -429,3 +429,10 @@ nguồn, giải thích và bản nháp kiểm duyệt được kiểm tra; khôn
 
 Release web build PASS; localhost:8081 trả HTTP 200, no-cache và đúng bytes
 index/JS của build mới. Không deploy production hoặc thay đổi dữ liệu/backend.
+
+Trang chi tiết câu hỏi dùng hết chiều rộng nội dung thay vì giới hạn 1360px;
+chỉ giữ lề trang và khoảng cách hai cột. Fixture desktop 1920px kiểm tra cột
+phụ chạm đúng lề phải; responsive và bản nháp kiểm duyệt giữ nguyên.
+
+Kiểm tra cập nhật chiều rộng: 7 regression PASS, analyze/format/build PASS;
+preview 8081 trả đúng index/JS mới, HTTP 200 và no-cache.

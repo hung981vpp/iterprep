@@ -733,7 +733,7 @@ void main() {
     'Question detail keeps safe content and review draft across responsive layouts',
     (tester) async {
       const key = ValueKey('question-detail-capture');
-      tester.view.physicalSize = const Size(1600, 1200);
+      tester.view.physicalSize = const Size(1920, 1200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -782,6 +782,10 @@ void main() {
           tester.getRect(sidebar).left,
           greaterThan(tester.getRect(content).right),
         );
+        expect(
+          tester.getRect(sidebar).right,
+          closeTo(1920 - AdminSpacing.page, .1),
+        );
         expect(find.textContaining('Phạm vi nghiên cứu.'), findsOneWidget);
         expect(
           find.textContaining('AI biên soạn, cần thẩm định độc lập.'),
@@ -817,7 +821,7 @@ void main() {
         expect(tester.widget<ShadInput>(reason).controller, same(controller));
         expect(controller.text, 'SYNTHETIC unsaved expert review');
         expect(tester.takeException(), isNull);
-        tester.view.physicalSize = const Size(1600, 1200);
+        tester.view.physicalSize = const Size(1920, 1200);
         tester.platformDispatcher.clearTextScaleFactorTestValue();
         await tester.pumpAndSettle();
         expect(tester.widget<ShadInput>(reason).controller, same(controller));
