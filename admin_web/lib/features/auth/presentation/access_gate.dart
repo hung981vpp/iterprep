@@ -27,6 +27,7 @@ class AccessGate extends ConsumerWidget {
       final sessionMessage = session.asData?.value.message;
       return _AuthScaffold(
         title: 'Đăng nhập',
+        centerHeading: true,
         subtitle: 'Sử dụng tài khoản Google được cấp quyền để tiếp tục.',
         footer: 'Chỉ dành cho Admin và Chuyên gia nội dung.',
         child: session.isLoading
@@ -138,11 +139,13 @@ class _AuthScaffold extends StatelessWidget {
     this.subtitle,
     this.footer,
     this.maxWidth = 400,
+    this.centerHeading = false,
   });
   final String title;
   final String? subtitle, footer;
   final Widget child;
   final double maxWidth;
+  final bool centerHeading;
 
   @override
   Widget build(BuildContext context) {
@@ -177,9 +180,18 @@ class _AuthScaffold extends StatelessWidget {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const AdminLogo(size: 32),
+                                const AdminLogo(size: 40),
                                 const SizedBox(width: KiteSpace.sm),
-                                Flexible(child: Text('IterPrep', style: t.h4)),
+                                Flexible(
+                                  child: Text(
+                                    'IterPrep',
+                                    style: t.h3.copyWith(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -.8,
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                             const SizedBox(height: KiteSpace.xxl),
@@ -191,12 +203,26 @@ class _AuthScaffold extends StatelessWidget {
                                 children: [
                                   Semantics(
                                     header: true,
-                                    child: Text(title, style: t.h3),
+                                    child: Text(
+                                      title,
+                                      textAlign: centerHeading
+                                          ? TextAlign.center
+                                          : TextAlign.start,
+                                      style: centerHeading
+                                          ? t.large.copyWith(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w600,
+                                            )
+                                          : t.h3,
+                                    ),
                                   ),
                                   if (subtitle != null) ...[
                                     const SizedBox(height: KiteSpace.sm),
                                     Text(
                                       subtitle!,
+                                      textAlign: centerHeading
+                                          ? TextAlign.center
+                                          : TextAlign.start,
                                       style: t.muted.copyWith(height: 1.6),
                                     ),
                                   ],
