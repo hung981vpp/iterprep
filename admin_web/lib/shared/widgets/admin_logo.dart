@@ -15,7 +15,8 @@ class AdminLogo extends StatelessWidget {
       width: size,
       height: size,
       fit: BoxFit.contain,
-      cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+      // Retain source detail for fractional browser/device scaling. The shared
+      // artwork is decoded once instead of separate tiny resized cache entries.
       excludeFromSemantics: true,
     ),
   );
