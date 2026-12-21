@@ -205,6 +205,63 @@ void main() {
   setUpAll(_loadFonts);
 
   testWidgets(
+    'Illustrated load failures render consistently across Admin tabs',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const key = ValueKey('load-error-capture');
+      final api = FixtureApi()..roles = ['admin', 'expert'];
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: Adapter(
+          (r) => r.path == 'me'
+              ? api.respond(r)
+              : jsonResponse({
+                  'detail': {'code': 'database_unavailable'},
+                }, status: 503),
+        ),
+        captureKey: key,
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage(AdminLogo.asset),
+          tester.element(find.byKey(key)),
+        ),
+      );
+      for (final dark in [false, true]) {
+        c
+            .read(adminBrightnessProvider.notifier)
+            .set(dark ? Brightness.dark : Brightness.light);
+        for (final (route, name) in [
+          ('/overview', 'overview'),
+          ('/frameworks', 'frameworks'),
+          ('/settings/ai/providers', 'ai'),
+        ]) {
+          c.read(routerProvider).go(route);
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('admin-error-illustration')),
+            findsOneWidget,
+          );
+          expect(find.text('Thử lại'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await _capture(
+            tester,
+            key,
+            'load-error-$name-${dark ? 'dark' : 'light'}',
+          );
+          await tester.pumpAndSettle();
+        }
+      }
+      c.read(routerProvider).go('/overview');
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
     'Illustrated framework empty state renders in both themes and widths',
     (tester) async {
       tester.view.devicePixelRatio = 1;

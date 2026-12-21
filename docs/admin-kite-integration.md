@@ -320,3 +320,19 @@ account/CAS/confirmation/session fence, safe detail/cursor, exact AI ID, deny Ex
 và chart từ số liệu server/zero counts. Ảnh fixture sáng/tối và viewport nhỏ được
 kiểm tra; chưa xác nhận lại kết nối Operations thật hoặc deploy UI production.
 Package Kite giữ nguyên 23/23 hash local; không đổi backend, API, dependency hay DB.
+
+### Thông báo và lỗi tải dữ liệu thống nhất
+
+`FeedbackPanel` dùng chung đã bỏ alert viền đỏ kéo ngang. Lỗi tải có callback
+retry hiển thị `AdminErrorState`: minh họa kết nối SVG inline theo theme, tiêu đề,
+thông điệp an toàn nguyên gốc và nút “Thử lại” cùng một khối. Không có kết quả
+trống thay thế lỗi, không retry tự động hoặc che lỗi quyền/kết nối. Bố cục cuộn
+ở viewport ngắn/chữ lớn; minh họa loại khỏi semantics và thông điệp lỗi có live region.
+
+Hướng dẫn cố định và kết quả nghiệp vụ khác dùng nền nhẹ, icon theo mức độ và
+đọc được toàn bộ nội dung; giữ callback phục hồi khi có. Thông báo thao tác vẫn
+dùng KiteToast. Không thêm dependency, ảnh ngoài/R2 hoặc thay đổi API/backend.
+Regression kiểm tra exact GET retry, không mutation, không lộ trace, dữ liệu lỗi
+khác empty state, warning giữ tiêu đề/nội dung và chữ lớn/viewport ngắn. Ảnh lỗi
+Tổng quan, Khung và AI được kiểm tra bằng fixture cô lập cả sáng/tối.
+Kiểm tra local của thay đổi này: 203 PASS, 0 FAIL, 0 SKIP; analyze/format PASS.

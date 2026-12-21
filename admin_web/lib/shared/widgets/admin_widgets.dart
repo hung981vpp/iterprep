@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/network/admin_api.dart';
 import '../../core/theme/admin_theme.dart';
+import 'admin_error_state.dart';
 import 'admin_scroll_view.dart';
 
 export 'admin_skeleton.dart';
@@ -372,28 +373,69 @@ class FeedbackPanel extends StatelessWidget {
   final AdminNoticeTone tone;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: KiteSpace.lg),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        KiteAlert(
-          title: title ?? message,
-          description: title == null ? null : message,
-          tone: switch (tone) {
-            AdminNoticeTone.info => KiteTone.info,
-            AdminNoticeTone.success => KiteTone.success,
-            AdminNoticeTone.warning => KiteTone.warning,
-            AdminNoticeTone.error => KiteTone.danger,
-          },
+  Widget build(BuildContext context) {
+    if (tone == AdminNoticeTone.error && onRetry != null) {
+      return AdminErrorState(message: message, title: title, onRetry: onRetry!);
+    }
+    final c = KiteColors.of(context);
+    final t = KiteText.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: KiteSpace.lg),
+      child: Container(
+        padding: const EdgeInsets.all(KiteSpace.lg),
+        decoration: BoxDecoration(
+          color: c.muted.withValues(alpha: .4),
+          borderRadius: KiteRadius.allMd,
         ),
-        if (onRetry != null) ...[
-          const SizedBox(height: KiteSpace.sm),
-          KiteButton.outline(onPressed: onRetry, child: const Text('Thử lại')),
-        ],
-      ],
-    ),
-  );
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                switch (tone) {
+                  AdminNoticeTone.info => LucideIcons.info,
+                  AdminNoticeTone.success => LucideIcons.circleCheck,
+                  AdminNoticeTone.warning => LucideIcons.shieldAlert,
+                  AdminNoticeTone.error => LucideIcons.circleAlert,
+                },
+                size: 16,
+                color: tone == AdminNoticeTone.error
+                    ? c.destructive
+                    : c.mutedForeground,
+              ),
+            ),
+            const SizedBox(width: KiteSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null) ...[
+                    Text(
+                      title!,
+                      style: t.small.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: KiteSpace.xs),
+                  ],
+                  Semantics(
+                    liveRegion: tone == AdminNoticeTone.error,
+                    child: Text(message, style: t.muted.copyWith(height: 1.6)),
+                  ),
+                  if (onRetry != null) ...[
+                    const SizedBox(height: KiteSpace.md),
+                    KiteButton.outline(
+                      onPressed: onRetry,
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 enum AdminStatusTone { neutral, accent, info, success, warning, error }
