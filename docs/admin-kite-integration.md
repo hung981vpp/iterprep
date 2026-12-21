@@ -234,12 +234,3 @@ Giữ kiểm tra đúng account/role từ server; không mở nội dung quản 
 Local: 159 PASS, 0 FAIL, 0 SKIP; analyze, format và web release build PASS.
 Regression giữ `/me` ở trạng thái pending để kiểm tra không có request nội dung
 trước khi được cấp quyền, rồi kiểm tra success/error và ảnh fixture sáng/tối.
-
-### Thu gọn sidebar desktop
-
-Nút icon ở đầu topbar chuyển sidebar giữa 248 px và rail 72 px. Rail giữ logo
-gốc, icon, mục đang chọn và tooltip Kite với tên mục; nhãn accessibility vẫn đủ.
-Hiệu ứng chiều rộng dùng thời lượng/reduced-motion hiện có. Nội dung form và
-route giữ nguyên khi toggle; trạng thái thu gọn giữ trong shell khi đổi trang.
-Không thêm lưu trữ hoặc dependency. Dưới 640 px vẫn dùng drawer đầy đủ, độc lập
-với trạng thái desktop. Ảnh fixture sáng/tối ở `tmp/admin-kite/screenshots`.

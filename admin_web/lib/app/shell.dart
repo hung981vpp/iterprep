@@ -49,17 +49,10 @@ class AdminMasthead extends StatelessWidget {
   );
 }
 
-class AdminShell extends ConsumerStatefulWidget {
+class AdminShell extends ConsumerWidget {
   const AdminShell({super.key, required this.location, required this.child});
   final String location;
   final Widget child;
-
-  @override
-  ConsumerState<AdminShell> createState() => _AdminShellState();
-}
-
-class _AdminShellState extends ConsumerState<AdminShell> {
-  bool _collapsed = false;
 
   void _search(BuildContext context) {
     final router = GoRouter.of(context);
@@ -78,7 +71,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = KiteColors.of(context);
     final mobile = KiteBreak.isMobile(context);
     return CallbackShortcuts(
@@ -96,7 +89,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
               ? Drawer(
                   width: 280,
                   child: _Sidebar(
-                    location: widget.location,
+                    location: location,
                     onNavigate: (path) {
                       Navigator.of(context).pop();
                       context.go(path);
@@ -104,18 +97,13 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                   ),
                 )
               : null,
-          bottomNavigationBar: mobile
-              ? _BottomBar(location: widget.location)
-              : null,
+          bottomNavigationBar: mobile ? _BottomBar(location: location) : null,
           body: SafeArea(
             child: Row(
               children: [
                 if (!mobile)
-                  AnimatedContainer(
-                    key: const ValueKey('admin-desktop-sidebar'),
-                    width: _collapsed ? 72 : 248,
-                    duration: AdminMotion.resolve(context),
-                    curve: Curves.easeInOut,
+                  SizedBox(
+                    width: 248,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: colors.card,
@@ -123,12 +111,9 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                           end: BorderSide(color: colors.border),
                         ),
                       ),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => _Sidebar(
-                          location: widget.location,
-                          collapsed: constraints.maxWidth < 248,
-                          onNavigate: (path) => context.go(path),
-                        ),
+                      child: _Sidebar(
+                        location: location,
+                        onNavigate: (path) => context.go(path),
                       ),
                     ),
                   ),
@@ -136,14 +121,11 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                   child: Column(
                     children: [
                       _TopBar(
-                        location: widget.location,
+                        location: location,
                         mobile: mobile,
-                        sidebarCollapsed: _collapsed,
-                        onToggleSidebar: () =>
-                            setState(() => _collapsed = !_collapsed),
                         onSearch: () => _search(context),
                       ),
-                      Expanded(child: widget.child),
+                      Expanded(child: child),
                     ],
                   ),
                 ),
@@ -157,71 +139,52 @@ class _AdminShellState extends ConsumerState<AdminShell> {
 }
 
 class _Sidebar extends ConsumerWidget {
-  const _Sidebar({
-    required this.location,
-    required this.onNavigate,
-    this.collapsed = false,
-  });
+  const _Sidebar({required this.location, required this.onNavigate});
   final String location;
   final ValueChanged<String> onNavigate;
-  final bool collapsed;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = KiteText.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
+        const Padding(
           padding: EdgeInsets.fromLTRB(
-            collapsed ? KiteSpace.sm : KiteSpace.xl,
             KiteSpace.xl,
-            collapsed ? KiteSpace.sm : KiteSpace.xl,
+            KiteSpace.xl,
+            KiteSpace.xl,
             KiteSpace.lg,
           ),
-          child: collapsed
-              ? const KiteTooltip(
-                  message: 'IterPrep',
-                  child: Center(child: AdminLogo()),
-                )
-              : const AdminMasthead(),
+          child: AdminMasthead(),
         ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: KiteSpace.md),
             children: [
               for (final group in ['Content Expert', 'Admin']) ...[
-                if (collapsed)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: KiteSpace.sm),
-                    child: group == 'Admin'
-                        ? const Divider(height: 1)
-                        : const SizedBox(height: 1),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KiteSpace.md,
-                      KiteSpace.sm,
-                      KiteSpace.md,
-                      KiteSpace.xs,
-                    ),
-                    child: Text(
-                      group == 'Admin'
-                          ? 'QUẢN TRỊ HỆ THỐNG'
-                          : 'CHUYÊN GIA NỘI DUNG',
-                      style: t.muted.copyWith(
-                        fontSize: 10,
-                        letterSpacing: .8,
-                        fontWeight: FontWeight.w600,
-                      ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    KiteSpace.md,
+                    KiteSpace.sm,
+                    KiteSpace.md,
+                    KiteSpace.xs,
+                  ),
+                  child: Text(
+                    group == 'Admin'
+                        ? 'QUẢN TRỊ HỆ THỐNG'
+                        : 'CHUYÊN GIA NỘI DUNG',
+                    style: t.muted.copyWith(
+                      fontSize: 10,
+                      letterSpacing: .8,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                ),
                 for (final section in adminSections.where(
                   (s) => s.group == group,
                 ))
                   _NavTile(
                     section: section,
-                    collapsed: collapsed,
                     active:
                         location == section.path ||
                         location.startsWith('${section.path}/'),
@@ -241,66 +204,51 @@ class _NavTile extends StatelessWidget {
     required this.section,
     required this.active,
     required this.onPressed,
-    this.collapsed = false,
   });
   final AdminSection section;
   final bool active;
   final VoidCallback onPressed;
-  final bool collapsed;
   @override
   Widget build(BuildContext context) {
     final c = KiteColors.of(context);
     final t = KiteText.of(context);
-    final icon = Icon(
-      _sectionIcons[section.path],
-      size: 18,
-      color: active ? c.foreground : c.mutedForeground,
-    );
-    final tile = Semantics(
-      container: true,
-      button: true,
-      selected: active,
-      label: collapsed ? section.title : null,
-      child: Padding(
-        key: ValueKey('admin-nav-${section.path}'),
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Material(
-          color: active ? c.accent : Colors.transparent,
-          animationDuration: AdminMotion.resolve(context),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: active ? c.accent : Colors.transparent,
+        animationDuration: AdminMotion.resolve(context),
+        borderRadius: KiteRadius.allSm,
+        child: InkWell(
           borderRadius: KiteRadius.allSm,
-          child: InkWell(
-            borderRadius: KiteRadius.allSm,
-            onTap: onPressed,
-            child: collapsed
-                ? SizedBox(height: 40, child: Center(child: icon))
-                : Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KiteSpace.md,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        icon,
-                        const SizedBox(width: KiteSpace.md),
-                        Expanded(
-                          child: Text(
-                            section.title,
-                            style: t.small.copyWith(
-                              color: active ? c.foreground : c.mutedForeground,
-                              fontWeight: active
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KiteSpace.md,
+              vertical: 10,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _sectionIcons[section.path],
+                  size: 18,
+                  color: active ? c.foreground : c.mutedForeground,
+                ),
+                const SizedBox(width: KiteSpace.md),
+                Expanded(
+                  child: Text(
+                    section.title,
+                    style: t.small.copyWith(
+                      color: active ? c.foreground : c.mutedForeground,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
-    return collapsed ? KiteTooltip(message: section.title, child: tile) : tile;
   }
 }
 
@@ -309,14 +257,10 @@ class _TopBar extends StatelessWidget {
     required this.location,
     required this.mobile,
     required this.onSearch,
-    required this.sidebarCollapsed,
-    required this.onToggleSidebar,
   });
   final String location;
   final bool mobile;
   final VoidCallback onSearch;
-  final bool sidebarCollapsed;
-  final VoidCallback onToggleSidebar;
   @override
   Widget build(BuildContext context) {
     final c = KiteColors.of(context);
@@ -342,26 +286,6 @@ class _TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (!mobile) ...[
-            Semantics(
-              container: true,
-              button: true,
-              toggled: !sidebarCollapsed,
-              label: sidebarCollapsed ? 'Mở rộng menu' : 'Thu gọn menu',
-              child: KiteTooltip(
-                message: sidebarCollapsed ? 'Mở rộng menu' : 'Thu gọn menu',
-                child: IconButton(
-                  key: const ValueKey('admin-sidebar-toggle'),
-                  onPressed: onToggleSidebar,
-                  icon: Icon(
-                    sidebarCollapsed ? Icons.chevron_right : Icons.chevron_left,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: KiteSpace.md),
-          ],
           if (mobile)
             Builder(
               builder: (context) => KiteButton.ghost(

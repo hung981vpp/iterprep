@@ -203,55 +203,6 @@ Adapter _fullSyntheticAdapter({
 void main() {
   setUpAll(_loadFonts);
 
-  testWidgets('Sidebar expanded and collapsed render in both themes', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    const key = ValueKey('sidebar-collapse-capture');
-    final container = await mountAdmin(
-      tester,
-      auth: FakeAuth()..login(),
-      adapter: _fullSyntheticAdapter(),
-      captureKey: key,
-    );
-    await tester.runAsync(
-      () => precacheImage(
-        const AssetImage(AdminLogo.asset),
-        tester.element(find.byKey(key)),
-      ),
-    );
-    for (final dark in [false, true]) {
-      container
-          .read(adminBrightnessProvider.notifier)
-          .set(dark ? Brightness.dark : Brightness.light);
-      await tester.pumpAndSettle();
-      await _capture(
-        tester,
-        key,
-        'sidebar-expanded-${dark ? 'dark' : 'light'}',
-      );
-      await tester.tap(find.byKey(const ValueKey('admin-sidebar-toggle')));
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('admin-desktop-sidebar')))
-            .width,
-        72,
-      );
-      expect(tester.takeException(), isNull);
-      await _capture(
-        tester,
-        key,
-        'sidebar-collapsed-${dark ? 'dark' : 'light'}',
-      );
-      await tester.tap(find.byKey(const ValueKey('admin-sidebar-toggle')));
-      await tester.pumpAndSettle();
-    }
-  });
-
   testWidgets('Command palette opens with Ctrl+K and navigates by keyboard', (
     tester,
   ) async {
