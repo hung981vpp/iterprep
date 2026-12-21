@@ -18,6 +18,27 @@ class AccessGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    void notify(String? message) {
+      if (message == null) return;
+      KiteToast.show(
+        context,
+        title: 'Chưa hoàn tất thao tác',
+        description: message,
+        tone: KiteTone.danger,
+      );
+    }
+
+    ref.listen(
+      authActionProvider.select((state) => state.message),
+      (_, message) => notify(message),
+    );
+    ref.listen(
+      adminSessionProvider.select((session) => session.asData?.value.message),
+      (_, message) => notify(message),
+    );
+    ref.listen(adminUserIdProvider, (previous, next) {
+      if (previous != next) ShadToaster.maybeOf(context)?.hide(animate: false);
+    });
     final session = ref.watch(adminSessionProvider);
     final user = ref.watch(adminUserIdProvider);
     final action = ref.watch(authActionProvider);
@@ -54,13 +75,19 @@ class AccessGate extends ConsumerWidget {
                               .read(authActionProvider.notifier)
                               .signIn(LoginProvider.google),
                   ),
-                  if (action.message case final message?) ...[
+                  if (action.waitingForProvider && sessionMessage == null) ...[
                     const SizedBox(height: AdminSpacing.lg),
-                    FeedbackPanel(message, tone: AdminNoticeTone.error),
-                  ],
-                  if (sessionMessage != null) ...[
-                    const SizedBox(height: AdminSpacing.lg),
-                    FeedbackPanel(sessionMessage, tone: AdminNoticeTone.info),
+                    Semantics(
+                      liveRegion: true,
+                      label: 'Đang chờ đăng nhập…',
+                      child: const Center(
+                        key: ValueKey('admin-sign-in-waiting'),
+                        child: SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -120,10 +147,6 @@ class AccessGate extends ConsumerWidget {
                 ),
               ],
             ),
-            if (action.message case final message?) ...[
-              const SizedBox(height: AdminSpacing.md),
-              Text(message, style: AdminTypography.caption(context)),
-            ],
           ],
         ),
       );

@@ -205,3 +205,22 @@ cô lập **4/4 PASS**: URL callback cũ + reload giữ trang; deep link bình t
 PKCE synthetic trì hoãn vẫn giữ code trước exchange rồi giữ phiên qua reload,
 không exchange lại; exchange thất bại giữ callback. Chặn mọi request tới Auth/API
 thật trong kiểm tra browser. Bản sửa chưa deploy production.
+
+### Loading đăng nhập và toast
+
+Thông báo thao tác dùng `KiteToast` gốc, đặt góc trên và luôn có nút đóng. Áp dụng
+cho Auth, lưu/duyệt câu hỏi, danh mục/khung, nguồn/ingestion, console và cấu hình
+AI. Adapter trình bày `AdminToastNotice` chuyển thông báo state hiện có sang
+toaster sau frame; không thêm bus/dependency hoặc thay hợp đồng request/quyền.
+Toast không tự hiện lại khi rebuild/theme thay đổi; thông báo mới thay toast cũ
+theo hành vi Kite. Đổi danh tính xóa toast đang hiện.
+
+OAuth launch thành công chỉ hiện icon spinner nhỏ, có nhãn cho trình đọc màn
+hình, không coi là đã có phiên. Nút Google vẫn cho phép thử lại sau khi đóng trang
+provider; lúc dispatch vẫn single-flight. Lỗi launch/callback thật dùng toast. Hướng dẫn
+cố định, empty/error page có recovery và báo cáo publication/readiness vẫn hiển
+thị tại trang; không biến kết quả nghiệp vụ cần đọc thành thông báo thoáng qua.
+
+Regression gồm bốn mức thông báo, hết hạn/đóng toast, rebuild, validation trước
+ghi, retry Google, không gọi API khi chưa có phiên và fixture sáng/tối cho loading
+và lỗi. Ảnh/log local ở `tmp/admin-kite`, không chứa phiên hoặc dữ liệu thật.

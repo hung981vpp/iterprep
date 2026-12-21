@@ -404,7 +404,7 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
                 ),
               if (validation ?? action.error case final error?) ...[
                 const SizedBox(height: AdminSpacing.md),
-                FeedbackPanel(error, tone: AdminNoticeTone.error),
+                AdminToastNotice(error, tone: AdminNoticeTone.error),
               ],
               const SizedBox(height: AdminSpacing.lg),
               Wrap(

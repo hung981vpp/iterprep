@@ -33,7 +33,7 @@ class QuestionDetailScreen extends ConsumerWidget {
       ],
       children: [
         if (command.error != null)
-          FeedbackPanel(command.error!, tone: AdminNoticeTone.error),
+          AdminToastNotice(command.error!, tone: AdminNoticeTone.error),
         ...data.when(
           loading: () => [const AdminSkeleton(label: 'Đang tải câu hỏi…')],
           error: (e, s) => [
@@ -474,7 +474,7 @@ class _ReviewState extends ConsumerState<QuestionReviewForm> {
           ),
           if (error != null) ...[
             const SizedBox(height: AdminSpacing.md),
-            FeedbackPanel(error!, tone: AdminNoticeTone.error),
+            AdminToastNotice(error!, tone: AdminNoticeTone.error),
           ],
         ],
       ),

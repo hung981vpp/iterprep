@@ -187,7 +187,7 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
         ),
         const SizedBox(height: AdminSpacing.xl),
         if (validation ?? action.error case final error?)
-          FeedbackPanel(error, tone: AdminNoticeTone.error),
+          AdminToastNotice(error, tone: AdminNoticeTone.error),
         Wrap(
           spacing: AdminSpacing.md,
           runSpacing: AdminSpacing.md,

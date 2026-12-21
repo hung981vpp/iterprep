@@ -66,6 +66,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Đăng nhập thử thất bại.'), findsOneWidget);
       expect(
+        find.descendant(
+          of: find.byType(ShadToast),
+          matching: find.text('Đăng nhập thử thất bại.'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(FeedbackPanel), findsNothing);
+      expect(find.byKey(const ValueKey('admin-sign-in-waiting')), findsNothing);
+      expect(
         tester
             .widget<AdminButton>(
               find.widgetWithText(AdminButton, 'Đăng nhập với Google'),
@@ -75,6 +84,51 @@ void main() {
       );
       expect(auth.current.userId, isNull);
       expect(adapter.requests, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Launched OAuth shows neutral loading, permits retry and never claims sign-in',
+    (tester) async {
+      final auth = _PendingGoogleAuth();
+      final adapter = Adapter(FixtureApi().respond);
+      await mountAdmin(tester, auth: auth, adapter: adapter);
+      await tester.tap(find.text('Đăng nhập với Google'));
+      await tester.pump();
+      auth.pending.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.bySemanticsLabel('Đang chờ đăng nhập…'), findsOneWidget);
+      expect(find.text('Đang chờ đăng nhập…'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('admin-sign-in-waiting')),
+        findsOneWidget,
+      );
+      expect(find.byType(FeedbackPanel), findsNothing);
+      expect(auth.current.userId, isNull);
+      expect(adapter.requests, isEmpty);
+
+      // Closing the external provider must not leave the retry action disabled.
+      await tester.tap(find.text('Đăng nhập với Google'));
+      await tester.pump();
+      expect(auth.logins, [LoginProvider.google, LoginProvider.google]);
+      expect(adapter.requests, isEmpty);
+
+      // A real callback failure replaces the waiting indicator with its safe error.
+      auth.events.add(const AdminSession(message: 'Chưa hoàn tất đăng nhập.'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('admin-sign-in-waiting')), findsNothing);
+      expect(find.text('Chưa hoàn tất đăng nhập.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ShadToast),
+          matching: find.text('Chưa hoàn tất đăng nhập.'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(FeedbackPanel), findsNothing);
+      expect(adapter.requests, isEmpty);
+      await tester.pumpWidget(const SizedBox());
     },
   );
 
@@ -144,6 +198,7 @@ void main() {
       await tapText(tester, 'Lưu thay đổi');
       expect(find.textContaining('Mã phải bắt đầu'), findsOneWidget);
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      await dismissAdminToast(tester);
       container.read(routerProvider).go('/frameworks/new');
       await tester.pumpAndSettle();
       await tapText(tester, 'Thêm kỹ năng vào khung');
@@ -167,7 +222,9 @@ void main() {
       expect(find.text('Đăng nhập'), findsOneWidget);
       expect(find.text('SQL'), findsNothing);
       expect(adapter.requests, isEmpty);
-      await tapText(tester, 'Đăng nhập với Google');
+      await tester.tap(find.text('Đăng nhập với Google'));
+      // OAuth waiting is intentionally indeterminate; there is no settled frame.
+      await tester.pump();
       expect(find.text('Đăng nhập với GitHub'), findsNothing);
       expect(auth.logins, [LoginProvider.google]);
     },

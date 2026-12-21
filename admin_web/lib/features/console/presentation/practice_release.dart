@@ -66,7 +66,7 @@ class _ReleaseState extends ConsumerState<PracticeRelease> {
         title: 'Yêu cầu xác minh ngữ nghĩa',
         tone: AdminNoticeTone.warning,
       ),
-      if (error != null) FeedbackPanel(error!, tone: AdminNoticeTone.error),
+      if (error != null) AdminToastNotice(error!, tone: AdminNoticeTone.error),
       ...ref
           .watch(releaseQuestionProvider(widget.id))
           .when(

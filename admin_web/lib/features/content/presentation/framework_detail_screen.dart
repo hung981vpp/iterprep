@@ -173,7 +173,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
         ),
         const SizedBox(height: AdminSpacing.lg),
         if (validation ?? action.error case final error?)
-          FeedbackPanel(error, tone: AdminNoticeTone.error),
+          AdminToastNotice(error, tone: AdminNoticeTone.error),
         Paper(
           padding: const EdgeInsets.all(AdminSpacing.lg),
           child: Wrap(

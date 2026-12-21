@@ -145,7 +145,7 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
           ),
         ),
         if (error != null)
-          FeedbackPanel(
+          AdminToastNotice(
             error!,
             tone: submitted ? AdminNoticeTone.success : AdminNoticeTone.error,
           ),

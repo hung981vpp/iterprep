@@ -147,6 +147,7 @@ void main() {
       await tapLabel(tester, 'Lưu quyết định');
       expect(writes, 0);
       expect(find.text('Chọn quyết định và ba mức đánh giá.'), findsOneWidget);
+      await dismissAdminToast(tester);
       for (final label in [
         'Phù hợp: Chưa chọn',
         'Rõ ràng: Chưa chọn',
@@ -169,6 +170,7 @@ void main() {
         find.textContaining('Xác nhận đáp án, nguồn và họ câu hỏi'),
         findsOneWidget,
       );
+      await dismissAdminToast(tester);
       for (final label in [
         'Đã xác nhận đáp án đúng',
         'Đã đối chiếu nguồn',
@@ -250,6 +252,7 @@ void main() {
       await tapLabel(tester, 'Lưu bản nháp');
       expect(find.text('Các phương án phải khác nhau.'), findsOneWidget);
       expect(writes, 0);
+      await dismissAdminToast(tester);
       await tester.enterText(field('Phương án B'), 'beta edited');
       final button = find.text('Lưu bản nháp');
       await tester.ensureVisible(button);

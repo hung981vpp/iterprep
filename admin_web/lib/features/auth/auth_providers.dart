@@ -16,8 +16,12 @@ final adminUserIdProvider = Provider<String?>((ref) {
 });
 
 class AuthActionState {
-  const AuthActionState({this.busy = false, this.message});
-  final bool busy;
+  const AuthActionState({
+    this.busy = false,
+    this.waitingForProvider = false,
+    this.message,
+  });
+  final bool busy, waitingForProvider;
   final String? message;
 }
 
@@ -30,15 +34,20 @@ class AuthActions extends Notifier<AuthActionState> {
   AuthActionState build() => const AuthActionState();
   Future<void> signIn(LoginProvider provider) => _run(
     () => ref.read(adminAuthProvider).signIn(provider),
-    message: 'Hoàn tất đăng nhập trong trang nhà cung cấp. Nếu đã hủy, bạn có thể thử lại.',
+    waitForProvider: true,
   );
   Future<void> signOut() => _run(() => ref.read(adminAuthProvider).signOut());
-  Future<void> _run(Future<void> Function() action, {String? message}) async {
+  Future<void> _run(
+    Future<void> Function() action, {
+    bool waitForProvider = false,
+  }) async {
     if (state.busy) return;
     state = const AuthActionState(busy: true);
     try {
       await action();
-      if (ref.mounted) state = AuthActionState(message: message);
+      if (ref.mounted) {
+        state = AuthActionState(waitingForProvider: waitForProvider);
+      }
     } catch (e) {
       if (ref.mounted) {
         state = AuthActionState(

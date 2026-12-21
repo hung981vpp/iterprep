@@ -6,10 +6,22 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kite_ui/shadcn.dart' show ShadToast, ShadIconButton;
 import 'package:iterprep_admin/app/app.dart';
 import 'package:iterprep_admin/core/network/admin_api.dart';
 import 'package:iterprep_admin/features/auth/auth_providers.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
+
+Future<void> dismissAdminToast(WidgetTester tester) async {
+  final close = find.descendant(
+    of: find.byType(ShadToast),
+    matching: find.byType(ShadIconButton),
+  );
+  expect(close, findsOneWidget);
+  await tester.tap(close);
+  await tester.pumpAndSettle();
+  expect(find.byType(ShadToast), findsNothing);
+}
 
 class FakeAuth implements AdminAuth {
   AdminSession session = const AdminSession();

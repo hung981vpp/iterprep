@@ -414,9 +414,9 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                   ),
                 ),
               if (error != null)
-                FeedbackPanel(error!, tone: AdminNoticeTone.error),
+                AdminToastNotice(error!, tone: AdminNoticeTone.error),
               if (command.error != null)
-                FeedbackPanel(command.error!, tone: AdminNoticeTone.error),
+                AdminToastNotice(command.error!, tone: AdminNoticeTone.error),
               if (command.busy)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AdminSpacing.md),

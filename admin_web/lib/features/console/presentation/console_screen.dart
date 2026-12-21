@@ -224,7 +224,8 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             ),
           )
         else ...[
-          if (error != null) FeedbackPanel(error!, tone: AdminNoticeTone.error),
+          if (error != null)
+            AdminToastNotice(error!, tone: AdminNoticeTone.error),
           if (repository.pending != null)
             Paper(
               borderColor: AdminColors.warningBorder,

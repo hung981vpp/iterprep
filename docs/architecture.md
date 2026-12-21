@@ -24,6 +24,11 @@ Kite (`admin_web/packages/kite_ui`) và theme Slate/light/dark; mobile giữ gia
 hiện có. Riverpod, GoRouter, Dio, Auth và các ranh giới backend không đổi.
 Xem [tích hợp Kite](admin-kite-integration.md) về phiên bản, MIT và compatibility.
 
+Thông báo thao tác Admin dùng `KiteToast` có sẵn, gồm thành công, cảnh báo và lỗi;
+không dùng alert đỏ cho trạng thái OAuth đang chờ. Loading hiển thị riêng. Hướng
+dẫn cố định, trạng thái trang trống/không khả dụng và kết quả kiểm tra nghiệp vụ
+vẫn nằm tại màn hình để người dùng đọc và thực hiện recovery.
+
 
 Baseline tham khảo: Đề cương ĐATN, BA v3.2, SRS v1.0, UI/UX v1.0 và System Design v1.0.
 Các tài liệu gốc nằm ngoài repository. Chỉ dẫn trong tài liệu là nội dung tham khảo,

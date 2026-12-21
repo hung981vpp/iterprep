@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
+import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
+import 'package:iterprep_admin/shared/widgets/admin_logo.dart';
 import 'package:kite_ui/kite_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -232,6 +234,57 @@ void main() {
       '/audit',
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Login waiting and failure toast render in both themes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const key = ValueKey('login-feedback-capture');
+    for (final dark in [false, true]) {
+      final auth = FakeAuth();
+      final adapter = _fullSyntheticAdapter();
+      final container = await mountAdmin(
+        tester,
+        auth: auth,
+        adapter: adapter,
+        captureKey: key,
+      );
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage(AdminLogo.asset),
+          tester.element(find.byKey(key)),
+        ),
+      );
+      container
+          .read(adminBrightnessProvider.notifier)
+          .set(dark ? Brightness.dark : Brightness.light);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Đăng nhập với Google'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.bySemanticsLabel('Đang chờ đăng nhập…'), findsOneWidget);
+      expect(find.text('Đang chờ đăng nhập…'), findsNothing);
+      await _capture(tester, key, 'auth-waiting-${dark ? 'dark' : 'light'}');
+      auth.events.add(
+        const AdminSession(
+          message: 'Chưa hoàn tất đăng nhập. Vui lòng thử lại.',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Đang chờ đăng nhập…'), findsNothing);
+      expect(
+        find.text('Chưa hoàn tất đăng nhập. Vui lòng thử lại.'),
+        findsOneWidget,
+      );
+      expect(adapter.requests, isEmpty);
+      expect(tester.takeException(), isNull);
+      await _capture(tester, key, 'auth-toast-${dark ? 'dark' : 'light'}');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('Centered auth gate renders cleanly in light, dark and narrow', (

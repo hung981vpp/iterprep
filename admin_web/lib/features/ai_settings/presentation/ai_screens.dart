@@ -543,7 +543,7 @@ class AiDetailScreen extends ConsumerWidget {
       ],
       children: [
         if (command.error case final e?)
-          AiNotice(e, tone: AdminNoticeTone.error),
+          AdminToastNotice(e, tone: AdminNoticeTone.error),
         AiAsync(
           detail,
           retry: () => ref.invalidate(aiDetailProvider((resource, id))),
@@ -1042,7 +1042,7 @@ class _LookupState extends State<AiJobLookupScreen> {
               placeholder: 'Nhập UUID tác vụ từ receipt…',
             ),
             if (error != null)
-              FeedbackPanel(error!, tone: AdminNoticeTone.error),
+              AdminToastNotice(error!, tone: AdminNoticeTone.error),
             Wrap(
               spacing: AdminSpacing.md,
               runSpacing: AdminSpacing.md,

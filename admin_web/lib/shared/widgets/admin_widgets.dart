@@ -293,6 +293,71 @@ class AdminSwitch extends StatelessWidget {
 
 enum AdminNoticeTone { info, success, warning, error }
 
+/// Transient action feedback using Kite's existing toaster, once per change.
+class AdminToastNotice extends StatefulWidget {
+  const AdminToastNotice(
+    this.message, {
+    super.key,
+    this.title,
+    this.tone = AdminNoticeTone.info,
+  });
+  final String message;
+  final String? title;
+  final AdminNoticeTone tone;
+
+  @override
+  State<AdminToastNotice> createState() => _AdminToastNoticeState();
+}
+
+class _AdminToastNoticeState extends State<AdminToastNotice> {
+  int _revision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  @override
+  void didUpdateWidget(AdminToastNotice oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.message != oldWidget.message ||
+        widget.title != oldWidget.title ||
+        widget.tone != oldWidget.tone) {
+      _schedule();
+    }
+  }
+
+  void _schedule() {
+    final revision = ++_revision;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || revision != _revision) return;
+      KiteToast.show(
+        context,
+        title:
+            widget.title ??
+            switch (widget.tone) {
+              AdminNoticeTone.success => 'Đã hoàn tất',
+              AdminNoticeTone.warning => 'Lưu ý',
+              AdminNoticeTone.error => 'Chưa hoàn tất thao tác',
+              AdminNoticeTone.info => 'Thông báo',
+            },
+        description: widget.message,
+        tone: switch (widget.tone) {
+          AdminNoticeTone.info => KiteTone.info,
+          AdminNoticeTone.success => KiteTone.success,
+          AdminNoticeTone.warning => KiteTone.warning,
+          AdminNoticeTone.error => KiteTone.danger,
+        },
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Persistent page state, guidance or a read result with optional recovery.
 class FeedbackPanel extends StatelessWidget {
   const FeedbackPanel(
     this.message, {

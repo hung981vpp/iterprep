@@ -399,6 +399,42 @@ void main() {
       expect(fields.map((f) => f.enabled), [true, false]);
     });
 
+    testWidgets('Action notices use Kite toasts for every tone', (t) async {
+      for (final tone in AdminNoticeTone.values) {
+        await t.pumpWidget(
+          host(AdminToastNotice('Thông báo ${tone.name}', tone: tone)),
+        );
+        await t.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(ShadToast),
+            matching: find.text('Thông báo ${tone.name}'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(KiteAlert), findsNothing);
+      }
+    });
+
+    testWidgets(
+      'Expired action toast stays dismissed through rebuilds but a new message appears',
+      (t) async {
+        await t.pumpWidget(host(const AdminToastNotice('Đã lưu.')));
+        await t.pumpAndSettle();
+        expect(find.text('Đã lưu.'), findsOneWidget);
+        await t.pump(const Duration(seconds: 6));
+        await t.pumpAndSettle();
+        expect(find.text('Đã lưu.'), findsNothing);
+        await t.pumpWidget(host(const AdminToastNotice('Đã lưu.'), dark: true));
+        await t.pumpAndSettle();
+        expect(find.text('Đã lưu.'), findsNothing);
+        await t.pumpWidget(host(const AdminToastNotice('Thao tác tiếp theo.')));
+        await t.pumpAndSettle();
+        expect(find.text('Thao tác tiếp theo.'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
+
     testWidgets('FeedbackPanel renders every tone', (t) async {
       await t.pumpWidget(
         host(

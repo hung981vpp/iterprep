@@ -392,6 +392,14 @@ ShadThemeData buildAdminShadTheme(Brightness brightness) => ShadThemeData(
   brightness: brightness,
   colorScheme: buildAdminColorScheme(brightness),
   textTheme: ShadTextTheme(family: AdminTypography.family),
+  primaryToastTheme: const ShadToastTheme(
+    alignment: Alignment.topRight,
+    showCloseIconOnlyWhenHovered: false,
+  ),
+  destructiveToastTheme: const ShadToastTheme(
+    alignment: Alignment.topRight,
+    showCloseIconOnlyWhenHovered: false,
+  ),
 );
 
 ThemeData buildAdminMaterialTheme(Brightness brightness) {
