@@ -34,7 +34,10 @@ void main() {
           findsOneWidget,
         );
         expect(find.byType(FeedbackPanel), findsNothing);
-        final clear = find.text('Xóa bộ lọc');
+        final clear = find.descendant(
+          of: find.byType(AdminEmptyState),
+          matching: find.text('Xóa bộ lọc'),
+        );
         await tester.ensureVisible(clear);
         await tester.tap(clear);
         await tester.pumpAndSettle();

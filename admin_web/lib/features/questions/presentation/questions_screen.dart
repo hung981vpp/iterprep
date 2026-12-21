@@ -10,6 +10,7 @@ import '../../../shared/widgets/admin_list_page.dart';
 import '../../auth/account_provider.dart';
 import '../../content/content_providers.dart';
 import '../../content/domain/content_models.dart';
+import '../../../shared/widgets/admin_empty_state.dart';
 import '../domain/question_models.dart';
 import '../question_providers.dart';
 
@@ -35,6 +36,36 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
   final search = TextEditingController();
   String query = '', status = '', skill = '', technology = '', level = '';
   final cursors = <String?>[null];
+
+  bool get hasFilters =>
+      query.isNotEmpty ||
+      search.text.isNotEmpty ||
+      skill.isNotEmpty ||
+      technology.isNotEmpty ||
+      level.isNotEmpty ||
+      (!widget.reviewQueue && status.isNotEmpty);
+
+  void clearFilters() {
+    search.clear();
+    change(() {
+      query = status = skill = technology = level = '';
+    });
+  }
+
+  Widget emptyState() => AdminEmptyState(
+    title: hasFilters
+        ? 'Không tìm thấy câu hỏi phù hợp'
+        : widget.reviewQueue
+        ? 'Chưa có câu hỏi chờ duyệt'
+        : 'Chưa có câu hỏi',
+    description: hasFilters
+        ? 'Thử đổi từ khóa hoặc xóa bộ lọc để xem lại danh sách.'
+        : widget.reviewQueue
+        ? 'Các câu hỏi gửi kiểm duyệt sẽ xuất hiện tại đây.'
+        : 'Câu hỏi được soạn và lưu sẽ xuất hiện tại đây.',
+    actionLabel: hasFilters ? 'Xóa bộ lọc' : null,
+    onAction: hasFilters ? clearFilters : null,
+  );
 
   @override
   void dispose() {
@@ -83,6 +114,13 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
       ),
     ];
     final filterButtons = <Widget>[
+      if (hasFilters)
+        AdminButton(
+          'Xóa bộ lọc',
+          secondary: true,
+          leading: const Icon(LucideIcons.filterX, size: 14),
+          onPressed: clearFilters,
+        ),
       AdminButton(
         'Tìm kiếm',
         compact: true,
@@ -91,18 +129,21 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
       ),
       AdminDropdown(
         'Kỹ năng: ${skills.where((s) => s.id == skill).firstOrNull?.name ?? 'Tất cả'}',
+        leading: const Icon(LucideIcons.listFilter, size: 14),
         value: skill,
         choices: {'': 'Tất cả', for (final s in skills) s.id: s.name},
         onChanged: (v) => change(() => skill = v),
       ),
       AdminDropdown(
         'Công nghệ: ${techs.where((t) => t.code == technology).firstOrNull?.name ?? 'Tất cả'}',
+        leading: const Icon(LucideIcons.listFilter, size: 14),
         value: technology,
         choices: {'': 'Tất cả', for (final t in techs) t.code: t.name},
         onChanged: (v) => change(() => technology = v),
       ),
       AdminDropdown(
         'Cấp độ: ${levelLabels[level] ?? 'Tất cả'}',
+        leading: const Icon(LucideIcons.listFilter, size: 14),
         value: level,
         choices: {'': 'Tất cả', ...levelLabels},
         onChanged: (v) => change(() => level = v),
@@ -110,6 +151,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
       if (!widget.reviewQueue)
         AdminDropdown(
           'Trạng thái: ${questionStatuses[status] ?? 'Tất cả'}',
+          leading: const Icon(LucideIcons.listFilter, size: 14),
           value: status,
           choices: {'': 'Tất cả', ...questionStatuses},
           onChanged: (v) => change(() => status = v),
@@ -129,6 +171,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
               semanticLabel: 'Tìm trong câu hỏi',
               placeholder: 'Tìm câu hỏi…',
               leading: const Icon(LucideIcons.search, size: 16),
+              onChanged: (_) => setState(() {}),
               onSubmitted: (_) => change(() => query = search.text.trim()),
             ),
           ),
@@ -157,9 +200,8 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
             tone: AdminNoticeTone.error,
             onRetry: () => ref.invalidate(questionPageProvider(filters)),
           ),
-          data: (page) => page.items.isEmpty
-              ? const FeedbackPanel('Chưa có câu hỏi phù hợp với bộ lọc.')
-              : _table(context, page.items),
+          data: (page) =>
+              page.items.isEmpty ? emptyState() : _table(context, page.items),
         ),
       );
     }
@@ -187,6 +229,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
                   size: 16,
                   color: AdminColors.resolve(context, AdminColors.muted),
                 ),
+                onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => change(() => query = search.text.trim()),
               ),
               Wrap(
@@ -209,8 +252,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
             ),
           ],
           data: (page) => [
-            if (page.items.isEmpty)
-              const FeedbackPanel('Chưa có câu hỏi phù hợp với bộ lọc.'),
+            if (page.items.isEmpty) emptyState(),
             for (final item in page.items)
               Paper(
                 child: Column(

@@ -235,7 +235,7 @@ void main() {
               .set(dark ? Brightness.dark : Brightness.light);
           await tester.pumpAndSettle();
           expect(find.text('Không tìm thấy khung phù hợp'), findsOneWidget);
-          expect(find.text('Xóa bộ lọc'), findsOneWidget);
+          expect(find.text('Xóa bộ lọc'), findsNWidgets(2));
           expect(
             find.byKey(const ValueKey('admin-empty-illustration')),
             findsOneWidget,

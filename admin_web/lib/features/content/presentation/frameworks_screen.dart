@@ -21,6 +21,14 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
   String status = 'ALL', query = '';
   final _search = TextEditingController();
 
+  void clearFilters() {
+    _search.clear();
+    setState(() {
+      status = 'ALL';
+      query = '';
+    });
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -31,6 +39,13 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
   Widget build(BuildContext context) {
     final data = ref.watch(frameworksProvider);
     final actions = <Widget>[
+      if (status != 'ALL' || query.isNotEmpty)
+        AdminButton(
+          'Xóa bộ lọc',
+          secondary: true,
+          leading: const Icon(LucideIcons.filterX, size: 14),
+          onPressed: clearFilters,
+        ),
       AdminButton(
         'Tạo bản nháp',
         leading: const Icon(LucideIcons.plus, size: 15),
@@ -198,15 +213,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
         ? 'Tạo bản nháp đầu tiên từ danh mục và nội dung đã chuẩn bị.'
         : 'Thử đổi từ khóa hoặc xóa bộ lọc để xem thêm khung năng lực.',
     actionLabel: noData ? 'Tạo bản nháp' : 'Xóa bộ lọc',
-    onAction: noData
-        ? () => context.go('/frameworks/new')
-        : () {
-            _search.clear();
-            setState(() {
-              status = 'ALL';
-              query = '';
-            });
-          },
+    onAction: noData ? () => context.go('/frameworks/new') : clearFilters,
   );
 
   List<ContentFramework> _filtered(List<ContentFramework> items) => items

@@ -7,6 +7,7 @@ import 'package:kite_ui/kite_ui.dart';
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../../shared/widgets/admin_list_page.dart';
+import '../../../shared/widgets/admin_empty_state.dart';
 import '../content_providers.dart';
 import '../domain/content_models.dart';
 import 'content_commands.dart';
@@ -23,6 +24,23 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   bool activeOnly = false;
   final _search = TextEditingController();
 
+  void clearFilters() {
+    _search.clear();
+    setState(() {
+      query = '';
+      activeOnly = false;
+    });
+  }
+
+  Widget emptyState(bool noData) => AdminEmptyState(
+    title: noData ? 'Chưa có nội dung.' : 'Không tìm thấy nội dung phù hợp',
+    description: noData
+        ? 'Thêm mục đầu tiên để chuẩn bị khung năng lực.'
+        : 'Thử đổi từ khóa hoặc xóa bộ lọc để xem lại danh sách.',
+    actionLabel: noData ? null : 'Xóa bộ lọc',
+    onAction: noData ? null : clearFilters,
+  );
+
   @override
   void dispose() {
     _search.dispose();
@@ -34,7 +52,21 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final skills = widget.kind == CatalogKind.skill;
     final path = skills ? '/skills' : '/technologies';
     final data = ref.watch(catalogProvider(widget.kind));
+    final statusFilter = AdminDropdown(
+      'Trạng thái: ${activeOnly ? 'Đang hoạt động' : 'Tất cả'}',
+      value: activeOnly ? 'ACTIVE' : '',
+      choices: const {'': 'Tất cả', 'ACTIVE': 'Đang hoạt động'},
+      leading: const Icon(LucideIcons.listFilter, size: 14),
+      onChanged: (v) => setState(() => activeOnly = v == 'ACTIVE'),
+    );
     final actions = <Widget>[
+      if (query.isNotEmpty || activeOnly)
+        AdminButton(
+          'Xóa bộ lọc',
+          secondary: true,
+          leading: const Icon(LucideIcons.filterX, size: 14),
+          onPressed: clearFilters,
+        ),
       AdminButton(
         skills ? 'Thêm kỹ năng' : 'Thêm công nghệ',
         leading: const Icon(LucideIcons.plus, size: 15),
@@ -69,16 +101,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               onChanged: (v) => setState(() => query = v.toLowerCase()),
             ),
           ),
-          KiteButton.outline(
-            leading: Icon(
-              activeOnly ? LucideIcons.circleCheck : LucideIcons.circle,
-              size: 16,
-            ),
-            onPressed: () => setState(() => activeOnly = !activeOnly),
-            child: Text(
-              activeOnly ? 'Chỉ đang hoạt động' : 'Tất cả trạng thái',
-            ),
-          ),
+          statusFilter,
           ...actions,
         ],
         footer: data.asData == null
@@ -97,11 +120,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           data: (items) {
             final rows = filtered(items);
             if (rows.isEmpty) {
-              return FeedbackPanel(
-                items.isEmpty
-                    ? 'Chưa có nội dung. Thêm mục đầu tiên để chuẩn bị khung năng lực.'
-                    : 'Không tìm thấy nội dung phù hợp.',
-              );
+              return emptyState(items.isEmpty);
             }
             return KiteDataTable(
               key: ValueKey(
@@ -169,11 +188,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 onChanged: (value) =>
                     setState(() => query = value.toLowerCase()),
               ),
-              AdminSwitch(
-                label: 'Chỉ đang hoạt động',
-                value: activeOnly,
-                onChanged: (v) => setState(() => activeOnly = v),
-              ),
+              statusFilter,
             ],
           ),
         ),
@@ -197,13 +212,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 )
                 .toList();
             if (filtered.isEmpty) {
-              return [
-                FeedbackPanel(
-                  items.isEmpty
-                      ? 'Chưa có nội dung. Thêm mục đầu tiên để chuẩn bị khung năng lực.'
-                      : 'Không tìm thấy nội dung phù hợp.',
-                ),
-              ];
+              return [emptyState(items.isEmpty)];
             }
             return [
               for (final item in filtered)

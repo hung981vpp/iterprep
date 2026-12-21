@@ -1,10 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
+import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../shared/widgets/admin_empty_state.dart';
 import '../../auth/account_provider.dart';
 import '../../auth/auth_providers.dart';
 import '../console_providers.dart';
@@ -83,6 +86,20 @@ AdminStatusTone _statusTone(String? value) => switch (value?.toUpperCase()) {
   _ => AdminStatusTone.neutral,
 };
 
+const _filterLabels = {
+  'ACTIVE': 'Đang hoạt động',
+  'LOCKED': 'Đã khóa',
+  'DRAFT': 'Bản nháp',
+  'PROCESSING': 'Đang xử lý',
+  'READY': 'Sẵn sàng',
+  'FAILED': 'Thất bại',
+  'RETIRED': 'Ngừng sử dụng',
+  'OPEN': 'Mới',
+  'IN_REVIEW': 'Đang xem xét',
+  'RESOLVED': 'Đã xử lý',
+  'REJECTED': 'Từ chối',
+};
+
 class ConsoleScreen extends ConsumerStatefulWidget {
   const ConsoleScreen({super.key, required this.section});
   final String section;
@@ -155,6 +172,19 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         body,
       ),
     );
+  }
+
+  bool get hasFilters =>
+      status != null ||
+      (search?.isNotEmpty ?? false) ||
+      searchController.text.isNotEmpty;
+
+  void clearFilters() {
+    searchController.clear();
+    setState(() {
+      search = status = after = null;
+      cursors.clear();
+    });
   }
 
   void _applySearch() {
@@ -268,79 +298,66 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             if (hasSearch || hasStatusFilter)
               Paper(
                 padding: const EdgeInsets.all(AdminSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Wrap(
+                  spacing: AdminSpacing.sm,
+                  runSpacing: AdminSpacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (hasSearch) ...[
-                      LabeledField(
+                      SizedBox(
+                        width: 280,
+                        child: KiteInput(
+                          semanticLabel: 'Tìm kiếm',
+                          controller: searchController,
+                          placeholder: 'Nhập từ khóa, ID hoặc tiêu đề…',
+                          leading: const Icon(LucideIcons.search, size: 16),
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: (_) => _applySearch(),
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(160),
+                          ],
+                        ),
+                      ),
+                      AdminButton(
                         'Tìm kiếm',
-                        controller: searchController,
-                        placeholder: 'Nhập từ khóa, ID hoặc tiêu đề…',
-                        leading: Icon(
-                          LucideIcons.search,
-                          size: 16,
-                          color: AdminColors.resolve(
-                            context,
-                            AdminColors.muted,
-                          ),
-                        ),
-                        onChanged: (_) {},
-                        onSubmitted: (_) => _applySearch(),
-                        maxLength: 160,
+                        compact: true,
+                        leading: const Icon(LucideIcons.search, size: 14),
+                        onPressed: _applySearch,
                       ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AdminButton(
-                          'Áp dụng tìm kiếm',
-                          compact: true,
-                          leading: const Icon(LucideIcons.filter, size: 14),
-                          onPressed: _applySearch,
-                        ),
-                      ),
-                    ],
-                    if (hasSearch && hasStatusFilter) ...[
-                      const SizedBox(height: AdminSpacing.md),
-                      Divider(
-                        height: 1,
-                        color: AdminColors.resolve(context, AdminColors.line),
-                      ),
-                      const SizedBox(height: AdminSpacing.md),
                     ],
                     if (hasStatusFilter)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: AdminDropdown(
-                          'Trạng thái: ${status ?? 'Tất cả'}',
-                          value: status ?? '',
-                          choices: {
-                            '': 'Tất cả',
-                            for (final value in switch (widget.section) {
-                              'accounts' => ['ACTIVE', 'LOCKED'],
-                              'sources' => [
-                                'DRAFT',
-                                'PROCESSING',
-                                'READY',
-                                'ACTIVE',
-                                'FAILED',
-                                'RETIRED',
-                              ],
-                              _ => [
-                                'OPEN',
-                                'IN_REVIEW',
-                                'RESOLVED',
-                                'REJECTED',
-                              ],
-                            })
-                              value: value,
-                          },
-                          onChanged: (value) {
-                            setState(() {
-                              status = value.isEmpty ? null : value;
-                              after = null;
-                              cursors.clear();
-                            });
-                          },
-                        ),
+                      AdminDropdown(
+                        'Trạng thái: ${_filterLabels[status] ?? 'Tất cả'}',
+                        value: status ?? '',
+                        leading: const Icon(LucideIcons.listFilter, size: 14),
+                        choices: {
+                          '': 'Tất cả',
+                          for (final value in switch (widget.section) {
+                            'accounts' => ['ACTIVE', 'LOCKED'],
+                            'sources' => [
+                              'DRAFT',
+                              'PROCESSING',
+                              'READY',
+                              'ACTIVE',
+                              'FAILED',
+                              'RETIRED',
+                            ],
+                            _ => ['OPEN', 'IN_REVIEW', 'RESOLVED', 'REJECTED'],
+                          })
+                            value: _filterLabels[value]!,
+                        },
+                        onChanged: (value) => setState(() {
+                          status = value.isEmpty ? null : value;
+                          after = null;
+                          cursors.clear();
+                        }),
+                      ),
+                    if (hasFilters)
+                      AdminButton(
+                        'Xóa bộ lọc',
+                        secondary: true,
+                        leading: const Icon(LucideIcons.filterX, size: 14),
+                        onPressed: clearFilters,
                       ),
                   ],
                 ),
@@ -365,26 +382,15 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                   ],
                   data: (page) => [
                     if (page.items.isEmpty)
-                      Paper(
-                        child: Row(
-                          children: [
-                            Icon(
-                              LucideIcons.inbox,
-                              size: 20,
-                              color: AdminColors.resolve(
-                                context,
-                                AdminColors.muted,
-                              ),
-                            ),
-                            const SizedBox(width: AdminSpacing.md),
-                            Expanded(
-                              child: Text(
-                                'Chưa có dữ liệu phù hợp.',
-                                style: AdminTypography.body(context),
-                              ),
-                            ),
-                          ],
-                        ),
+                      AdminEmptyState(
+                        title: hasFilters
+                            ? 'Không tìm thấy kết quả phù hợp'
+                            : 'Chưa có dữ liệu phù hợp.',
+                        description: hasFilters
+                            ? 'Thử đổi từ khóa hoặc xóa bộ lọc để xem lại danh sách.'
+                            : 'Các bản ghi sẽ xuất hiện tại đây khi có dữ liệu.',
+                        actionLabel: hasFilters ? 'Xóa bộ lọc' : null,
+                        onAction: hasFilters ? clearFilters : null,
                       ),
                     for (final row in page.items) _buildRowCard(context, row),
                     AdminPaginationBar(

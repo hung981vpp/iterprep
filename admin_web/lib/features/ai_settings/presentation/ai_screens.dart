@@ -5,6 +5,7 @@ import 'package:kite_ui/shadcn.dart';
 
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
+import '../../../shared/widgets/admin_empty_state.dart';
 import '../../auth/auth_providers.dart';
 import '../ai_settings_providers.dart';
 import '../domain/ai_forms.dart';
@@ -241,6 +242,13 @@ class _AiListState extends ConsumerState<AiListScreen> {
   late String? purpose = widget.initialPurpose;
   String? status;
 
+  void clearFilters() => setState(() {
+    purpose = status = null;
+    cursors
+      ..clear()
+      ..add(null);
+  });
+
   @override
   Widget build(BuildContext context) {
     if (!ref.watch(aiAdminProvider)) {
@@ -269,10 +277,11 @@ class _AiListState extends ConsumerState<AiListScreen> {
         ),
         if (widget.resource == 'providers') ...[
           AdminDropdown(
-            purpose == null ? 'Mọi mục đích' : aiLabel(purpose!),
+            'Mục đích: ${purpose == null ? 'Tất cả' : aiLabel(purpose!)}',
+            leading: const Icon(LucideIcons.listFilter, size: 14),
             value: purpose ?? '',
             choices: const {
-              '': 'Mọi mục đích',
+              '': 'Tất cả',
               'GENERATION': 'Sinh nội dung',
               'EMBEDDING': 'Embedding',
             },
@@ -295,18 +304,19 @@ class _AiListState extends ConsumerState<AiListScreen> {
         ],
         if (widget.resource != 'indexes')
           AdminDropdown(
-            status == null ? 'Mọi trạng thái' : aiLabel(status!),
+            'Trạng thái: ${status == null ? 'Tất cả' : aiLabel(status!)}',
+            leading: const Icon(LucideIcons.listFilter, size: 14),
             value: status ?? '',
             choices: widget.resource == 'providers'
                 ? const {
-                    '': 'Mọi trạng thái',
+                    '': 'Tất cả',
                     'DRAFT': 'Bản nháp',
                     'VERIFIED': 'Đã xác minh',
                     'RETIRED': 'Ngừng dùng',
                     'REVOKED': 'Đã thu hồi',
                   }
                 : const {
-                    '': 'Mọi trạng thái',
+                    '': 'Tất cả',
                     'DRAFT': 'Bản nháp',
                     'ACTIVE': 'Đang áp dụng',
                     'RETIRED': 'Lịch sử',
@@ -319,6 +329,13 @@ class _AiListState extends ConsumerState<AiListScreen> {
                   ..add(null);
               });
             },
+          ),
+        if (purpose != null || status != null)
+          AdminButton(
+            'Xóa bộ lọc',
+            secondary: true,
+            leading: const Icon(LucideIcons.filterX, size: 14),
+            onPressed: clearFilters,
           ),
         if (widget.resource == 'configs')
           AiButton(
@@ -341,8 +358,19 @@ class _AiListState extends ConsumerState<AiListScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (p.items.isEmpty)
-                const AiNotice(
-                  'Chưa có bản ghi phù hợp. Không có cấu hình hay kết quả được tự tạo.',
+                AdminEmptyState(
+                  title: purpose != null || status != null
+                      ? 'Không tìm thấy kết quả phù hợp'
+                      : 'Chưa có bản ghi phù hợp',
+                  description: purpose != null || status != null
+                      ? 'Thử đổi hoặc xóa bộ lọc để xem lại danh sách.'
+                      : 'Các bản ghi sẽ xuất hiện tại đây sau khi được tạo.',
+                  actionLabel: purpose != null || status != null
+                      ? 'Xóa bộ lọc'
+                      : null,
+                  onAction: purpose != null || status != null
+                      ? clearFilters
+                      : null,
                 ),
               for (final item in p.items)
                 AiCard(

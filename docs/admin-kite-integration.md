@@ -279,3 +279,22 @@ Hình trang trí được loại khỏi semantics; bố cục cuộn khi chữ l
 Không thêm file ảnh, dependency, request ảnh ngoài, sửa manifest hoặc object R2.
 Kiểm tra local: 175 PASS, 0 FAIL, 0 SKIP; analyze/format PASS. Gồm desktop/mobile,
 chữ lớn, xóa từ khóa/trạng thái, mở form không POST và không che lỗi API.
+
+### Đồng nhất bộ lọc giữa các danh sách
+
+Khung, Kỹ năng/Công nghệ, Câu hỏi/Kiểm duyệt, Console và danh sách cấu hình AI
+dùng dropdown có cùng nhãn nhóm, icon và lựa chọn “Tất cả”. Danh mục bỏ công
+tắc lọc riêng; Console dùng ô tìm kiếm Kite gọn cùng hàng với dropdown. Mã enum
+gửi backend giữ nguyên, trạng thái Console hiển thị tiếng Việt.
+
+Khi có bộ lọc hoặc từ khóa, có “Xóa bộ lọc” trên thanh thao tác và trong empty
+state minh họa. Reset xóa cả nội dung ô nhập, query đã áp dụng và cursor về trang
+đầu; hàng đợi kiểm duyệt vẫn cố định IN_REVIEW. Tab không có bộ lọc theo hợp
+đồng API không được thêm bộ lọc giả. Danh sách rỗng dùng cùng component minh
+họa; lỗi mạng/quyền và cảnh báo readiness vẫn giữ ý nghĩa và cách phục hồi riêng.
+
+Không thêm xóa hàng loạt hoặc DELETE mới. Khung bản nháp vẫn có “Xóa bản nháp”
+trong trang chi tiết, xác nhận và guard hiện có; bản công bố dùng ngừng sử dụng.
+Kiểm tra local: 187 PASS, 0 FAIL, 0 SKIP; analyze/format PASS. 12 regression mới
+kiểm tra reset search/status/purpose/cursor, giữ phạm vi review, clear từ khóa
+chưa áp dụng và không phát sinh mutation. Chỉ thay UI/test, không đổi API/backend.
