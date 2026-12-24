@@ -4,15 +4,19 @@ Admin Web đang review tích hợp Kite trên `feat/admin-kite-integration`: dù
 package gốc, shell, form, menu và bảng câu hỏi/khung desktop; giữ toàn bộ Auth,
 phân quyền và hợp đồng backend IterPrep. Source nằm ngay trong `admin_web/`.
 Xem [phạm vi, cách chạy và kiểm thử](admin-kite-integration.md).
-Chưa deploy bản giao diện này lên production.
+Admin production đã cập nhật giao diện tại source `8174295` ngày 24/12/2026;
+HTTPS index/JS khớp hash artifact. Bản trước `7155ae0` giữ nguyên để rollback.
 
 Nhánh `feat/mobile-last-sign-in` bổ sung mốc đăng nhập riêng Mobile và cột/chi tiết
 tài khoản Admin, phụ thuộc PR #45. Migration `20261224130000_mobile_login_activity.sql`
-chỉ thêm receipt riêng và mở rộng projection đọc Admin; giữ dữ liệu cũ. Chưa áp dụng
-Cloud/deploy: cần migration, backend và bản Mobile mới để bắt đầu ghi nhận. Không
+chỉ thêm receipt riêng và mở rộng projection đọc Admin; giữ dữ liệu cũ. Cloud đã áp
+dụng migration này (26/26), xác minh 48 bảng cũ không đổi và giữ owner/ACL/search_path.
+Backup database/roles mã hóa đã kiểm tra giải mã. Cần backend và bản Mobile mới
+để bắt đầu ghi nhận; backend phát hành theo CI main và private image hiện có. Không
 khôi phục lịch sử đăng nhập; thiếu mốc hiển thị “Chưa ghi nhận”, không suy là chưa
 từng đăng nhập. Không cập nhật khi restore/refresh hoặc đăng nhập Admin; lỗi ghi
-nhận không chặn Auth. Kiểm thử dùng dữ liệu synthetic, không phải nghiệm thu live.
+nhận không chặn Auth. Local: Mobile 629, Admin 241, native PostgreSQL 129 PASS;
+kiểm thử dùng dữ liệu synthetic, không phải nghiệm thu đăng nhập Mobile live.
 
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
 M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.

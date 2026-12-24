@@ -572,11 +572,23 @@ drawer. Menu **Thao tác**, CAS và kiểm tra phiên/quyền giữ nguyên.
 
 Backend lấy danh tính/phiên từ JWT đã xác minh, database cấp thời gian; cùng phiên
 không đẩy mốc lên khi gửi lại. Mobile không retry và không chặn Auth khi API ghi
-nhận lỗi. Migration mới chưa áp dụng Cloud, backend/Mobile chưa deploy cho thay đổi
-này; cần phê duyệt thao tác hosted riêng. Không backfill hoặc sửa dữ liệu cũ.
+nhận lỗi. Owner đã cho phép migration/deploy và cập nhật main. Cloud áp dụng migration
+ngày 24/12/2026: 26/26; hash/count 48 bảng cũ không đổi; function giữ owner/ACL/search_path.
+Không backfill lịch sử. Backup database/roles mã hóa tại
+`E:\IterPrep-Backups\yfckoueypahwxajjhqmb-20261224T055828Z-admin-migration`,
+có kiểm tra giải mã 2/2 và bản function cũ mã hóa để phục hồi.
 
-Kiểm tra local: backend Auth/console 82 PASS; database PGlite 76 PASS; Mobile
-Auth/network 25 PASS; Admin console/repository 29 PASS. Ruff check/format và
-analyze cả hai ứng dụng PASS. 129 native PostgreSQL test SKIP vì chưa cấu hình
-database disposable (gồm test hai kết nối cùng ghi nhận một phiên). Không coi
-PGlite là bằng chứng concurrency hoặc nghiệm thu Mobile/Cloud thật.
+Kiểm tra local: backend Auth/console 82 PASS; database PGlite 76 PASS; toàn bộ
+Mobile 629 PASS, Admin 241 PASS. Ruff check/format và analyze cả hai ứng dụng PASS.
+Sau khi khởi động Docker local, 129 native PostgreSQL test PASS, gồm hai kết nối
+cùng ghi nhận một phiên. Database này disposable, chỉ bind loopback, không dùng
+credential hay dữ liệu Cloud; không suy thành nghiệm thu đăng nhập Mobile thật.
+
+Admin production sử dụng artifact source `8174295`, trỏ API HTTPS production;
+index/JS qua HTTPS khớp hash build. Symlink release trước `7155ae0` giữ nguyên.
+Backend vẫn phát hành qua Checks main → private GHCR digest → runtime deploy/health
+và module probes hiện có; không bỏ điều kiện CI hoặc thay thiết lập billing.
+Hash migration trong Git (LF): `b4b6a4d45a3986e5a09457015377821189f9d8696ebc1240c079182915a07d50`;
+file Windows CRLF có hash `f79e5909bba23767f13bae9b960b52c4fce9f4a34b641bb0e9354129fb86dca0`.
+Receipt ghi cả hai; SQL thực thi lấy nguyên nội dung blob Git, chỉ bỏ wrapper
+BEGIN/COMMIT để runner kiểm tra và ghi registry trong cùng transaction.
