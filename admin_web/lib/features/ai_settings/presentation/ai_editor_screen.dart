@@ -296,29 +296,6 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
           const AiNotice(
             'Khóa chỉ được gửi tới máy chủ qua tài khoản quản trị và không thể xem lại sau khi lưu. Ô khóa sẽ được xóa khi có lỗi hoặc đóng biểu mẫu. Mỗi phiên bản phải có đủ giới hạn đã được người vận hành cho phép.',
           ),
-          if (widget.purpose == 'GENERATION' && widget.parent == null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AdminSpacing.md),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: AiButton(
-                  'Điền ứng viên Xingchi / gpt-6-luna',
-                  onPressed: command.busy
-                      ? null
-                      : () {
-                          setState(() {
-                            controllers['base_url']!.text =
-                                'https://api.xingchiapi.com/v1';
-                            controllers['model']!.text = 'gpt-6-luna';
-                            controllers['adapter']!.text =
-                                'OPENAI_RESPONSES_V1';
-                            controllers['profile']!.text =
-                                'XINGCHI_RESPONSES_V1';
-                          });
-                        },
-                ),
-              ),
-            ),
         ],
         if (widget.mode == 'build')
           const AiNotice(
