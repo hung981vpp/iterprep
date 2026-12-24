@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../career_providers.dart';
 import 'onboarding_controller.dart';
 import 'widgets/onboarding_choice.dart';
+import 'widgets/onboarding_catalog_empty.dart';
 import 'widgets/onboarding_layout.dart';
 
 class CareerOnboardingScreen extends ConsumerWidget {
@@ -82,7 +83,7 @@ class CareerOnboardingScreen extends ConsumerWidget {
               child: Center(child: CupertinoActivityIndicator()),
             )
           else if (roles.hasError)
-            _CatalogNotice(
+            OnboardingCatalogEmpty.loadFailure(
               message: 'Chưa tải được danh sách vị trí. Bạn thử lại nhé.',
               onRetry: () => ref.invalidate(careerRolesProvider),
             )
@@ -124,11 +125,13 @@ class CareerOnboardingScreen extends ConsumerWidget {
               padding: EdgeInsets.all(24),
               child: Center(child: CupertinoActivityIndicator()),
             )
-          else if (remote.hasError || technologies.isEmpty)
-            _CatalogNotice(
-              message: remote.hasError
-                  ? 'Chưa tải được công nghệ phù hợp. Bạn thử lại nhé.'
-                  : 'Chưa có khung năng lực được công bố cho mục tiêu này. Bạn có thể chọn cấp độ khác hoặc quay lại sau.',
+          else if (remote.hasError)
+            OnboardingCatalogEmpty.loadFailure(
+              message: 'Chưa tải được công nghệ phù hợp. Bạn thử lại nhé.',
+              onRetry: () => ref.invalidate(publishedCatalogProvider),
+            )
+          else if (technologies.isEmpty)
+            OnboardingCatalogEmpty(
               onRetry: () => ref.invalidate(publishedCatalogProvider),
             )
           else

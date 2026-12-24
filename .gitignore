@@ -2,12 +2,14 @@
 **/node_modules/
 **/.dart_tool/
 **/build/
+/mobile/android/.kotlin/
 **/.flutter-plugins*
 **/local.properties
 **/key.properties
 **/*.jks
 .env
 /mobile/config/development.json
+/mobile/config/production.json
 /admin_web/config/development.json
 .env.*
 !.env.example

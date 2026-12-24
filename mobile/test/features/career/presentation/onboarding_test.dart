@@ -155,6 +155,15 @@ void main() {
         find.text('Chưa tải được danh sách vị trí. Bạn thử lại nhé.'),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('onboarding-error-illustration')),
+        findsOneWidget,
+      );
+      expect(find.text('Chưa tải được danh mục'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('onboarding-catalog-empty')),
+        findsNothing,
+      );
       expect(find.text('Frontend Developer'), findsNothing);
       expect(tester.widget<GlassButton>(next).enabled, isFalse);
       career.failRoles = false;
@@ -181,6 +190,73 @@ void main() {
     },
   );
 
+  for (final dark in [false, true]) {
+    testWidgets('Catalog load error illustration stays usable dark=$dark', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(375, 540);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = dark ? 2 : 1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final career = FakeOnboardingRepository()..failRoles = true;
+      final container = await mount(tester, career, dark: dark);
+      final art = find.byKey(const ValueKey('onboarding-error-illustration'));
+      expect(art, findsOneWidget);
+      expect(tester.getCenter(art).dx, closeTo(375 / 2, .01));
+      final message = find.text(
+        'Chưa tải được danh sách vị trí. Bạn thử lại nhé.',
+      );
+      expect(tester.widget<Text>(message).textAlign, TextAlign.center);
+      expect(find.textContaining('Chưa có khung năng lực'), findsNothing);
+      expect(tester.takeException(), isNull);
+      career.failRoles = false;
+      await tapChoice(tester, 'Tải lại');
+      expect(art, findsNothing);
+      expect(find.text('Frontend Developer'), findsOneWidget);
+      await tapChoice(tester, 'Backend Developer');
+      expect(container.read(onboardingProvider).role?.id, 'backend-role');
+      expect(career.saves, 0);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Technology load error retries without losing role and level', (
+    tester,
+  ) async {
+    final career = _FailingCatalogRepository();
+    final container = await mount(tester, career);
+    await tapChoice(tester, 'Backend Developer');
+    await tapChoice(tester, 'Tiếp tục');
+    await tapChoice(tester, 'Intern');
+    await tapChoice(tester, 'Tiếp tục');
+    expect(
+      find.text('Chưa tải được công nghệ phù hợp. Bạn thử lại nhé.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('onboarding-error-illustration')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Chưa có khung năng lực'), findsNothing);
+    expect(
+      tester
+          .widget<GlassButton>(
+            find.byKey(const ValueKey('onboarding-continue')),
+          )
+          .enabled,
+      isFalse,
+    );
+    career.failCatalog = false;
+    await tapChoice(tester, 'Tải lại');
+    expect(find.text('Python'), findsOneWidget);
+    expect(container.read(onboardingProvider).role?.id, 'backend-role');
+    expect(container.read(onboardingProvider).level, 'Intern');
+    expect(career.saves, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Empty active-role catalog cannot advance or invent choices', (
     tester,
   ) async {
@@ -201,30 +277,56 @@ void main() {
   });
 
   testWidgets(
-    'Steps slide while progress fills independently and navigation stays fixed',
+    'Options slide, only text fades down then up; artwork and three tracks stay fixed',
     (tester) async {
       await mount(tester, FakeOnboardingRepository());
       await tapChoice(tester, 'Frontend Developer');
       final next = find.byKey(const ValueKey('onboarding-continue'));
       final previous = find.byKey(const ValueKey('onboarding-previous'));
+      final roleTitle = find.text('Bạn muốn hướng đến\nvị trí nào?');
+      final levelTitle = find.text('Bạn đang ở\nchặng đường nào?');
+      expect(find.text('Mục tiêu học tập'), findsNothing);
+      expect(find.text('1/3'), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-progress')), findsOneWidget);
+      final footerPosition = tester.getTopLeft(next);
+      final rolePosition = tester.getTopLeft(find.text('Frontend Developer'));
+      final roleHeadingPosition = tester.getTopLeft(roleTitle);
+      final illustration = find.byKey(
+        const ValueKey('onboarding-interview-illustration'),
+      );
+      final illustrationBounds = tester.getRect(illustration);
       final progress = find.byKey(const ValueKey('onboarding-progress'));
-      final nextFill = find.byKey(const ValueKey('onboarding-progress-fill-1'));
       final progressBounds = tester.getRect(progress);
+      final nextFill = find.byKey(const ValueKey('onboarding-progress-fill-1'));
       final segmentWidth = tester
           .getSize(find.byKey(const ValueKey('onboarding-progress-fill-0')))
           .width;
       expect(tester.getSize(nextFill).width, 0);
-      final footerPosition = tester.getTopLeft(next);
-      final rolePosition = tester.getTopLeft(find.text('Frontend Developer'));
+      expect(
+        find.byKey(const ValueKey('onboarding-progress-fill-2')),
+        findsOneWidget,
+      );
 
       await tester.tap(next);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
       final incomingLevelPosition = tester.getTopLeft(find.text('Intern'));
-      expect(progress, findsOneWidget);
+      final incomingHeadingPosition = tester.getTopLeft(levelTitle);
+      expect(tester.getTopLeft(roleTitle).dx, roleHeadingPosition.dx);
+      expect(
+        tester.getTopLeft(roleTitle).dy,
+        greaterThan(roleHeadingPosition.dy),
+      );
+      expect(incomingHeadingPosition.dx, roleHeadingPosition.dx);
+      expect(tester.getRect(illustration), illustrationBounds);
       expect(tester.getRect(progress), progressBounds);
-      expect(tester.getSize(nextFill).width, greaterThan(0));
-      expect(tester.getSize(nextFill).width, lessThan(segmentWidth));
+      expect(tester.getSize(nextFill).width, inExclusiveRange(0, segmentWidth));
+      final fade = tester.widget<FadeTransition>(
+        find
+            .ancestor(of: levelTitle, matching: find.byType(FadeTransition))
+            .first,
+      );
+      expect(fade.opacity.value, inExclusiveRange(0, 1));
       expect(
         tester.getTopLeft(find.text('Frontend Developer')).dx,
         lessThan(rolePosition.dx),
@@ -232,16 +334,29 @@ void main() {
       expect(tester.getTopLeft(next), footerPosition);
       await tester.pumpAndSettle();
       final levelPosition = tester.getTopLeft(find.text('Intern'));
-      expect(incomingLevelPosition.dx, greaterThan(levelPosition.dx));
-      expect(find.text('Frontend Developer'), findsNothing);
+      final levelHeadingPosition = tester.getTopLeft(levelTitle);
+      expect(tester.getRect(illustration), illustrationBounds);
+      expect(tester.getRect(progress), progressBounds);
       expect(tester.getSize(nextFill).width, closeTo(segmentWidth, .01));
+      expect(incomingLevelPosition.dx, greaterThan(levelPosition.dx));
+      expect(incomingHeadingPosition.dy, greaterThan(levelHeadingPosition.dy));
+      expect(find.text('Frontend Developer'), findsNothing);
+      expect(roleTitle, findsNothing);
 
       await tester.tap(previous);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
+      final returningHeadingPosition = tester.getTopLeft(roleTitle);
+      expect(returningHeadingPosition.dx, roleHeadingPosition.dx);
+      expect(returningHeadingPosition.dy, greaterThan(roleHeadingPosition.dy));
+      expect(tester.getRect(illustration), illustrationBounds);
       expect(tester.getRect(progress), progressBounds);
-      expect(tester.getSize(nextFill).width, greaterThan(0));
-      expect(tester.getSize(nextFill).width, lessThan(segmentWidth));
+      expect(tester.getSize(nextFill).width, inExclusiveRange(0, segmentWidth));
+      expect(tester.getTopLeft(levelTitle).dx, levelHeadingPosition.dx);
+      expect(
+        tester.getTopLeft(levelTitle).dy,
+        greaterThan(levelHeadingPosition.dy),
+      );
       expect(
         tester.getTopLeft(find.text('Frontend Developer')).dx,
         lessThan(rolePosition.dx),
@@ -253,7 +368,11 @@ void main() {
       expect(tester.getTopLeft(next), footerPosition);
       await tester.pumpAndSettle();
       expect(find.text('Intern'), findsNothing);
+      expect(tester.getRect(illustration), illustrationBounds);
       expect(tester.getSize(nextFill).width, 0);
+      expect(find.text('Mục tiêu học tập'), findsNothing);
+      expect(find.text('1/3'), findsNothing);
+      expect(find.byKey(const ValueKey('onboarding-progress')), findsOneWidget);
 
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
@@ -265,6 +384,10 @@ void main() {
       await tester.pump();
       expect(find.text('Intern'), findsOneWidget);
       expect(find.text('Frontend Developer'), findsNothing);
+      expect(levelTitle, findsOneWidget);
+      expect(roleTitle, findsNothing);
+      expect(tester.getTopLeft(next), footerPosition);
+      expect(tester.getRect(illustration), illustrationBounds);
       expect(tester.getSize(nextFill).width, closeTo(segmentWidth, .01));
       expect(tester.takeException(), isNull);
     },
@@ -413,6 +536,52 @@ void main() {
     },
   );
 
+  for (final dark in [false, true]) {
+    testWidgets(
+      'Empty catalog illustration is centered and retry works dark=$dark',
+      (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        if (dark) {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        }
+        final career = FakeOnboardingRepository();
+        final published = career.catalog;
+        career.catalog = CareerCatalog.published([]);
+        await mount(tester, career, dark: dark);
+        await tapChoice(tester, 'Backend Developer');
+        await tapChoice(tester, 'Tiếp tục');
+        await tapChoice(tester, 'Intern');
+        await tapChoice(tester, 'Tiếp tục');
+        final illustration = find.byKey(
+          const ValueKey('onboarding-catalog-illustration'),
+        );
+        expect(illustration, findsOneWidget);
+        expect(tester.getCenter(illustration).dx, closeTo(375 / 2, .01));
+        final message = find.textContaining(
+          'Chưa có khung năng lực được công bố',
+        );
+        expect(tester.widget<Text>(message).textAlign, TextAlign.center);
+        expect(find.text('Mục tiêu này chưa sẵn sàng'), findsOneWidget);
+        expect(career.saves, 0);
+        expect(tester.takeException(), isNull);
+        await tapChoice(tester, 'Tải lại');
+        expect(illustration, findsOneWidget);
+        expect(career.saves, 0);
+        career.catalog = published;
+        await tapChoice(tester, 'Tải lại');
+        expect(illustration, findsNothing);
+        expect(find.text('Python'), findsOneWidget);
+        expect(career.current, isNull);
+        expect(career.saves, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Existing goal bypasses onboarding; read failure waits for a retry',
     (tester) async {
@@ -470,5 +639,15 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+}
+
+class _FailingCatalogRepository extends FakeOnboardingRepository {
+  bool failCatalog = true;
+
+  @override
+  Future<CareerCatalog> fetchCatalog() async {
+    if (failCatalog) throw StateError('Synthetic catalog network failure');
+    return super.fetchCatalog();
   }
 }

@@ -95,8 +95,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         !session.isLoading;
     final controller = ref.read(authActionProvider.notifier);
     return AuthWelcomeLayout(
-      title: 'Bắt đầu cùng IterPrep',
-      subtitle: 'Hiểu năng lực, học có định hướng. Đăng nhập để lưu hành trình của bạn.',
+      title: 'Chào mừng bạn đến với IterPrep',
+      subtitle: 'Luyện trắc nghiệm thích ứng theo năng lực và chinh phục phỏng vấn IT cùng AI Agent.',
       actions: [
         AuthSocialButton(
           provider: SignInProvider.google,

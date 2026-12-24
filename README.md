@@ -162,6 +162,12 @@ Callback OAuth và khôi phục phiên sau hot restart đã qua; cold launch/log
 Luồng Flutter iOS tiêu chuẩn dùng macOS/Xcode vẫn là một lựa chọn khác; xcross là
 luồng công cụ riêng của máy Windows này và cần kiểm chứng với các plugin của dự án.
 
+Mobile dùng VPS production theo [hướng dẫn Mobile](mobile/README.md):
+`config/production.example.json` → `config/production.json` (ignored), API
+`https://api.tracnghiem247.click/v1`. `scripts/debug-android.ps1 -DeviceId emulator-5554`
+chọn cấu hình này và app thật; không cần backend local hoặc ADB reverse.
+Chọn `-ConfigPath config/development.json` khi cần chạy local rõ ràng.
+
 Các file `config/development.example.json` dành cho cấu hình công khai.
 Với mobile, sao chép thành `config/development.json` và điền URL/publishable key:
 

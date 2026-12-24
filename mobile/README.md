@@ -1,45 +1,79 @@
-# App người học
+# IterPrep Mobile
 
-Flutter Cupertino, Riverpod, GoRouter. Chạy từ thư mục này theo hướng dẫn ở
-[README gốc](../README.md).
+Ứng dụng người học dùng Flutter Cupertino, Riverpod, GoRouter, Warm Editorial /
+Liquid Glass và Be Vietnam Pro. Các màn Auth, mục tiêu, Assessment, hồ sơ năng lực,
+Learning/AI Agent, Practice, Reassessment và History đã có authenticated API clients.
+Backend production hiện tại: **https://api.tracnghiem247.click/v1**.
 
-`lib/app/` chứa bootstrap và ghép route; `core/` chia thành `config/`, `storage/`,
-`theme/`, `navigation/`; `shared/widgets/` chứa từng widget dùng chung;
-`features/` chia theo nghiệp vụ. Xem [kiến trúc chi tiết](../docs/architecture.md).
+## Chạy app thật với VPS production
 
-Feature `career/` là mẫu đã tách `domain/`, `data/`, `presentation/`. Màn hình chỉ
-hiển thị trạng thái của controller; repository xử lý cache và DTO. `career.dart`
-chỉ export API công khai cho feature khác, không chứa triển khai lưu dữ liệu.
-Các provider ghép adapter nằm ở `career_providers.dart`.
+1. Sao chép `config/production.example.json` thành `config/production.json`.
+2. Điền đúng Supabase **publishable** key và các public Google client IDs đã đăng ký.
+   Giữ project Auth phù hợp với backend. File thật được Git ignore.
+3. Trên Windows hiện tại, từ repository root:
 
-Đã có 5 tab và mục tiêu mẫu lưu cục bộ. Đánh giá, hồ sơ năng lực, luyện tập,
-AI và lịch sử đang ở trạng thái khung. Không có kết quả đo mẫu giả làm thật.
-Auth đã có Google/GitHub qua Supabase, callback, theo dõi phiên và đăng xuất.
-Google iOS dùng SDK native rồi đổi ID token/access token lấy phiên Supabase;
-GitHub và các nền tảng khác giữ OAuth PKCE. Cấu hình local có thêm
-`GOOGLE_IOS_CLIENT_ID` và `GOOGLE_WEB_CLIENT_ID`; không chứa client secret.
-Xem [cấu hình và giới hạn kiểm thử](../docs/auth-setup.md); hai provider đã bật trên
-Supabase Cloud. Đã thấy callback đăng nhập thật và khôi phục phiên sau hot restart
-trên iPhone; chưa kiểm thử riêng từng provider/logout/cold launch và Android.
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/debug-android.ps1 -DeviceId emulator-5554
+   ```
 
-Giao diện Warm Editorial dùng font Lora và Be Vietnam Pro, đóng gói trong
-`assets/fonts/` kèm giấy phép OFL. Theme sáng/tối được lưu cục bộ.
+Launcher chọn `config/production.json`, entrypoint `lib/main.dart` và route `/start`.
+Nó không fallback sang cấu hình local khi file thiếu, không override repository/provider
+bằng fake và không tạo `adb reverse` cho API HTTPS. Giữ terminal để hot reload (`r`)
+hoặc hot restart (`R`); không rebuild/reinstall cho mỗi chỉnh sửa UI.
 
-`core/config/app_config.dart` khai báo cấu hình công khai; bootstrap khởi tạo Auth.
-Chưa có FastAPI client. File local `config/development.json` được Git bỏ qua.
-Không đặt khóa OpenAI hoặc Supabase service-role trong Dart hoặc dart-defines.
+Dùng Flutter trực tiếp từ `mobile/` khi môi trường SDK đã sẵn sàng:
 
-Build iOS trên máy Windows hiện tại dùng `E:\DATN\xcross\xcross.cmd flutter build`
-từ thư mục này. Các lệnh Flutter thông thường dùng launcher `E:\DATN\xcross\flutter.cmd`
-hoặc môi trường `portable-env.ps1`. Xem [hướng dẫn iOS ở README gốc](../README.md#ios-với-xcross-portable-trên-windows).
-Đã build/ký/cài/chạy debug màn chào mừng trên iPhone iOS 27 bằng xcross, attach debugger
-và hot reload thành công. Callback OAuth và khôi phục phiên sau hot restart đã qua; xem
-[nhật ký và hướng dẫn debug](../docs/ios-debug.md).
+```powershell
+flutter run --debug -d emulator-5554 --target=lib/main.dart --dart-define-from-file=config/production.json
+```
 
-Android đã chạy debug trên BlueStacks 5 và thử hot reload. Từ gốc repo dùng
-`scripts/debug-android.ps1`; SDK/JDK/cache của môi trường này nằm trong `E:\DATN`.
-Xem [hướng dẫn Android](../docs/android-debug.md). OAuth Android chưa được kiểm thử.
+Đổi dart-defines/entrypoint cần build mới. Update bằng cùng app ID và signing key,
+không uninstall/clear data: giữ Auth storage, theme và các journal/idempotency hiện có.
+Không dùng `test/dev/learning_loop_app.dart` hoặc config synthetic cho production.
+Bản debug trên Pixel không phải bản phát hành Play Store; release signing vẫn cần
+key phát hành riêng trước khi phân phối chính thức.
 
-Tests được tổ chức tại `test/app/` và `test/features/<feature>/{data,presentation}/`.
-Sau khi sửa DTO annotation, chạy `dart run build_runner build`. Commit file `.g.dart`
-cùng nguồn tạo ra nó, không sửa file sinh mã bằng tay.
+## Cấu hình và giới hạn
+
+Client chỉ nhận API URL, Supabase URL/publishable key và public OAuth client IDs.
+Không thêm DSN database, mật khẩu, service-role, khóa OpenAI/9router/Cloudflare/R2
+vào Dart, assets, logs hoặc dart-defines. Auth dùng Google native / GitHub PKCE,
+callback `click.hwungg.iterprep://login-callback`; backend xác minh JWT và quyền.
+
+Mọi feature dùng chung authenticated `ApiClient` đến URL được chọn; app không tự
+khởi động backend local hoặc gọi provider AI. Backend VPS chỉ có module nào được
+cấu hình thì module đó phục vụ được. Missing framework/candidate pool/measurement
+policy/AI readiness phải giữ trạng thái thật từ server, không sinh score, goal,
+plan, câu hỏi hoặc progress giả. Practice không thay năng lực assessment.
+
+Muốn dùng database phát triển cô lập hoặc fixture thì chọn rõ ràng:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/debug-android.ps1 -DeviceId emulator-5554 -ConfigPath config/development.json
+```
+
+File development và evidence M1/M2/M3 được giữ nguyên. Endpoint loopback explicit
+được launcher forward bằng ADB; không forward production về máy local.
+
+## Cấu trúc và kiểm thử
+
+`lib/app/` ghép bootstrap/routes; `core/` gồm config/storage/theme/network;
+`features/` chia domain/data/presentation; provider composition giữ ngoài widget.
+Onboarding giữ ba thanh tiến trình, bỏ dòng “Mục tiêu học tập” và bộ đếm số bước.
+Khi đổi bước, option pages trượt ngang; chỉ chữ mờ dần và đi xuống khi ẩn, chữ mới
+hiện dần từ dưới lên. Ảnh minh họa và footer Trước/Tiếp tục đứng yên; giảm chuyển
+động và kiểm tra điều kiện lưu giữ nguyên.
+
+Cache keys và journal revision-CAS/operation IDs không đổi khi chọn production.
+Xem [kiến trúc](../docs/architecture.md) và [debug Android](../docs/android-debug.md).
+
+```powershell
+flutter analyze
+flutter test
+dart format --output=none --set-exit-if-changed lib test
+```
+
+DTO generated files nằm cạnh source; chạy `dart run build_runner build` khi thay
+annotation. [iOS debug](../docs/ios-debug.md) có launcher xcross riêng; Android PASS
+không chứng minh iOS production. Test fixture chỉ chứng minh regression phần mềm,
+không phải kết quả đo hoặc chất lượng AI thật.

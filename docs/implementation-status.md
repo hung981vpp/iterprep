@@ -1,6 +1,6 @@
 # Trạng thái khung phát triển
 
-Admin Web đang review tích hợp Kite trên `feat/admin-kite-integration`: dùng
+Admin Web đã tích hợp Kite: dùng
 package gốc, shell, form, menu và bảng câu hỏi/khung desktop; giữ toàn bộ Auth,
 phân quyền và hợp đồng backend IterPrep. Source nằm ngay trong `admin_web/`.
 Xem [phạm vi, cách chạy và kiểm thử](admin-kite-integration.md).
@@ -17,6 +17,35 @@ khôi phục lịch sử đăng nhập; thiếu mốc hiển thị “Chưa ghi 
 từng đăng nhập. Không cập nhật khi restore/refresh hoặc đăng nhập Admin; lỗi ghi
 nhận không chặn Auth. Local: Mobile 629, Admin 241, native PostgreSQL 129 PASS;
 kiểm thử dùng dữ liệu synthetic, không phải nghiệm thu đăng nhập Mobile live.
+
+Mobile đang chuyển sang runtime production `https://api.tracnghiem247.click/v1`.
+Launcher Android chọn rõ `config/production.json`, app thật `lib/main.dart` và
+`/start`; file thật ignored, chỉ public Supabase/OAuth config. Các feature giữ
+chung authenticated ApiClient, không fake override hoặc client-side scoring.
+Cấu hình dev/evidence cũ giữ nguyên và có thể chọn rõ bằng `-ConfigPath`.
+[VPS/backup rollout riêng](https://github.com/hung981vpp/iterprep/pull/42) đã kết nối
+ba module Identity/Learning/Content; không suy readiness của Assessment/AI hoặc
+nội dung đo từ health200. Xem [Mobile](../mobile/README.md). Nghiệm thu Pixel và
+các giới hạn của lần chuyển production được cập nhật theo kết quả thực tế.
+Pixel đã chạy app thật trên API HTTPS, khôi phục phiên Auth và nhận GET /v1/goals,
+GET /v1/catalog/roles HTTP200 từ VPS; chưa lưu mục tiêu hoặc nghiệm thu vòng học thật.
+Theo yêu cầu owner, chỉ hai file presentation login được trả về bố cục trước polish
+PR #41, không đổi Auth logic. Full Mobile sau hoàn nguyên: 626 PASS/0 FAIL/0 SKIP;
+analyze/format PASS. APK production không chứa entrypoint fixture, cùng signing
+certificate với app đang cài và update -r giữ dữ liệu. Các module thiếu readiness
+hoặc Cloud chưa có câu hỏi không được thay bằng fixture.
+Onboarding được tinh gọn theo owner: bỏ “Mục tiêu học tập” và bộ đếm số bước,
+giữ ba thanh tiến trình. Chỉ option pages trượt ngang; chữ mờ dần/trượt xuống
+khi ẩn và hiện dần từ dưới lên. Ảnh minh họa cùng footer cố định. Reduced-motion
+chuyển ngay; logic chọn/lưu mục tiêu và eligibility không đổi.
+Trạng thái thiếu khung năng lực dùng minh họa vector cuốn sổ/kính lúp và thông báo
+canh giữa, nút tải lại riêng; lỗi mạng vẫn được phân biệt. Không đổi publication guard.
+Lỗi tải danh mục vị trí/công nghệ dùng cùng minh họa canh giữa, tiêu đề lỗi riêng;
+bố cục compact/chữ lớn và retry trở về đầu danh sách. Full Mobile: 631 PASS;
+không dùng danh mục trống thay cho lỗi tải và không thay đổi dữ liệu/backend.
+Sau khi gộp PR #43 cùng tracking đăng nhập Mobile: full Mobile 634 PASS,
+analyze và format PASS; giữ nguyên các chỉnh sửa login/onboarding đã chốt.
+
 
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
 M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.

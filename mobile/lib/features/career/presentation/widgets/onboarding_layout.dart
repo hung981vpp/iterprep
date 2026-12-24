@@ -29,7 +29,6 @@ class OnboardingLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = AppColors.resolve(context, AppColors.headingInk);
     final paper = AppColors.resolve(context, AppColors.paper);
     final compact =
         MediaQuery.sizeOf(context).height < 500 ||
@@ -62,7 +61,6 @@ class OnboardingLayout extends StatelessWidget {
       56.0,
       math.max(labelHeight('Trước', 1), labelHeight(nextLabel, nextFlex)) + 28,
     );
-    final progress = OnboardingProgress(step: step);
 
     return GlassScaffold(
       key: const ValueKey('career-onboarding'),
@@ -79,67 +77,30 @@ class OnboardingLayout extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 6, 24, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!compact) ...[
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Mục tiêu học tập',
-                                style: AppTypography.bodyStrong(context),
-                              ),
-                            ),
-                            Text(
-                              '${step + 1}/3',
-                              style: AppTypography.caption(context),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      if (compact) ...[
-                        Semantics(
-                          header: true,
-                          label: '$title $subtitle',
-                          child: Text(
-                            title.replaceAll('\n', ' '),
-                            key: const ValueKey('onboarding-heading'),
-                            style: heading(16).copyWith(color: ink),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                      ] else
-                        const SizedBox(height: 14),
-                      progress,
-                      SizedBox(height: compact ? 12 : 24),
-                    ],
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    compact ? 6 : 12,
+                    24,
+                    compact ? 12 : 24,
+                  ),
+                  child: OnboardingProgress(step: step),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: OnboardingHeading(
+                    step: step,
+                    title: title,
+                    subtitle: subtitle,
+                    compact: compact,
                   ),
                 ),
                 Expanded(
                   child: OnboardingStepTransition(
                     step: step,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!compact)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 24),
-                            child: OnboardingHeading(
-                              title: title,
-                              subtitle: subtitle,
-                            ),
-                          ),
-                        Expanded(
-                          child: ListView(
-                            key: ValueKey('onboarding-options-$step'),
-                            padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
-                            children: children,
-                          ),
-                        ),
-                      ],
+                    child: ListView(
+                      key: ValueKey('onboarding-options-$step'),
+                      padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
+                      children: children,
                     ),
                   ),
                 ),
