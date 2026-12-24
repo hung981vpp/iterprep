@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:kite_ui/kite_ui.dart';
 import 'package:kite_ui/shadcn.dart';
 
@@ -82,8 +84,22 @@ class _AdminPageHelp extends StatefulWidget {
 
 class _AdminPageHelpState extends State<_AdminPageHelp> {
   final controller = ShadPopoverController();
+  Timer? _hideTimer;
+
+  void _show() {
+    _hideTimer?.cancel();
+    controller.show();
+  }
+
+  void _hideAfterExit() {
+    _hideTimer?.cancel();
+    // Allow crossing the small gap from the icon into the scrollable help.
+    _hideTimer = Timer(const Duration(milliseconds: 250), controller.hide);
+  }
+
   @override
   void dispose() {
+    _hideTimer?.cancel();
     controller.dispose();
     super.dispose();
   }
@@ -99,107 +115,111 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
       reverseDuration: reduced ? Duration.zero : null,
       popover: (context) {
         final t = KiteText.of(context);
-        return DefaultTextStyle.merge(
-          textAlign: TextAlign.start,
-          child: SizedBox(
-            key: const ValueKey('admin-page-help-panel'),
-            width: (size.width - 32).clamp(1.0, 440.0),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: (size.height * .75).clamp(64.0, 600.0),
-              ),
-              child: SingleChildScrollView(
-                primary: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(KiteSpace.xl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              child: Text(widget.title, style: t.large),
+        return MouseRegion(
+          onEnter: (_) => _show(),
+          onExit: (_) => _hideAfterExit(),
+          child: DefaultTextStyle.merge(
+            textAlign: TextAlign.start,
+            child: SizedBox(
+              key: const ValueKey('admin-page-help-panel'),
+              width: (size.width - 32).clamp(1.0, 440.0),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: (size.height * .75).clamp(64.0, 600.0),
+                ),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(KiteSpace.xl),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                child: Text(widget.title, style: t.large),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: KiteSpace.sm),
-                          Semantics(
-                            label: 'Đóng hướng dẫn',
-                            child: ShadIconButton.ghost(
-                              key: const ValueKey('admin-page-help-close'),
-                              width: 28,
-                              height: 28,
-                              padding: EdgeInsets.zero,
-                              icon: const Icon(LucideIcons.x, size: 16),
-                              onPressed: controller.hide,
+                            const SizedBox(width: KiteSpace.sm),
+                            Semantics(
+                              label: 'Đóng hướng dẫn',
+                              child: ShadIconButton.ghost(
+                                key: const ValueKey('admin-page-help-close'),
+                                width: 28,
+                                height: 28,
+                                padding: EdgeInsets.zero,
+                                icon: const Icon(LucideIcons.x, size: 16),
+                                onPressed: controller.hide,
+                              ),
                             ),
-                          ),
+                          ],
+                        ),
+                        const SizedBox(height: KiteSpace.sm),
+                        Text(
+                          widget.summary,
+                          style: t.muted.copyWith(fontSize: 13, height: 1.6),
+                        ),
+                        if (widget.steps.isNotEmpty) ...[
+                          const SizedBox(height: KiteSpace.xl),
+                          Text('Cách sử dụng', style: t.small),
+                          const SizedBox(height: KiteSpace.md),
+                          for (var i = 0; i < widget.steps.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: KiteSpace.md,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 24,
+                                    child: Text('${i + 1}.', style: t.muted),
+                                  ),
+                                  Expanded(
+                                    child: Text(
+                                      widget.steps[i],
+                                      style: t.p.copyWith(
+                                        fontSize: 13,
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
-                      ),
-                      const SizedBox(height: KiteSpace.sm),
-                      Text(
-                        widget.summary,
-                        style: t.muted.copyWith(fontSize: 13, height: 1.6),
-                      ),
-                      if (widget.steps.isNotEmpty) ...[
-                        const SizedBox(height: KiteSpace.xl),
-                        Text('Cách sử dụng', style: t.small),
-                        const SizedBox(height: KiteSpace.md),
-                        for (var i = 0; i < widget.steps.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: KiteSpace.md,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: 24,
-                                  child: Text('${i + 1}.', style: t.muted),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    widget.steps[i],
-                                    style: t.p.copyWith(
-                                      fontSize: 13,
-                                      height: 1.6,
+                        if (widget.notes.isNotEmpty) ...[
+                          const SizedBox(height: KiteSpace.md),
+                          Text('Bạn cần biết', style: t.small),
+                          const SizedBox(height: KiteSpace.md),
+                          for (final note in widget.notes)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: KiteSpace.sm,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('•  ', style: t.muted),
+                                  Expanded(
+                                    child: Text(
+                                      note,
+                                      style: t.muted.copyWith(
+                                        fontSize: 13,
+                                        height: 1.6,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+                        ],
                       ],
-                      if (widget.notes.isNotEmpty) ...[
-                        const SizedBox(height: KiteSpace.md),
-                        Text('Bạn cần biết', style: t.small),
-                        const SizedBox(height: KiteSpace.md),
-                        for (final note in widget.notes)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: KiteSpace.sm,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('•  ', style: t.muted),
-                                Expanded(
-                                  child: Text(
-                                    note,
-                                    style: t.muted.copyWith(
-                                      fontSize: 13,
-                                      height: 1.6,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -207,18 +227,22 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
           ),
         );
       },
-      child: Semantics(
-        label: 'Hướng dẫn sử dụng',
-        child: ShadIconButton.ghost(
-          key: const ValueKey('admin-page-help-trigger'),
-          width: 32,
-          height: 32,
-          padding: EdgeInsets.zero,
-          onPressed: controller.toggle,
-          icon: Icon(
-            Icons.help_outline,
-            size: 18,
-            color: KiteColors.of(context).mutedForeground,
+      child: MouseRegion(
+        onEnter: (_) => _show(),
+        onExit: (_) => _hideAfterExit(),
+        child: Semantics(
+          label: 'Hướng dẫn sử dụng',
+          child: ShadIconButton.ghost(
+            key: const ValueKey('admin-page-help-trigger'),
+            width: 32,
+            height: 32,
+            padding: EdgeInsets.zero,
+            onPressed: _show,
+            icon: Icon(
+              Icons.help_outline,
+              size: 18,
+              color: KiteColors.of(context).mutedForeground,
+            ),
           ),
         ),
       ),

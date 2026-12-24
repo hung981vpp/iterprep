@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kite_ui/kite_ui.dart';
@@ -14,7 +15,7 @@ const panel = ValueKey('admin-page-help-panel');
 
 void main() {
   testWidgets(
-    'Help opens by click and closes by Escape, outside and close button without changing input',
+    'Help opens on hover, stays readable across the gap and retains touch dismissal',
     (tester) async {
       final text = TextEditingController(text: 'SYNTHETIC draft');
       addTearDown(text.dispose);
@@ -43,6 +44,22 @@ void main() {
         ),
       );
       expect(find.byKey(panel), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(10, 10));
+      await mouse.moveTo(tester.getCenter(find.byKey(trigger)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(panel), findsOneWidget);
+      await mouse.moveTo(const Offset(10, 10));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(panel), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.byKey(panel)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(panel), findsOneWidget);
+      await mouse.moveTo(const Offset(10, 10));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.byKey(panel), findsNothing);
+      await mouse.removePointer();
       for (final close in ['escape', 'outside', 'button']) {
         await tester.tap(find.byKey(trigger));
         await tester.pumpAndSettle();

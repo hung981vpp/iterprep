@@ -481,13 +481,15 @@ chưa thao tác reload thủ công trên trình duyệt của người dùng.
 
 ### Hướng dẫn theo từng trang
 
-Nút `?` trên thanh công cụ mở popover Shad/Kite với phần giới thiệu,
+Rê chuột lên nút `?` trên thanh công cụ mở popover Shad/Kite với phần giới thiệu,
 Cách sử dụng và Bạn cần biết. Nội dung riêng cho 13 danh sách: khung năng lực,
 kỹ năng, công nghệ, ngân hàng câu hỏi, kiểm duyệt, nguồn tri thức, phản ánh,
 tài khoản, nhật ký, lịch sử nhập và ba danh sách cấu hình AI. Giữ nguyên
 các màn hình không có nút này; không thêm endpoint hoặc thao tác dữ liệu.
 
-Đóng bằng Escape, bấm ra ngoài, nút X hoặc chuyển trang. Hộp hướng dẫn
+Rời chuột khỏi cả nút và hướng dẫn sẽ đóng sau 250 ms; có thể di chuyển vào
+hướng dẫn để đọc/cuộn mà không bị đóng ngay. Bấm hoặc dùng bàn phím vẫn mở
+được. Đóng bằng Escape, bấm ra ngoài, nút X hoặc chuyển trang. Hộp hướng dẫn
 cuộn được trên màn hình nhỏ/chữ lớn, căn trái, theo light/dark và giảm
 chuyển động. Nội dung nhắc đúng quyền, phiên bản, điều kiện công bố và
 chi phí ở đúng chức năng; đọc hướng dẫn không gửi thêm request.
@@ -497,3 +499,7 @@ targeted Dart analysis and format PASS. Synthetic widget screenshots reviewed
 in light/dark; no Computer Use, hosted mutation or provider call.
 Release web build PASS; preview 8081 serves exact new index/JS bytes, HTTP 200
 and no-cache. Production deployment is outside this change.
+
+Hover follow-up: 13 help/Kite tests and the light/dark responsive workflow
+regression PASS; targeted analysis and format PASS. Source is edited directly
+under `admin_web/lib/`; no temporary implementation or package patch.
