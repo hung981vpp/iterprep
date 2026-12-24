@@ -595,7 +595,11 @@ void main() {
             );
           }
           if (entry.key == 'accounts') {
-            await tester.tap(find.byTooltip('Xem chi tiết tài khoản').first);
+            await tester.tap(
+              find.byKey(const ValueKey('console-row-acct-001')),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Xem chi tiết'));
             await tester.pumpAndSettle();
             expect(
               find.byKey(const ValueKey('account-details-acct-001')),

@@ -238,12 +238,11 @@ void main() {
         c.read(routerProvider).go('/accounts');
         await tester.pumpAndSettle();
         final reads = adapter.requests.length;
-        await press(
-          tester,
-          change == 'none'
-              ? find.text('Xem chi tiết')
-              : find.byTooltip('Xem chi tiết tài khoản'),
-        );
+        if (change != 'none') {
+          expect(find.byTooltip('Xem chi tiết tài khoản'), findsNothing);
+          await press(tester, find.byKey(const ValueKey('console-row-target')));
+        }
+        await press(tester, find.text('Xem chi tiết'));
         final details = find.byKey(const ValueKey('account-details-target'));
         expect(details, findsOneWidget);
         expect(

@@ -626,11 +626,6 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         busy,
       )),
       paginate: false,
-      onRowTap: widget.section == 'accounts'
-          ? (index) => _openAccountDetails(rows[index])
-          : null,
-      rowActionIcon: LucideIcons.eye,
-      rowActionTooltip: 'Xem chi tiết tài khoản',
       columns: [
         for (final field in fields)
           TrinaColumn(
@@ -697,10 +692,10 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                 : null,
           ),
         TrinaColumn(
-          title: '',
+          title: widget.section == 'accounts' ? 'Thao tác' : '',
           field: '_menu',
-          width: 64,
-          minWidth: 64,
+          width: widget.section == 'accounts' ? 112 : 64,
+          minWidth: widget.section == 'accounts' ? 112 : 64,
           type: TrinaColumnType.text(),
           readOnly: true,
           enableSorting: false,

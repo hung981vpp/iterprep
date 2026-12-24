@@ -548,7 +548,8 @@ ngày gọn, tooltip/drawer có giờ UTC; không gọi đó là lần đăng nh
 Quyền hiển thị theo badge, ưu tiên Admin/Expert; thống kê ghi rõ chỉ trang
 đang xem, không suy diễn tổng số tài khoản toàn hệ thống hoặc email/Auth.
 
-Nút mắt và menu chi tiết mở drawer Shad theo Kite, gồm nhận diện, thông tin
+Cột **Thao tác** dùng một menu ba chấm; chọn **Xem chi tiết** để mở drawer
+Shad theo Kite, gồm nhận diện, thông tin
 hồ sơ và mô tả ba quyền độc lập. Drawer chỉ đọc snapshot đã tải, không gửi
 thêm request; đổi tài khoản/phiên hoặc mất quyền thì ẩn nội dung. Giữ nguyên
 menu cấp/thu hồi quyền, khóa/mở khóa, CAS, xác nhận và idempotency.
