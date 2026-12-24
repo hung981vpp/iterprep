@@ -16,6 +16,7 @@ import 'ai_widgets.dart';
 
 class AiOverviewScreen extends ConsumerWidget {
   const AiOverviewScreen({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // No reads at all for a current Expert/learner session.
@@ -25,59 +26,86 @@ class AiOverviewScreen extends ConsumerWidget {
     final current = ref.watch(aiObservationProvider(('current', null)));
     final ready = ref.watch(aiObservationProvider(('readiness', null)));
     final policies = ref.watch(aiObservationProvider(('policies', null)));
+    final t = KiteText.of(context);
     return AiPageFrame(
-      title: 'Nhà cung cấp AI',
+      title: 'Cấu hình AI',
       actions: [
-        AiButton(
+        AdminButton(
           'Tải lại',
+          secondary: true,
+          leading: const Icon(LucideIcons.refreshCw, size: 14),
           onPressed: () => ref.invalidate(aiObservationProvider),
-        ),
-        AiButton(
-          'Thêm dịch vụ tạo nội dung',
-          primary: true,
-          onPressed: () =>
-              context.go('/settings/ai/providers/new?purpose=GENERATION'),
-        ),
-        AiButton(
-          'Thêm dịch vụ tìm kiếm',
-          onPressed: () =>
-              context.go('/settings/ai/providers/new?purpose=EMBEDDING'),
         ),
       ],
       children: [
         AiAsync(
           current,
           retry: () => ref.invalidate(aiObservationProvider(('current', null))),
-          data: (c) => AiCard(
+          data: (c) => KiteCard(
+            title: 'Vận hành hiện tại',
+            trailing: c.current == null
+                ? const AdminStatusBadge('Chưa thiết lập')
+                : AiStatus(c.current!.status),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const AdminSectionHeader(
-                  kicker: 'VẬN HÀNH HIỆN TẠI',
-                  title: 'Cấu hình vận hành hiện tại',
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final summary = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (c.current case final config?) ...[
+                          Text(
+                            'Phiên bản ${config.number('version')} · ${config.text('ai_contract')}',
+                            style: t.p,
+                          ),
+                          const SizedBox(height: KiteSpace.sm),
+                          Text(config.id, style: t.muted),
+                        ] else
+                          Text(
+                            'Chưa có cấu hình đang hoạt động. Hệ thống không tự chọn nhà cung cấp.',
+                            style: t.muted,
+                          ),
+                      ],
+                    );
+                    final action = AdminButton(
+                      c.current == null
+                          ? 'Xem phiên bản vận hành'
+                          : 'Xem cấu hình',
+                      secondary: true,
+                      leading: const Icon(
+                        LucideIcons.slidersHorizontal,
+                        size: 14,
+                      ),
+                      onPressed: () => context.go(
+                        c.current == null
+                            ? '/settings/ai/configs'
+                            : '/settings/ai/configs/${c.current!.id}',
+                      ),
+                    );
+                    if (box.maxWidth < 720 ||
+                        MediaQuery.textScalerOf(context).scale(14) > 18) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          summary,
+                          const SizedBox(height: KiteSpace.lg),
+                          action,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: summary),
+                        const SizedBox(width: KiteSpace.xl),
+                        action,
+                      ],
+                    );
+                  },
                 ),
-                if (c.current case final config?) ...[
-                  AiStatus(config.status),
-                  const SizedBox(height: AdminSpacing.sm),
-                  AiMeta(
-                    'Phiên bản',
-                    'v${config.number('version')} · ${config.id}',
-                  ),
-                  AiMeta('Quy ước kết nối AI', config.text('ai_contract')),
-                  const SizedBox(height: AdminSpacing.md),
-                  AiButton(
-                    'Xem cấu hình',
-                    onPressed: () =>
-                        context.go('/settings/ai/configs/${config.id}'),
-                  ),
-                ] else
-                  Text(
-                    'Chưa có cấu hình đang hoạt động. Hệ thống không tự chọn nhà cung cấp.',
-                    style: AdminTypography.body(context),
-                  ),
                 if (ready.asData?.value case final r?)
                   if (!c.sameEpoch(r)) ...[
-                    const SizedBox(height: AdminSpacing.md),
+                    const SizedBox(height: KiteSpace.md),
                     const FeedbackPanel(
                       'Thông tin được tải ở các thời điểm khác nhau nên chưa thể kết luận hệ thống sẵn sàng. Hãy tải lại trước khi kiểm tra cấu hình.',
                       tone: AdminNoticeTone.warning,
@@ -87,140 +115,273 @@ class AiOverviewScreen extends ConsumerWidget {
             ),
           ),
         ),
-        LayoutBuilder(
-          builder: (context, box) {
-            final cards = [
-              for (final purpose in ['GENERATION', 'EMBEDDING'])
-                AiCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: AdminColors.resolve(context, AdminColors.tint),
-                          borderRadius: BorderRadius.circular(AdminRadius.sm),
-                        ),
-                        child: Icon(
-                          purpose == 'GENERATION'
-                              ? LucideIcons.sparkles
-                              : LucideIcons.layers,
-                          size: 19,
-                          color: AiColors.accent(context),
-                        ),
-                      ),
-                      const SizedBox(height: AdminSpacing.md),
-                      Text(
-                        aiLabel(purpose),
-                        style: AdminTypography.cardTitle(context),
-                      ),
-                      const SizedBox(height: AdminSpacing.xs),
-                      Text(
-                        purpose == 'GENERATION'
-                            ? 'Tạo nội dung qua Responses hoặc Chat. Mô hình, giao thức và khóa truy cập được cấu hình riêng.'
-                            : 'Biểu diễn văn bản để tìm kiếm. Không gian dữ liệu, số chiều và tập tài liệu được quản lý theo phiên bản; không tự dùng lại khóa.',
-                        style: AdminTypography.caption(context)
-                            .copyWith(fontSize: 13.5),
-                      ),
-                      const SizedBox(height: AdminSpacing.md),
-                      AiMeta(
-                        'Phiên bản đang sử dụng',
-                        '${((current.asData?.value.current?.fields['provider_refs'] as Map?)?[purpose.toLowerCase()] as Map?)?['id'] ?? 'Máy chủ chưa gắn dịch vụ'}',
-                      ),
-                      const SizedBox(height: AdminSpacing.md),
-                      AiButton(
-                        'Quản lý ${aiLabel(purpose)}',
-                        onPressed: () => context.go(
-                          '/settings/ai/providers?purpose=$purpose',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ];
-            return box.maxWidth < 720
-                ? Column(children: cards)
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: cards[0]),
-                      const SizedBox(width: AdminSpacing.lg),
-                      Expanded(child: cards[1]),
-                    ],
-                  );
-          },
+        const SizedBox(height: KiteSpace.lg),
+        _pair(
+          _service(context, 'GENERATION', current),
+          _service(context, 'EMBEDDING', current),
         ),
-        AiAsync(
-          ready,
-          retry: () =>
-              ref.invalidate(aiObservationProvider(('readiness', null))),
-          data: (r) => AiCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AdminSectionHeader(
-                  kicker: 'CỔNG ĐIỀU KIỆN',
-                  title: 'Điều kiện sử dụng và những mục còn thiếu',
-                ),
-                for (final blocker in r.blockers)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(
-                      '• ${aiLabel(blocker)}',
-                      style: AdminTypography.body(context),
-                    ),
+        const SizedBox(height: KiteSpace.lg),
+        _pair(
+          AiAsync(
+            ready,
+            retry: () =>
+                ref.invalidate(aiObservationProvider(('readiness', null))),
+            data: (r) => KiteCard(
+              title: 'Điều kiện sử dụng',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Các mục cần kiểm tra trước khi vận hành.',
+                    style: t.muted,
                   ),
-                for (final gate in r.gates)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Wrap(
-                      spacing: 12,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                  const SizedBox(height: KiteSpace.lg),
+                  for (final gate in r.gates) ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AiStatus('${gate['status']}'),
-                        Text(
-                          '${aiLabel('${gate['name']}')}: ${aiLabel('${gate['reason']}')}',
-                          style: AdminTypography.body(context),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(aiLabel('${gate['name']}'), style: t.small),
+                              const SizedBox(height: KiteSpace.xs),
+                              Text(
+                                aiLabel('${gate['reason']}'),
+                                style: t.muted.copyWith(fontSize: 12),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: KiteSpace.sm),
+                        AiStatus('${gate['status']}'),
                       ],
                     ),
-                  ),
-                AiMeta('Đọc tại', r.readAt ?? ''),
-              ],
+                    const SizedBox(height: KiteSpace.lg),
+                  ],
+                  // A reason already shown on its gate does not need a second bullet.
+                  for (final blocker in r.blockers.toSet())
+                    if (!r.gates.any((gate) => gate['reason'] == blocker))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: KiteSpace.md),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              LucideIcons.circleAlert,
+                              size: 15,
+                              color: KiteColors.of(context).mutedForeground,
+                            ),
+                            const SizedBox(width: KiteSpace.sm),
+                            Expanded(
+                              child: Text(
+                                aiLabel(blocker),
+                                style: t.muted.copyWith(fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  if (r.gates.isEmpty && r.blockers.isEmpty)
+                    Text(
+                      'Không có mục bổ sung trong phản hồi của máy chủ.',
+                      style: t.muted,
+                    ),
+                  if (r.readAt != null) ...[
+                    Divider(
+                      height: KiteSpace.xl,
+                      thickness: 1,
+                      color: KiteColors.of(context).border,
+                    ),
+                    Text(
+                      'Cập nhật: ${_readTime(r.readAt!)}',
+                      style: t.muted.copyWith(fontSize: 12),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-        ),
-        AiAsync(
-          policies,
-          retry: () =>
-              ref.invalidate(aiObservationProvider(('policies', null))),
-          data: (p) => AiCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AdminSectionHeader(
-                  kicker: 'QUY TẮC VẬN HÀNH',
-                  title: 'Quy tắc do người vận hành quản lý',
-                  subtitle: 'Chỉ xem tại đây. Danh sách cho phép, giấy phép sử dụng và ngân sách có chữ ký xác thực do người vận hành quản lý.',
-                ),
-                for (final e in p.policies.entries)
-                  AiMeta(
-                    aiLabel(e.key),
-                    e.value == null
-                        ? 'Chưa cấu hình'
-                        : policySummary(e.value as Map),
+          AiAsync(
+            policies,
+            retry: () =>
+                ref.invalidate(aiObservationProvider(('policies', null))),
+            data: (p) => KiteCard(
+              title: 'Quy tắc và ngân sách',
+              trailing: const AdminStatusBadge('Chỉ xem'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Do người vận hành thiết lập và cấp quyền.',
+                    style: t.muted,
                   ),
-                const SizedBox(height: AdminSpacing.md),
-                const AiNotice(
-                  'Hiện chỉ xem được thông tin quy tắc và hạn mức đã giữ chỗ cho từng tác vụ. Chưa có dữ liệu về hạn mức còn lại, chi phí thực tế hoặc danh sách giấy phép.',
-                ),
-              ],
+                  const SizedBox(height: KiteSpace.sm),
+                  if (p.policies.isEmpty)
+                    Text(
+                      'Máy chủ chưa trả về thông tin quy tắc.',
+                      style: t.muted,
+                    ),
+                  ShadAccordion<String>(
+                    children: [
+                      for (final e in p.policies.entries)
+                        ShadAccordionItem<String>(
+                          value: e.key,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: KiteSpace.md,
+                          ),
+                          underlineTitleOnHover: false,
+                          title: Wrap(
+                            spacing: KiteSpace.sm,
+                            runSpacing: KiteSpace.xs,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(aiLabel(e.key), style: t.small),
+                              if (e.value == null)
+                                const AdminStatusBadge('Chưa cấu hình')
+                              else
+                                AiStatus(
+                                  '${(e.value as Map)['status'] ?? 'UNKNOWN'}',
+                                ),
+                            ],
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              e.value == null
+                                  ? 'Chưa cấu hình'
+                                  : policySummary(e.value as Map),
+                              style: t.muted.copyWith(fontSize: 12),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: KiteSpace.md),
+                  Text(
+                    'Chưa có số liệu chi phí thực tế hoặc hạn mức còn lại.',
+                    style: t.muted.copyWith(fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
+          breakpoint: 1000,
         ),
       ],
+    );
+  }
+
+  String _readTime(String raw) {
+    final value = DateTime.tryParse(raw)?.toUtc();
+    if (value == null) return raw;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(value.hour)}:${two(value.minute)} · ${two(value.day)}/${two(value.month)}/${value.year} UTC';
+  }
+
+  Widget _pair(Widget left, Widget right, {double breakpoint = 760}) =>
+      LayoutBuilder(
+        builder: (context, box) => box.maxWidth < breakpoint
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  left,
+                  const SizedBox(height: KiteSpace.lg),
+                  right,
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: left),
+                  const SizedBox(width: KiteSpace.lg),
+                  Expanded(child: right),
+                ],
+              ),
+      );
+
+  Widget _service(
+    BuildContext context,
+    String purpose,
+    AsyncValue<AiObservation> current,
+  ) {
+    final generation = purpose == 'GENERATION';
+    final t = KiteText.of(context);
+    final refs = current.asData?.value.current?.fields['provider_refs'] as Map?;
+    final binding = refs?[purpose.toLowerCase()] as Map?;
+    final id = binding?['id']?.toString();
+    final label = current.isLoading
+        ? 'Đang tải'
+        : current.hasError
+        ? 'Chưa tải được'
+        : id == null
+        ? 'Chưa gắn dịch vụ'
+        : 'Đã gắn dịch vụ';
+    return KiteCard(
+      key: ValueKey('ai-overview-service-$purpose'),
+      title: generation ? 'Tạo nội dung' : 'Tìm kiếm tài liệu',
+      trailing: Container(
+        padding: const EdgeInsets.all(KiteSpace.sm),
+        decoration: BoxDecoration(
+          color: KiteColors.of(context).muted,
+          borderRadius: KiteRadius.allMd,
+        ),
+        child: Icon(
+          generation ? LucideIcons.sparkles : LucideIcons.search,
+          size: 18,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            generation
+                ? 'Dùng cho AI Agent và nội dung học tập.'
+                : 'Tìm nguồn phù hợp để AI trả lời có căn cứ.',
+            style: t.muted,
+          ),
+          const SizedBox(height: KiteSpace.lg),
+          Wrap(
+            spacing: KiteSpace.sm,
+            runSpacing: KiteSpace.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Kết nối', style: t.muted.copyWith(fontSize: 12)),
+              AdminStatusBadge(label),
+            ],
+          ),
+          if (id != null) ...[
+            const SizedBox(height: KiteSpace.sm),
+            Text(
+              'Phiên bản ${binding?['version'] ?? '—'} · $id',
+              style: t.muted.copyWith(fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: KiteSpace.lg),
+          Wrap(
+            spacing: KiteSpace.sm,
+            runSpacing: KiteSpace.sm,
+            children: [
+              AdminButton(
+                generation
+                    ? 'Thêm dịch vụ tạo nội dung'
+                    : 'Thêm dịch vụ tìm kiếm',
+                secondary: !generation,
+                leading: const Icon(LucideIcons.plus, size: 14),
+                onPressed: () =>
+                    context.go('/settings/ai/providers/new?purpose=$purpose'),
+              ),
+              AdminButton(
+                'Quản lý',
+                secondary: true,
+                leading: const Icon(LucideIcons.arrowUpRight, size: 14),
+                onPressed: () =>
+                    context.go('/settings/ai/providers?purpose=$purpose'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

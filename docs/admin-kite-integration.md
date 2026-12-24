@@ -507,3 +507,22 @@ under `admin_web/lib/`; no temporary implementation or package patch.
 Compact help: width capped at 340 px, 16 px padding, shorter steps and notes
 across all 13 lists. Hover and dismissal stay unchanged. The 23 help/Kite/
 responsive widget tests, targeted analysis and format PASS.
+
+### Tổng quan cấu hình AI
+
+Trang `/settings/ai` dùng card Kite cho cấu hình hiện tại, hai dịch vụ AI và
+điều kiện sử dụng; quy tắc/ngân sách thu gọn bằng accordion Shad. Nút thêm
+dịch vụ nằm đúng card, menu và đích điều hướng giữ nguyên. Trạng thái gắn
+dịch vụ không được coi là xác minh hoặc sẵn sàng vận hành; lỗi đọc không
+hiển thị như chưa cấu hình. Giữ cảnh báo khác thời điểm dữ liệu, toàn bộ
+lý do chặn khác nhau và chi phí chưa xác định. Không thêm request hoặc lệnh.
+
+Kiểm tra: 44 test AI/help/responsive PASS, gồm ba regression trạng thái và
+điều hướng mới. Analyze PASS; ảnh widget sáng/tối đã kiểm tra bằng fixture
+synthetic, không dùng Computer Use hoặc thay đổi backend/dữ liệu production.
+
+Polish theo UI/UX Pro Max, Flutter layout và nguyên tắc composition của shadcn,
+áp dụng cho API Flutter/Kite đã cài; không thêm React/CLI hoặc đổi design system.
+Giữ Slate/Be Vietnam Pro, căn hàng header/trạng thái trên desktop, phân cấp CTA,
+ngày giờ UTC dễ đọc và accordion cho chi tiết quy tắc. Tám case responsive
+sáng/tối, dọc/ngang, chữ 1.5x và reduced motion PASS sau polish.

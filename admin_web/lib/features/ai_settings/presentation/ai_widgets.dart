@@ -236,13 +236,53 @@ class AiPageFrame extends ConsumerWidget {
           const SizedBox(width: KiteSpace.sm),
           Expanded(
             child: Text(
-              'Cần xác minh đầy đủ trước khi kích hoạt. Kết quả thử nghiệm mô phỏng chưa chứng minh chất lượng AI hoặc khả năng hoạt động với dịch vụ thật.',
+              currentPath == '/settings/ai'
+                  ? 'Cần xác minh đầy đủ trước khi kích hoạt. Thử nghiệm mô phỏng chưa xác nhận dịch vụ thật.'
+                  : 'Cần xác minh đầy đủ trước khi kích hoạt. Kết quả thử nghiệm mô phỏng chưa chứng minh chất lượng AI hoặc khả năng hoạt động với dịch vụ thật.',
               style: KiteText.of(context).muted.copyWith(fontSize: 12),
             ),
           ),
         ],
       ),
     );
+    if (currentPath == '/settings/ai') {
+      return AdminScrollView(
+        padding: const EdgeInsets.all(KiteSpace.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            navigation,
+            const SizedBox(height: KiteSpace.xl),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(title, style: KiteText.of(context).h3),
+                  ),
+                ),
+                const SizedBox(width: KiteSpace.lg),
+                Wrap(
+                  spacing: KiteSpace.sm,
+                  runSpacing: KiteSpace.sm,
+                  children: actions,
+                ),
+              ],
+            ),
+            const SizedBox(height: KiteSpace.sm),
+            Text(
+              'Kết nối dịch vụ, xem cấu hình và kiểm tra điều kiện sử dụng AI.',
+              style: KiteText.of(context).muted,
+            ),
+            const SizedBox(height: KiteSpace.xl),
+            ...children,
+            const SizedBox(height: KiteSpace.lg),
+            safetyNotice,
+          ],
+        ),
+      );
+    }
     if (isForm) {
       return AdminPage(
         isForm: true,

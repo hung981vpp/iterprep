@@ -18,6 +18,9 @@ import '../support/fixtures.dart';
 
 void main() {
   setUpAll(() async {
+    await (FontLoader(
+      'MaterialIcons',
+    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     final loader = FontLoader('BeVietnamPro')
       ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
       ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'));
@@ -28,6 +31,84 @@ void main() {
       );
     await icons.load();
   });
+  for (final state in ['bound', 'unavailable', 'mismatched']) {
+    testWidgets(
+      'AI overview preserves current state and guarded navigation: $state',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final api = AiFixtureApi();
+        final adapter = Adapter((r) {
+          if (r.path == 'admin/ai/operation-configs/current') {
+            if (state == 'unavailable') {
+              return jsonResponse({
+                'detail': {'code': 'configuration_database_unavailable'},
+              }, status: 503);
+            }
+            return jsonResponse(
+              envelope({'current': configJson, 'state': 'ACTIVE'}),
+            );
+          }
+          if (state == 'mismatched' && r.path == 'admin/ai/readiness') {
+            return jsonResponse(
+              envelope({
+                'snapshot_ref': {
+                  'policy_epoch': 9,
+                  'operation_epoch': 2,
+                  'catalog_epoch': 3,
+                },
+                'control_plane_ready': false,
+                'blockers': ['LIVE_VERIFICATION_REQUIRED'],
+                'gates': [],
+              }),
+            );
+          }
+          return api.aiRespond(r);
+        });
+        final c = await mountAdmin(
+          tester,
+          auth: FakeAuth()..login(),
+          adapter: adapter,
+        );
+        c.read(routerProvider).go('/settings/ai');
+        await tester.pumpAndSettle();
+        if (state == 'unavailable') {
+          expect(find.text('Chưa tải được'), findsNWidgets(2));
+          expect(find.text('Chưa gắn dịch vụ'), findsNothing);
+          expect(find.text('Chưa thiết lập'), findsNothing);
+        } else {
+          expect(find.text('Đã gắn dịch vụ'), findsOneWidget);
+          expect(find.text('Chưa gắn dịch vụ'), findsOneWidget);
+          // A binding is not proof of verification or live readiness.
+          expect(find.text('Đã xác minh'), findsNothing);
+          if (state == 'mismatched') {
+            expect(
+              find.textContaining('các thời điểm khác nhau'),
+              findsOneWidget,
+            );
+          }
+          final card = find.byKey(
+            const ValueKey('ai-overview-service-GENERATION'),
+          );
+          await tester.tap(
+            find.descendant(of: card, matching: find.text('Quản lý')),
+          );
+          await tester.pumpAndSettle();
+          final uri = c
+              .read(routerProvider)
+              .routerDelegate
+              .currentConfiguration
+              .uri;
+          expect(uri.path, '/settings/ai/providers');
+          expect(uri.queryParameters['purpose'], 'GENERATION');
+        }
+        expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   for (final change in [
     'none',
     'cancel',
@@ -155,6 +236,7 @@ void main() {
   }
   for (final size in [
     const Size(375, 812),
+    const Size(812, 375),
     const Size(768, 1024),
     const Size(1440, 1000),
   ]) {
@@ -165,9 +247,14 @@ void main() {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
           tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
           addTearDown(tester.view.resetPhysicalSize);
           addTearDown(tester.view.resetDevicePixelRatio);
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
           final api = AiFixtureApi();
           final adapter = Adapter(api.aiRespond);
           final c = await mountAdmin(
