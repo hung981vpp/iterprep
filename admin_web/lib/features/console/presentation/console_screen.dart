@@ -86,6 +86,7 @@ const consoleFields = {
   'id': 'Mã định danh',
   'indexes': 'Dữ liệu tìm kiếm (mã / trạng thái / số đoạn)',
   'display_name': 'Tên hiển thị',
+  'updated_at': 'Cập nhật hồ sơ',
   'account_status': 'Trạng thái tài khoản',
   'roles': 'Quyền',
   'status': 'Trạng thái',
@@ -290,7 +291,9 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           child: KiteInput(
             semanticLabel: 'Tìm kiếm',
             controller: searchController,
-            placeholder: 'Nhập từ khóa, ID hoặc tiêu đề…',
+            placeholder: widget.section == 'accounts'
+                ? 'Tìm tên hoặc mã tài khoản…'
+                : 'Nhập từ khóa, ID hoặc tiêu đề…',
             leading: const Icon(LucideIcons.search, size: 16),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _applySearch(),
@@ -438,7 +441,13 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             'Hướng dẫn ${consoleTitles[widget.section]?.toLowerCase() ?? 'sử dụng'}',
         helpSteps: _consoleHelpSteps[widget.section] ?? const [],
         helpNotes: _consoleHelpNotes[widget.section] ?? const [],
-        header: access == null ? notice : const [],
+        header: access == null
+            ? [
+                ...notice,
+                if (widget.section == 'accounts' && page?.asData != null)
+                  _accountSummary(page!.asData!.value.items),
+              ]
+            : const [],
         toolbar: [...controls, ...pageActions],
         footer: page?.asData == null
             ? null
@@ -586,7 +595,13 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
 
   Widget _table(List<Map<String, dynamic>> rows) {
     final fields = switch (widget.section) {
-      'accounts' => ['display_name', 'roles', 'account_status', 'id'],
+      'accounts' => [
+        'display_name',
+        'roles',
+        'account_status',
+        'updated_at',
+        'id',
+      ],
       'audit' => [
         'action',
         'entity_type',
@@ -611,12 +626,34 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         busy,
       )),
       paginate: false,
+      onRowTap: widget.section == 'accounts'
+          ? (index) => _openAccountDetails(rows[index])
+          : null,
+      rowActionIcon: LucideIcons.eye,
+      rowActionTooltip: 'Xem chi tiết tài khoản',
       columns: [
         for (final field in fields)
           TrinaColumn(
-            title: consoleFields[field]!,
+            title: widget.section == 'accounts'
+                ? const {
+                        'display_name': 'Tài khoản',
+                        'account_status': 'Trạng thái',
+                        'id': 'Mã tài khoản',
+                      }[field] ??
+                      consoleFields[field]!
+                : consoleFields[field]!,
             field: field,
-            width: field == fields.first ? 300 : 220,
+            width: widget.section == 'accounts'
+                ? const {
+                    'display_name': 300.0,
+                    'roles': 360.0,
+                    'account_status': 190.0,
+                    'updated_at': 240.0,
+                    'id': 260.0,
+                  }[field]!
+                : field == fields.first
+                ? 300
+                : 220,
             type: TrinaColumnType.text(),
             readOnly: true,
             enableSorting: false,
@@ -624,6 +661,30 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             enableContextMenu: false,
             renderer: widget.section == 'accounts' && field == 'display_name'
                 ? (cell) => _accountIdentity(rows[cell.rowIdx])
+                : widget.section == 'accounts' && field == 'roles'
+                ? (cell) => _accountRoles(rows[cell.rowIdx], compact: true)
+                : widget.section == 'accounts' && field == 'updated_at'
+                ? (cell) => KiteTooltip(
+                    message: _accountDate(rows[cell.rowIdx]['updated_at']),
+                    child: Text(
+                      _accountDate(
+                        rows[cell.rowIdx]['updated_at'],
+                        dateOnly: true,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  )
+                : widget.section == 'accounts' && field == 'id'
+                ? (cell) => KiteTooltip(
+                    message: rows[cell.rowIdx]['id'].toString(),
+                    child: Text(
+                      rows[cell.rowIdx]['id'].toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KiteText.of(context).muted.copyWith(fontSize: 12),
+                    ),
+                  )
                 : ['status', 'account_status', 'outcome'].contains(field)
                 ? (cell) => Align(
                     alignment: Alignment.centerLeft,
@@ -669,6 +730,297 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
     );
   }
 
+  String _accountDate(dynamic raw, {bool dateOnly = false}) {
+    final date = DateTime.tryParse(raw?.toString() ?? '')?.toUtc();
+    if (date == null) return 'Chưa có thông tin';
+    String two(int n) => n.toString().padLeft(2, '0');
+    if (dateOnly) return '${two(date.day)}/${two(date.month)}/${date.year}';
+    return '${two(date.hour)}:${two(date.minute)} · ${two(date.day)}/${two(date.month)}/${date.year} UTC';
+  }
+
+  Widget _accountSummary(List<Map<String, dynamic>> rows) {
+    final completeRoles = rows.every((row) => row['roles'] is List);
+    final completeStatus = rows.every(
+      (row) => const ['ACTIVE', 'LOCKED'].contains(row['account_status']),
+    );
+    String roleCount(String role) => completeRoles
+        ? rows
+              .where((row) => (row['roles'] as List).contains(role))
+              .length
+              .toString()
+        : '—';
+    return Wrap(
+      spacing: KiteSpace.sm,
+      runSpacing: KiteSpace.sm,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'Trang đang xem',
+          style: KiteText.of(context).muted.copyWith(fontSize: 12),
+        ),
+        KiteBadge('${rows.length} tài khoản'),
+        KiteBadge(
+          '${completeStatus ? rows.where((row) => row['account_status'] == 'ACTIVE').length : '—'} hoạt động',
+        ),
+        KiteBadge(
+          '${completeStatus ? rows.where((row) => row['account_status'] == 'LOCKED').length : '—'} đã khóa',
+        ),
+        KiteBadge('${roleCount('admin')} quản trị viên'),
+        KiteBadge('${roleCount('expert')} chuyên gia'),
+      ],
+    );
+  }
+
+  Widget _accountRoles(Map<String, dynamic> row, {bool compact = false}) {
+    final raw = row['roles'];
+    if (raw is! List) return const KiteBadge('Chưa có thông tin');
+    final roles = [for (final role in raw) role.toString()]
+      ..sort((a, b) {
+        const priority = {'admin': 0, 'expert': 1, 'learner': 2};
+        final order = (priority[a] ?? 3).compareTo(priority[b] ?? 3);
+        return order == 0 ? a.compareTo(b) : order;
+      });
+    if (roles.isEmpty) return const KiteBadge('Chưa có quyền');
+    Widget badge(String role) => AdminStatusBadge(
+      _roleLabels[role] ?? role,
+      tone: role == 'admin'
+          ? AdminStatusTone.accent
+          : role == 'expert'
+          ? AdminStatusTone.info
+          : AdminStatusTone.neutral,
+    );
+    if (!compact) {
+      return Wrap(
+        spacing: KiteSpace.sm,
+        runSpacing: KiteSpace.sm,
+        children: roles.map(badge).toList(),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final expanded =
+            box.maxWidth >= 340 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 17;
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: KiteTooltip(
+            message: roles.map((role) => _roleLabels[role] ?? role).join(', '),
+            child: expanded
+                ? Wrap(
+                    spacing: KiteSpace.xs,
+                    children: roles.map(badge).toList(),
+                  )
+                : box.maxWidth < 180 ||
+                      MediaQuery.textScalerOf(context).scale(14) > 17
+                ? KiteBadge('${roles.length} quyền')
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      badge(roles.first),
+                      if (roles.length > 1) ...[
+                        const SizedBox(width: KiteSpace.xs),
+                        KiteBadge('+${roles.length - 1}'),
+                      ],
+                    ],
+                  ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openAccountDetails(Map<String, dynamic> row) {
+    if (busy || !ref.read(consoleAllowedProvider('accounts'))) return;
+    final origin = ref.read(consoleRepositoryProvider);
+    final session = ref.read(adminSessionProvider);
+    final reduced = AdminMotion.resolve(context) == Duration.zero;
+    showShadSheet<void>(
+      context: context,
+      side: ShadSheetSide.right,
+      animateIn: reduced ? const [] : null,
+      animateOut: reduced ? const [] : null,
+      builder: (sheetContext) => ShadSheet(
+        constraints: const BoxConstraints(maxWidth: 540),
+        title: const Text('Chi tiết tài khoản'),
+        actions: [
+          AdminButton(
+            'Đóng',
+            secondary: true,
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          ),
+        ],
+        child: Consumer(
+          builder: (context, modalRef, _) {
+            final valid =
+                identical(origin, modalRef.watch(consoleRepositoryProvider)) &&
+                identical(session, modalRef.watch(adminSessionProvider)) &&
+                modalRef.watch(consoleAllowedProvider('accounts'));
+            return SizedBox(
+              width: 490,
+              child: valid
+                  ? _accountDetails(
+                      context,
+                      row,
+                      own: row['id'] == modalRef.watch(adminUserIdProvider),
+                    )
+                  : const Text(
+                      'Phiên đã thay đổi. Đóng cửa sổ và tải lại dữ liệu của tài khoản hiện tại.',
+                    ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _accountDetails(
+    BuildContext context,
+    Map<String, dynamic> row, {
+    bool own = false,
+  }) {
+    final t = KiteText.of(context);
+    final colors = KiteColors.of(context);
+    final id = row['id'].toString();
+    final state = row['account_status']?.toString();
+    final roles = row['roles'] as List?;
+    const descriptions = {
+      'learner': 'Chọn mục tiêu, đánh giá và học tập.',
+      'expert': 'Biên soạn, kiểm duyệt nội dung và quản lý nguồn tri thức.',
+      'admin': 'Quản lý tài khoản, cấu hình AI và theo dõi vận hành.',
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: KiteSpace.lg),
+      child: Column(
+        key: ValueKey('account-details-$id'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AdminAvatar(
+                id: id,
+                name: row['display_name'] as String? ?? 'Tài khoản',
+                url: row['avatar_url'] as String?,
+                size: 52,
+              ),
+              const SizedBox(width: KiteSpace.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row['display_name'] as String? ?? 'Chưa có tên hiển thị',
+                      style: t.h4.copyWith(color: colors.foreground),
+                    ),
+                    const SizedBox(height: KiteSpace.sm),
+                    Wrap(
+                      spacing: KiteSpace.sm,
+                      runSpacing: KiteSpace.sm,
+                      children: [
+                        AdminStatusBadge(
+                          _filterLabels[state] ?? 'Chưa có trạng thái',
+                          tone: _statusTone(state),
+                        ),
+                        if (own) const KiteBadge('Tài khoản của bạn'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: KiteSpace.lg),
+          const KiteSeparator(),
+          const SizedBox(height: KiteSpace.lg),
+          Text(
+            'Thông tin tài khoản',
+            style: t.small.copyWith(color: colors.foreground),
+          ),
+          const SizedBox(height: KiteSpace.lg),
+          Text('Mã định danh', style: t.muted.copyWith(fontSize: 12)),
+          const SizedBox(height: KiteSpace.xs),
+          SelectableText(
+            id,
+            style: t.p.copyWith(fontSize: 13, color: colors.foreground),
+          ),
+          const SizedBox(height: KiteSpace.lg),
+          Text('Cập nhật hồ sơ', style: t.muted.copyWith(fontSize: 12)),
+          const SizedBox(height: KiteSpace.xs),
+          Text(
+            _accountDate(row['updated_at']),
+            style: t.p.copyWith(fontSize: 13, color: colors.foreground),
+          ),
+          const SizedBox(height: KiteSpace.xs),
+          Text(
+            'Đây không phải thời điểm đăng nhập gần nhất.',
+            style: t.muted.copyWith(fontSize: 12),
+          ),
+          const SizedBox(height: KiteSpace.lg),
+          const KiteSeparator(),
+          const SizedBox(height: KiteSpace.lg),
+          Text(
+            'Quyền được cấp',
+            style: t.small.copyWith(color: colors.foreground),
+          ),
+          const SizedBox(height: KiteSpace.sm),
+          for (final entry in descriptions.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: KiteSpace.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: KiteSpace.sm,
+                    runSpacing: KiteSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        _roleLabels[entry.key]!,
+                        style: t.small.copyWith(color: colors.foreground),
+                      ),
+                      AdminStatusBadge(
+                        roles == null
+                            ? 'Chưa có dữ liệu'
+                            : roles.contains(entry.key)
+                            ? 'Đã cấp'
+                            : 'Chưa cấp',
+                        tone: roles?.contains(entry.key) == true
+                            ? AdminStatusTone.info
+                            : AdminStatusTone.neutral,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: KiteSpace.xs),
+                  Text(entry.value, style: t.muted.copyWith(fontSize: 13)),
+                ],
+              ),
+            ),
+          const SizedBox(height: KiteSpace.sm),
+          Text(
+            'Quyền quản trị và chuyên gia được cấp riêng.',
+            style: t.muted.copyWith(fontSize: 12),
+          ),
+          const SizedBox(height: KiteSpace.lg),
+          const KiteSeparator(),
+          const SizedBox(height: KiteSpace.lg),
+          Text(
+            'Quyền truy cập',
+            style: t.small.copyWith(color: colors.foreground),
+          ),
+          const SizedBox(height: KiteSpace.sm),
+          Text(
+            state == 'LOCKED'
+                ? 'Quyền truy cập ứng dụng đang bị khóa. Dữ liệu học tập vẫn được giữ.'
+                : state == 'ACTIVE'
+                ? 'Có thể sử dụng các chức năng theo quyền được cấp.'
+                : 'Chưa có thông tin trạng thái truy cập.',
+            style: t.muted.copyWith(fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _accountIdentity(Map<String, dynamic> row) => Row(
     children: [
       AdminAvatar(
@@ -684,6 +1036,10 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           overflow: TextOverflow.ellipsis,
         ),
       ),
+      if (row['id'] == ref.read(adminUserIdProvider)) ...[
+        const SizedBox(width: KiteSpace.sm),
+        const KiteBadge('Bạn'),
+      ],
     ],
   );
 
@@ -713,6 +1069,10 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             icon: LucideIcons.eye,
             onPressed: () {
               if (!current()) return;
+              if (widget.section == 'accounts') {
+                _openAccountDetails(row);
+                return;
+              }
               showShadDialog<void>(
                 context: context,
                 builder: (_) => Consumer(
@@ -1187,7 +1547,18 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             !(widget.section == 'accounts' && e.key == 'display_name'))
           e,
     ];
-    final rowActions = readOnly ? <AdminButton>[] : actions(row);
+    final rowActions = readOnly
+        ? <AdminButton>[]
+        : [
+            if (widget.section == 'accounts')
+              AdminButton(
+                'Xem chi tiết',
+                secondary: true,
+                leading: const Icon(LucideIcons.eye, size: 14),
+                onPressed: () => _openAccountDetails(row),
+              ),
+            ...actions(row),
+          ];
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1212,12 +1583,14 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         for (var i = 0; i < entries.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              '${consoleFields[entries[i].key]}: ${format(entries[i].value, field: entries[i].key)}',
-              style: i == 0
-                  ? AdminTypography.bodyStrong(context)
-                  : AdminTypography.body(context).copyWith(fontSize: 14),
-            ),
+            child: widget.section == 'accounts' && entries[i].key == 'roles'
+                ? _accountRoles(row)
+                : Text(
+                    '${consoleFields[entries[i].key]}: ${entries[i].key == 'updated_at' ? _accountDate(entries[i].value) : format(entries[i].value, field: entries[i].key)}',
+                    style: i == 0
+                        ? AdminTypography.bodyStrong(context)
+                        : AdminTypography.body(context).copyWith(fontSize: 14),
+                  ),
           ),
         if (rowActions.isNotEmpty) ...[
           const SizedBox(height: AdminSpacing.md),

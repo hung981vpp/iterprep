@@ -206,6 +206,85 @@ void main() {
     },
   );
 
+  for (final change in ['none', 'account', 'same-user', 'logout']) {
+    testWidgets(
+      'Account detail is read-only and bound to its session: $change',
+      (tester) async {
+        desktop(tester);
+        if (change == 'none') {
+          tester.view.physicalSize = const Size(375, 812);
+          tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+        }
+        final auth = FakeAuth()..login();
+        final api = FixtureApi()..roles = ['admin'];
+        final adapter = Adapter((r) {
+          if (r.path == 'admin/console/accounts') {
+            return jsonResponse({
+              'items': [
+                {...account, 'updated_at': '2026-12-24T05:00:00Z'},
+              ],
+              'next_cursor': null,
+            });
+          }
+          return api.respond(r);
+        });
+        final c = await mountAdmin(tester, auth: auth, adapter: adapter);
+        c.read(routerProvider).go('/accounts');
+        await tester.pumpAndSettle();
+        final reads = adapter.requests.length;
+        await press(
+          tester,
+          change == 'none'
+              ? find.text('Xem chi tiết')
+              : find.byTooltip('Xem chi tiết tài khoản'),
+        );
+        final details = find.byKey(const ValueKey('account-details-target'));
+        expect(details, findsOneWidget);
+        expect(
+          find.descendant(of: details, matching: find.text('target')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: details,
+            matching: find.text('05:00 · 24/12/2026 UTC'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Đây không phải thời điểm đăng nhập gần nhất.'),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: details, matching: find.text('Đã cấp')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: details, matching: find.text('Chưa cấp')),
+          findsNWidgets(2),
+        );
+        expect(adapter.requests.length, reads);
+        if (change == 'account') auth.login('user-2');
+        if (change == 'same-user') auth.login();
+        if (change == 'logout') await auth.signOut();
+        await tester.pumpAndSettle();
+        if (change == 'none') {
+          await tester.tap(find.text('Đóng'));
+          await tester.pumpAndSettle();
+        }
+        expect(details, findsNothing);
+        expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('Account change fences an already opened desktop row menu', (
     tester,
   ) async {

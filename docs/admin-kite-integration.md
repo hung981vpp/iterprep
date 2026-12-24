@@ -539,3 +539,23 @@ chỉ hiện với Expert; máy chủ vẫn quyết định quyền. Không đ�
 Kiểm tra: 34 test console/Kite/feedback/responsive PASS, gồm hai regression
 thiếu số liệu và lối tắt theo quyền; analyze PASS. Ảnh widget fixture sáng/tối
 đã kiểm tra, không dùng Computer Use hoặc ghi dữ liệu production.
+
+### Tài khoản và quyền
+
+Hiển thị đủ projection tài khoản hiện có: avatar Google có fallback, tên,
+quyền, trạng thái, mã đầy đủ và thời điểm `profiles.updated_at`. Bảng dùng
+ngày gọn, tooltip/drawer có giờ UTC; không gọi đó là lần đăng nhập gần nhất.
+Quyền hiển thị theo badge, ưu tiên Admin/Expert; thống kê ghi rõ chỉ trang
+đang xem, không suy diễn tổng số tài khoản toàn hệ thống hoặc email/Auth.
+
+Nút mắt và menu chi tiết mở drawer Shad theo Kite, gồm nhận diện, thông tin
+hồ sơ và mô tả ba quyền độc lập. Drawer chỉ đọc snapshot đã tải, không gửi
+thêm request; đổi tài khoản/phiên hoặc mất quyền thì ẩn nội dung. Giữ nguyên
+menu cấp/thu hồi quyền, khóa/mở khóa, CAS, xác nhận và idempotency.
+Không đổi backend, migration, grants/RLS hoặc dữ liệu production. Email,
+ngày đăng ký và lần đăng nhập cuối chưa có trong contract nên chưa hiển thị.
+
+Kiểm tra: 45 test console/Kite/filter/responsive PASS; bốn case drawer gồm
+màn hình 375px/chữ lớn/reduced motion, đổi tài khoản, phiên mới cùng người
+và đăng xuất đều PASS. Analyze PASS; ảnh bảng/drawer sáng/tối được kiểm tra
+bằng fixture synthetic, không dùng Computer Use.

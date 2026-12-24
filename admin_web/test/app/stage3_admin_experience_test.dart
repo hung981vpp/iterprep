@@ -82,12 +82,14 @@ Adapter _fullSyntheticAdapter({
           {
             'id': 'acct-001',
             'display_name': 'Chuyên gia nội dung mẫu',
+            'updated_at': '2026-12-19T07:30:00Z',
             'account_status': 'ACTIVE',
             'roles': ['learner', 'expert'],
           },
           {
             'id': 'acct-002',
             'display_name': 'Tài khoản tạm khóa mẫu',
+            'updated_at': '2026-12-18T10:15:00Z',
             'account_status': 'LOCKED',
             'roles': ['learner'],
           },
@@ -593,6 +595,15 @@ void main() {
             );
           }
           if (entry.key == 'accounts') {
+            await tester.tap(find.byTooltip('Xem chi tiết tài khoản').first);
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(const ValueKey('account-details-acct-001')),
+              findsOneWidget,
+            );
+            await _capture(tester, key, 'accounts-detail-$mode');
+            await tester.tap(find.text('Đóng'));
+            await tester.pumpAndSettle();
             await tester.tap(
               find.byKey(const ValueKey('console-row-acct-001')),
             );
