@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kite_ui/shadcn.dart';
 
+import 'admin_theme_store.dart';
+
 /// Presentation aliases for the upstream Kite Slate theme.
 ///
 /// Mirrors the mobile `AppColors` roles: brand colors never invert, foreground
@@ -456,12 +458,28 @@ ThemeMode adminThemeMode(Brightness? brightness) => switch (brightness) {
   Brightness.dark => ThemeMode.dark,
 };
 
+final adminThemeStoreProvider = Provider<AdminThemeStore>(
+  (ref) => const AdminThemeStore(),
+);
+
 final adminBrightnessProvider = NotifierProvider<AdminBrightness, Brightness?>(
   AdminBrightness.new,
 );
 
 class AdminBrightness extends Notifier<Brightness?> {
   @override
-  Brightness? build() => null;
-  void set(Brightness? value) => state = value;
+  Brightness? build() => switch (ref.watch(adminThemeStoreProvider).read()) {
+    'light' => Brightness.light,
+    'dark' => Brightness.dark,
+    _ => null,
+  };
+
+  void set(Brightness? value) {
+    state = value;
+    ref.read(adminThemeStoreProvider).write(switch (value) {
+      Brightness.light => 'light',
+      Brightness.dark => 'dark',
+      null => 'system',
+    });
+  }
 }

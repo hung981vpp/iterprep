@@ -43,6 +43,15 @@
 
   <title>IterPrep · Quản trị</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    // Restore appearance before the startup screen paints; never read Auth keys.
+    try {
+      const theme = localStorage.getItem('iterprep.admin.theme.v1');
+      if (theme === 'light' || theme === 'dark') {
+        document.documentElement.setAttribute('data-admin-theme', theme);
+      }
+    } catch (_) { /* Use system appearance when browser storage is unavailable. */ }
+  </script>
   <style>
     @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
     @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
@@ -54,8 +63,17 @@
       --loading-track: #e2e8f0;
       --loading-indicator: #475569;
     }
+    :root[data-admin-theme="light"] { color-scheme: light; }
+    :root[data-admin-theme="dark"] {
+      color-scheme: dark;
+      --loading-background: #020817;
+      --loading-foreground: #f8fafc;
+      --loading-muted: #94a3b8;
+      --loading-track: #1e293b;
+      --loading-indicator: #cbd5e1;
+    }
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-admin-theme="light"]) {
         --loading-background: #020817;
         --loading-foreground: #f8fafc;
         --loading-muted: #94a3b8;

@@ -460,3 +460,20 @@ lựa chọn giữ nguyên; test quyền, payload, ngân sách, CAS/idempotency 
 Ảnh fixture câu hỏi/form sáng-tối đã kiểm tra. Bundle chứa đúng câu chữ cuối;
 preview 8081 trả HTTP 200, no-cache và đúng bytes index/JS. Không dùng Computer Use,
 không đổi dữ liệu hoặc deploy production.
+
+
+### Nhớ chế độ giao diện khi tải lại
+
+Lưu riêng lựa chọn `light` / `dark` / `system` tại khóa trình duyệt
+`iterprep.admin.theme.v1`, theo từng origin (local và production độc lập).
+Khôi phục đồng bộ trước frame Flutter đầu tiên; màn khởi động HTML đọc cùng
+khóa để tránh hiện sai màu. Chế độ hệ thống tiếp tục theo thay đổi của máy.
+Không có dependency mới, không đọc/xóa khóa Auth hoặc lưu vào database.
+Nếu storage bị chặn/đầy, app vẫn đổi giao diện trong phiên; dữ liệu không hợp
+lệ quay về theo hệ thống. Giữ nguyên nút và chu kỳ đổi giao diện hiện có.
+
+Kiểm tra: Admin 224 PASS (gồm 6 regression lưu/khôi phục, lỗi storage và chế độ
+hệ thống), 7 case JS offline PASS cho startup và adapter web Dart đã compile.
+Phân tích mã thư mục theme và test mới, format, release build PASS. Preview
+8081 trả đúng index/JS mới, HTTP 200 và no-cache. Không dùng Computer Use;
+chưa thao tác reload thủ công trên trình duyệt của người dùng.
