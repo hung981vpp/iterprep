@@ -8,6 +8,9 @@ Source nằm ngay trong `admin_web/packages/kite_ui`; không cần checkout riê
 Sáu import legacy Material có chú thích analyzer cho Flutter 3.50. Riêng ba file
 button/input/tokens có chỉnh mật độ control desktop theo yêu cầu owner; hash local,
 hash upstream và nội dung patch được ghi riêng. Assertion upstream giữ nguyên.
+`data_table.dart` bổ sung cột thao tác dùng chung: tiêu đề và nút ba chấm căn giữa,
+chiều rộng 112 px không co giãn theo cột dữ liệu. Menu Kite có thể dùng callback mở
+mặc định hoặc menu hiện có của từng màn hình, không tạo thêm cột mở riêng.
 
 ## Thành phần đã nối
 
@@ -22,6 +25,10 @@ hash upstream và nội dung patch được ghi riêng. Assertion upstream giữ
 - Khung năng lực và câu hỏi dùng `KiteDataTable` trên desktop; màn nhỏ dùng card.
   Bảng chỉ đọc, không sort/reorder phía client; nút mở giữ exact ID từ server.
   Câu hỏi giữ cursor pagination backend, không dùng paginator local của template.
+- Các bảng Danh mục, Khung năng lực, Câu hỏi, Quản trị và AI dùng duy nhất một cột
+  **Thao tác**. Xem/sửa/xóa và các lệnh đặc thù nằm trong menu ba chấm; giữ nguyên
+  điều kiện quyền, trạng thái, xác nhận và revision hiện có. Không thêm thao tác
+  xóa cho loại bản ghi chưa được backend hỗ trợ.
 - Biểu mẫu, kiểm duyệt, release luyện tập, nguồn, phản ánh, tài khoản, audit và AI
   settings tiếp tục dùng repository/controller và hợp đồng backend IterPrep.
 - Giữ Be Vietnam Pro và tiếng Việt. Theme Slate của Kite; chữ muted sáng dùng

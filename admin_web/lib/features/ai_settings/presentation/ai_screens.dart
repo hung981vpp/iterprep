@@ -661,6 +661,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
         Object.hashAll(items.map((i) => i.fields.toString())),
       )),
       paginate: false,
+      rowActionTitle: 'Thao tác',
       columns: [
         for (final c in columns.entries)
           TrinaColumn(

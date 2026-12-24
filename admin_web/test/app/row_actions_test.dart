@@ -69,7 +69,9 @@ void main() {
       expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
       await tester.tap(find.text('Đóng'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Chỉnh sửa'));
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chỉnh sửa'));
       await tester.pumpAndSettle();
       expect(
         c.read(routerProvider).routeInformationProvider.value.uri.path,

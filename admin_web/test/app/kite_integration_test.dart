@@ -8,11 +8,11 @@ import '../support/fixtures.dart';
 import 'question_flows_test.dart' show fixtureQuestion;
 
 void main() {
-  for (final (path, tooltip, expected) in [
-    ('/frameworks', 'Mở khung', '/frameworks/frame-1'),
-    ('/questions', 'Xem câu hỏi', '/questions/question-1'),
-    ('/skills', 'Chỉnh sửa', '/skills/skill-1'),
-    ('/technologies', 'Chỉnh sửa', '/technologies/python'),
+  for (final (path, tooltip, action, expected) in [
+    ('/frameworks', 'Thao tác khung', 'Xem chi tiết', '/frameworks/frame-1'),
+    ('/questions', 'Thao tác', 'Xem câu hỏi', '/questions/question-1'),
+    ('/skills', 'Thao tác danh mục', 'Chỉnh sửa', '/skills/skill-1'),
+    ('/technologies', 'Thao tác danh mục', 'Chỉnh sửa', '/technologies/python'),
   ]) {
     testWidgets('Kite table opens the exact server identity at $path', (
       tester,
@@ -52,9 +52,18 @@ void main() {
         );
         expect(find.text('Trang sau'), findsOneWidget);
       }
-      final open = find.byTooltip(tooltip);
+      final open = find.byWidgetPredicate(
+        (widget) => widget is KiteTooltip && widget.message == tooltip,
+      );
       await tester.ensureVisible(open);
       await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        path,
+        reason: 'Opening actions must not navigate before choosing an action',
+      );
+      await tester.tap(find.text(action));
       await tester.pumpAndSettle();
       expect(
         container.read(routerProvider).routeInformationProvider.value.uri.path,
