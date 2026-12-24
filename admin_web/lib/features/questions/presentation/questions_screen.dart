@@ -316,7 +316,9 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
                           secondary: true,
                           compact: true,
                           leading: const Icon(LucideIcons.eye, size: 14),
-                          onPressed: () => context.go('/questions/${item.id}'),
+                          onPressed: () => context.go(
+                            '${widget.reviewQueue ? '/reviews' : '/questions'}/${item.id}',
+                          ),
                         ),
                       ],
                     ),
@@ -388,6 +390,8 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
     ],
     rowActionIcon: LucideIcons.eye,
     rowActionTooltip: 'Xem câu hỏi',
-    onRowTap: (index) => context.go('/questions/${items[index].id}'),
+    onRowTap: (index) => context.go(
+      '${widget.reviewQueue ? '/reviews' : '/questions'}/${items[index].id}',
+    ),
   );
 }

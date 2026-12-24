@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kite_ui/kite_ui.dart';
-import 'package:kite_ui/shadcn.dart' show LucideIcons, ShadDialog;
+import 'package:kite_ui/shadcn.dart' show LucideIcons, ShadSheet;
 import 'package:material_ui/material_ui.dart';
 import 'package:iterprep_admin/app/router.dart';
 
@@ -48,7 +48,13 @@ void main() {
       );
       await tester.tap(find.text('Xem chi tiết'));
       await tester.pumpAndSettle();
-      final dialog = find.byType(ShadDialog);
+      final dialog = find.byType(ShadSheet);
+      expect(
+        tester.widget<ShadSheet>(dialog).constraints!.maxWidth,
+        lessThanOrEqualTo(
+          tester.view.physicalSize.width / tester.view.devicePixelRatio * .5,
+        ),
+      );
       expect(
         find.descendant(of: dialog, matching: find.text(id)),
         findsWidgets,
@@ -225,7 +231,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Xem chi tiết'));
     await tester.pumpAndSettle();
-    final dialog = find.byType(ShadDialog);
+    final dialog = find.byType(ShadSheet);
     expect(
       find.descendant(
         of: dialog,

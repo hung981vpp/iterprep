@@ -11,6 +11,23 @@ hash upstream và nội dung patch được ghi riêng. Assertion upstream giữ
 `data_table.dart` bổ sung cột thao tác dùng chung: tiêu đề và nút ba chấm căn giữa,
 chiều rộng 112 px không co giãn theo cột dữ liệu. Menu Kite có thể dùng callback mở
 mặc định hoặc menu hiện có của từng màn hình, không tạo thêm cột mở riêng.
+`card.dart` xếp tiêu đề và nhãn phụ theo chiều dọc khi vùng chứa hẹp hoặc chữ lớn;
+hash upstream/local và patch được ghi trong manifest như các chỉnh sửa trên.
+
+### Drawer chi tiết
+
+Chi tiết khung, câu hỏi, kiểm duyệt và các bản ghi AI mở bằng drawer bên phải,
+giữ URL trực tiếp và danh sách phía sau. Đóng bằng X, Escape, nền tối hoặc Back
+trở về danh sách; bộ lọc đang nhập được giữ lại. Chi tiết danh mục, tài khoản,
+nguồn và bản ghi quản trị dùng ShadSheet bên phải. Tất cả drawer giới hạn tối đa
+50% chiều rộng màn hình, kể cả màn hẹp; nội dung xuống dòng và cuộn dọc.
+Form tạo/sửa vẫn mở riêng, menu sửa bản nháp khung dùng `/frameworks/:id/edit`.
+Không thay hợp đồng API, quyền, lệnh ghi hay điều kiện công bố; các xác nhận thao
+tác vẫn là hộp xác nhận. Kiểm tra bằng fixture synthetic, không dùng Computer Use.
+
+Kiểm tra local: toàn bộ 261 test Admin PASS; 9 regression drawer kiểm tra URL,
+giữ bộ lọc, các cách đóng và giới hạn 50% PASS. Analyzer PASS, ảnh fixture sáng/tối
+đã đối chiếu. Build và preview chỉ cập nhật output local; không deploy production.
 
 ## Thành phần đã nối
 

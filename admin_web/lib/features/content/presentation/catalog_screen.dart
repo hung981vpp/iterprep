@@ -45,14 +45,21 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   void _details(CatalogItem item) {
     final origin = ref.read(contentRepositoryProvider);
     final session = ref.read(adminSessionProvider);
-    showShadDialog<void>(
+    final reduced = AdminMotion.resolve(context) == Duration.zero;
+    showShadSheet<void>(
       context: context,
+      side: ShadSheetSide.right,
+      animateIn: reduced ? const [] : null,
+      animateOut: reduced ? const [] : null,
       builder: (_) => Consumer(
         builder: (context, modalRef, _) {
           final valid =
               identical(origin, modalRef.watch(contentRepositoryProvider)) &&
               identical(session, modalRef.watch(adminSessionProvider));
-          return ShadDialog(
+          return ShadSheet(
+            constraints: BoxConstraints(
+              maxWidth: (MediaQuery.sizeOf(context).width * .5).clamp(0, 640),
+            ),
             title: Text(valid ? item.name : 'Phiên đã thay đổi'),
             actions: [
               AdminButton(
@@ -66,7 +73,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
               child: valid
                   ? ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * .55,
+                        maxHeight: MediaQuery.sizeOf(context).height * .75,
                       ),
                       child: SingleChildScrollView(
                         child: Column(

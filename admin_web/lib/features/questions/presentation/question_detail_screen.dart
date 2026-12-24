@@ -22,16 +22,18 @@ class QuestionDetailScreen extends ConsumerWidget {
         command = ref.watch(questionCommandsProvider);
     final expert =
         ref.watch(adminAccountProvider).asData?.value?.canPublish ?? false;
+    final fromReviews = GoRouterState.of(context).uri.path
+        .startsWith('/reviews/');
     return AdminPage(
       isForm: true,
       maxWidth: double.infinity,
       title: 'Chi tiết câu hỏi',
       actions: [
         AdminButton(
-          'Về ngân hàng câu hỏi',
+          fromReviews ? 'Về kiểm duyệt' : 'Về ngân hàng câu hỏi',
           secondary: true,
           leading: const Icon(LucideIcons.arrowLeft, size: 15),
-          onPressed: () => context.go('/questions'),
+          onPressed: () => context.go(fromReviews ? '/reviews' : '/questions'),
         ),
       ],
       children: [

@@ -63,7 +63,7 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
             label: 'Chỉnh sửa bản nháp',
             icon: LucideIcons.pencil,
             onPressed: () {
-              if (current()) context.go('/frameworks/${frame.id}');
+              if (current()) context.go('/frameworks/${frame.id}/edit');
             },
           ),
           const KiteMenuItem.separator(),

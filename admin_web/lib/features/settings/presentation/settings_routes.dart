@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/navigation/admin_section.dart';
+import '../../../shared/navigation/admin_detail_page.dart';
 import '../../ai_settings/presentation/ai_screens.dart';
 import '../../ai_settings/presentation/ai_editor_screen.dart';
 
@@ -38,9 +39,12 @@ GoRoute settingsRoute() => GoRoute(
             ),
             GoRoute(
               path: ':id',
-              builder: (context, state) => AiDetailScreen(
-                resource: 'providers',
-                id: state.pathParameters['id']!,
+              pageBuilder: (context, state) => adminDetailPage(
+                state,
+                AiDetailScreen(
+                  resource: 'providers',
+                  id: state.pathParameters['id']!,
+                ),
               ),
             ),
           ],
@@ -56,9 +60,12 @@ GoRoute settingsRoute() => GoRoute(
             ),
             GoRoute(
               path: ':id',
-              builder: (context, state) => AiDetailScreen(
-                resource: 'configs',
-                id: state.pathParameters['id']!,
+              pageBuilder: (context, state) => adminDetailPage(
+                state,
+                AiDetailScreen(
+                  resource: 'configs',
+                  id: state.pathParameters['id']!,
+                ),
               ),
             ),
           ],
@@ -69,9 +76,12 @@ GoRoute settingsRoute() => GoRoute(
           routes: [
             GoRoute(
               path: ':id',
-              builder: (context, state) => AiDetailScreen(
-                resource: 'indexes',
-                id: state.pathParameters['id']!,
+              pageBuilder: (context, state) => adminDetailPage(
+                state,
+                AiDetailScreen(
+                  resource: 'indexes',
+                  id: state.pathParameters['id']!,
+                ),
               ),
             ),
           ],
@@ -86,18 +96,21 @@ GoRoute settingsRoute() => GoRoute(
           routes: [
             GoRoute(
               path: ':id',
-              builder: (context, state) => AiDetailScreen(
-                resource: 'jobs',
-                id: state.pathParameters['id']!,
+              pageBuilder: (context, state) => adminDetailPage(
+                state,
+                AiDetailScreen(
+                  resource: 'jobs',
+                  id: state.pathParameters['id']!,
+                ),
               ),
             ),
           ],
         ),
         GoRoute(
           path: 'builds/:id',
-          builder: (context, state) => AiDetailScreen(
-            resource: 'builds',
-            id: state.pathParameters['id']!,
+          pageBuilder: (context, state) => adminDetailPage(
+            state,
+            AiDetailScreen(resource: 'builds', id: state.pathParameters['id']!),
           ),
         ),
       ],

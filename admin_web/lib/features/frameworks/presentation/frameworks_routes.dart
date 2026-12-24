@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/navigation/admin_section.dart';
+import '../../../shared/navigation/admin_detail_page.dart';
 import '../../content/presentation/frameworks_screen.dart';
 import '../../content/presentation/framework_create_screen.dart';
 import '../../content/presentation/framework_detail_screen.dart';
@@ -18,7 +19,16 @@ GoRoute frameworksRoute() => GoRoute(
     GoRoute(path: 'new', builder: (c, s) => const FrameworkCreateScreen()),
     GoRoute(
       path: ':id',
-      builder: (c, s) => FrameworkDetailScreen(id: s.pathParameters['id']!),
+      pageBuilder: (c, s) => adminDetailPage(
+        s,
+        FrameworkDetailScreen(id: s.pathParameters['id']!),
+      ),
+      routes: [
+        GoRoute(
+          path: 'edit',
+          builder: (c, s) => FrameworkDetailScreen(id: s.pathParameters['id']!),
+        ),
+      ],
     ),
   ],
 );

@@ -11,6 +11,7 @@ import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 import 'package:iterprep_admin/shared/widgets/admin_logo.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:iterprep_admin/shared/navigation/admin_detail_page.dart';
 import 'package:kite_ui/kite_ui.dart';
 import 'package:kite_ui/shadcn.dart' show ShadDialog, ShadInput;
 import 'package:material_ui/material_ui.dart';
@@ -806,9 +807,18 @@ void main() {
         await tester.pumpAndSettle();
         final content = find.byKey(const ValueKey('question-detail-content'));
         final sidebar = find.byKey(const ValueKey('question-detail-sidebar'));
+        final drawer = find.byType(AdminDetailDrawer);
+        expect(drawer, findsOneWidget);
         expect(
-          tester.getRect(sidebar).left,
-          greaterThan(tester.getRect(content).right),
+          tester
+              .getSize(find.byKey(const ValueKey('admin-detail-drawer')))
+              .width,
+          lessThanOrEqualTo(1920 * .5),
+        );
+        expect(tester.getRect(sidebar).left, tester.getRect(content).left);
+        expect(
+          tester.getRect(sidebar).top,
+          greaterThanOrEqualTo(tester.getRect(content).bottom),
         );
         expect(
           tester.getRect(sidebar).right,

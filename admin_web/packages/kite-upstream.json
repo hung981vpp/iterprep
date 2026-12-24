@@ -33,7 +33,9 @@
     },
     {
       "path": "lib/src/card.dart",
-      "sha256": "73295533ae88dd640f3a4c9f70c09cca4b925acd51dae052c6b25bfb77832d54"
+      "sha256": "fd7b03c696fad52b559b520237ee33ce0887913632729bf2c9c4a46f678c03a7",
+      "upstream_sha256": "73295533ae88dd640f3a4c9f70c09cca4b925acd51dae052c6b25bfb77832d54",
+      "patch": "Stack card heading and trailing content in narrow containers or with large text, preserving the original wide layout."
     },
     {
       "path": "lib/src/chart.dart",
@@ -114,6 +116,6 @@
       "sha256": "bff5525f2588334c7f2704ab7265037fa79d7ab092c01fa7aa7cfb897b24909f"
     }
   ],
-  "modifications": "Six import-site analyzer annotations for Flutter 3.50 legacy Material compatibility, plus adaptive control density in button.dart, inputs.dart and tokens.dart. Upstream component assertions remain unchanged.",
+  "modifications": "Six import-site analyzer annotations for Flutter 3.50 legacy Material compatibility; adaptive control density in button.dart, inputs.dart and tokens.dart; one localized action column in data_table.dart; responsive card headers. Upstream component assertions remain unchanged.",
   "hash_representation": "Exact Git blob bytes, LF line endings enforced by packages/.gitattributes."
 }

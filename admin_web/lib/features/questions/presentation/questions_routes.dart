@@ -3,6 +3,7 @@ import '../../console/presentation/practice_release.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/navigation/admin_section.dart';
+import '../../../shared/navigation/admin_detail_page.dart';
 import 'questions_screen.dart';
 import 'question_detail_screen.dart';
 import 'question_editor_screen.dart';
@@ -20,7 +21,8 @@ GoRoute questionsRoute() => GoRoute(
     GoRoute(path: 'new', builder: (c, s) => const QuestionEditorScreen()),
     GoRoute(
       path: ':id',
-      builder: (c, s) => QuestionDetailScreen(id: s.pathParameters['id']!),
+      pageBuilder: (c, s) =>
+          adminDetailPage(s, QuestionDetailScreen(id: s.pathParameters['id']!)),
       routes: [
         GoRoute(
           path: 'practice-release',
