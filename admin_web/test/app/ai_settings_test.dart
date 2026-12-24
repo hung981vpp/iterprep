@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/ai_settings/presentation/ai_editor_screen.dart';
+import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
@@ -318,35 +319,48 @@ void main() {
       expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
     },
   );
-  testWidgets(
-    'Loading, unavailable and retry are distinct from an empty list',
-    (tester) async {
-      final api = AiFixtureApi()..pending = Completer<void>();
-      final adapter = Adapter(api.aiRespond);
-      final c = await mountAdmin(
-        tester,
-        auth: FakeAuth()..login(),
-        adapter: adapter,
-      );
-      c.read(routerProvider).go('/settings/ai/providers');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.bySemanticsLabel('Đang tải cấu hình…'), findsOneWidget);
-      api.aiStatus = 503;
-      api.pending!.complete();
-      api.pending = null;
-      await tester.pumpAndSettle();
-      expect(find.text('Dịch vụ cấu hình chưa khả dụng.'), findsOneWidget);
-      expect(find.textContaining('SYNTHETIC_SECRET_REFLECTION'), findsNothing);
-      api.aiStatus = null;
-      api.empty = true;
-      await tester.ensureVisible(find.text('Thử lại'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Thử lại'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Chưa có bản ghi phù hợp'), findsOneWidget);
-    },
-  );
+  for (final width in [800.0, 1440.0]) {
+    testWidgets(
+      'Loading, unavailable and retry are distinct from an empty list at $width',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final api = AiFixtureApi()..pending = Completer<void>();
+        final adapter = Adapter(api.aiRespond);
+        final c = await mountAdmin(
+          tester,
+          auth: FakeAuth()..login(),
+          adapter: adapter,
+        );
+        c.read(routerProvider).go('/settings/ai/providers');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.bySemanticsLabel('Đang tải danh sách…'), findsOneWidget);
+        expect(
+          tester.widget<AdminSkeleton>(find.byType(AdminSkeleton)).layout,
+          width >= 1440 ? AdminSkeletonLayout.table : AdminSkeletonLayout.cards,
+        );
+        api.aiStatus = 503;
+        api.pending!.complete();
+        api.pending = null;
+        await tester.pumpAndSettle();
+        expect(find.text('Dịch vụ cấu hình chưa khả dụng.'), findsOneWidget);
+        expect(
+          find.textContaining('SYNTHETIC_SECRET_REFLECTION'),
+          findsNothing,
+        );
+        api.aiStatus = null;
+        api.empty = true;
+        await tester.ensureVisible(find.text('Thử lại'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Thử lại'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Chưa có bản ghi phù hợp'), findsOneWidget);
+      },
+    );
+  }
   testWidgets('Secrets are obscured and cleared when identity changes', (
     tester,
   ) async {

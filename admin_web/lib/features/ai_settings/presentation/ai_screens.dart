@@ -427,6 +427,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
       title: title,
       table: AiAsync(
         page,
+        loading: const AdminSkeleton.table(label: 'Đang tải danh sách…'),
         retry: () => ref.invalidate(aiPageProvider(q)),
         data: (p) => p.items.isEmpty ? _emptyState() : _table(context, p.items),
       ),
@@ -534,6 +535,7 @@ class _AiListState extends ConsumerState<AiListScreen> {
       children: [
         AiAsync(
           page,
+          loading: const AdminSkeleton.cards(label: 'Đang tải danh sách…'),
           retry: () => ref.invalidate(aiPageProvider(q)),
           data: (p) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -813,6 +815,7 @@ class AiDetailScreen extends ConsumerWidget {
           AdminToastNotice(e, tone: AdminNoticeTone.error),
         AiAsync(
           detail,
+          loading: const AdminSkeleton(label: 'Đang tải cấu hình…'),
           retry: () => ref.invalidate(aiDetailProvider((resource, id))),
           data: (item) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
