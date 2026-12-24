@@ -87,13 +87,27 @@ Flutter debug tải Dart SDK/module loader để hot reload, không dùng để 
 cold start. Dùng bản tối ưu từ gốc repo, trong terminal riêng:
 
 ```powershell
-cd admin_web
-E:/DATN/xcross/flutter.cmd build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --dart-define-from-file=config/development.json
-cd ..
+powershell -ExecutionPolicy Bypass -File scripts/build-admin.ps1 -Target local
 backend/.venv/Scripts/python.exe scripts/preview-admin.py --port 8081
 ```
 
 Dừng debug Web đang dùng cổng 8081 trước khi mở preview; giữ backend chạy riêng.
+Build local dùng `config/development.json` và chỉ ghi `admin_web/build/web-local`.
+Preview chỉ phục vụ thư mục này, không đọc `build/web` hoặc bản production.
+
+Build để deploy production dùng file riêng `admin_web/config/production.json`
+(ignored; tạo từ `production.example.json`, chỉ chứa cấu hình client công khai):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-admin.ps1 -Target production
+```
+
+Output production chỉ nằm tại `admin_web/build/web-production`; khi deploy đóng gói
+nội dung thư mục này. Hai lệnh không tự deploy, không đổi callback/CORS hoặc ghi đè
+cấu hình của nhau. Chạy lần lượt nếu cần cả hai; không chạy Flutter build song song
+trong cùng app vì Flutter vẫn dùng chung cache biên dịch. Không dùng output mặc định
+`build/web` cho preview/deploy.
+
 Preview bind IPv4/IPv6 loopback, giữ origin `http://localhost:8081`, callback và
 storage đăng nhập. API local dùng `http://127.0.0.1:8000/v1` tránh fallback IPv6
 khi backend chỉ bind IPv4. Khi sửa UI tiếp tục dùng debug launcher để hot reload.
@@ -126,4 +140,5 @@ trình duyệt tới Cloud. Kênh điều khiển trình duyệt không khả d�
 browser. Browser đã gọi `/me` nhưng ban đầu trả 503 do sandbox backend; đã khởi động
 lại có mạng và xác minh live JWKS + từ chối chữ ký giả 401. Chưa cấp admin/expert
 cho tài khoản thật hoặc xác nhận kết quả kiểm tra quyền bằng phiên người dùng.
-Build release nằm tại `build/web`; chưa deploy VPS. API contract: [content-api.md](../docs/content-api.md).
+Build local nằm tại `build/web-local`, production tại `build/web-production`.
+Các số đo ngày 09/12 bên trên là lịch sử. API contract: [content-api.md](../docs/content-api.md).

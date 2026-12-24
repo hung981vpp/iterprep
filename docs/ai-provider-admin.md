@@ -101,7 +101,8 @@ Run the portable Flutter environment, then in admin_web:
 flutter pub get --enforce-lockfile
 flutter analyze
 flutter test --reporter expanded
-flutter build web --release
+cd ..
+powershell -ExecutionPolicy Bypass -File scripts/build-admin.ps1 -Target local
 ```
 
 The API tests exercise actual Dio request paths, purpose/state/cursor query shapes,

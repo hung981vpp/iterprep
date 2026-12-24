@@ -11,6 +11,7 @@
 /mobile/config/development.json
 /mobile/config/production.json
 /admin_web/config/development.json
+/admin_web/config/production.json
 .env.*
 !.env.example
 **/.venv/
