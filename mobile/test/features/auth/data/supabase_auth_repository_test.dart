@@ -113,6 +113,9 @@ void main() {
       refreshClient,
       redirectUrl: AuthCallback.nativeUrl,
     );
+    final snapshots = <AuthSnapshot>[];
+    final subscription = source.watch().listen(snapshots.add);
+    addTearDown(subscription.cancel);
     expect(await source.accessToken(), isNull);
     await refreshClient.auth.setInitialSession(fixtureSession(expired: true));
     expect(source.current.account, isNull);
@@ -120,6 +123,8 @@ void main() {
     expect(await source.accessToken(), isNotEmpty);
     expect(source.current.account?.id, 'learner-1');
     expect(refreshes, 1);
+    await Future<void>.delayed(Duration.zero);
+    expect(snapshots.where((s) => s.isNewSignIn), isEmpty);
   });
 
   test(
@@ -161,6 +166,7 @@ void main() {
     expect(repository.current.account?.id, 'learner-1');
     expect(repository.current.account?.displayName, 'Người học');
     expect(snapshots.last.account?.email, 'learner@example.com');
+    expect(snapshots.any((s) => s.isNewSignIn), isFalse);
     await client.auth.setInitialSession(fixtureSession(expired: true));
     await Future<void>.delayed(Duration.zero);
     expect(repository.current.account, isNull);
@@ -196,8 +202,13 @@ void main() {
       redirectUrl: AuthCallback.nativeUrl,
       nativeGoogle: google,
     );
+    final snapshots = <AuthSnapshot>[];
+    final subscription = native.watch().listen(snapshots.add);
+    addTearDown(subscription.cancel);
     expect(native.current.account, isNull);
     await native.signIn(SignInProvider.google);
+    await Future<void>.delayed(Duration.zero);
+    expect(snapshots.any((s) => s.isNewSignIn), isTrue);
     expect(google.attempts, 1);
     expect(native.current.account?.id, 'learner-1');
     expect(requests.length, 1);

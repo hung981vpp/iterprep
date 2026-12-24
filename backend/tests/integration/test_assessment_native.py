@@ -135,6 +135,37 @@ def race(function_a, function_b, capability):
         capability.race_gate = None
 
 
+def test_mobile_login_native_replay_has_one_server_timestamp(native):
+    from app.identity.repository import PostgresAccountRepository
+
+    db = native.db
+    user, session = uuid4(), uuid4()
+    db.execute("insert into auth.users(id,raw_user_meta_data) values(%s,'{}')", (user,))
+    db.execute("alter role tn_identity_api login")
+    capability = NativeCapability(db, role="tn_identity")
+    try:
+        accounts = PostgresAccountRepository(capability)
+        before = db.scalar("select updated_at id from public.profiles where id=%s", (user,))
+        first, replay = race(
+            lambda: accounts.record_mobile_login(user, session),
+            lambda: accounts.record_mobile_login(user, session),
+            capability,
+        )
+        assert first is not None and first == replay
+        assert (
+            db.scalar(
+                "select count(*) id from app_private.mobile_login_receipts where user_id=%s",
+                (user,),
+            )
+            == 1
+        )
+        assert db.scalar("select updated_at id from public.profiles where id=%s", (user,)) == before
+        db.execute("update public.profiles set account_status='LOCKED' where id=%s", (user,))
+        assert accounts.record_mobile_login(user, uuid4()) is None
+    finally:
+        capability.close()
+
+
 def test_two_connections_same_key_replay_once(native):
     s = native.service
     session = s.start(native.user, native.goal, uuid4())

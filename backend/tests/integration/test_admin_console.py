@@ -1,6 +1,7 @@
 """Disposable synthetic console contracts; no operational fixtures or external calls."""
 
 import json
+from datetime import datetime
 from uuid import uuid4
 
 import pytest
@@ -320,7 +321,16 @@ def test_account_avatars_are_bounded_display_metadata(env, metadata, expected):
     rows = repo.read(admin, "accounts", limit=100)["items"]
     row = next(r for r in rows if r["id"] == str(learner))
     assert row["avatar_url"] == expected
-    assert set(row) == {"id", "display_name", "account_status", "updated_at", "roles", "avatar_url"}
+    assert set(row) == {
+        "id",
+        "display_name",
+        "account_status",
+        "updated_at",
+        "roles",
+        "avatar_url",
+        "last_mobile_login_at",
+    }
+    assert row["last_mobile_login_at"] is None
     assert "SYNTHETIC_PRIVATE_CANARY" not in json.dumps(rows)
     assert row["roles"] == ["learner"]
 
@@ -334,3 +344,72 @@ def test_avatar_projection_does_not_grant_runtime_auth_access(env):
     with pytest.raises(Exception):
         with Database(db, "tn_operations").transaction(admin) as c:
             c.execute("select raw_user_meta_data from auth.users")
+
+
+def test_mobile_login_replay_projection_and_profile_timestamp(env):
+    from app.identity.repository import PostgresAccountRepository
+
+    db, (admin, expert, learner, _), console = env
+    accounts = PostgresAccountRepository(Database(db, "tn_identity"))
+    before = db.scalar("select updated_at as id from public.profiles where id=%s", (learner,))
+    session = uuid4()
+    first = accounts.record_mobile_login(learner, session)
+    assert first is not None
+    assert accounts.record_mobile_login(learner, session) == first
+    assert db.scalar("select count(*) id from app_private.mobile_login_receipts") == 1
+    assert (
+        db.scalar("select updated_at as id from public.profiles where id=%s", (learner,)) == before
+    )
+    rows = console.read(admin, "accounts", limit=100)["items"]
+    row = next(r for r in rows if r["id"] == str(learner))
+    assert datetime.fromisoformat(row["last_mobile_login_at"]) == datetime.fromisoformat(first)
+    assert str(session) not in json.dumps(rows)
+    assert next(r for r in rows if r["id"] == str(expert))["last_mobile_login_at"] is None
+    latest = accounts.record_mobile_login(learner, uuid4())
+    assert latest >= first
+    assert datetime.fromisoformat(
+        next(
+            r
+            for r in console.read(admin, "accounts", limit=100)["items"]
+            if r["id"] == str(learner)
+        )["last_mobile_login_at"]
+    ) == datetime.fromisoformat(latest)
+
+
+def test_mobile_login_is_self_only_server_timed_and_immutable(env):
+    from app.identity.repository import PostgresAccountRepository
+
+    db, (admin, expert, learner, _), console = env
+    accounts = PostgresAccountRepository(Database(db, "tn_identity"))
+    accounts.record_mobile_login(learner, uuid4())
+    with Database(db, "tn_identity").transaction(expert, read_only=True) as c:
+        assert (
+            c.execute("select count(*) id from app_private.mobile_login_receipts").fetchone()["id"]
+            == 0
+        )
+    for statement, params in [
+        (
+            "insert into app_private.mobile_login_receipts(user_id,session_id) values(%s,%s)",
+            (expert, uuid4()),
+        ),
+        (
+            "insert into app_private.mobile_login_receipts(user_id,session_id,recorded_at) "
+            "values(%s,%s,now())",
+            (learner, uuid4()),
+        ),
+        ("update app_private.mobile_login_receipts set recorded_at=now()", ()),
+        ("delete from app_private.mobile_login_receipts", ()),
+    ]:
+        with pytest.raises(Exception):
+            with Database(db, "tn_identity").transaction(learner) as c:
+                c.execute(statement, params)
+    for role in ("tn_operations", "tn_content", "tn_learning", "authenticated", "anon"):
+        with pytest.raises(Exception):
+            with Database(db, role).transaction(admin) as c:
+                c.execute("select session_id from app_private.mobile_login_receipts")
+    with pytest.raises(Exception) as denied:
+        console.read(expert, "accounts")
+    assert denied.value.status_code == 403
+    db.execute("update public.profiles set account_status='LOCKED' where id=%s", (learner,))
+    assert accounts.record_mobile_login(learner, uuid4()) is None
+    assert db.scalar("select count(*) id from app_private.mobile_login_receipts") == 1

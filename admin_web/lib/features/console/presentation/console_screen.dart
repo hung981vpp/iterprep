@@ -87,6 +87,7 @@ const consoleFields = {
   'indexes': 'Dữ liệu tìm kiếm (mã / trạng thái / số đoạn)',
   'display_name': 'Tên hiển thị',
   'updated_at': 'Cập nhật hồ sơ',
+  'last_mobile_login_at': 'Đăng nhập Mobile',
   'account_status': 'Trạng thái tài khoản',
   'roles': 'Quyền',
   'status': 'Trạng thái',
@@ -599,7 +600,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         'display_name',
         'roles',
         'account_status',
-        'updated_at',
+        'last_mobile_login_at',
         'id',
       ],
       'audit' => [
@@ -644,6 +645,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                     'roles': 360.0,
                     'account_status': 190.0,
                     'updated_at': 240.0,
+                    'last_mobile_login_at': 240.0,
                     'id': 260.0,
                   }[field]!
                 : field == fields.first
@@ -658,12 +660,15 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                 ? (cell) => _accountIdentity(rows[cell.rowIdx])
                 : widget.section == 'accounts' && field == 'roles'
                 ? (cell) => _accountRoles(rows[cell.rowIdx], compact: true)
-                : widget.section == 'accounts' && field == 'updated_at'
+                : widget.section == 'accounts' &&
+                      field == 'last_mobile_login_at'
                 ? (cell) => KiteTooltip(
-                    message: _accountDate(rows[cell.rowIdx]['updated_at']),
+                    message: _mobileLoginDate(
+                      rows[cell.rowIdx]['last_mobile_login_at'],
+                    ),
                     child: Text(
-                      _accountDate(
-                        rows[cell.rowIdx]['updated_at'],
+                      _mobileLoginDate(
+                        rows[cell.rowIdx]['last_mobile_login_at'],
                         dateOnly: true,
                       ),
                       maxLines: 1,
@@ -732,6 +737,11 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
     if (dateOnly) return '${two(date.day)}/${two(date.month)}/${date.year}';
     return '${two(date.hour)}:${two(date.minute)} · ${two(date.day)}/${two(date.month)}/${date.year} UTC';
   }
+
+  String _mobileLoginDate(dynamic raw, {bool dateOnly = false}) =>
+      DateTime.tryParse(raw?.toString() ?? '') == null
+      ? 'Chưa ghi nhận'
+      : _accountDate(raw, dateOnly: dateOnly);
 
   Widget _accountSummary(List<Map<String, dynamic>> rows) {
     final completeRoles = rows.every((row) => row['roles'] is List);
@@ -937,6 +947,21 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           SelectableText(
             id,
             style: t.p.copyWith(fontSize: 13, color: colors.foreground),
+          ),
+          const SizedBox(height: KiteSpace.lg),
+          Text(
+            'Đăng nhập Mobile gần nhất',
+            style: t.muted.copyWith(fontSize: 12),
+          ),
+          const SizedBox(height: KiteSpace.xs),
+          Text(
+            _mobileLoginDate(row['last_mobile_login_at']),
+            style: t.p.copyWith(fontSize: 13, color: colors.foreground),
+          ),
+          const SizedBox(height: KiteSpace.xs),
+          Text(
+            'Chỉ tính phiên Mobile đã được ghi nhận, không bao gồm Admin.',
+            style: t.muted.copyWith(fontSize: 12),
           ),
           const SizedBox(height: KiteSpace.lg),
           Text('Cập nhật hồ sơ', style: t.muted.copyWith(fontSize: 12)),

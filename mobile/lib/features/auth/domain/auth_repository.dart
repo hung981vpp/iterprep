@@ -3,9 +3,10 @@ import 'auth_account.dart';
 enum SignInProvider { google, github }
 
 class AuthSnapshot {
-  const AuthSnapshot({this.account, this.message});
+  const AuthSnapshot({this.account, this.message, this.isNewSignIn = false});
   final AuthAccount? account;
   final String? message;
+  final bool isNewSignIn;
 }
 
 class AuthFailure implements Exception {

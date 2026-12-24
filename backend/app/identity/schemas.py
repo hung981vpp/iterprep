@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -13,6 +14,14 @@ class AccountResponse(BaseModel):
     avatar_url: str | None
     account_status: Literal["ACTIVE", "LOCKED"]
     roles: list[ApplicationRole]
+
+
+class MobileLoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class MobileLoginResponse(BaseModel):
+    last_mobile_login_at: datetime
 
 
 class AccountUpdate(BaseModel):

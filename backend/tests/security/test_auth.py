@@ -3,7 +3,7 @@ import json
 from time import time
 from types import SimpleNamespace
 from urllib.error import URLError
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 import pytest
@@ -127,6 +127,56 @@ def test_patch_name_uses_verified_owner_and_trims_input(auth):
     assert response.json()["display_name"] == "Tên mới"
     assert response.json()["id"] == USER_ID
     assert get_me(auth, auth.token()).json()["display_name"] == "Tên mới"
+
+
+def test_mobile_login_uses_verified_identity_and_rejects_client_timestamps(auth):
+    from datetime import UTC, datetime
+
+    calls = []
+    timestamp = datetime(2026, 12, 24, 6, 0, tzinfo=UTC)
+
+    def record(user, session):
+        calls.append((user, session))
+        return timestamp
+
+    auth.app.dependency_overrides[get_account_repository] = lambda: SimpleNamespace(
+        record_mobile_login=record
+    )
+    headers = {"Authorization": f"Bearer {auth.token()}"}
+    assert auth.client.post("/v1/me/mobile-login", json={}).status_code == 401
+    assert not calls
+    response = auth.client.post("/v1/me/mobile-login", headers=headers, json={})
+    assert response.status_code == 200
+    assert response.json() == {"last_mobile_login_at": "2026-12-24T06:00:00Z"}
+    assert calls == [(UUID(USER_ID), UUID(SESSION_ID))]
+    for field in ("user_id", "session_id", "recorded_at", "last_mobile_login_at"):
+        assert (
+            auth.client.post(
+                "/v1/me/mobile-login", headers=headers, json={field: "SYNTHETIC"}
+            ).status_code
+            == 422
+        )
+    assert len(calls) == 1
+
+
+def test_mobile_login_failures_do_not_return_a_success_timestamp(auth):
+    from app.core.database import DatabaseUnavailable
+
+    def unavailable(*_):
+        raise DatabaseUnavailable("SYNTHETIC_PRIVATE_DIAGNOSTIC")
+
+    for callback, expected in ((lambda *_: None, 403), (unavailable, 503)):
+        auth.app.dependency_overrides[get_account_repository] = lambda: SimpleNamespace(
+            record_mobile_login=callback
+        )
+        response = auth.client.post(
+            "/v1/me/mobile-login",
+            json={},
+            headers={"Authorization": f"Bearer {auth.token()}"},
+        )
+        assert response.status_code == expected
+        assert "last_mobile_login_at" not in response.json()
+        assert "SYNTHETIC_PRIVATE_DIAGNOSTIC" not in response.text
 
 
 @pytest.mark.parametrize(

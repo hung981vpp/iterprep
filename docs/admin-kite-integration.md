@@ -554,9 +554,29 @@ hồ sơ và mô tả ba quyền độc lập. Drawer chỉ đọc snapshot đã
 thêm request; đổi tài khoản/phiên hoặc mất quyền thì ẩn nội dung. Giữ nguyên
 menu cấp/thu hồi quyền, khóa/mở khóa, CAS, xác nhận và idempotency.
 Không đổi backend, migration, grants/RLS hoặc dữ liệu production. Email,
-ngày đăng ký và lần đăng nhập cuối chưa có trong contract nên chưa hiển thị.
+ngày đăng ký chưa có trong contract nên chưa hiển thị. Phần đăng nhập Mobile riêng
+được bổ sung trên nhánh tiếp theo bên dưới, không dùng thời điểm cập nhật hồ sơ.
 
 Kiểm tra: 45 test console/Kite/filter/responsive PASS; bốn case drawer gồm
 màn hình 375px/chữ lớn/reduced motion, đổi tài khoản, phiên mới cùng người
 và đăng xuất đều PASS. Analyze PASS; ảnh bảng/drawer sáng/tối được kiểm tra
 bằng fixture synthetic, không dùng Computer Use.
+
+### Đăng nhập gần nhất trên Mobile
+
+Nhánh `feat/mobile-last-sign-in` (stacked trên PR #45) thêm cột **Đăng nhập Mobile**
+và giờ UTC trong drawer tài khoản. `last_mobile_login_at` chỉ tính thông báo đăng
+nhập mới từ Android/iOS; Admin, restore và refresh không tính. Thiếu/null/sai mốc
+hiện **Chưa ghi nhận**, không suy diễn lịch sử. Profile `updated_at` giữ riêng trong
+drawer. Menu **Thao tác**, CAS và kiểm tra phiên/quyền giữ nguyên.
+
+Backend lấy danh tính/phiên từ JWT đã xác minh, database cấp thời gian; cùng phiên
+không đẩy mốc lên khi gửi lại. Mobile không retry và không chặn Auth khi API ghi
+nhận lỗi. Migration mới chưa áp dụng Cloud, backend/Mobile chưa deploy cho thay đổi
+này; cần phê duyệt thao tác hosted riêng. Không backfill hoặc sửa dữ liệu cũ.
+
+Kiểm tra local: backend Auth/console 82 PASS; database PGlite 76 PASS; Mobile
+Auth/network 25 PASS; Admin console/repository 29 PASS. Ruff check/format và
+analyze cả hai ứng dụng PASS. 129 native PostgreSQL test SKIP vì chưa cấu hình
+database disposable (gồm test hai kết nối cùng ghi nhận một phiên). Không coi
+PGlite là bằng chứng concurrency hoặc nghiệm thu Mobile/Cloud thật.

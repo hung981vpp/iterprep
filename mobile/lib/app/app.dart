@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../core/theme/app_theme.dart';
 import '../features/auth/auth.dart';
+import '../features/auth/mobile_login_provider.dart';
 import '../features/profile/presentation/appearance_controller.dart';
 import 'router.dart';
 
@@ -16,6 +17,7 @@ class IterPrepApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Observe callbacks even when the login screen is not open.
     ref.watch(authSessionProvider);
+    ref.watch(mobileLoginTrackingProvider);
     final brightness = ref.watch(brightnessProvider);
     return CupertinoApp.router(
       title: 'IterPrep',

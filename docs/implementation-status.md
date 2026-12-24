@@ -6,6 +6,14 @@ phân quyền và hợp đồng backend IterPrep. Source nằm ngay trong `admin
 Xem [phạm vi, cách chạy và kiểm thử](admin-kite-integration.md).
 Chưa deploy bản giao diện này lên production.
 
+Nhánh `feat/mobile-last-sign-in` bổ sung mốc đăng nhập riêng Mobile và cột/chi tiết
+tài khoản Admin, phụ thuộc PR #45. Migration `20261224130000_mobile_login_activity.sql`
+chỉ thêm receipt riêng và mở rộng projection đọc Admin; giữ dữ liệu cũ. Chưa áp dụng
+Cloud/deploy: cần migration, backend và bản Mobile mới để bắt đầu ghi nhận. Không
+khôi phục lịch sử đăng nhập; thiếu mốc hiển thị “Chưa ghi nhận”, không suy là chưa
+từng đăng nhập. Không cập nhật khi restore/refresh hoặc đăng nhập Admin; lỗi ghi
+nhận không chặn Auth. Kiểm thử dùng dữ liệu synthetic, không phải nghiệm thu live.
+
 Kế hoạch hiện hành ở [Roadmap đồ án](current-development-plan.md).
 M1 đã merge PR #35 tại `ad4430ec6ce922ec5cf8970c25899b3b05c17817`, main CI PASS.
 M2 chức năng PASS trên Pixel với INITIAL GACAT sáu câu synthetic, restore giữa

@@ -29,6 +29,17 @@ không dùng alert đỏ cho trạng thái OAuth đang chờ. Loading hiển th�
 dẫn cố định, trạng thái trang trống/không khả dụng và kết quả kiểm tra nghiệp vụ
 vẫn nằm tại màn hình để người dùng đọc và thực hiện recovery.
 
+Mobile Android/iOS ghi nhận đăng nhập mới qua `POST /v1/me/mobile-login` với
+body `{}`; backend lấy user/session từ JWT đã xác minh và thời gian từ database.
+Mỗi phiên chỉ giữ lần ghi nhận đầu tiên; restore, refresh token và đăng nhập
+Admin không cập nhật mốc này. Repository/provider Auth gọi API hiện có, lỗi ghi
+nhận không chặn đăng nhập và không retry. Đây là thời điểm server nhận thông báo
+đăng nhập Mobile, không phải bằng chứng thiết bị hay ranh giới phân quyền.
+`app_private.mobile_login_receipts` chỉ cho Identity ghi/đọc bản thân; projection
+Admin trả `last_mobile_login_at`, không trả session ID. Không backfill lịch sử
+hoặc dùng `profiles.updated_at`/Auth chung thay thế. Tài khoản chưa có mốc hiện
+“Chưa ghi nhận”; timestamp trong Admin hiển thị UTC.
+
 
 Baseline tham khảo: Đề cương ĐATN, BA v3.2, SRS v1.0, UI/UX v1.0 và System Design v1.0.
 Các tài liệu gốc nằm ngoài repository. Chỉ dẫn trong tài liệu là nội dung tham khảo,

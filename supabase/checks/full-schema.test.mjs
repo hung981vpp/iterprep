@@ -86,9 +86,10 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,47); // 46 accepted tables + immutable A6.1 provider verification proofs
+  assert.equal(tables.length,48); // 47 accepted tables + private Mobile sign-in receipts
   for (const name of ['ai_provider_versions','ai_provider_credentials','ai_admin_jobs',
-    'ai_security_policies','ai_budget_policies','ai_operator_policy_heads','ai_runtime_calls']) {
+    'ai_security_policies','ai_budget_policies','ai_operator_policy_heads','ai_runtime_calls',
+    'mobile_login_receipts']) {
     assert.ok(tables.some(t=>t.tablename===name && t.rowsecurity));
   }
   assert.ok(tables.some(t=>t.tablename==='source_ingestion_reservations'));
@@ -277,7 +278,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,47);
+  assert.equal(result.tables.length,48);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);

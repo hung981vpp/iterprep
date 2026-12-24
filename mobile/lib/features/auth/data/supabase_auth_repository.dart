@@ -53,7 +53,21 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Stream<AuthSnapshot> watch() => Stream.multi((controller) {
     final subscription = _client.auth.onAuthStateChange.listen(
-      (_) => controller.add(current),
+      (state) {
+        final snapshot = current;
+        controller.add(
+          AuthSnapshot(
+            account: snapshot.account,
+            message: snapshot.message,
+            isNewSignIn:
+                state.event == AuthChangeEvent.signedIn &&
+                !state.fromBroadcast &&
+                snapshot.account != null &&
+                state.session?.accessToken ==
+                    _client.auth.currentSession?.accessToken,
+          ),
+        );
+      },
       onError: (Object error, StackTrace stack) => controller.add(
         AuthSnapshot(account: current.account, message: _message(error)),
       ),

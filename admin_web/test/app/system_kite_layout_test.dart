@@ -227,7 +227,12 @@ void main() {
           if (r.path == 'admin/console/accounts') {
             return jsonResponse({
               'items': [
-                {...account, 'updated_at': '2026-12-24T05:00:00Z'},
+                {
+                  ...account,
+                  'updated_at': '2026-12-24T05:00:00Z',
+                  if (change != 'none')
+                    'last_mobile_login_at': '2026-12-24T06:30:00Z',
+                },
               ],
               'next_cursor': null,
             });
@@ -258,6 +263,21 @@ void main() {
         );
         expect(
           find.text('Đây không phải thời điểm đăng nhập gần nhất.'),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: details,
+            matching: find.text(
+              change == 'none' ? 'Chưa ghi nhận' : '06:30 · 24/12/2026 UTC',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Chỉ tính phiên Mobile đã được ghi nhận, không bao gồm Admin.',
+          ),
           findsOneWidget,
         );
         expect(

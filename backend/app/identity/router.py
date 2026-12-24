@@ -2,7 +2,12 @@ from fastapi import APIRouter, HTTPException
 
 from app.core.database import DatabaseUnavailable
 from app.identity.dependencies import Accounts, CurrentUser
-from app.identity.schemas import AccountResponse, AccountUpdate
+from app.identity.schemas import (
+    AccountResponse,
+    AccountUpdate,
+    MobileLoginRequest,
+    MobileLoginResponse,
+)
 from app.identity.service import AccountLocked, AccountUnavailable, my_account
 
 router = APIRouter(tags=["identity"])
@@ -18,6 +23,27 @@ router = APIRouter(tags=["identity"])
 )
 def me(current_user: CurrentUser, accounts: Accounts) -> AccountResponse:
     return _account(current_user, accounts)
+
+
+@router.post("/me/mobile-login")
+def mobile_login(
+    payload: MobileLoginRequest, current_user: CurrentUser, accounts: Accounts
+) -> MobileLoginResponse:
+    try:
+        timestamp = accounts.record_mobile_login(current_user.user_id, current_user.session_id)
+    except DatabaseUnavailable:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "database_unavailable", "message": "Account data is unavailable."},
+            headers={"Cache-Control": "no-store", "Retry-After": "5"},
+        ) from None
+    if timestamp is None:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "account_unavailable", "message": "Account access is unavailable."},
+            headers={"Cache-Control": "no-store"},
+        )
+    return MobileLoginResponse(last_mobile_login_at=timestamp)
 
 
 @router.patch(

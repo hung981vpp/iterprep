@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -18,11 +19,34 @@ class AccountRecord:
 class AccountRepository(Protocol):
     def get(self, user_id: UUID) -> AccountRecord | None: ...
     def update_name(self, user_id: UUID, display_name: str) -> AccountRecord | None: ...
+    def record_mobile_login(self, user_id: UUID, session_id: UUID) -> datetime | None: ...
 
 
 class PostgresAccountRepository:
     def __init__(self, database: IdentityDatabase):
         self.database = database
+
+    def record_mobile_login(self, user_id: UUID, session_id: UUID) -> datetime | None:
+        with self.database.transaction(user_id) as connection:
+            # Serialize the active-account check against account locking. No I/O
+            # outside PostgreSQL is performed while this row lock is held.
+            profile = connection.execute(
+                "select account_status from public.profiles where id=%s for share", (user_id,)
+            ).fetchone()
+            if profile is None or profile["account_status"] != "ACTIVE":
+                return None
+            record = connection.execute(
+                "insert into app_private.mobile_login_receipts(user_id,session_id) "
+                "values(%s,%s) on conflict(user_id,session_id) do nothing returning recorded_at",
+                (user_id, session_id),
+            ).fetchone()
+            if record is None:
+                record = connection.execute(
+                    "select recorded_at from app_private.mobile_login_receipts "
+                    "where user_id=%s and session_id=%s",
+                    (user_id, session_id),
+                ).fetchone()
+            return record["recorded_at"]
 
     def get(self, user_id: UUID) -> AccountRecord | None:
         with self.database.transaction(user_id) as connection:
