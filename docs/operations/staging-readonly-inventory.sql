@@ -32,6 +32,7 @@ with expected(version) as (values
  ('20261215101000'),
  ('20261216040000'),
  ('20261221090000'),
+ ('20261224082019'),
  ('20261224130000')
 ), actual as (select version::text from supabase_migrations.schema_migrations)
 select coalesce(e.version,a.version) as version,

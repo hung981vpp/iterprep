@@ -23,7 +23,7 @@ def test_operator_queries_are_read_only_and_execute_against_current_schema(filen
         versions = [
             p.name.split("_", 1)[0] for p in sorted((ROOT / "supabase/migrations").glob("*.sql"))
         ]
-        assert len(versions) == 26
+        assert len(versions) == 27
         # Only the test harness writes synthetic migration metadata; the inspected SQL never does.
         for version in versions[:-1]:
             db.execute("insert into supabase_migrations.schema_migrations values(%s)", (version,))
@@ -43,7 +43,7 @@ def test_operator_queries_are_read_only_and_execute_against_current_schema(filen
         assert db.scalar("select count(*) id from app_private.audit_events") == before
         if filename.endswith("inventory.sql"):
             reconciled = [r for r in rows if "reconciliation" in r]
-            assert len(reconciled) == 27
+            assert len(reconciled) == 28
             assert [
                 r["version"] for r in reconciled if r["reconciliation"] == "MISSING_REMOTE"
             ] == [versions[-1]]
