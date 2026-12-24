@@ -1,5 +1,12 @@
 # Trạng thái khung phát triển
 
+Mô tả Công nghệ được bổ sung trên nhánh `feat/technology-descriptions`, phụ thuộc
+PR #52: form thêm/sửa, bảng, drawer và API Admin dùng cùng trường nullable tối đa
+4.000 ký tự; hỗ trợ xóa về trống và giữ nhật ký thao tác. Migration
+`20261224193000_technology_descriptions.sql` chỉ thêm cột và bảo vệ mô tả của danh
+mục đã công bố như kỹ năng. Chưa áp Cloud hoặc điền mô tả cho dữ liệu thật;
+artifact review tách khỏi bản web đang phục vụ. Contract Mobile không thay đổi.
+
 Khung nháp có thể lưu kỹ năng/trọng số khi chưa có mức theta. Nội dung tiêu chí,
 mô tả mức đạt, nguồn nghiên cứu và độ phủ câu hỏi được lưu riêng trong
 `frameworks.review_content`, chỉ projection Admin đọc; không dùng làm tham số chấm.

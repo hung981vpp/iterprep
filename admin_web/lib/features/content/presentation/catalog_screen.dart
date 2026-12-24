@@ -88,15 +88,13 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                             const SizedBox(height: AdminSpacing.lg),
                             AdminMetaRow(label: 'Mã', value: item.code),
                             AdminMetaRow(label: 'Mã định danh', value: item.id),
-                            if (item.description case final description?) ...[
-                              const SizedBox(height: AdminSpacing.md),
-                              Text(
-                                'Mô tả',
-                                style: AdminTypography.bodyStrong(context),
-                              ),
-                              const SizedBox(height: AdminSpacing.sm),
-                              Text(description),
-                            ],
+                            const SizedBox(height: AdminSpacing.md),
+                            Text(
+                              'Mô tả',
+                              style: AdminTypography.bodyStrong(context),
+                            ),
+                            const SizedBox(height: AdminSpacing.sm),
+                            Text(item.description ?? 'Chưa có mô tả'),
                             if (item.misconceptions.isNotEmpty) ...[
                               const SizedBox(height: AdminSpacing.md),
                               Text(
@@ -256,7 +254,18 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
             }
             return KiteDataTable(
               key: ValueKey(
-                rows.map((r) => '${r.id}:${r.code}:${r.active}').join('|'),
+                Object.hashAll(
+                  rows.map(
+                    (r) => (
+                      r.id,
+                      r.code,
+                      r.name,
+                      r.description,
+                      r.active,
+                      Object.hashAll(r.misconceptions),
+                    ),
+                  ),
+                ),
               ),
               paginate: false,
               rowActionTitle: 'Thao tác',
@@ -285,7 +294,9 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                     cells: {
                       'name': TrinaCell(value: item.name),
                       'code': TrinaCell(value: item.code),
-                      'description': TrinaCell(value: item.description ?? '—'),
+                      'description': TrinaCell(
+                        value: item.description ?? 'Chưa có mô tả',
+                      ),
                       'status': TrinaCell(
                         value: item.active ? 'Đang hoạt động' : 'Ngừng sử dụng',
                       ),
@@ -519,7 +530,7 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
       ),
       subtitle: skill
           ? 'Mô tả kỹ năng và những hiểu nhầm cần nhận diện.'
-          : 'Đặt tên và mã nhận diện cho công nghệ.',
+          : 'Đặt tên, mã và mô tả ngắn về công nghệ.',
       title:
           '${widget.item == null ? 'Thêm' : 'Sửa'} ${skill ? 'kỹ năng' : 'công nghệ'}',
       actions: [
@@ -559,14 +570,18 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
                   ),
                 ],
               ),
+              LabeledField(
+                'Mô tả',
+                controller: description,
+                enabled: !action.busy,
+                maxLines: 4,
+                maxLength: 4000,
+                placeholder: skill
+                    ? 'Kỹ năng này giúp người học làm được gì?'
+                    : 'Công nghệ này là gì và thường dùng để làm gì?',
+                helper: 'Không bắt buộc · tối đa 4.000 ký tự.',
+              ),
               if (skill) ...[
-                LabeledField(
-                  'Mô tả',
-                  controller: description,
-                  enabled: !action.busy,
-                  maxLines: 4,
-                  maxLength: 4000,
-                ),
                 LabeledField(
                   'Hiểu nhầm thường gặp · mỗi dòng một nội dung',
                   controller: misconceptions,

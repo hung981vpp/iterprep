@@ -331,8 +331,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(field('Mã'), 'rust');
       await tester.enterText(field('Tên'), 'Rust');
+      await tester.enterText(
+        field('Mô tả'),
+        'Synthetic technology description.',
+      );
       await tapText(tester, 'Lưu thay đổi');
       expect(api.technologies.any((t) => t['code'] == 'rust'), isTrue);
+      expect(
+        api.technologies.firstWhere((t) => t['code'] == 'rust')['description'],
+        'Synthetic technology description.',
+      );
       container.read(routerProvider).go('/skills/new');
       await tester.pumpAndSettle();
       await tester.enterText(field('Mã'), 'http');

@@ -34,6 +34,8 @@ ADMIN_COLUMNS = """,f.status,f.revision,f.created_by,f.created_at,f.published_at
     f.approved_by,f.approval_note,
     coalesce(to_jsonb(f)->'review_content','{}'::jsonb) as review_content"""
 SKILL_COLUMNS = "id,code,name,description,misconceptions,is_active"
+# Keep existing reads and writes without a description usable before the additive migration.
+TECHNOLOGY_COLUMNS = "code,name,to_jsonb(technologies)->>'description' as description,is_active"
 
 
 class ContentRepository:
@@ -77,7 +79,9 @@ class ContentRepository:
     def technologies(self, user, limit, cursor, active):
         with self.transaction(user) as c:
             rows = c.execute(
-                """select code,name,is_active from app_private.technologies
+                "select "
+                + TECHNOLOGY_COLUMNS
+                + """ from app_private.technologies
                 where (%s::text is null or code>%s) and (%s::boolean is null or is_active=%s)
                 order by code limit %s""",
                 (cursor, cursor, active, active, limit + 1),
@@ -89,10 +93,18 @@ class ContentRepository:
 
     def create_technology(self, user, data: TechnologyCreate):
         with self.transaction(user) as c:
+            has_description = data.description is not None
             row = c.execute(
-                """insert into app_private.technologies(code,name) values(%s,%s)
-                returning code,name,is_active""",
-                (data.code, data.name),
+                (
+                    "insert into app_private.technologies(code,name,description) values(%s,%s,%s)"
+                    if has_description
+                    else "insert into app_private.technologies(code,name) values(%s,%s)"
+                )
+                + " returning "
+                + TECHNOLOGY_COLUMNS,
+                (data.code, data.name, data.description)
+                if has_description
+                else (data.code, data.name),
             ).fetchone()
             self.audit(
                 c, user, "content.technology.create", "technologies", details={"code": data.code}
@@ -106,7 +118,7 @@ class ContentRepository:
             ).fetchone():
                 raise ContentError("technology_not_found", 404)
             values = data.model_dump(exclude_unset=True)
-            row = self._update(c, "technologies", "code", code, values, "code,name,is_active")
+            row = self._update(c, "technologies", "code", code, values, TECHNOLOGY_COLUMNS)
             self.audit(
                 c,
                 user,
@@ -160,7 +172,7 @@ class ContentRepository:
     def _update(c, table, key, identifier, values, columns):
         # Identifiers come only from these internal allowlists, never HTTP field names.
         allowed = {
-            "technologies": {"name", "is_active"},
+            "technologies": {"name", "description", "is_active"},
             "skills": {"name", "description", "misconceptions", "is_active"},
         }
         if table not in allowed or not values or not set(values) <= allowed[table]:
