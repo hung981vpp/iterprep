@@ -10,7 +10,7 @@ import '../domain/content_models.dart';
 class TargetDraft {
   TargetDraft(this.id, this.name, {SkillTarget? initial})
     : weight = TextEditingController(text: initial?.weight.toString() ?? ''),
-      theta = TextEditingController(text: initial?.theta.toString() ?? ''),
+      theta = TextEditingController(text: initial?.theta?.toString() ?? ''),
       required = initial?.required ?? true;
   final String id, name;
   final TextEditingController weight, theta;
@@ -23,7 +23,10 @@ class TargetDraft {
   SkillTarget? parse() {
     final w = double.tryParse(weight.text.trim()),
         t = double.tryParse(theta.text.trim());
-    if (w == null || t == null || !w.isFinite || !t.isFinite || w <= 0) {
+    if (w == null ||
+        !w.isFinite ||
+        w <= 0 ||
+        (theta.text.trim().isNotEmpty && (t == null || !t.isFinite))) {
       return null;
     }
     return SkillTarget(
@@ -126,8 +129,9 @@ class TargetFields extends StatelessWidget {
                             controller: target.theta,
                             enabled: enabled,
                             onChanged: (_) => onChanged(),
-                            placeholder: 'Do chuyên gia xác định',
-                            helper: 'Giá trị trên thang năng lực (theta), không phải điểm phần trăm.',
+                            placeholder:
+                                'Chưa xác định — để trống khi lưu nháp',
+                            helper: 'Chỉ nhập khi có căn cứ trên thang năng lực. Thiếu mục tiêu sẽ chưa được công bố.',
                           ),
                         ],
                       ),

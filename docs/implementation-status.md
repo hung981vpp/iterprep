@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+Khung nháp có thể lưu kỹ năng/trọng số khi chưa có mức theta. Nội dung tiêu chí,
+mô tả mức đạt, nguồn nghiên cứu và độ phủ câu hỏi được lưu riêng trong
+`frameworks.review_content`, chỉ projection Admin đọc; không dùng làm tham số chấm.
+API publication-check và trigger database đều chặn công bố nếu còn theta trống.
+Admin hiển thị ghi chú này trong chi tiết khung và giữ trống mục tiêu khi lưu nháp.
+Migration và source đang ở nhánh `feat/backend-python-framework-draft`, phụ thuộc
+PR #47; chưa triển khai production. Bộ dữ liệu Backend Python/Fresher riêng tư gồm
+6 kỹ năng, 18 tiêu chí và đối chiếu 72 câu được chuẩn bị từ nghiên cứu cũ, không
+commit ngân hàng/đáp án vào repository public và không tự điền theta.
+
 Admin build tách output: `scripts/build-admin.ps1 -Target local` dùng
 `config/development.json` → `admin_web/build/web-local`; `-Target production`
 dùng `config/production.json` → `admin_web/build/web-production`. Preview local chỉ

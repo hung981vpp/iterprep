@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -100,7 +101,7 @@ class SkillPage(BaseModel):
 class SkillTarget(Input):
     skill_id: UUID
     weight: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
-    target_theta: Annotated[float, Field(strict=True, allow_inf_nan=False)]
+    target_theta: Annotated[float, Field(strict=True, allow_inf_nan=False)] | None = None
     is_required: StrictBool = True
 
 
@@ -109,6 +110,14 @@ Targets = Annotated[list[SkillTarget], Field(max_length=200)]
 
 class TargetsInput(Input):
     skills: Targets
+    review_content: dict | None = None
+
+    @field_validator("review_content")
+    @classmethod
+    def bounded_review(cls, value):
+        if value is not None and len(json.dumps(value, ensure_ascii=False).encode()) > 200000:
+            raise ValueError("Framework review content is too large")
+        return value
 
     @field_validator("skills")
     @classmethod
@@ -136,7 +145,17 @@ class PublicationRequest(ExpectedRevision):
     approval_note: Annotated[str, Field(min_length=1, max_length=2000)]
 
 
+class DraftFrameworkSkill(BaseModel):
+    id: UUID
+    name: str
+    weight: float
+    target_theta: float | None
+    is_required: bool
+
+
 class FrameworkRecord(Framework):
+    skills: list[DraftFrameworkSkill]
+    review_content: dict = Field(default_factory=dict)
     status: Status
     revision: int
     created_by: UUID

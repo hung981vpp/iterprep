@@ -31,7 +31,8 @@ class ContentError(Exception):
 
 
 ADMIN_COLUMNS = """,f.status,f.revision,f.created_by,f.created_at,f.published_at,
-    f.approved_by,f.approval_note"""
+    f.approved_by,f.approval_note,
+    coalesce(to_jsonb(f)->'review_content','{}'::jsonb) as review_content"""
 SKILL_COLUMNS = "id,code,name,description,misconceptions,is_active"
 
 
@@ -288,6 +289,11 @@ class ContentRepository:
             (data.career_role_id, data.level, data.technology, version, user),
         ).fetchone()["id"]
         self._replace_skills(c, identifier, data.skills)
+        if data.review_content is not None:
+            c.execute(
+                "update app_private.frameworks set review_content=%s where id=%s",
+                (Jsonb(data.review_content), identifier),
+            )
         return self._framework(c, identifier)
 
     def create_framework(self, user, data: FrameworkCreate | ExpectedRevision, key, *, source=None):
@@ -326,6 +332,7 @@ class ContentRepository:
                         }
                         for s in original.skills
                     ],
+                    review_content=original.review_content or None,
                 )
             result = self._new(c, user, data)
             c.execute(
@@ -351,6 +358,11 @@ class ContentRepository:
                 "update app_private.frameworks set revision=revision where id=%s", (identifier,)
             )
             self._replace_skills(c, identifier, data.skills)
+            if data.review_content is not None:
+                c.execute(
+                    "update app_private.frameworks set review_content=%s where id=%s",
+                    (Jsonb(data.review_content), identifier),
+                )
             return self._framework(c, identifier)
 
     def delete_framework(self, user, identifier, expected):
@@ -384,7 +396,7 @@ class ContentRepository:
         if not tech or not tech["is_active"]:
             issue("inactive_technology", "Technology must be active.")
         skills = c.execute(
-            """select s.id,s.is_active from app_private.framework_skills fs
+            """select s.id,s.is_active,fs.target_theta from app_private.framework_skills fs
             join app_private.skills s on s.id=fs.skill_id where fs.framework_id=%s
             order by s.id for share of s""",
             (row["id"],),
@@ -392,6 +404,12 @@ class ContentRepository:
         if not skills:
             issue("empty_framework", "Add at least one skill with explicit weight and target.")
         for skill in skills:
+            if skill["target_theta"] is None:
+                issue(
+                    "missing_target",
+                    "Set an evidence-based target before publication.",
+                    skill["id"],
+                )
             if not skill["is_active"]:
                 issue("inactive_skill", "Framework skills must be active.", skill["id"])
         existing = c.execute(

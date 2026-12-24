@@ -10,6 +10,43 @@ import 'package:iterprep_admin/features/auth/data/supabase_admin_auth.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  test('Draft null target stays unknown and review content survives reading and editing', () async {
+    final auth = FakeAuth()..login();
+    addTearDown(auth.close);
+    final frame = frameJson();
+    frame['skills'] = [
+      {
+        ...Map<String, dynamic>.from((frame['skills'] as List).first as Map),
+        'target_theta': null,
+      },
+    ];
+    frame['review_content'] = {
+      'summary': 'Fixture editorial notes',
+      'criteria': [],
+    };
+    final adapter = Adapter((r) {
+      if (r.method == 'PUT') {
+        expect(
+          ((r.data as Map)['skills'] as List).first['target_theta'],
+          isNull,
+        );
+        expect((r.data as Map).containsKey('review_content'), isFalse);
+      }
+      return jsonResponse(frame);
+    });
+    final repo = ApiContentRepository(
+      AdminApi(
+        Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+          ..httpClientAdapter = adapter,
+        auth,
+        'user-1',
+      ),
+    );
+    final loaded = await repo.framework('frame-1');
+    expect(loaded.skills.single.theta, isNull);
+    expect(loaded.reviewContent['summary'], 'Fixture editorial notes');
+    await repo.updateSkills(loaded, loaded.skills);
+  });
   test('Callback only accepts PKCE or errors at same-origin callback, never another host or token fragment', () {
     final base = Uri.parse('http://localhost:8081/');
     expect(AdminCallback.redirect(base), 'http://localhost:8081/auth/callback');
