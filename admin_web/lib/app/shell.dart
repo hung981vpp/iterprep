@@ -162,7 +162,7 @@ class _Sidebar extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: KiteSpace.md),
             children: [
-              for (final group in ['Content Expert', 'Admin']) ...[
+              for (final group in ['Admin', 'Content Expert']) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     KiteSpace.md,
