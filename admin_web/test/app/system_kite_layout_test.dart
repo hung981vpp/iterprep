@@ -87,6 +87,77 @@ void main() {
     );
   }
 
+  for (final expert in [false, true]) {
+    testWidgets(
+      'Dashboard keeps unknown counts and Expert shortcuts distinct: $expert',
+      (tester) async {
+        desktop(tester);
+        final api = FixtureApi()..roles = ['admin', if (expert) 'expert'];
+        final adapter = Adapter((r) {
+          if (r.path == 'admin/console/overview') {
+            return jsonResponse({
+              'observed_at': '2026-12-24T04:58:12.429279+00:00',
+              'accounts': 8,
+              'locked_accounts': 0,
+              'assessments': {'COMPLETED': -1},
+              'questions': null,
+              'sources': {},
+              'ai_jobs': null,
+              'open_reports': null,
+              'expired_ai_jobs': null,
+              'ai_average_duration_seconds': null,
+            });
+          }
+          if (r.path == 'admin/questions') {
+            return jsonResponse({'items': [], 'next_cursor': null});
+          }
+          return api.respond(r);
+        });
+        final c = await mountAdmin(
+          tester,
+          auth: FakeAuth()..login(),
+          adapter: adapter,
+        );
+        c.read(routerProvider).go('/overview');
+        await tester.pumpAndSettle();
+        for (final label in [
+          'Phiên đánh giá',
+          'Ngân hàng câu hỏi',
+          'Tác vụ AI',
+        ]) {
+          expect(
+            find.byWidgetPredicate(
+              (w) => w is KiteStat && w.label == label && w.value == '—',
+            ),
+            findsOneWidget,
+          );
+        }
+        expect(find.text('Chưa có số liệu từ máy chủ'), findsNWidgets(3));
+        expect(find.byType(KiteDonut), findsNothing);
+        expect(find.textContaining('04:58 · 24/12/2026 UTC'), findsOneWidget);
+        final tasks = find.byKey(const ValueKey('dashboard-attention'));
+        final review = find.descendant(
+          of: tasks,
+          matching: find.text('Kiểm duyệt'),
+        );
+        expect(review, expert ? findsOneWidget : findsNothing);
+        expect(
+          find.descendant(of: tasks, matching: find.text('Phản ánh')),
+          expert ? findsOneWidget : findsNothing,
+        );
+        if (expert) {
+          await press(tester, review);
+          expect(
+            c.read(routerProvider).routerDelegate.currentConfiguration.uri.path,
+            '/reviews',
+          );
+        }
+        expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Desktop account menu retains exact target, CAS, confirmation and receipt key',
     (tester) async {

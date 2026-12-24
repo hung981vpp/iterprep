@@ -277,7 +277,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         ),
       if (widget.section == 'overview')
         AdminButton(
-          'Lịch sử import',
+          'Lịch sử nhập',
           secondary: true,
           leading: const Icon(LucideIcons.history, size: 15),
           onPressed: () => context.go('/overview/imports'),
@@ -369,7 +369,40 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(spacing: KiteSpace.sm, children: pageActions),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final heading = Semantics(
+                    header: true,
+                    child: Text(
+                      'Tổng quan hệ thống',
+                      style: KiteText.of(context).h3,
+                    ),
+                  );
+                  final actions = Wrap(
+                    spacing: KiteSpace.sm,
+                    runSpacing: KiteSpace.sm,
+                    children: pageActions,
+                  );
+                  if (box.maxWidth < 780 ||
+                      MediaQuery.textScalerOf(context).scale(14) > 18) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        heading,
+                        const SizedBox(height: KiteSpace.lg),
+                        actions,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: heading),
+                      const SizedBox(width: KiteSpace.lg),
+                      actions,
+                    ],
+                  );
+                },
+              ),
               const SizedBox(height: KiteSpace.lg),
               if (access == null) ...notice,
               if (access != null)
@@ -739,6 +772,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
   List<Widget> _buildOverview(BuildContext context, Map<String, dynamic> r) {
     final t = KiteText.of(context);
     final c = KiteColors.of(context);
+    final canReview = ref.watch(consoleAllowedProvider('reports'));
     Map<String, num>? counts(String key) {
       final raw = r[key];
       if (raw is! Map ||
@@ -749,6 +783,16 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
     }
 
     num? total(String key) => counts(key)?.values.fold<num>(0, (a, b) => a + b);
+    num? metric(String key) {
+      final value = r[key];
+      return value is num && value.isFinite && value >= 0 ? value : null;
+    }
+
+    num? stateCount(String key, String state) {
+      final data = counts(key);
+      return data == null ? null : data[state] ?? 0;
+    }
+
     String number(num? value) => value == null ? '—' : format(value);
     const labels = {
       'COMPLETED': 'Hoàn thành',
@@ -769,7 +813,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       'RUNNING': 'Đang chạy',
       'SUCCEEDED': 'Hoàn tất',
     };
-    // The same categorical palette as Kite's original dashboard, not a trend.
+    // Categorical colors from Kite; these counts are not a time series.
     const colors = [
       Color(0xFF0C6B62),
       Color(0xFF2A9D8F),
@@ -777,159 +821,140 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       Color(0xFF0663CE),
       Color(0xFFB03D0B),
     ];
-    Widget fact(String label, String value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: KiteSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: Text(label, style: t.muted)),
-          const SizedBox(width: KiteSpace.md),
-          Text(
-            value,
-            style: t.small.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+    Widget fact(String label, String value, {bool prominent = false}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: KiteSpace.sm),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text(label, style: t.muted)),
+              const SizedBox(width: KiteSpace.md),
+              Text(
+                value,
+                style: (prominent ? t.h4 : t.small).copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-    Widget distribution(
-      String key,
-      String title, {
-      bool donut = false,
-      Widget? footer,
-    }) {
+        );
+    Widget states(String key, String empty, {bool donut = false}) {
       final data = counts(key);
       final sum = total(key);
-      return KiteCard(
-        title: title,
-        trailing: sum == null ? null : KiteBadge('${number(sum)} bản ghi'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Builder(
-              builder: (context) {
-                if (data == null || data.isEmpty || sum == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: KiteSpace.xxl,
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          LucideIcons.chartNoAxesCombined,
-                          size: 28,
-                          color: c.mutedForeground,
-                        ),
-                        const SizedBox(height: KiteSpace.md),
-                        Text(
-                          data == null
-                              ? 'Chưa có số liệu từ máy chủ'
-                              : 'Chưa có bản ghi',
-                          style: t.muted,
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                if (donut &&
-                    MediaQuery.sizeOf(context).width >= 1280 &&
-                    MediaQuery.textScalerOf(context).scale(14) <= 17) {
-                  final entries = data.entries
-                      .where((e) => e.value > 0)
-                      .toList();
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: KiteSpace.sm),
-                    child: KiteDonut(
-                      centerLabel: 'câu hỏi',
-                      centerValue: number(sum),
-                      size: 176,
-                      slices: [
-                        for (var i = 0; i < entries.length; i++)
-                          KiteSlice(
-                            label: labels[entries[i].key] ?? entries[i].key,
-                            value: entries[i].value.toDouble(),
-                            color: colors[i % colors.length],
-                          ),
-                      ],
-                    ),
-                  );
-                }
-                final max = data.values.fold<num>(0, (a, b) => a > b ? a : b);
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final e in data.entries)
-                      if (MediaQuery.sizeOf(context).width < 640 ||
-                          MediaQuery.textScalerOf(context).scale(14) > 21 ||
-                          e.value == 0)
-                        fact(labels[e.key] ?? e.key, number(e.value))
-                      else
-                        Semantics(
-                          label:
-                              '${labels[e.key] ?? e.key}: ${number(e.value)}',
-                          child: KiteBarRow(
-                            label: labels[e.key] ?? e.key,
-                            value: e.value.toDouble(),
-                            max: max.toDouble(),
-                            display: number(e.value),
-                          ),
-                        ),
-                  ],
-                );
-              },
-            ),
-            if (footer != null) ...[
-              const SizedBox(height: KiteSpace.md),
-              const KiteSeparator(),
-              const SizedBox(height: KiteSpace.sm),
-              footer,
+      if (data == null || sum == 0) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: KiteSpace.lg),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                data == null ? LucideIcons.circleHelp : LucideIcons.inbox,
+                size: 18,
+                color: c.mutedForeground,
+              ),
+              const SizedBox(width: KiteSpace.sm),
+              Expanded(
+                child: Text(
+                  data == null ? 'Chưa có số liệu từ máy chủ' : empty,
+                  style: t.muted,
+                ),
+              ),
             ],
-          ],
-        ),
+          ),
+        );
+      }
+      return LayoutBuilder(
+        builder: (context, box) {
+          if (donut &&
+              box.maxWidth >= 420 &&
+              MediaQuery.textScalerOf(context).scale(14) <= 17) {
+            final entries = data.entries.where((e) => e.value > 0).toList();
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: KiteSpace.lg),
+              child: KiteDonut(
+                centerLabel: 'câu hỏi',
+                centerValue: number(sum),
+                size: 152,
+                slices: [
+                  for (var i = 0; i < entries.length; i++)
+                    KiteSlice(
+                      label: labels[entries[i].key] ?? entries[i].key,
+                      value: entries[i].value.toDouble(),
+                      color: colors[i % colors.length],
+                    ),
+                ],
+              ),
+            );
+          }
+          final max = data.values.fold<num>(0, (a, b) => a > b ? a : b);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final e in data.entries)
+                if (box.maxWidth < 360 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 21 ||
+                    e.value == 0)
+                  fact(labels[e.key] ?? e.key, number(e.value))
+                else
+                  Semantics(
+                    label: '${labels[e.key] ?? e.key}: ${number(e.value)}',
+                    child: KiteBarRow(
+                      label: labels[e.key] ?? e.key,
+                      value: e.value.toDouble(),
+                      max: max.toDouble(),
+                      display: number(e.value),
+                    ),
+                  ),
+            ],
+          );
+        },
       );
     }
 
-    Widget pair(
-      Widget left,
-      Widget right, {
-      int leftFlex = 1,
-      int rightFlex = 1,
-    }) => LayoutBuilder(
-      builder: (context, box) =>
-          box.maxWidth >= 900 &&
-              MediaQuery.textScalerOf(context).scale(14) <= 21
-          ? IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: leftFlex, child: left),
-                  const SizedBox(width: KiteSpace.xl),
-                  Expanded(flex: rightFlex, child: right),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget activity(String key, String title, IconData icon, String empty) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                left,
-                const SizedBox(height: KiteSpace.xl),
-                right,
+                Icon(icon, size: 17, color: c.mutedForeground),
+                const SizedBox(width: KiteSpace.sm),
+                Expanded(child: Text(title, style: t.small)),
+                const SizedBox(width: KiteSpace.sm),
+                KiteBadge(number(total(key))),
               ],
             ),
-    );
+            const SizedBox(height: KiteSpace.md),
+            states(key, empty),
+            if (key == 'ai_jobs') ...[
+              const SizedBox(height: KiteSpace.sm),
+              fact(
+                'Thời gian trung bình',
+                metric('ai_average_duration_seconds') == null
+                    ? 'Chưa có dữ liệu'
+                    : '${number(metric('ai_average_duration_seconds'))} giây',
+              ),
+            ],
+          ],
+        );
+    final observedRaw = r['observed_at']?.toString();
+    final observed = DateTime.tryParse(observedRaw ?? '')?.toUtc();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final observedText = observed == null
+        ? observedRaw ?? 'Chưa có thời điểm cập nhật'
+        : '${two(observed.hour)}:${two(observed.minute)} · ${two(observed.day)}/${two(observed.month)}/${observed.year} UTC';
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: KiteSpace.xl),
         child: Wrap(
-          spacing: KiteSpace.md,
-          runSpacing: KiteSpace.sm,
+          spacing: KiteSpace.sm,
+          runSpacing: KiteSpace.xs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Icon(LucideIcons.clock, size: 15, color: c.mutedForeground),
+            Icon(LucideIcons.clock, size: 14, color: c.mutedForeground),
             Text(
-              'Cập nhật lúc: ${r['observed_at'] ?? 'Chưa có thời điểm'}',
-              style: t.muted,
+              'Cập nhật: $observedText',
+              style: t.muted.copyWith(fontSize: 12),
             ),
           ],
         ),
@@ -938,62 +963,204 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         items: [
           AdminStatItem(
             label: 'Tài khoản',
-            value: format(r['accounts']),
-            footnote: '${format(r['locked_accounts'])} tài khoản khóa',
+            value: number(metric('accounts')),
+            footnote: '${number(metric('locked_accounts'))} tài khoản khóa',
           ),
           AdminStatItem(
             label: 'Phiên đánh giá',
             value: number(total('assessments')),
-            footnote: 'Theo trạng thái phiên',
+            footnote:
+                '${number(stateCount('assessments', 'COMPLETED'))} phiên hoàn thành',
           ),
           AdminStatItem(
             label: 'Ngân hàng câu hỏi',
             value: number(total('questions')),
-            footnote: '${format(r['open_reports'])} phản ánh đang mở',
+            footnote:
+                '${number(stateCount('questions', 'APPROVED'))} câu đã duyệt',
           ),
           AdminStatItem(
             label: 'Tác vụ AI',
             value: number(total('ai_jobs')),
-            footnote: '${format(r['expired_ai_jobs'])} tác vụ quá hạn',
+            footnote:
+                '${number(stateCount('ai_jobs', 'RUNNING'))} tác vụ đang chạy',
           ),
         ],
       ),
-      const SizedBox(height: KiteSpace.sm),
-      pair(
-        distribution(
-          'questions',
-          'Ngân hàng câu hỏi',
-          donut: true,
-          footer: fact('Phản ánh cần xử lý', format(r['open_reports'])),
-        ),
-        distribution(
-          'ai_jobs',
-          'Hoạt động AI',
-          footer: Column(
+      LayoutBuilder(
+        builder: (context, box) {
+          final questions = KiteCard(
+            title: 'Trạng thái câu hỏi',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Phân bố nội dung trong ngân hàng câu hỏi.',
+                  style: t.muted,
+                ),
+                states(
+                  'questions',
+                  'Chưa có câu hỏi trong ngân hàng.',
+                  donut: true,
+                ),
+                if (canReview) ...[
+                  const KiteSeparator(),
+                  const SizedBox(height: KiteSpace.md),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AdminButton(
+                      'Xem ngân hàng câu hỏi',
+                      secondary: true,
+                      leading: const Icon(LucideIcons.arrowUpRight, size: 14),
+                      onPressed: () => context.go('/questions'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+          final tasks = KiteCard(
+            key: const ValueKey('dashboard-attention'),
+            title: 'Cần xử lý',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Các mục đang chờ được xem xét.', style: t.muted),
+                const SizedBox(height: KiteSpace.sm),
+                fact(
+                  'Câu hỏi chờ duyệt',
+                  number(stateCount('questions', 'IN_REVIEW')),
+                  prominent: true,
+                ),
+                const KiteSeparator(),
+                fact(
+                  'Phản ánh đang mở',
+                  number(metric('open_reports')),
+                  prominent: true,
+                ),
+                const KiteSeparator(),
+                fact(
+                  'Tác vụ AI quá hạn',
+                  number(metric('expired_ai_jobs')),
+                  prominent: true,
+                ),
+                const SizedBox(height: KiteSpace.md),
+                Wrap(
+                  spacing: KiteSpace.sm,
+                  runSpacing: KiteSpace.sm,
+                  children: [
+                    if (canReview) ...[
+                      AdminButton(
+                        'Kiểm duyệt',
+                        leading: const Icon(LucideIcons.listChecks, size: 14),
+                        onPressed: () => context.go('/reviews'),
+                      ),
+                      AdminButton(
+                        'Phản ánh',
+                        secondary: true,
+                        leading: const Icon(LucideIcons.flag, size: 14),
+                        onPressed: () => context.go('/reports'),
+                      ),
+                    ],
+                    AdminButton(
+                      'Cấu hình AI',
+                      secondary: true,
+                      leading: const Icon(
+                        LucideIcons.slidersHorizontal,
+                        size: 14,
+                      ),
+                      onPressed: () => context.go('/settings/ai'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+          if (box.maxWidth < 960 ||
+              MediaQuery.textScalerOf(context).scale(14) > 18) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                questions,
+                const SizedBox(height: KiteSpace.lg),
+                tasks,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              fact(
-                'Thời gian trung bình',
-                r['ai_average_duration_seconds'] == null
-                    ? 'Chưa có dữ liệu'
-                    : '${format(r['ai_average_duration_seconds'])} giây',
-              ),
-              fact('Tác vụ quá hạn', format(r['expired_ai_jobs'])),
+              Expanded(flex: 5, child: questions),
+              const SizedBox(width: KiteSpace.lg),
+              Expanded(flex: 4, child: tasks),
             ],
-          ),
+          );
+        },
+      ),
+      const SizedBox(height: KiteSpace.lg),
+      KiteCard(
+        title: 'Hoạt động hệ thống',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Số liệu theo trạng thái hiện tại.', style: t.muted),
+            const SizedBox(height: KiteSpace.xl),
+            LayoutBuilder(
+              builder: (context, box) {
+                final sections = [
+                  activity(
+                    'assessments',
+                    'Phiên đánh giá',
+                    LucideIcons.clipboardCheck,
+                    'Chưa có phiên đánh giá.',
+                  ),
+                  activity(
+                    'sources',
+                    'Nguồn tri thức',
+                    LucideIcons.bookOpen,
+                    'Chưa có nguồn tri thức.',
+                  ),
+                  activity(
+                    'ai_jobs',
+                    'Hoạt động AI',
+                    LucideIcons.sparkles,
+                    'Chưa có tác vụ AI.',
+                  ),
+                ];
+                if (box.maxWidth < 960 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 18) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < sections.length; i++) ...[
+                        if (i > 0) ...[
+                          const SizedBox(height: KiteSpace.md),
+                          const KiteSeparator(),
+                          const SizedBox(height: KiteSpace.lg),
+                        ],
+                        sections[i],
+                      ],
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < sections.length; i++) ...[
+                      if (i > 0) const SizedBox(width: KiteSpace.xl),
+                      Expanded(child: sections[i]),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ],
         ),
-        leftFlex: 5,
-        rightFlex: 3,
       ),
-      const SizedBox(height: KiteSpace.xl),
-      pair(
-        distribution('assessments', 'Phiên đánh giá'),
-        distribution('sources', 'Nguồn tri thức'),
-      ),
-      const SizedBox(height: KiteSpace.xl),
+      const SizedBox(height: KiteSpace.lg),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.info, size: 15, color: c.mutedForeground),
+          Icon(LucideIcons.info, size: 14, color: c.mutedForeground),
           const SizedBox(width: KiteSpace.sm),
           Expanded(
             child: Text(

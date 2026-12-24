@@ -526,3 +526,16 @@ Polish theo UI/UX Pro Max, Flutter layout và nguyên tắc composition của sh
 Giữ Slate/Be Vietnam Pro, căn hàng header/trạng thái trên desktop, phân cấp CTA,
 ngày giờ UTC dễ đọc và accordion cho chi tiết quy tắc. Tám case responsive
 sáng/tối, dọc/ngang, chữ 1.5x và reduced motion PASS sau polish.
+
+### Dashboard tổng quan
+
+Làm lại `/overview` bằng stat/card/donut/bar của Kite: số liệu chính ở trên,
+trạng thái ngân hàng cạnh các mục cần xử lý, ba nhóm đánh giá/nguồn/AI gom
+vào một khối vận hành. Trạng thái trống dùng dòng ngắn thay ô biểu đồ lớn;
+thời gian cập nhật hiển thị ngày/giờ UTC. Không dựng xu hướng hoặc chi phí giả.
+Thiếu/sai số liệu hiển thị chưa biết, không chuyển thành 0. Lối tắt nội dung
+chỉ hiện với Expert; máy chủ vẫn quyết định quyền. Không đổi API hoặc package.
+
+Kiểm tra: 34 test console/Kite/feedback/responsive PASS, gồm hai regression
+thiếu số liệu và lối tắt theo quyền; analyze PASS. Ảnh widget fixture sáng/tối
+đã kiểm tra, không dùng Computer Use hoặc ghi dữ liệu production.
