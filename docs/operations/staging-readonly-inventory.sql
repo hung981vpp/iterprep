@@ -30,7 +30,9 @@ with expected(version) as (values
  ('20261215041037'),
  ('20261215053458'),
  ('20261215101000'),
- ('20261216040000')
+ ('20261216040000'),
+ ('20261221090000'),
+ ('20261224130000')
 ), actual as (select version::text from supabase_migrations.schema_migrations)
 select coalesce(e.version,a.version) as version,
  case when e.version is null then 'UNEXPECTED_REMOTE'
@@ -65,6 +67,7 @@ select rolname,rolcanlogin,rolvaliduntil,
 from pg_roles where rolname='cli_login_postgres';
 with expected(name) as (values
  ('public.profiles'),('app_private.user_roles'),('app_private.learner_goals'),
+ ('app_private.mobile_login_receipts'),
  ('app_private.frameworks'),('app_private.framework_skills'),('app_private.assessment_configs'),
  ('app_private.question_versions'),('app_private.question_parameters'),
  ('app_private.request_receipts'),('app_private.audit_events'),('app_private.operation_configs'),

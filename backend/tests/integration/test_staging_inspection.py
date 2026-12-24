@@ -23,7 +23,7 @@ def test_operator_queries_are_read_only_and_execute_against_current_schema(filen
         versions = [
             p.name.split("_", 1)[0] for p in sorted((ROOT / "supabase/migrations").glob("*.sql"))
         ]
-        assert len(versions) == 24
+        assert len(versions) == 26
         # Only the test harness writes synthetic migration metadata; the inspected SQL never does.
         for version in versions[:-1]:
             db.execute("insert into supabase_migrations.schema_migrations values(%s)", (version,))
@@ -43,7 +43,7 @@ def test_operator_queries_are_read_only_and_execute_against_current_schema(filen
         assert db.scalar("select count(*) id from app_private.audit_events") == before
         if filename.endswith("inventory.sql"):
             reconciled = [r for r in rows if "reconciliation" in r]
-            assert len(reconciled) == 25
+            assert len(reconciled) == 27
             assert [
                 r["version"] for r in reconciled if r["reconciliation"] == "MISSING_REMOTE"
             ] == [versions[-1]]
@@ -104,12 +104,32 @@ def test_cloud_rollout_rehearsal_rejects_non_disposable_or_external_targets():
     validate_target("postgresql://postgres@127.0.0.1:55434/postgres", True)
 
 
-def test_generated_cloud_blocks_match_catalog_and_stay_read_only():
+def test_generated_cloud_blocks_match_catalog_and_stay_read_only(monkeypatch):
     import json
     import sys
 
     sys.path.insert(0, str(ROOT / "scripts"))
-    from cloud_rollout_catalog import CATALOG, generate
+    import cloud_rollout_catalog
+    from cloud_rollout_catalog import CATALOG, MANIFEST, generate
+
+    # These immutable artifacts describe the original 18 -> 24 rollout, not
+    # the current inventory. Keep its original generator/evidence hashes and
+    # source_scope() verification of each approved migration's real Git bytes.
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    cutoff = max(m["version"] for m in manifest["migrations"])
+    check_output = cloud_rollout_catalog.subprocess.check_output
+
+    def historical_tree(args, **kwargs):
+        output = check_output(args, **kwargs)
+        if args[:3] == ["git", "ls-tree", "-r"]:
+            paths = [
+                p for p in output.decode().splitlines() if Path(p).name.split("_", 1)[0] <= cutoff
+            ]
+            assert len(paths) == manifest["source_migration_count"] == 24
+            return ("\n".join(paths) + "\n").encode()
+        return output
+
+    monkeypatch.setattr(cloud_rollout_catalog.subprocess, "check_output", historical_tree)
 
     generated = generate(json.loads(CATALOG.read_text(encoding="utf-8")))
     for filename, text in generated.items():
@@ -127,6 +147,17 @@ def test_generated_cloud_blocks_match_catalog_and_stay_read_only():
                 c.split(maxsplit=1)[0].lower() in {"begin", "set", "select", "with", "rollback"}
                 for c in commands
             )
+
+
+def test_historical_rollout_generator_still_rejects_current_expanded_scope():
+    import json
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from cloud_rollout_catalog import CATALOG, generate
+
+    with pytest.raises(ValueError, match="Approved 24-version scope changed"):
+        generate(json.loads(CATALOG.read_text(encoding="utf-8")))
 
 
 def test_catalog_rejects_missing_created_or_renamed_function():
