@@ -10,6 +10,7 @@ import '../content_providers.dart';
 import '../domain/content_models.dart';
 import 'content_commands.dart';
 import 'target_fields.dart';
+import 'framework_review_section.dart';
 
 class FrameworkDetailScreen extends ConsumerWidget {
   const FrameworkDetailScreen({super.key, required this.id});
@@ -173,6 +174,8 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
           }),
         ),
         const SizedBox(height: AdminSpacing.lg),
+        if (f.reviewContent.isNotEmpty)
+          FrameworkReviewSection(content: f.reviewContent),
         if (validation ?? action.error case final error?)
           AdminToastNotice(error, tone: AdminNoticeTone.error),
         Paper(
@@ -190,7 +193,7 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
                     final values = targets.map((t) => t.parse()).toList();
                     if (values.any((t) => t == null)) {
                       setState(
-                        () => validation = 'Nhập trọng số lớn hơn 0 và mức năng lực cần đạt bằng số hợp lệ cho từng kỹ năng.',
+                        () => validation = 'Nhập trọng số lớn hơn 0. Mức mục tiêu có thể để trống khi lưu nháp; nếu nhập phải là số hợp lệ.',
                       );
                       return;
                     }

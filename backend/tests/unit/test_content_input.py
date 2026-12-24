@@ -38,7 +38,10 @@ from app.content.authoring_schemas import (
         ),
         (
             FrameworkUpdate,
-            {"expected_revision": 1, "skills": [{"skill_id": str(uuid4()), "weight": 1}]},
+            {
+                "expected_revision": 1,
+                "skills": [{"skill_id": str(uuid4()), "weight": 1, "target_theta": "unknown"}],
+            },
         ),
         (
             FrameworkUpdate,
@@ -76,3 +79,17 @@ def test_duplicate_skills_and_client_supplied_version_or_author_are_rejected():
         with pytest.raises(ValidationError):
             FrameworkCreate.model_validate(data | values)
     assert FrameworkCreate.model_validate(data).skills[0].target_theta == 0
+
+
+def test_draft_accepts_unknown_target_but_bounds_editorial_content():
+    value = FrameworkUpdate.model_validate(
+        {
+            "expected_revision": 1,
+            "skills": [{"skill_id": str(uuid4()), "weight": 4, "target_theta": None}],
+        }
+    )
+    assert value.skills[0].target_theta is None
+    with pytest.raises(ValidationError):
+        FrameworkUpdate.model_validate(
+            {"expected_revision": 1, "skills": [], "review_content": {"summary": "x" * 200000}}
+        )

@@ -32,13 +32,16 @@ class ApiContentRepository implements ContentRepository {
     approvedBy: json['approved_by'] as String?,
     approvalNote: json['approval_note'] as String?,
     publishedAt: json['published_at'] as String?,
+    reviewContent: Map<String, dynamic>.from(
+      json['review_content'] as Map? ?? {},
+    ),
     skills: [
       for (final row in json['skills'] as List)
         SkillTarget(
           skillId: row['id'] as String,
           name: row['name'] as String,
           weight: (row['weight'] as num).toDouble(),
-          theta: (row['target_theta'] as num).toDouble(),
+          theta: (row['target_theta'] as num?)?.toDouble(),
           required: row['is_required'] as bool,
         ),
     ],
@@ -179,6 +182,7 @@ class ApiContentRepository implements ContentRepository {
     return PublicationReport(json['revision'] as int, json['ready'] as bool, [
       for (final issue in json['issues'] as List)
         switch (issue['code']) {
+          'missing_target' => 'Chưa xác định mức mục tiêu có căn cứ cho một kỹ năng. Có thể lưu nháp và bổ sung sau.',
           'empty_framework' =>
             'Cần ít nhất một kỹ năng có trọng số và mức mục tiêu.',
           'inactive_role' => 'Vị trí nghề nghiệp đã ngừng hoạt động.',

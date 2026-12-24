@@ -88,3 +88,6 @@ htmlcov/
 /mobile/web/icons/Icon-maskable-192.png
 /mobile/web/icons/Icon-maskable-512.png
 # END IterPrep R2 managed image paths
+
+# Downloaded operator tool binaries and archives are local-only.
+/output/tools/

@@ -30,7 +30,8 @@ class SkillTarget {
     this.name = '',
   });
   final String skillId, name;
-  final double weight, theta;
+  final double weight;
+  final double? theta;
   final bool required;
 }
 
@@ -49,11 +50,13 @@ class ContentFramework {
     this.approvedBy,
     this.approvalNote,
     this.publishedAt,
+    this.reviewContent = const {},
   });
   final String id, roleId, role, level, technology, technologyName, status;
   final int version, revision;
   final List<SkillTarget> skills;
   final String? approvedBy, approvalNote, publishedAt;
+  final Map<String, dynamic> reviewContent;
   bool get draft => status == 'DRAFT';
 }
 

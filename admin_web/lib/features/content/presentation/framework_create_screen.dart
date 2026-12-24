@@ -207,7 +207,7 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
                       final values = targets.map((t) => t.parse()).toList();
                       if (values.any((t) => t == null)) {
                         setState(
-                          () => validation = 'Nhập trọng số lớn hơn 0 và mức năng lực cần đạt bằng số hợp lệ cho từng kỹ năng.',
+                          () => validation = 'Nhập trọng số lớn hơn 0. Có thể để trống mức mục tiêu khi lưu nháp.',
                         );
                         return;
                       }
