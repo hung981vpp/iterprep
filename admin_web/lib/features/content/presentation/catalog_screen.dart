@@ -485,10 +485,34 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
   Widget build(BuildContext context) {
     final skill = widget.kind == CatalogKind.skill;
     final action = ref.watch(contentCommandsProvider);
-    return AdminPage(
-      isForm: true,
-      maxWidth: 760,
-      eyebrow: 'CHUYÊN GIA NỘI DUNG · DANH MỤC',
+    return AdminEditorPage(
+      icon: skill ? LucideIcons.graduationCap : LucideIcons.code,
+      summary: skill
+          ? 'Kỹ năng được dùng để xây dựng khung năng lực và phân loại câu hỏi.'
+          : 'Công nghệ giúp người học tìm đúng mục tiêu và nội dung phù hợp.',
+      notes: [
+        'Tên là nội dung hiển thị trên app. Viết ngắn gọn, dễ nhận biết.',
+        widget.item == null
+            ? 'Mã dùng chữ thường, số và dấu gạch dưới. Sau khi tạo không thể đổi mã.'
+            : 'Mã được giữ nguyên để bảo toàn các liên kết đã có.',
+      ],
+      preview: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: name,
+        builder: (context, value, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tên hiển thị', style: KiteText.of(context).muted),
+            const SizedBox(height: KiteSpace.sm),
+            Text(
+              value.text.trim().isEmpty ? 'Chưa nhập tên' : value.text.trim(),
+              style: KiteText.of(context).large,
+            ),
+          ],
+        ),
+      ),
+      subtitle: skill
+          ? 'Mô tả kỹ năng và những hiểu nhầm cần nhận diện.'
+          : 'Đặt tên và mã nhận diện cho công nghệ.',
       title:
           '${widget.item == null ? 'Thêm' : 'Sửa'} ${skill ? 'kỹ năng' : 'công nghệ'}',
       actions: [
@@ -507,18 +531,26 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LabeledField(
-                'Mã',
-                controller: code,
-                enabled: widget.item == null && !action.busy,
-                maxLength: 64,
-                placeholder: 'vi_du_ma',
-              ),
-              LabeledField(
-                'Tên',
-                controller: name,
-                enabled: !action.busy,
-                maxLength: 160,
+              AdminFormGrid(
+                children: [
+                  LabeledField(
+                    'Mã',
+                    controller: code,
+                    enabled: widget.item == null && !action.busy,
+                    maxLength: 64,
+                    placeholder: skill ? 'vd: python_core' : 'vd: python',
+                    helper: widget.item == null
+                        ? 'Không thể đổi mã sau khi tạo.'
+                        : 'Mã không thể chỉnh sửa.',
+                  ),
+                  LabeledField(
+                    'Tên',
+                    controller: name,
+                    enabled: !action.busy,
+                    maxLength: 160,
+                    placeholder: skill ? 'vd: Lập trình Python' : 'vd: Python',
+                  ),
+                ],
               ),
               if (skill) ...[
                 LabeledField(
@@ -548,11 +580,15 @@ class _CatalogFormState extends ConsumerState<_CatalogForm> {
                 AdminToastNotice(error, tone: AdminNoticeTone.error),
               ],
               const SizedBox(height: AdminSpacing.lg),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: AdminSpacing.md,
-                runSpacing: AdminSpacing.md,
+              AdminEditorActions(
                 children: [
+                  AdminButton(
+                    'Hủy',
+                    secondary: true,
+                    onPressed: action.busy
+                        ? null
+                        : () => context.go(skill ? '/skills' : '/technologies'),
+                  ),
                   AdminButton(
                     'Lưu thay đổi',
                     busy: action.busy,

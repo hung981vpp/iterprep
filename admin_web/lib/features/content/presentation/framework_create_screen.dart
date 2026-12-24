@@ -102,10 +102,13 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
   @override
   Widget build(BuildContext context) {
     final action = ref.watch(contentCommandsProvider);
-    return AdminPage(
-      isForm: true,
-      eyebrow: 'CHUYÊN GIA NỘI DUNG · KHUNG NĂNG LỰC',
-      maxWidth: 1120,
+    return AdminEditorPage(
+      icon: LucideIcons.layers,
+      summary: 'Khung năng lực xác định những kỹ năng cần có cho một mục tiêu nghề nghiệp.',
+      notes: const [
+        'Chọn đúng vị trí, cấp độ và công nghệ trước khi thêm kỹ năng.',
+        'Có thể lưu nháp khi chưa có mức mục tiêu. Công bố là thao tác riêng.',
+      ],
       title: 'Tạo khung năng lực',
       subtitle: 'Chọn phạm vi áp dụng và thêm các kỹ năng cần đánh giá.',
       actions: [
@@ -194,11 +197,15 @@ class _CreateFormState extends ConsumerState<_CreateForm> {
                 style: KiteText.of(context).muted.copyWith(fontSize: 12),
               ),
               const SizedBox(height: AdminSpacing.md),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: AdminSpacing.md,
-                runSpacing: AdminSpacing.md,
+              AdminEditorActions(
                 children: [
+                  AdminButton(
+                    'Hủy',
+                    secondary: true,
+                    onPressed: action.busy
+                        ? null
+                        : () => context.go('/frameworks'),
+                  ),
                   AdminButton(
                     'Lưu bản nháp',
                     busy: action.busy,

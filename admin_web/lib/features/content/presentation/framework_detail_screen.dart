@@ -75,9 +75,15 @@ class _FrameworkEditorState extends ConsumerState<_FrameworkEditor> {
     final canPublish =
         ref.watch(adminAccountProvider).asData?.value?.canPublish ?? false;
     final report = requestedCheck ? ref.watch(publicationProvider(f.id)) : null;
-    return AdminPage(
-      isForm: f.draft,
-      eyebrow: 'CHUYÊN GIA NỘI DUNG · CHI TIẾT KHUNG',
+    return AdminEditorPage(
+      icon: LucideIcons.layers,
+      summary: f.draft
+          ? 'Chỉnh nội dung bản nháp. Các phiên bản trước vẫn được giữ nguyên.'
+          : 'Nội dung đã công bố được giữ nguyên. Tạo phiên bản mới nếu cần thay đổi.',
+      notes: const [
+        'Trọng số thể hiện mức quan trọng của kỹ năng trong khung.',
+        'Mức mục tiêu cần có căn cứ trước khi công bố. Không tự điền để vượt điều kiện.',
+      ],
       title: f.role,
       subtitle:
           '${levelLabels[f.level]} · ${f.technologyName} · Phiên bản ${f.version} · ${statusLabels[f.status]} · Lần sửa ${f.revision}',

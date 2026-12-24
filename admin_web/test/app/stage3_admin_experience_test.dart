@@ -38,7 +38,7 @@ Future<void> _capture(WidgetTester tester, Key key, String name) async {
   if (Platform.environment['ITERPREP_CAPTURE_SCREENSHOTS'] != '1') return;
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
   await tester.runAsync(() async {
-    final out = Directory('../tmp/admin-kite/screenshots');
+    final out = Directory('../output/research/admin-editor-layouts');
     await out.create(recursive: true);
     final image = await boundary.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
