@@ -202,8 +202,21 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           )
           .toList();
       return AdminListPage(
-        description:
-            'Danh mục dùng trong khung năng lực; bản công bố được giữ nguyên.',
+        description: skills
+            ? 'Quản lý kỹ năng được dùng khi xây dựng khung năng lực và biên soạn câu hỏi.'
+            : 'Quản lý công nghệ được gắn với khung năng lực, câu hỏi và nguồn tài liệu.',
+        helpTitle: skills ? 'Hướng dẫn kỹ năng' : 'Hướng dẫn công nghệ',
+        helpSteps: [
+          'Tìm theo tên hoặc mã; lọc Đang hoạt động để chỉ xem các mục đang sử dụng.',
+          skills
+              ? 'Chọn Thêm kỹ năng, nhập mã, tên và mô tả. Ghi lại những hiểu nhầm thường gặp nếu có.'
+              : 'Chọn Thêm công nghệ, nhập mã và tên hiển thị.',
+          'Mở menu dấu ba chấm trên từng dòng để xem chi tiết hoặc chỉnh sửa.',
+        ],
+        helpNotes: const [
+          'Muốn ngừng dùng một mục, mở chỉnh sửa và tắt Đang hoạt động. Danh mục không có thao tác xóa.',
+          'Thay đổi danh mục không tự sửa nội dung các phiên bản đã công bố.',
+        ],
         toolbar: [
           SizedBox(
             width: 280,

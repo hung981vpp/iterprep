@@ -160,8 +160,27 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
     if (useAdminListTable(context)) {
       return AdminListPage(
         description: widget.reviewQueue
-            ? 'Xem nội dung, nguồn và họ câu hỏi trước khi quyết định.'
-            : 'Quản lý phiên bản; duyệt nội dung không tự hiệu chuẩn tham số.',
+            ? 'Kiểm tra câu hỏi đang chờ duyệt và ghi lại quyết định chuyên gia.'
+            : 'Tìm, biên soạn và quản lý các phiên bản câu hỏi.',
+        helpTitle: widget.reviewQueue
+            ? 'Hướng dẫn kiểm duyệt'
+            : 'Hướng dẫn ngân hàng câu hỏi',
+        helpSteps: widget.reviewQueue
+            ? const [
+                'Dùng các bộ lọc để tìm câu hỏi cần kiểm tra, rồi mở nội dung bằng biểu tượng mắt.',
+                'Đối chiếu đề bài, đoạn code, đáp án, giải thích, nguồn và nhóm câu hỏi.',
+                'Đánh giá chất lượng, ghi nhận xét và chọn Chấp nhận, Yêu cầu chỉnh sửa hoặc Từ chối trước khi lưu.',
+              ]
+            : const [
+                'Nhập từ khóa và bấm Tìm kiếm; kết hợp bộ lọc kỹ năng, công nghệ, cấp độ và trạng thái.',
+                'Bấm biểu tượng mắt trên dòng để xem đầy đủ câu hỏi, đáp án, giải thích, nguồn và lịch sử.',
+                'Chọn Soạn câu hỏi để tạo bản nháp. Lưu bản nháp và gửi kiểm duyệt là hai thao tác riêng.',
+              ],
+        helpNotes: const [
+          'Chỉ tài khoản có quyền chuyên gia được ghi quyết định kiểm duyệt.',
+          'Duyệt nội dung không tự tạo thông số đánh giá hoặc cho phép dùng trong đánh giá năng lực chính thức.',
+          'Câu hỏi chỉ dùng cho nghiên cứu không được đưa vào đánh giá năng lực chính thức.',
+        ],
         toolbar: [
           SizedBox(
             width: 280,

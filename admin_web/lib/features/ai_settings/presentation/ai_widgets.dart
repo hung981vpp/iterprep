@@ -263,6 +263,33 @@ class AiPageFrame extends ConsumerWidget {
           header: [navigation, safetyNotice],
           toolbar: actions,
           description: title,
+          helpTitle: currentPath.startsWith('/settings/ai/providers')
+              ? 'Hướng dẫn nhà cung cấp AI'
+              : currentPath.startsWith('/settings/ai/configs')
+              ? 'Hướng dẫn cấu hình vận hành'
+              : 'Hướng dẫn dữ liệu tìm kiếm',
+          helpSteps: currentPath.startsWith('/settings/ai/providers')
+              ? const [
+                  'Lọc theo mục đích và trạng thái, rồi mở đúng phiên bản dịch vụ cần kiểm tra.',
+                  'Thêm nhà cung cấp bằng địa chỉ HTTPS, tên mô hình, khóa và các giới hạn đã được người vận hành cấp.',
+                  'Xem điều kiện còn thiếu, thực hiện xác minh hoặc kiểm tra khi đã có quyền và ngân sách phù hợp.',
+                ]
+              : currentPath.startsWith('/settings/ai/configs')
+              ? const [
+                  'Mở cấu hình để xem các phiên bản dịch vụ và dữ liệu tìm kiếm đang được gắn.',
+                  'Tạo bản nháp để thay đổi cấu hình; so sánh với bản hiện tại và xem tác động trước khi xác nhận.',
+                  'Chỉ kích hoạt khi máy chủ xác nhận đủ điều kiện. Tạo bản nháp không tự kích hoạt AI.',
+                ]
+              : const [
+                  'Mở một bản ghi để xem số đoạn tài liệu, nguồn gốc và trạng thái xử lý.',
+                  'Chọn Xem trước dữ liệu tìm kiếm mới để kiểm tra tập tài liệu và số lần gọi AI dự kiến trước khi tạo.',
+                  'Sau khi xử lý, duyệt chất lượng tìm kiếm và gắn bản đủ điều kiện vào cấu hình nháp.',
+                ],
+          helpNotes: const [
+            'Chỉ quản trị viên quản lý cấu hình AI. Mã phiên bản, khóa truy cập và giấy phép phải khớp đúng cấu hình đã được cấp.',
+            'Kiểm tra hoặc xử lý tài liệu có thể phát sinh chi phí; xem hạn mức và xác nhận trước khi gửi. Chưa có số liệu chi phí không có nghĩa là đã dùng 0.',
+            'Kết quả thử nghiệm mô phỏng chưa chứng minh dịch vụ thật hoạt động hoặc chất lượng nội dung AI.',
+          ],
           footer: footer,
           child: table!,
         );

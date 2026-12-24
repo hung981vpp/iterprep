@@ -477,3 +477,23 @@ hệ thống), 7 case JS offline PASS cho startup và adapter web Dart đã comp
 Phân tích mã thư mục theme và test mới, format, release build PASS. Preview
 8081 trả đúng index/JS mới, HTTP 200 và no-cache. Không dùng Computer Use;
 chưa thao tác reload thủ công trên trình duyệt của người dùng.
+
+
+### Hướng dẫn theo từng trang
+
+Nút `?` trên thanh công cụ mở popover Shad/Kite với phần giới thiệu,
+Cách sử dụng và Bạn cần biết. Nội dung riêng cho 13 danh sách: khung năng lực,
+kỹ năng, công nghệ, ngân hàng câu hỏi, kiểm duyệt, nguồn tri thức, phản ánh,
+tài khoản, nhật ký, lịch sử nhập và ba danh sách cấu hình AI. Giữ nguyên
+các màn hình không có nút này; không thêm endpoint hoặc thao tác dữ liệu.
+
+Đóng bằng Escape, bấm ra ngoài, nút X hoặc chuyển trang. Hộp hướng dẫn
+cuộn được trên màn hình nhỏ/chữ lớn, căn trái, theo light/dark và giảm
+chuyển động. Nội dung nhắc đúng quyền, phiên bản, điều kiện công bố và
+chi phí ở đúng chức năng; đọc hướng dẫn không gửi thêm request.
+
+Validation: 230 Admin tests PASS, including 6 contextual-help regressions;
+targeted Dart analysis and format PASS. Synthetic widget screenshots reviewed
+in light/dark; no Computer Use, hosted mutation or provider call.
+Release web build PASS; preview 8081 serves exact new index/JS bytes, HTTP 200
+and no-cache. Production deployment is outside this change.

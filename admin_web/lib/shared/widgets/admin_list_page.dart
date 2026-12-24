@@ -1,4 +1,8 @@
 import 'package:kite_ui/kite_ui.dart';
+import 'package:kite_ui/shadcn.dart';
+
+import '../../core/theme/admin_theme.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 /// Compact viewports keep the existing scrollable card layout.
@@ -15,6 +19,9 @@ class AdminListPage extends StatelessWidget {
     required this.child,
     this.footer,
     this.description,
+    this.helpTitle = 'Hướng dẫn sử dụng',
+    this.helpSteps = const [],
+    this.helpNotes = const [],
     this.header = const [],
   });
 
@@ -22,6 +29,8 @@ class AdminListPage extends StatelessWidget {
   final Widget child;
   final Widget? footer;
   final String? description;
+  final String helpTitle;
+  final List<String> helpSteps, helpNotes;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -40,13 +49,12 @@ class AdminListPage extends StatelessWidget {
           children: [
             ...toolbar,
             if (description != null)
-              KiteTooltip(
-                message: description!,
-                child: Icon(
-                  Icons.help_outline,
-                  size: 18,
-                  color: KiteColors.of(context).mutedForeground,
-                ),
+              _AdminPageHelp(
+                key: ValueKey((helpTitle, description)),
+                title: helpTitle,
+                summary: description!,
+                steps: helpSteps,
+                notes: helpNotes,
               ),
           ],
         ),
@@ -56,4 +64,164 @@ class AdminListPage extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _AdminPageHelp extends StatefulWidget {
+  const _AdminPageHelp({
+    super.key,
+    required this.title,
+    required this.summary,
+    required this.steps,
+    required this.notes,
+  });
+  final String title, summary;
+  final List<String> steps, notes;
+  @override
+  State<_AdminPageHelp> createState() => _AdminPageHelpState();
+}
+
+class _AdminPageHelpState extends State<_AdminPageHelp> {
+  final controller = ShadPopoverController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final reduced = AdminMotion.resolve(context) == Duration.zero;
+    return ShadPopover(
+      controller: controller,
+      padding: EdgeInsets.zero,
+      effects: reduced ? const [] : null,
+      reverseDuration: reduced ? Duration.zero : null,
+      popover: (context) {
+        final t = KiteText.of(context);
+        return DefaultTextStyle.merge(
+          textAlign: TextAlign.start,
+          child: SizedBox(
+            key: const ValueKey('admin-page-help-panel'),
+            width: (size.width - 32).clamp(1.0, 440.0),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: (size.height * .75).clamp(64.0, 600.0),
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(KiteSpace.xl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(widget.title, style: t.large),
+                            ),
+                          ),
+                          const SizedBox(width: KiteSpace.sm),
+                          Semantics(
+                            label: 'Đóng hướng dẫn',
+                            child: ShadIconButton.ghost(
+                              key: const ValueKey('admin-page-help-close'),
+                              width: 28,
+                              height: 28,
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(LucideIcons.x, size: 16),
+                              onPressed: controller.hide,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: KiteSpace.sm),
+                      Text(
+                        widget.summary,
+                        style: t.muted.copyWith(fontSize: 13, height: 1.6),
+                      ),
+                      if (widget.steps.isNotEmpty) ...[
+                        const SizedBox(height: KiteSpace.xl),
+                        Text('Cách sử dụng', style: t.small),
+                        const SizedBox(height: KiteSpace.md),
+                        for (var i = 0; i < widget.steps.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: KiteSpace.md,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  child: Text('${i + 1}.', style: t.muted),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    widget.steps[i],
+                                    style: t.p.copyWith(
+                                      fontSize: 13,
+                                      height: 1.6,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                      if (widget.notes.isNotEmpty) ...[
+                        const SizedBox(height: KiteSpace.md),
+                        Text('Bạn cần biết', style: t.small),
+                        const SizedBox(height: KiteSpace.md),
+                        for (final note in widget.notes)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: KiteSpace.sm,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('•  ', style: t.muted),
+                                Expanded(
+                                  child: Text(
+                                    note,
+                                    style: t.muted.copyWith(
+                                      fontSize: 13,
+                                      height: 1.6,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: Semantics(
+        label: 'Hướng dẫn sử dụng',
+        child: ShadIconButton.ghost(
+          key: const ValueKey('admin-page-help-trigger'),
+          width: 32,
+          height: 32,
+          padding: EdgeInsets.zero,
+          onPressed: controller.toggle,
+          icon: Icon(
+            Icons.help_outline,
+            size: 18,
+            color: KiteColors.of(context).mutedForeground,
+          ),
+        ),
+      ),
+    );
+  }
 }

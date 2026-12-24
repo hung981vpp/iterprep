@@ -579,6 +579,19 @@ void main() {
             );
           }
           await _capture(tester, key, '${entry.key}-$mode');
+          if (entry.key == 'frameworks' || entry.key == 'ai-providers') {
+            await tester.tap(
+              find.byKey(const ValueKey('admin-page-help-trigger')),
+            );
+            await tester.pumpAndSettle();
+            await _capture(tester, key, 'help-${entry.key}-$mode');
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(const ValueKey('admin-page-help-panel')),
+              findsNothing,
+            );
+          }
           if (entry.key == 'accounts') {
             await tester.tap(
               find.byKey(const ValueKey('console-row-acct-001')),

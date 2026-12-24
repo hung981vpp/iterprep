@@ -35,6 +35,54 @@ const _consoleSubtitles = {
   'imports': 'Theo dõi các lần người vận hành nhập gói câu hỏi. Nhập thành công chưa có nghĩa là nội dung được duyệt hoặc công bố.',
 };
 
+const _consoleHelpSteps = {
+  'accounts': [
+    'Tìm tài khoản theo tên hoặc mã, rồi chọn trạng thái để thu hẹp danh sách.',
+    'Mở menu dấu ba chấm trên dòng để xem thông tin, khóa/mở khóa hoặc thay đổi từng quyền.',
+    'Đọc nội dung xác nhận và kiểm tra đúng tài khoản trước khi đồng ý.',
+  ],
+  'reports': [
+    'Lọc trạng thái để tìm phản ánh chưa được xử lý.',
+    'Chọn Xem câu hỏi để đối chiếu đúng phiên bản mà người học đã phản ánh.',
+    'Chọn Xử lý phản ánh, ghi rõ căn cứ và kết quả xử lý rồi xác nhận.',
+  ],
+  'sources': [
+    'Tìm tài liệu theo tên hoặc mã và lọc theo trạng thái xử lý.',
+    'Chọn Nhập nguồn có chỉ mục để thêm tài liệu có quyền sử dụng, phạm vi kiến thức và cấu hình đã được cấp.',
+    'Theo dõi quá trình xử lý. Nguồn Sẵn sàng có thể được kích hoạt khi máy chủ xác nhận đủ điều kiện.',
+  ],
+  'audit': [
+    'Nhập từ khóa hoặc mã liên quan để tìm thao tác cần đối chiếu.',
+    'Xem chi tiết để kiểm tra người thực hiện, đối tượng, kết quả và thời điểm.',
+    'Dùng Trang sau hoặc Trang trước để xem các phần khác của lịch sử.',
+  ],
+  'imports': [
+    'Đối chiếu tên gói, phiên bản, số câu và mã kiểm tra nội dung với gói đã nhập.',
+    'Mở chi tiết để kiểm tra kết quả nhập; tải lại để lấy thông tin mới nhất.',
+  ],
+};
+const _consoleHelpNotes = {
+  'accounts': [
+    'Quyền quản trị viên không tự bao gồm quyền chuyên gia nội dung.',
+    'Máy chủ ngăn thay đổi làm mất quản trị viên cuối cùng. Khóa tài khoản không xóa dữ liệu học tập.',
+  ],
+  'reports': [
+    'Chỉ chuyên gia nội dung được ghi quyết định xử lý.',
+    'Xử lý phản ánh không tự sửa câu hỏi, điểm hoặc lịch sử đánh giá.',
+  ],
+  'sources': [
+    'Chỉ nhập tài liệu có quyền sử dụng. Tác vụ xử lý có thể sử dụng hạn mức AI và cần xác nhận trước khi gửi.',
+    'Thu hồi nguồn sẽ loại nguồn khỏi truy xuất mới; lịch sử vẫn được giữ và lộ trình liên quan có thể cần khôi phục.',
+  ],
+  'audit': [
+    'Nhật ký chỉ để xem và đối chiếu, không chỉnh sửa hoặc xóa từ trang này.',
+  ],
+  'imports': [
+    'Nhập gói được thực hiện bằng công cụ của người vận hành, không tải ngân hàng kèm đáp án qua trang này.',
+    'Nhập thành công không thay thế kiểm duyệt hoặc cho phép sử dụng câu hỏi trong đánh giá chính thức.',
+  ],
+};
+
 const _consoleEyebrows = {
   'overview': 'QUẢN TRỊ HỆ THỐNG · VẬN HÀNH',
   'accounts': 'QUẢN TRỊ HỆ THỐNG · PHÂN QUYỀN',
@@ -363,6 +411,10 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
           : null;
       return AdminListPage(
         description: _consoleSubtitles[widget.section],
+        helpTitle:
+            'Hướng dẫn ${consoleTitles[widget.section]?.toLowerCase() ?? 'sử dụng'}',
+        helpSteps: _consoleHelpSteps[widget.section] ?? const [],
+        helpNotes: _consoleHelpNotes[widget.section] ?? const [],
         header: access == null ? notice : const [],
         toolbar: [...controls, ...pageActions],
         footer: page?.asData == null

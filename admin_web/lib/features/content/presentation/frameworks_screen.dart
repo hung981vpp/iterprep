@@ -143,7 +143,18 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
           if (command.error != null)
             AdminToastNotice(command.error!, tone: AdminNoticeTone.error),
         ],
-        description: 'Bản nháp → chuyên gia duyệt → công bố. Giữ nguyên phiên bản đã công bố.',
+        description: 'Khung năng lực xác định các kỹ năng và mức cần đạt cho từng mục tiêu nghề nghiệp.',
+        helpTitle: 'Hướng dẫn khung năng lực',
+        helpSteps: const [
+          'Tìm theo vị trí hoặc công nghệ, rồi chọn trạng thái để thu hẹp danh sách.',
+          'Chọn Tạo bản nháp, xác định vị trí, cấp độ, công nghệ và thêm các kỹ năng cần đánh giá.',
+          'Mở khung để nhập trọng số, mức năng lực cần đạt, kiểm tra và công bố bằng tài khoản chuyên gia.',
+        ],
+        helpNotes: const [
+          'Khung đã công bố không sửa trực tiếp. Hãy sao chép để tạo phiên bản mới.',
+          'Chỉ xóa được bản nháp. Ngừng sử dụng khung vẫn giữ mục tiêu và lịch sử đã có.',
+          'Công bố khung chưa có nghĩa là ngân hàng câu hỏi đã đủ điều kiện mở đánh giá.',
+        ],
         toolbar: [
           SizedBox(
             width: 280,
