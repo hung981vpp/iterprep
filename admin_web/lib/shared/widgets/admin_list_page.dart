@@ -122,15 +122,15 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
             textAlign: TextAlign.start,
             child: SizedBox(
               key: const ValueKey('admin-page-help-panel'),
-              width: (size.width - 32).clamp(1.0, 440.0),
+              width: (size.width - 32).clamp(1.0, 340.0),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: (size.height * .75).clamp(64.0, 600.0),
+                  maxHeight: (size.height * .75).clamp(64.0, 480.0),
                 ),
                 child: SingleChildScrollView(
                   primary: false,
                   child: Padding(
-                    padding: const EdgeInsets.all(KiteSpace.xl),
+                    padding: const EdgeInsets.all(KiteSpace.lg),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,7 +141,7 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
                             Expanded(
                               child: Semantics(
                                 header: true,
-                                child: Text(widget.title, style: t.large),
+                                child: Text(widget.title, style: t.small),
                               ),
                             ),
                             const SizedBox(width: KiteSpace.sm),
@@ -149,8 +149,8 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
                               label: 'Đóng hướng dẫn',
                               child: ShadIconButton.ghost(
                                 key: const ValueKey('admin-page-help-close'),
-                                width: 28,
-                                height: 28,
+                                width: 24,
+                                height: 24,
                                 padding: EdgeInsets.zero,
                                 icon: const Icon(LucideIcons.x, size: 16),
                                 onPressed: controller.hide,
@@ -161,22 +161,22 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
                         const SizedBox(height: KiteSpace.sm),
                         Text(
                           widget.summary,
-                          style: t.muted.copyWith(fontSize: 13, height: 1.6),
+                          style: t.muted.copyWith(fontSize: 12, height: 1.5),
                         ),
                         if (widget.steps.isNotEmpty) ...[
-                          const SizedBox(height: KiteSpace.xl),
-                          Text('Cách sử dụng', style: t.small),
                           const SizedBox(height: KiteSpace.md),
+                          Text('Cách sử dụng', style: t.small),
+                          const SizedBox(height: KiteSpace.sm),
                           for (var i = 0; i < widget.steps.length; i++)
                             Padding(
                               padding: const EdgeInsets.only(
-                                bottom: KiteSpace.md,
+                                bottom: KiteSpace.sm,
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   SizedBox(
-                                    width: 24,
+                                    width: 20,
                                     child: Text('${i + 1}.', style: t.muted),
                                   ),
                                   Expanded(
@@ -184,7 +184,7 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
                                       widget.steps[i],
                                       style: t.p.copyWith(
                                         fontSize: 13,
-                                        height: 1.6,
+                                        height: 1.5,
                                       ),
                                     ),
                                   ),
@@ -193,7 +193,7 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
                             ),
                         ],
                         if (widget.notes.isNotEmpty) ...[
-                          const SizedBox(height: KiteSpace.md),
+                          const SizedBox(height: KiteSpace.sm),
                           Text('Bạn cần biết', style: t.small),
                           const SizedBox(height: KiteSpace.md),
                           for (final note in widget.notes)
@@ -209,8 +209,8 @@ class _AdminPageHelpState extends State<_AdminPageHelp> {
                                     child: Text(
                                       note,
                                       style: t.muted.copyWith(
-                                        fontSize: 13,
-                                        height: 1.6,
+                                        fontSize: 12,
+                                        height: 1.5,
                                       ),
                                     ),
                                   ),

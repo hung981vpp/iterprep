@@ -160,26 +160,22 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
     if (useAdminListTable(context)) {
       return AdminListPage(
         description: widget.reviewQueue
-            ? 'Kiểm tra câu hỏi đang chờ duyệt và ghi lại quyết định chuyên gia.'
+            ? 'Xem và quyết định chất lượng câu hỏi.'
             : 'Tìm, biên soạn và quản lý các phiên bản câu hỏi.',
         helpTitle: widget.reviewQueue
             ? 'Hướng dẫn kiểm duyệt'
             : 'Hướng dẫn ngân hàng câu hỏi',
         helpSteps: widget.reviewQueue
             ? const [
-                'Dùng các bộ lọc để tìm câu hỏi cần kiểm tra, rồi mở nội dung bằng biểu tượng mắt.',
-                'Đối chiếu đề bài, đoạn code, đáp án, giải thích, nguồn và nhóm câu hỏi.',
-                'Đánh giá chất lượng, ghi nhận xét và chọn Chấp nhận, Yêu cầu chỉnh sửa hoặc Từ chối trước khi lưu.',
+                'Mở câu hỏi để kiểm tra đề, đáp án, giải thích và nguồn.',
+                'Ghi nhận xét, chọn quyết định rồi lưu bằng tài khoản chuyên gia.',
               ]
             : const [
-                'Nhập từ khóa và bấm Tìm kiếm; kết hợp bộ lọc kỹ năng, công nghệ, cấp độ và trạng thái.',
-                'Bấm biểu tượng mắt trên dòng để xem đầy đủ câu hỏi, đáp án, giải thích, nguồn và lịch sử.',
-                'Chọn Soạn câu hỏi để tạo bản nháp. Lưu bản nháp và gửi kiểm duyệt là hai thao tác riêng.',
+                'Tìm hoặc lọc câu hỏi; bấm biểu tượng mắt để xem chi tiết.',
+                'Chọn Soạn câu hỏi để tạo bản nháp, rồi gửi kiểm duyệt.',
               ],
         helpNotes: const [
-          'Chỉ tài khoản có quyền chuyên gia được ghi quyết định kiểm duyệt.',
-          'Duyệt nội dung không tự tạo thông số đánh giá hoặc cho phép dùng trong đánh giá năng lực chính thức.',
-          'Câu hỏi chỉ dùng cho nghiên cứu không được đưa vào đánh giá năng lực chính thức.',
+          'Duyệt nội dung chưa đủ để đo năng lực chính thức. Câu nghiên cứu chỉ dùng đúng phạm vi.',
         ],
         toolbar: [
           SizedBox(

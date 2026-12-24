@@ -503,3 +503,7 @@ and no-cache. Production deployment is outside this change.
 Hover follow-up: 13 help/Kite tests and the light/dark responsive workflow
 regression PASS; targeted analysis and format PASS. Source is edited directly
 under `admin_web/lib/`; no temporary implementation or package patch.
+
+Compact help: width capped at 340 px, 16 px padding, shorter steps and notes
+across all 13 lists. Hover and dismissal stay unchanged. The 23 help/Kite/
+responsive widget tests, targeted analysis and format PASS.
