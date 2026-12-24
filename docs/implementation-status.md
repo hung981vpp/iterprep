@@ -1,5 +1,14 @@
 # Trạng thái khung phát triển
 
+Admin build tách output: `scripts/build-admin.ps1 -Target local` dùng
+`config/development.json` → `admin_web/build/web-local`; `-Target production`
+dùng `config/production.json` → `admin_web/build/web-production`. Preview local chỉ
+đọc `web-local`, không fallback output cũ hoặc production. Các cấu hình thật đều
+ignored; build không deploy hoặc thay backend/CORS. Xem [cách chạy](../admin_web/README.md).
+Kiểm tra hai build thật PASS: hash output local và thư mục legacy không đổi sau
+build production; localhost:8081 vẫn trả đúng bytes local. Hai regression preview,
+Ruff check/format và PowerShell parser PASS. Không deploy lại production trong lượt này.
+
 Admin Web đã tích hợp Kite: dùng
 package gốc, shell, form, menu và bảng câu hỏi/khung desktop; giữ toàn bộ Auth,
 phân quyền và hợp đồng backend IterPrep. Source nằm ngay trong `admin_web/`.

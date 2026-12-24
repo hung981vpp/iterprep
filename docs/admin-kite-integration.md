@@ -46,8 +46,15 @@ flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze --no-pub
 flutter test --no-pub
-flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --dart-define-from-file=config/development.json
+cd ..
+powershell -ExecutionPolicy Bypass -File scripts/build-admin.ps1 -Target local
 ```
+
+Preview `scripts/preview-admin.py` chỉ đọc `admin_web/build/web-local`.
+Production dùng `scripts/build-admin.ps1 -Target production`, file cấu hình riêng
+`admin_web/config/production.json` và output `admin_web/build/web-production`.
+Đóng gói/deploy từ output production; không dùng `build/web` dùng chung. Hai build
+chạy lần lượt trong cùng checkout; các output và cấu hình không ghi đè nhau.
 
 shadcn 0.57.4 dùng deferred imports cho localization. Flutter 3.50.2 từ chối
 `--web-content-hash` với deferred imports; build dùng tên file thường.

@@ -1,7 +1,7 @@
 """Serve the built Admin release on loopback with gzip, SPA fallback and safe cache headers.
 
 Run with backend/.venv/Scripts/python.exe; this does not expose backend credentials.
-Build with --web-content-hash --no-web-resources-cdn before starting.
+Build with scripts/build-admin.ps1 -Target local before starting.
 """
 
 import argparse
@@ -15,7 +15,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.staticfiles import StaticFiles
 
-ROOT = Path(__file__).resolve().parents[1] / "admin_web/build/web"
+ROOT = Path(__file__).resolve().parents[1] / "admin_web/build/web-local"
 
 
 class AdminReleaseFiles(StaticFiles):
@@ -56,7 +56,9 @@ def main():
     parser.add_argument("--port", type=int, default=8081)
     args = parser.parse_args()
     if not (ROOT / "index.html").is_file():
-        parser.error("Build admin_web first; build/web/index.html is missing.")
+        parser.error(
+            "Run scripts/build-admin.ps1 -Target local; build/web-local/index.html is missing."
+        )
     listeners = []
     try:
         # Bind both loopbacks so localhost never waits for IPv6-to-IPv4 fallback.
