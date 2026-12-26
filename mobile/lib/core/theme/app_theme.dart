@@ -10,6 +10,11 @@ import 'package:flutter/services.dart';
 /// * interactive - buttons, tabs, selection and disabled states.
 /// * semantic    - info/success/warning/error foreground, fill and border.
 abstract final class AppColors {
+  // Brown banner backgrounds keep cream text legible in both appearance modes.
+  static const homeHeaderSurface = CupertinoDynamicColor.withBrightness(
+    color: Color(0xFF8C492D),
+    darkColor: Color(0xFF6F3B27),
+  );
   // Brand: Midnight Navy and Warm Cream keep their identity in both themes.
   static const brandNavy = CupertinoDynamicColor.withBrightness(
     color: Color(0xFF182338),
