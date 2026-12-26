@@ -7,11 +7,13 @@ import 'package:kite_ui/kite_ui.dart';
 import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../../shared/widgets/admin_empty_state.dart';
+import '../../../shared/widgets/admin_scroll_view.dart';
 import '../../auth/auth_providers.dart';
 import '../ai_settings_providers.dart';
 import '../domain/ai_forms.dart';
 import '../domain/ai_models.dart';
 import 'ai_editor_screen.dart';
+import 'ai_provider_detail.dart';
 import 'ai_widgets.dart';
 
 class AiOverviewScreen extends ConsumerWidget {
@@ -796,6 +798,63 @@ class AiDetailScreen extends ConsumerWidget {
     }
     final detail = ref.watch(aiDetailProvider((resource, id)));
     final command = ref.watch(aiCommandsProvider);
+    if (resource == 'providers') {
+      return AdminScrollView(
+        padding: const EdgeInsets.all(KiteSpace.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (command.error case final e?)
+              AdminToastNotice(e, tone: AdminNoticeTone.error),
+            AiAsync(
+              detail,
+              retry: () => ref.invalidate(aiDetailProvider((resource, id))),
+              data: (item) => AiProviderDetail(
+                item: item,
+                busy: command.busy,
+                onEdit: () =>
+                    editor(context, 'create-provider', item, parent: true),
+                onRefresh: () {
+                  ref.invalidate(aiDetailProvider((resource, id)));
+                  ref.invalidate(
+                    aiObservationProvider(('provider-readiness', id)),
+                  );
+                },
+                onRetire: () => sensitive(context, ref, item, 'retire'),
+                onRevoke: () => sensitive(context, ref, item, 'revoke'),
+                advanced: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ReadinessCard(resource: resource, id: id),
+                    const SizedBox(height: KiteSpace.md),
+                    Wrap(
+                      spacing: KiteSpace.sm,
+                      runSpacing: KiteSpace.sm,
+                      children: [
+                        AiButton(
+                          'Yêu cầu kiểm tra',
+                          onPressed:
+                              command.busy ||
+                                  ['RETIRED', 'REVOKED'].contains(item.status)
+                              ? null
+                              : () => editor(context, 'test', item),
+                        ),
+                        AiButton(
+                          'Xác minh bằng quyền đã được cấp',
+                          onPressed: command.busy || item.status != 'DRAFT'
+                              ? null
+                              : () => editor(context, 'verify', item),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return AiPageFrame(
       title: switch (resource) {
         'providers' => 'Phiên bản dịch vụ AI',
@@ -848,36 +907,6 @@ class AiDetailScreen extends ConsumerWidget {
                         style: AdminTypography.section(context),
                       ),
                     AiMeta('Mã định danh', item.id),
-                    if (resource == 'providers') ...[
-                      AiMeta('Địa chỉ dịch vụ', item.text('base_url')),
-                      AiMeta(
-                        'Giao thức và cấu hình kết nối',
-                        '${item.text('adapter')} / ${item.text('profile')}',
-                      ),
-                      AiMeta(
-                        'Khóa truy cập',
-                        '******** · ${aiLabel(item.text('credential_state'))}',
-                      ),
-                      AiMeta('Mã khóa truy cập', item.text('credential_id')),
-                      AiMeta(
-                        'Nhóm phiên bản dịch vụ AI',
-                        item.text('provider_key'),
-                      ),
-                      AiMeta(
-                        'Mã kiểm tra cấu hình',
-                        item.text('config_fingerprint'),
-                      ),
-                      AiMeta(
-                        'Khả năng hỗ trợ',
-                        aiLabel(item.text('capabilities')),
-                      ),
-                      const SizedBox(height: AdminSpacing.sm),
-                      Text(
-                        'Chưa xác định không có nghĩa là đã đạt. Để xem kết quả kiểm tra, hãy tra cứu bằng mã tác vụ. Hiện chưa có bảng khả năng hỗ trợ và lịch sử kiểm tra theo từng nhà cung cấp. Kiểm tra mô phỏng không tự xác minh dịch vụ.',
-                        style: AdminTypography.caption(context)
-                            .copyWith(fontSize: 13.5),
-                      ),
-                    ],
                     if (resource == 'configs') ...[
                       AiMeta('Phiên bản', 'v${item.number('version')}'),
                       AiMeta('Quy ước kết nối AI', item.text('ai_contract')),
@@ -1058,49 +1087,6 @@ class AiDetailScreen extends ConsumerWidget {
                       spacing: AdminSpacing.sm,
                       runSpacing: AdminSpacing.sm,
                       children: [
-                        if (resource == 'providers') ...[
-                          AiButton(
-                            'Xác minh bằng quyền đã được cấp',
-                            onPressed: command.busy || item.status != 'DRAFT'
-                                ? null
-                                : () => editor(context, 'verify', item),
-                          ),
-                          AiButton(
-                            'Tạo phiên bản hoặc đổi khóa',
-                            onPressed: command.busy
-                                ? null
-                                : () => editor(
-                                    context,
-                                    'create-provider',
-                                    item,
-                                    parent: true,
-                                  ),
-                          ),
-                          AiButton(
-                            'Yêu cầu kiểm tra',
-                            onPressed:
-                                command.busy ||
-                                    ['RETIRED', 'REVOKED'].contains(item.status)
-                                ? null
-                                : () => editor(context, 'test', item),
-                          ),
-                          AiButton(
-                            'Ngừng dùng dịch vụ AI',
-                            onPressed:
-                                command.busy ||
-                                    ['RETIRED', 'REVOKED'].contains(item.status)
-                                ? null
-                                : () => sensitive(context, ref, item, 'retire'),
-                          ),
-                          AiButton(
-                            'Thu hồi khóa truy cập',
-                            onPressed:
-                                command.busy ||
-                                    item.text('credential_state') == 'REVOKED'
-                                ? null
-                                : () => sensitive(context, ref, item, 'revoke'),
-                          ),
-                        ],
                         if (resource == 'configs') ...[
                           AiButton(
                             'Kích hoạt cấu hình',

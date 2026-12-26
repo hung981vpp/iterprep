@@ -266,6 +266,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       data['expected_corpus_sha256'] = preview!['corpus_sha256'];
     }
     if (!previewOnly &&
+        widget.mode != 'create-provider' &&
         !await confirmAction(
           context,
           widget.mode == 'test' ? 'Gửi tác vụ kiểm tra?' : 'Xác nhận thay đổi?',
@@ -655,7 +656,11 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                           : () => submit(previewOnly: true),
                     ),
                   AiButton(
-                    widget.mode == 'test' ? 'Gửi yêu cầu kiểm tra' : 'Xác nhận',
+                    widget.mode == 'test'
+                        ? 'Gửi yêu cầu kiểm tra'
+                        : widget.mode == 'create-provider'
+                        ? 'Lưu kết nối'
+                        : 'Xác nhận',
                     primary: true,
                     onPressed:
                         command.busy ||
