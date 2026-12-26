@@ -36,8 +36,11 @@ def ref(row):
 
 
 class ConfigurationService:
-    def __init__(self, database, environment, keys: Keyrings, trust: PolicyTrust):
+    def __init__(
+        self, database, environment, keys: Keyrings, trust: PolicyTrust, *, setup_enabled=False
+    ):
         self.database, self.environment, self.keys, self.trust = database, environment, keys, trust
+        self.setup_enabled = setup_enabled
         self.catalog_reader = ModelCatalogReader()
 
     def models(self, user, request):
@@ -71,6 +74,22 @@ class ConfigurationService:
                 raise ControlError("configuration_conflict")
             self.policy(c, policy.id, "SECURITY")
         return {"models": models}
+
+    def connection_setup(self, user, session, command, *, identity, key=None):
+        with self.transaction(user, write=command == "START") as c:
+            if command == "START" and not self.setup_enabled:
+                raise ControlError("setup_worker_unavailable", 503)
+            payload = {
+                "environment": self.environment,
+                "session_id": str(session),
+                "provider_id" if command == "START" else "id": str(identity),
+            }
+            if key is not None:
+                payload["key"] = str(key)
+            result = c.execute(
+                "select app_private.ai_connection_setup(%s,%s) as r", (command, Jsonb(payload))
+            ).fetchone()["r"]
+            return value(result)
 
     @contextmanager
     def transaction(self, user, *, write=False):
@@ -183,7 +202,22 @@ class ConfigurationService:
                 proof = self.verification(c, row["id"])
         except ControlError:
             pass
+        enabled = False
+        if proof and row["config"].get("data_scope", "OPERATIONAL") == "OPERATIONAL":
+            active = c.execute(
+                "select id from app_private.operation_configs where status='ACTIVE' "
+                "and ai_environment=%s "
+                "and %s in (ai_generation_provider_id,ai_embedding_provider_id)",
+                (self.environment, row["id"]),
+            ).fetchone()
+            if active:
+                try:
+                    self.activation(c, active["id"])
+                    enabled = True
+                except ControlError:
+                    pass
         return {
+            "enabled_for_app": enabled,
             "id": str(row["id"]),
             "provider_key": str(row["provider_key"]),
             "version": row["version"],

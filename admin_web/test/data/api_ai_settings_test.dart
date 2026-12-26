@@ -13,6 +13,30 @@ import '../support/ai_fixtures.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  test('Setup rejects claimed success without an active configuration', () {
+    expect(
+      () => AiConnectionSetup({
+        'id': jId,
+        'provider_id': pId,
+        'status': 'SUCCEEDED',
+        'phase': 'DONE',
+        'result_code': 'setup_enabled',
+        'active_config_id': null,
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => AiConnectionSetup({
+        'id': jId,
+        'provider_id': pId,
+        'status': 'SUCCEEDED',
+        'phase': 'DONE',
+        'result_code': 'setup_enabled',
+        'active_config_id': '',
+      }),
+      throwsFormatException,
+    );
+  });
   test('Model discovery uses one backend POST and no inference or credential storage', () async {
     final auth = FakeAuth()..login();
     addTearDown(auth.close);

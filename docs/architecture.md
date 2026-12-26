@@ -79,6 +79,12 @@ hướng, gọi suy luận hoặc tự kích hoạt AI. Ô Model có tìm kiếm
 được; đổi kết nối hoặc phiên đăng nhập loại bỏ phản hồi cũ. Cấu hình dùng lại khóa
 và giao thức vendor riêng tiếp tục nhập tên model thủ công.
 
+Kết nối AI có nút **Kiểm tra và bật** điều phối qua job riêng theo admin/session.
+Coordinator dùng quyền/hạn mức đã cấp, chạy probe thật qua transport hiện có,
+xác minh rồi guarded activation; không giữ khóa ký hay tự cấp acceptance. Chưa
+đủ cấu hình máy chủ trả lỗi cụ thể. GET chỉ đọc và không gọi provider. Xem
+[luồng kết nối AI](ai-connection-setup.md) về điều kiện và trạng thái triển khai.
+
 Chi tiết dịch vụ AI dùng drawer gọn: model, địa chỉ, giao thức, khóa đã lưu và
 thao tác chỉnh sửa. Mã kỹ thuật và công cụ vận hành nằm trong phần mở rộng;
 ngừng sử dụng/thu hồi khóa ở menu ba chấm và giữ xác nhận tác động. Lưu kết nối

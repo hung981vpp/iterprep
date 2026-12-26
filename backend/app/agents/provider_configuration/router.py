@@ -13,6 +13,7 @@ from app.identity.dependencies import CurrentUser
 
 from .contracts import (
     ConfigDraft,
+    ConnectionSetupRequest,
     ImpactMutation,
     ModelCatalogRequest,
     ProviderDraft,
@@ -21,7 +22,7 @@ from .contracts import (
     VerificationRequest,
 )
 from .crypto import ControlError
-from .responses import ModelCatalog, Mutation, Read
+from .responses import ConnectionSetup, ModelCatalog, Mutation, Read
 from .service import ConfigurationService
 
 
@@ -110,6 +111,22 @@ Match = Annotated[str, Header(alias="If-Match")]
 @router.post("/models/discover", response_model=ModelCatalog)
 def discover_models(body: ModelCatalogRequest, user: CurrentUser, s: Service):
     return s.models(user.user_id, body)
+
+
+@router.post(
+    "/provider-versions/{identity}/check-and-enable",
+    status_code=202,
+    response_model=ConnectionSetup,
+)
+def check_and_enable(
+    identity: UUID, body: ConnectionSetupRequest, user: CurrentUser, s: Service, key: Key
+):
+    return s.connection_setup(user.user_id, user.session_id, "START", identity=identity, key=key)
+
+
+@router.get("/connection-setups/{identity}", response_model=ConnectionSetup)
+def connection_setup(identity: UUID, user: CurrentUser, s: Service):
+    return s.connection_setup(user.user_id, user.session_id, "READ", identity=identity)
 
 
 @router.get("/readiness", response_model=Read, response_model_exclude_unset=True)

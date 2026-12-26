@@ -129,6 +129,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         config.ai_configuration_environment,
         Keyrings(config.ai_keyring_directory),
         PolicyTrust(config.ai_policy_trust_directory, config.ai_configuration_environment),
+        setup_enabled=config.ai_connection_setup_enabled,
     )
     application.state.provider_resolver = ProviderResolver(
         Keyrings(config.ai_keyring_directory),

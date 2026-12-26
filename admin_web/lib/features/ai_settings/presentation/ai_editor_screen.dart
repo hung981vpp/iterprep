@@ -242,7 +242,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     return input;
   }
 
-  Future<void> submit({bool previewOnly = false}) async {
+  Future<void> submit({bool previewOnly = false, bool enable = false}) async {
     final actor = ref.read(adminUserIdProvider);
     final session = ref.read(adminSessionProvider);
     final repository = ref.read(aiSettingsRepositoryProvider);
@@ -301,6 +301,23 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       setState(() => preview = result);
     }
     if (result is AiRecord) {
+      String? setupId;
+      if (enable &&
+          widget.mode == 'create-provider' &&
+          actor == ref.read(adminUserIdProvider) &&
+          identical(session, ref.read(adminSessionProvider)) &&
+          identical(repository, ref.read(aiSettingsRepositoryProvider))) {
+        final setup = await ref
+            .read(aiCommandsProvider.notifier)
+            .run((r) => r.startSetup(result.id, aiUuid()));
+        if (!mounted ||
+            actor != ref.read(adminUserIdProvider) ||
+            !identical(session, ref.read(adminSessionProvider)) ||
+            !identical(repository, ref.read(aiSettingsRepositoryProvider))) {
+          return;
+        }
+        setupId = setup?.id;
+      }
       final path = switch (widget.mode) {
         'create-provider' => 'providers',
         'verify' => 'providers',
@@ -309,7 +326,9 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         'validate-index' => 'indexes',
         _ => 'configs',
       };
-      context.go('/settings/ai/$path/${result.id}');
+      context.go(
+        '/settings/ai/$path/${result.id}${setupId == null ? '' : '?setup=$setupId'}',
+      );
     }
   }
 
@@ -551,7 +570,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         ),
         const SizedBox(height: KiteSpace.sm),
         Text(
-          'Lưu bản nháp chưa kích hoạt dịch vụ.',
+          'Kiểm tra API thật bằng dữ liệu mẫu; chỉ bật khi đủ điều kiện. Bạn cũng có thể lưu nháp.',
           style: KiteText.of(context).muted,
         ),
       ],
@@ -655,11 +674,16 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                           ? null
                           : () => submit(previewOnly: true),
                     ),
+                  if (widget.mode == 'create-provider')
+                    AiButton(
+                      'Lưu kết nối',
+                      onPressed: command.busy || !serverReady ? null : submit,
+                    ),
                   AiButton(
                     widget.mode == 'test'
                         ? 'Gửi yêu cầu kiểm tra'
                         : widget.mode == 'create-provider'
-                        ? 'Lưu kết nối'
+                        ? 'Kiểm tra và bật'
                         : 'Xác nhận',
                     primary: true,
                     onPressed:
@@ -667,7 +691,8 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                             !serverReady ||
                             widget.mode == 'build' && preview == null
                         ? null
-                        : submit,
+                        : () =>
+                              submit(enable: widget.mode == 'create-provider'),
                   ),
                 ],
               ),

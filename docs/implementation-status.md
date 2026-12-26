@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+`feat/ai-one-click-activation` phụ thuộc PR #75 (`92ce8be`). Form/drawer có một
+thao tác Kiểm tra và bật; job theo admin/session, poll chỉ đọc, claim đúng probe,
+guarded verification/activation và thông báo thiếu cấu hình bằng ngôn ngữ dễ hiểu.
+Coordinator chỉ dùng các quyền đã được operator cấp; không ký chính sách hay tự
+phê duyệt capability, không tạo cấu hình RAG giả. Mặc định tắt tiếp nhận job cho
+đến khi máy chủ có worker và các điều kiện thật. Chưa áp migration Cloud/chạy
+API thật/bật cấu hình. 548 kiểm tra backend liên quan, 285 kiểm tra Admin, Ruff,
+Dart analyzer và build local PASS; lượt toàn bộ backend đã dừng, không tính PASS.
+Xem [chi tiết](ai-connection-setup.md).
+
 `style/ai-provider-simple-details` phụ thuộc PR #74 (`1ea4303`), rút gọn chi tiết
 dịch vụ AI: chỉ hiện model/kết nối/khóa đã lưu, không lặp thanh điều hướng hay
 hiện UUID/hash mặc định. Công cụ vận hành và metadata ở accordion; thao tác ngừng
