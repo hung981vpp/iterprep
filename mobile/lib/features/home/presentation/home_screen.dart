@@ -315,9 +315,22 @@ class _NavCard extends StatelessWidget {
   );
 }
 
-class _HomePage extends StatelessWidget {
+class _HomePage extends StatefulWidget {
   const _HomePage({required this.children});
   final List<Widget> children;
+
+  @override
+  State<_HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<_HomePage> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
@@ -334,8 +347,33 @@ class _HomePage extends StatelessWidget {
             ),
         child: Stack(
           children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AnimatedBuilder(
+                animation: _scroll,
+                builder: (context, child) {
+                  final pull = _scroll.hasClients && _scroll.offset < 0
+                      ? -_scroll.offset
+                      : 0.0;
+                  return SizedBox(
+                    height: MediaQuery.paddingOf(context).top + pull,
+                    child: child,
+                  );
+                },
+                child: ColoredBox(
+                  key: const ValueKey('home-status-bar-backing'),
+                  color: AppColors.resolve(
+                    context,
+                    AppColors.homeHeaderSurface,
+                  ),
+                ),
+              ),
+            ),
             SafeArea(
               child: CustomScrollView(
+                controller: _scroll,
                 slivers: [
                   const SliverToBoxAdapter(child: HomeHeader()),
                   SliverToBoxAdapter(
@@ -346,25 +384,13 @@ class _HomePage extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: children,
+                            children: widget.children,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ],
-              ),
-            ),
-            // Keep a brown backing under light system icons while the curved
-            // banner scrolls away; its transparent corners must not expose cream.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: MediaQuery.paddingOf(context).top,
-              child: ColoredBox(
-                key: const ValueKey('home-status-bar-backing'),
-                color: AppColors.resolve(context, AppColors.homeHeaderSurface),
               ),
             ),
           ],

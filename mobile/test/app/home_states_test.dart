@@ -211,6 +211,27 @@ void main() {
             tester.widget<ColoredBox>(backing).color.toARGB32(),
             surface.toARGB32(),
           );
+          final scroll = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          scroll.position.jumpTo(0);
+          await tester.pumpAndSettle();
+          final pull = await tester.startGesture(const Offset(190, 290));
+          await pull.moveBy(const Offset(0, 240));
+          await tester.pump();
+          final pulledBanner = tester.getRect(find.byType(HomeHeader));
+          expect(pulledBanner.top, greaterThan(44));
+          expect(
+            tester.getRect(backing).bottom,
+            greaterThanOrEqualTo(pulledBanner.top),
+          );
+          await capture(
+            tester,
+            'fixture-mobile-home-pull-${dark ? "dark" : "light"}',
+          );
+          await pull.up();
+          await tester.pumpAndSettle();
+          expect(tester.getRect(backing).height, closeTo(44, .1));
           expect(tester.takeException(), isNull);
         },
       );

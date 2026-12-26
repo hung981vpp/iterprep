@@ -9,6 +9,9 @@ guard và dữ liệu không đổi. Status bar có nền nâu cố định đ�
 phản lúc banner cuộn ra khỏi màn hình. Full Mobile 697 PASS; analyzer/format PASS.
 Preview synthetic sáng/tối đã xem; ảnh Pixel xác nhận bản nâu cuối cùng sau
 hot reload. Giữ phiên debug, không build/cài APK mới; chưa kiểm tra iOS.
+Follow-up sửa khoảng nền kem lộ ra khi kéo xuống: nền phía trên banner giãn
+theo overscroll cùng màu nâu, thu về khi thả tay; không đổi physics hoặc gọi
+refresh dữ liệu. Regression kéo/nhả ở sáng/tối đã PASS; giữ debug qua hot restart.
 
 Trang chủ Mobile được thiết kế lại trên `style/mobile-home-refresh`, phụ thuộc
 PR #62 (`c034681`). Lời chào, thẻ bước tiếp theo nền navy, lối tắt học tập và AI
