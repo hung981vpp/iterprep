@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_chat_ui/flutter_chat_ui.dart';
+import 'package:flutter_ai_elements/flutter_ai_elements.dart';
+import 'package:iterprep/features/assistant/presentation/assistant_composer.dart';
+import 'package:iterprep/features/assistant/presentation/assistant_conversation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +15,6 @@ import 'package:iterprep/features/assistant/presentation/assistant_screen.dart';
 import 'package:iterprep/features/auth/auth.dart';
 import 'package:iterprep/features/auth/auth_providers.dart';
 import 'package:iterprep/features/auth/domain/auth_repository.dart';
-import 'package:material_ui/material_ui.dart' as material;
 
 import '../../support/fake_auth_repository.dart';
 
@@ -90,8 +91,9 @@ void main() {
           size: size,
           scale: size.width == 390 ? 1 : 2,
         );
-        expect(find.byType(Chat), findsOneWidget);
-        expect(find.byType(Composer), findsOneWidget);
+        expect(find.byType(AssistantConversation), findsOneWidget);
+        expect(find.byType(AssistantComposer), findsOneWidget);
+        expect(find.byType(AiEmptyState), findsOneWidget);
         expect(find.byType(CupertinoNavigationBar), findsNothing);
         expect(t.takeException(), isNull);
         final composer = t.getRect(
@@ -109,7 +111,7 @@ void main() {
               format: ui.ImageByteFormat.png,
             );
             final file = File(
-              '../output/research/assistant-chat-ui/assistant-${dark ? 'dark' : 'light'}.png',
+              '../output/research/ai-elements/welcome-${dark ? 'dark' : 'light'}.png',
             );
             await file.parent.create(recursive: true);
             await file.writeAsBytes(bytes!.buffer.asUint8List());
@@ -126,19 +128,35 @@ void main() {
       await mount(t);
       await t.tap(find.text('Giải thích kiến thức'));
       await t.pumpAndSettle();
-      final composer = t.widget<Composer>(find.byType(Composer));
-      expect(composer.textEditingController!.text, contains('POST và PUT'));
-      expect(composer.sendButtonDisabled, isTrue);
-      final chat = t.widget<Chat>(find.byType(Chat));
-      expect(chat.chatController.messages, isEmpty);
-      expect(chat.onMessageSend, isNull);
-      expect(find.byType(material.TextField), findsOneWidget);
-      await t.enterText(find.byType(material.TextField), 'Nội dung đang soạn');
+      final composer = t.widget<AssistantComposer>(
+        find.byType(AssistantComposer),
+      );
+      expect(composer.controller.text, contains('POST và PUT'));
+      expect(
+        t
+            .widget<CupertinoButton>(
+              find.ancestor(
+                of: find.byIcon(CupertinoIcons.arrow_up_circle_fill),
+                matching: find.byType(CupertinoButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      final chat = t.widget<AssistantConversation>(
+        find.byType(AssistantConversation),
+      );
+      expect(chat.messages, isEmpty);
+      expect(find.byType(CupertinoTextField), findsOneWidget);
+      await t.enterText(find.byType(CupertinoTextField), 'Nội dung đang soạn');
       t.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(t.view.resetViewInsets);
       await t.pumpAndSettle();
-      expect(t.getRect(find.byType(Composer)).bottom, lessThanOrEqualTo(544));
-      expect(composer.textEditingController!.text, 'Nội dung đang soạn');
+      expect(
+        t.getRect(find.byType(AssistantComposer)).bottom,
+        lessThanOrEqualTo(544),
+      );
+      expect(composer.controller.text, 'Nội dung đang soạn');
       expect(t.takeException(), isNull);
     },
   );
@@ -148,7 +166,10 @@ void main() {
     await t.tap(find.text('Chọn mục tiêu'));
     await t.pumpAndSettle();
     expect(
-      t.widget<Composer>(find.byType(Composer)).textEditingController!.text,
+      t
+          .widget<AssistantComposer>(find.byType(AssistantComposer))
+          .controller
+          .text,
       contains('mục tiêu nghề nghiệp'),
     );
     expect(t.takeException(), isNull);
@@ -156,14 +177,22 @@ void main() {
 
   testWidgets('changing account clears the draft', (t) async {
     final auth = await mount(t);
-    await t.enterText(find.byType(material.TextField), 'Nội dung riêng tư');
+    await t.enterText(find.byType(CupertinoTextField), 'Nội dung riêng tư');
     auth.emit(const AuthSnapshot(account: AuthAccount(id: 'another-user')));
     await t.pumpAndSettle();
     expect(
-      t.widget<Composer>(find.byType(Composer)).textEditingController!.text,
+      t
+          .widget<AssistantComposer>(find.byType(AssistantComposer))
+          .controller
+          .text,
       isEmpty,
     );
-    expect(t.widget<Chat>(find.byType(Chat)).chatController.messages, isEmpty);
+    expect(
+      t
+          .widget<AssistantConversation>(find.byType(AssistantConversation))
+          .messages,
+      isEmpty,
+    );
     expect(t.takeException(), isNull);
   });
 }

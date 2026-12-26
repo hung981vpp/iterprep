@@ -31,20 +31,23 @@ Kite (`admin_web/packages/kite_ui`) và theme Slate/light/dark; mobile giữ gia
 hiện có. Riverpod, GoRouter, Dio, Auth và các ranh giới backend không đổi.
 Xem [tích hợp Kite](admin-kite-integration.md) về phiên bản, MIT và compatibility.
 
-Màn AI Agent Mobile dùng Flyer Chat (`flutter_chat_ui`/`flutter_chat_core`) cho
-danh sách tin nhắn và composer, tùy biến bằng palette hiện có và Google Sans.
-Material theme/localization của thư viện chỉ nằm trong feature `assistant`;
-ứng dụng vẫn Cupertino/Riverpod. Bản UI đầu chỉ cho soạn nội dung trong bộ nhớ
-theo tài khoản và chọn gợi ý Học tập/Dùng ứng dụng; gửi tin bị vô hiệu hóa khi
-chưa có chat API. Không giả câu trả lời hoặc lưu lịch sử chat. Nút Lộ trình đi
-tới `/learning` và giữ toàn bộ điều kiện nghiệp vụ hiện có.
+Màn AI Agent Mobile dùng `flutter_ai_elements` 0.5.1, bản Flutter cộng đồng theo
+vocabulary AI Elements (không phải bộ React của Vercel). Các widget presentation
+`AiEmptyState`, `AiConversationView`, `AiMessageBubble`,
+Markdown/code, `AiSources`, `AiMessageActions`, `AiLoader`, `AiErrorBanner`
+dùng palette hiện có và Google Sans. Xem [phạm vi tích hợp](mobile-ai-elements.md).
+Gợi ý dùng tile Cupertino gọn với icon theo nội dung; tự xếp một cột khi chữ lớn.
+Theme/localization Material chỉ ở feature `assistant`; ứng dụng vẫn Cupertino/
+Riverpod. Editor Cupertino giữ draft theo tài khoản, đóng IME khi chạm ngoài và
+khóa gửi khi chưa có chat API. Không tạo chat controller/transport, không gọi
+provider, không giả câu trả lời hoặc lưu hội thoại. Fixture phong phú chỉ ở test.
 Riêng nhánh AI Agent, page chat chịu trách nhiệm resize theo bàn phím một lần;
 shell ngoài không trừ lại inset. Khi IME mở, ẩn thanh tab và bỏ phần padding dự
 phòng của tab ở cả giao diện Glass lẫn chữ lớn. Composer thu về một dòng khi
 viewport thấp; nội dung soạn vẫn giữ nguyên khi đổi chiều cao hoặc đóng IME.
 Composer không có chú thích phía trên ô nhập; không thêm/bớt child trước input
 row theo trạng thái IME để tránh remount EditableText, mất focus và đóng bàn phím.
-Màn chat xử lý `EditableTextTapOutsideIntent` để chạm ngoài ô nhập sẽ bỏ focus,
+Editor xử lý `onTapOutside` để chạm ngoài ô nhập sẽ bỏ focus,
 đóng bàn phím; giữ nguyên draft và hành vi chọn chữ bên trong ô nhập.
 
 Thông báo thao tác Admin dùng `KiteToast` có sẵn, gồm thành công, cảnh báo và lỗi;

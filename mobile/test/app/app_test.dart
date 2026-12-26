@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import 'package:flutter_chat_ui/flutter_chat_ui.dart';
-import 'package:material_ui/material_ui.dart' as material;
+import 'package:iterprep/features/assistant/presentation/assistant_composer.dart';
 import 'package:iterprep/app/app.dart';
 import 'package:iterprep/features/home/presentation/home_screen.dart';
 import 'package:iterprep/app/router.dart';
@@ -48,13 +47,15 @@ void main() {
       final container = await mountApp(tester);
       container.read(routerProvider).go('/ai');
       await tester.pumpAndSettle();
-      final field = find.byType(material.TextField);
+      final field = find.byType(CupertinoTextField);
       const draft = 'Tôi có thể tạm dừng và tiếp tục bài đánh giá như thế nào?';
       await tester.enterText(field, draft);
       final editable = tester.state<EditableTextState>(
         find.byType(EditableText),
       );
-      final focus = tester.widget<Composer>(find.byType(Composer)).focusNode!;
+      final focus = tester
+          .widget<AssistantComposer>(find.byType(AssistantComposer))
+          .focusNode;
       expect(focus.hasFocus, isTrue);
       for (final keyboard in [config.keyboard, config.keyboard + 20, 0.0]) {
         tester.view.viewInsets = FakeViewPadding(
@@ -75,8 +76,8 @@ void main() {
         if (keyboard > 0) expect(tester.testTextInput.isVisible, isTrue);
         expect(
           tester
-              .widget<Composer>(find.byType(Composer))
-              .textEditingController!
+              .widget<AssistantComposer>(find.byType(AssistantComposer))
+              .controller
               .text,
           draft,
         );
@@ -86,7 +87,7 @@ void main() {
             find.byKey(const ValueKey('main-accessible-tabs')),
             findsNothing,
           );
-          final rect = tester.getRect(find.byType(Composer));
+          final rect = tester.getRect(find.byType(AssistantComposer));
           final keyboardTop = config.size.height - keyboard;
           expect(keyboardTop - rect.bottom, inInclusiveRange(0, 20));
           expect(rect.top, greaterThanOrEqualTo(0));
@@ -121,8 +122,8 @@ void main() {
       expect(tester.testTextInput.isVisible, isTrue);
       expect(
         tester
-            .widget<Composer>(find.byType(Composer))
-            .textEditingController!
+            .widget<AssistantComposer>(find.byType(AssistantComposer))
+            .controller
             .text,
         draft,
       );

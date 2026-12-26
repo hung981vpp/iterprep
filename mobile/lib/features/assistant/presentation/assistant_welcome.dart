@@ -1,88 +1,104 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_ai_elements/flutter_ai_elements.dart';
 
 import '../../../core/theme/app_theme.dart';
 
 class AssistantWelcome extends StatelessWidget {
   const AssistantWelcome({super.key, required this.onSuggestion});
-
   final ValueChanged<String> onSuggestion;
 
+  static const _prompts = {
+    'Giải thích kiến thức': (
+      CupertinoIcons.lightbulb,
+      'Giải thích giúp tôi sự khác nhau giữa POST và PUT, kèm ví dụ.',
+    ),
+    'Gợi ý ôn tập': (
+      CupertinoIcons.book,
+      'Tôi nên ôn Python cho phỏng vấn Fresher như thế nào?',
+    ),
+    'Chọn mục tiêu': (
+      CupertinoIcons.flag,
+      'Hướng dẫn tôi chọn mục tiêu nghề nghiệp trong IterPrep.',
+    ),
+    'Giúp tôi làm bài': (
+      CupertinoIcons.question_circle,
+      'Tôi có thể tạm dừng và tiếp tục bài đánh giá như thế nào?',
+    ),
+  };
+
   @override
-  Widget build(BuildContext context) {
-    final accent = AppColors.resolve(context, AppColors.primary);
-    final muted = AppColors.resolve(context, AppColors.muted);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 52),
-          ExcludeSemantics(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Icon(CupertinoIcons.sparkles, size: 34, color: accent),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Mình có thể giúp gì?',
-            style: AppTypography.section(context)
-                .copyWith(fontSize: 26, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: AppSpacing.xxl),
+      AiEmptyState(
+        title: 'Mình có thể giúp gì?',
+        subtitle:
             'Cùng gỡ một câu khó, tìm cách ôn tập\nhay khám phá IterPrep.',
-            style: AppTypography.body(context)
-                .copyWith(color: muted, fontSize: 14),
+        glyph: ExcludeSemantics(
+          child: Icon(
+            CupertinoIcons.sparkles,
+            size: 36,
+            color: AppColors.resolve(context, AppColors.primary),
           ),
-          const SizedBox(height: 28),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final (icon, title, prompt) in const [
-                (
-                  CupertinoIcons.lightbulb,
-                  'Giải thích kiến thức',
-                  'Giải thích giúp tôi sự khác nhau giữa POST và PUT, kèm ví dụ.',
-                ),
-                (
-                  CupertinoIcons.compass,
-                  'Gợi ý ôn tập',
-                  'Tôi nên ôn Python cho phỏng vấn Fresher như thế nào?',
-                ),
-                (
-                  CupertinoIcons.flag,
-                  'Chọn mục tiêu',
-                  'Hướng dẫn tôi chọn mục tiêu nghề nghiệp trong IterPrep.',
-                ),
-                (
-                  CupertinoIcons.question_circle,
-                  'Giúp tôi làm bài',
-                  'Tôi có thể tạm dừng và tiếp tục bài đánh giá như thế nào?',
-                ),
-              ])
-                _Suggestion(
-                  icon: icon,
-                  title: title,
-                  onPressed: () => onSuggestion(prompt),
-                ),
-            ],
-          ),
-        ],
+        ),
+        titleStyle: AppTypography.section(context).copyWith(fontSize: 26),
+        subtitleStyle: AppTypography.body(context).copyWith(
+          fontSize: 14,
+          color: AppColors.resolve(context, AppColors.muted),
+        ),
       ),
-    );
-  }
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final columns = constraints.maxWidth / scale >= 300 ? 2 : 1;
+            final entries = _prompts.entries.toList(growable: false);
+            return Column(
+              children: [
+                for (var i = 0; i < entries.length; i += columns) ...[
+                  if (i > 0) const SizedBox(height: AppSpacing.sm),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (
+                          var j = i;
+                          j < i + columns && j < entries.length;
+                          j++
+                        ) ...[
+                          if (j > i) const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: _SuggestionTile(
+                              label: entries[j].key,
+                              icon: entries[j].value.$1,
+                              onPressed: () =>
+                                  onSuggestion(entries[j].value.$2),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    ],
+  );
 }
 
-class _Suggestion extends StatelessWidget {
-  const _Suggestion({
+class _SuggestionTile extends StatelessWidget {
+  const _SuggestionTile({
+    required this.label,
     required this.icon,
-    required this.title,
     required this.onPressed,
   });
+  final String label;
   final IconData icon;
-  final String title;
   final VoidCallback onPressed;
 
   @override
@@ -90,37 +106,36 @@ class _Suggestion extends StatelessWidget {
     padding: EdgeInsets.zero,
     onPressed: onPressed,
     child: Container(
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.resolve(
-          context,
-          AppColors.surface,
-        ).withValues(alpha: .6),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(
-          color: AppColors.resolve(
-            context,
-            AppColors.line,
-          ).withValues(alpha: .65),
-        ),
+        color: AppColors.resolve(context, AppColors.surface),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.resolve(context, AppColors.line)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 16,
-            color: AppColors.resolve(context, AppColors.primary),
+          ExcludeSemantics(
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: AppColors.resolve(context, AppColors.paper),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Icon(
+                icon,
+                size: 18,
+                color: AppColors.resolve(context, AppColors.primary),
+              ),
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Flexible(
+          Expanded(
             child: Text(
-              title,
-              style: AppTypography.caption(context).copyWith(
-                fontSize: 12,
-                color: AppColors.resolve(context, AppColors.ink),
-              ),
+              label,
+              style: AppTypography.bodyStrong(context)
+                  .copyWith(fontSize: 13.5, height: 1.4),
             ),
           ),
         ],

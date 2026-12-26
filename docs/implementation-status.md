@@ -1,5 +1,17 @@
 # Trạng thái khung phát triển
 
+Nhánh `feat/mobile-ai-elements` phụ thuộc PR #59 (`6715263`), thay Flyer Chat bằng
+`flutter_ai_elements` 0.5.1 (bản Flutter cộng đồng). Lời chào dùng component gốc;
+gợi ý là tile Cupertino gọn có icon, tự xếp một cột theo chữ/màn hình. Renderer
+nhận dữ liệu cho Markdown/code, copy, nguồn, loading/lỗi. Editor
+Cupertino giữ draft và IME, khóa gửi độc lập; không tạo transport/provider call,
+không thêm hội thoại giả vào runtime. [Chi tiết](mobile-ai-elements.md).
+Preview synthetic sáng/tối đã xem; hot reload lên phiên Pixel hiện có thành công.
+Ảnh Pixel chỉ đọc xác nhận màn AI Agent mới và draft còn nguyên, không có phản
+hồi mẫu. Full Mobile 678 PASS, analyzer/format PASS; regression gồm rich content,
+copy/callback nguồn, màu caption sáng/tối, lọc nội dung nội bộ, IME và đổi account.
+Chưa kiểm tra iOS, backend chat/streaming hoặc chất lượng câu trả lời AI thật.
+
 Đợt polish Cá nhân ở `style/mobile-profile-polish` phụ thuộc PR #58 (`81312aa`):
 hồ sơ căn giữa với avatar lớn hơn, thẻ navy hiển thị mục tiêu đã lưu, mô tả ngắn
 cho lịch sử và giao diện. Dùng lại provider/route hiện có; loading/lỗi/trống và
