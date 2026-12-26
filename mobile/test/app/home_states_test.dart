@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -188,6 +189,80 @@ void main() {
   );
 
   group('Home data states', () {
+    for (final foreign in [false, true]) {
+      testWidgets(
+        'dashboard scopes an exploratory question count to its own goal (foreign=$foreign)',
+        (tester) async {
+          final raw =
+              (jsonDecode(
+                    File('test/fixtures/assessment_contract.json')
+                        .readAsStringSync(),
+                  ) as Map)['active']
+                  as Map;
+          raw['goal_id'] = foreign ? 'other-goal' : 'g1';
+          raw['answered_count'] = 7;
+          raw['measurement_mode'] = 'EXPLORATORY';
+          await mountHome(tester, (request) {
+            if (request.uri.path.endsWith('/assessments/current')) {
+              return jsonResponse(raw);
+            }
+            if (request.uri.path.endsWith('/goals/g1/assessments')) {
+              return jsonResponse([
+                {
+                  'id': 'history-1',
+                  'mode': 'INITIAL',
+                  'baseline_id': null,
+                  'status': 'COMPLETED',
+                  'created_at': '2026-01-02T09:00:00Z',
+                  'finished_at': '2026-01-02T09:10:00Z',
+                },
+              ]);
+            }
+            return goalServer()(request);
+          });
+          expect(find.text('7'), foreign ? findsNothing : findsOneWidget);
+          expect(
+            find.text('Tiếp tục đánh giá'),
+            foreign ? findsNothing : findsOneWidget,
+          );
+          expect(
+            find.text('Phiên thăm dò'),
+            foreign ? findsNothing : findsOneWidget,
+          );
+          if (foreign) expect(find.text('Phiên khác'), findsOneWidget);
+          expect(find.textContaining('Hoàn thành ·'), findsOneWidget);
+          expect(
+            find.text('Chưa ghi nhận phiên đánh giá cho mục tiêu này.'),
+            findsNothing,
+          );
+          await capture(
+            tester,
+            'fixture-dashboard-${foreign ? "foreign" : "exploratory"}',
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+    testWidgets(
+      'dashboard read failures never become zero counts or an empty history',
+      (tester) async {
+        await mountHome(tester, (request) {
+          if (request.uri.path.endsWith('/assessments/current') ||
+              request.uri.path.endsWith('/goals/g1/assessments')) {
+            return unavailableServer()(request);
+          }
+          return goalServer()(request);
+        });
+        expect(find.text('Chưa mở'), findsNothing);
+        expect(find.text('0'), findsNothing);
+        expect(find.text('Chưa tải được hoạt động.'), findsOneWidget);
+        expect(
+          find.text('Chưa ghi nhận phiên đánh giá cho mục tiêu này.'),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
     for (final dark in [false, true]) {
       testWidgets(
         'curved banner reaches screen edges and clears the status bar dark=$dark',
@@ -242,7 +317,9 @@ void main() {
           expect(contrast, greaterThanOrEqualTo(4.5));
           final backing = find.byKey(const ValueKey('home-status-bar-backing'));
           expect(tester.getRect(backing), const Rect.fromLTWH(0, 0, 375, 44));
-          await tester.ensureVisible(find.text('Lịch sử đánh giá và học tập'));
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('home-history')),
+          );
           await tester.pumpAndSettle();
           expect(tester.getRect(backing), const Rect.fromLTWH(0, 0, 375, 44));
           expect(
@@ -254,7 +331,11 @@ void main() {
           );
           scroll.position.jumpTo(0);
           await tester.pumpAndSettle();
-          final pull = await tester.startGesture(const Offset(190, 290));
+          final pull = await tester.startGesture(
+            tester.getCenter(find.byType(HomeHeader)),
+          );
+          await pull.moveBy(const Offset(0, 30));
+          await tester.pump();
           await pull.moveBy(const Offset(0, 240));
           await tester.pump();
           final pulledBanner = tester.getRect(find.byType(HomeHeader));
@@ -384,7 +465,7 @@ void main() {
         expect(find.text('Máy chủ tạm ngưng (503)'), findsOneWidget);
         expect(find.text('Chưa kiểm tra được mục tiêu'), findsOneWidget);
         expect(find.text('Thử kết nối lại'), findsOneWidget);
-        expect(find.text('Chưa kiểm tra được từ máy chủ'), findsOneWidget);
+        expect(requestLog, ['/v1/goals']);
         expect(find.text('Bạn muốn trở thành ai?'), findsNothing);
         expect(find.text('Chọn mục tiêu nghề nghiệp'), findsNothing);
         expectNeutralShortcuts();
@@ -416,8 +497,13 @@ void main() {
           expect(requestLog, isNotEmpty);
           expect(
             requestLog,
-            ['/v1/goals', '/v1/catalog/frameworks/f1'],
-            reason: 'Optional learning lookup fails closed without assessment, competency or provider dispatch',
+            unorderedEquals([
+              '/v1/goals',
+              '/v1/catalog/frameworks/f1',
+              '/v1/assessments/current',
+              '/v1/goals/g1/assessments',
+            ]),
+            reason: 'Dashboard reads reuse existing repositories and never dispatch commands or AI work',
           );
           expect(tester.takeException(), isNull);
           await capture(tester, 'fixture-mobile-home-goal-$mode');
@@ -526,7 +612,7 @@ void main() {
             await mountHome(tester, goalServer(), dark: dark, size: size);
             expectNeutralShortcuts();
             expect(find.text('Xem điều kiện đánh giá'), findsOneWidget);
-            final lastLink = find.text('Lịch sử đánh giá và học tập');
+            final lastLink = find.byKey(const ValueKey('home-history'));
             await tester.ensureVisible(lastLink);
             await tester.pumpAndSettle();
             expect(lastLink.hitTestable(), findsOneWidget);

@@ -1,5 +1,18 @@
 # Trạng thái khung phát triển
 
+`feat/mobile-home-mini-dashboard` phụ thuộc PR #66 (`66d60a5`), thay Trang chủ
+bằng mục tiêu gọn, hai ô tổng quan phiên/nhiệm vụ, bước tiếp theo, ba lối tắt và
+bản ghi đánh giá gần nhất. Provider Home ghép repository đọc hiện có sau khi
+xác minh tài khoản/mục tiêu; không thêm API backend hoặc ghi dữ liệu.
+Số câu chỉ thuộc phiên cùng goal, thăm dò có nhãn riêng; nhiệm vụ chỉ đếm COMPLETED
+ở lộ trình ACTIVE/cùng goal/còn dùng được. Không tính SKIPPED là hoàn thành,
+không coi lỗi là số 0, không suy ra tổng lịch sử hoặc điểm năng lực từ các số đếm.
+Kéo làm mới chờ goal/phiên/lịch sử và giữ tối thiểu 1,5 giây; luồng nhiệm vụ,
+khôi phục yêu cầu đang chờ và điều kiện đánh giá cũ được giữ.
+44 kiểm tra riêng và full Mobile 709 PASS; analyzer/format PASS. Preview sáng/tối,
+chữ lớn, xoay ngang đã kiểm tra; hot reload và ảnh Pixel xác nhận dashboard mới.
+Giữ phiên debug, chưa build/cài APK mới hoặc nghiệm thu iOS/hiệu năng máy thật.
+
 `feat/mobile-notifications-screen` phụ thuộc PR #65 (`1f4df75`), hạ cụm logo/tên,
 thêm nút chuông 48px bên phải và route `/notifications` ngoài shell. Lời chào
 dùng cỡ 18px, cách cụm logo 6px. Màn mới có minh họa vector, Back/Về Trang chủ
