@@ -7,7 +7,8 @@ callback native `click.hwungg.iterprep://login-callback`. Supabase Cloud tên
 `iterprep` vẫn giữ ref `yfckoueypahwxajjhqmb`, dữ liệu và các capability role hiện có.
 Các prefix lưu phiên cũ và namespace UUID không đổi khi đổi thương hiệu.
 
-Typography giao diện chỉ dùng Be Vietnam Pro. Onboarding thuộc feature `career`:
+Typography mặc định dùng Be Vietnam Pro. Theo yêu cầu owner, riêng màn AI Agent
+Mobile đang thử Google Sans; các màn khác giữ nguyên font. Onboarding thuộc feature `career`:
 controller giữ bản nháp ba bước trong bộ nhớ theo tài khoản; lưu qua `goalProvider`
 và repository hiện có. `/start` chọn trang theo mục tiêu đọc từ API, không đánh
 dấu hoàn tất bằng cờ local. `/onboarding` có header/footer cố định và chỉ cuộn
@@ -23,6 +24,14 @@ Theo lựa chọn mới của owner, riêng Admin Web sử dụng component gố
 Kite (`admin_web/packages/kite_ui`) và theme Slate/light/dark; mobile giữ giao diện
 hiện có. Riverpod, GoRouter, Dio, Auth và các ranh giới backend không đổi.
 Xem [tích hợp Kite](admin-kite-integration.md) về phiên bản, MIT và compatibility.
+
+Màn AI Agent Mobile dùng Flyer Chat (`flutter_chat_ui`/`flutter_chat_core`) cho
+danh sách tin nhắn và composer, tùy biến bằng palette hiện có và Google Sans.
+Material theme/localization của thư viện chỉ nằm trong feature `assistant`;
+ứng dụng vẫn Cupertino/Riverpod. Bản UI đầu chỉ cho soạn nội dung trong bộ nhớ
+theo tài khoản và chọn gợi ý Học tập/Dùng ứng dụng; gửi tin bị vô hiệu hóa khi
+chưa có chat API. Không giả câu trả lời hoặc lưu lịch sử chat. Nút Lộ trình đi
+tới `/learning` và giữ toàn bộ điều kiện nghiệp vụ hiện có.
 
 Thông báo thao tác Admin dùng `KiteToast` có sẵn, gồm thành công, cảnh báo và lỗi;
 không dùng alert đỏ cho trạng thái OAuth đang chờ. Loading hiển thị riêng. Hướng
