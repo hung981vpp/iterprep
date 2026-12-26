@@ -63,6 +63,12 @@ Widening does not rewrite old pins. Expiry, revoke or missing trust fails closed
 Normal head replacement retains old AVAILABLE revisions; rollback needs a higher
 signed revision, not revival of a revoked row or lower-epoch replay.
 
+The Admin policy read includes typed transport limits only for the successfully
+verified current SECURITY head. It returns no limits for unavailable/untrusted
+policies. The provider form uses this read-only projection instead of asking for
+UUID/version/digest/environment and transport ceilings. The existing create command,
+exact pin, current-guard intersection, encryption and receipt identity are unchanged.
+
 Budget documents are independent for PROVIDER_TEST, AI_EXECUTION and INGESTION.
 Only PROVIDER_TEST admission is integrated in A2. Other classes do not silently
 replace Phase 8/9A quotas. Stable accounting is ENVIRONMENT_CLASS_V1 with a fixed

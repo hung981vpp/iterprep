@@ -283,12 +283,14 @@ class ConfigurationService:
                     policies[key] = None
                     if heads and heads[key]:
                         try:
-                            row, _ = self.policy(c, heads[key], kind)
+                            row, document = self.policy(c, heads[key], kind)
                             policies[key] = {
                                 "ref": ref(row),
                                 "status": "AVAILABLE",
                                 "signature": "VALID",
                             }
+                            if key == "security_id":
+                                policies[key]["limits"] = document.limits.model_dump(mode="json")
                         except ControlError:
                             policies[key] = {"status": "BLOCKED", "reason": "POLICY_UNAVAILABLE"}
                 result.update(
