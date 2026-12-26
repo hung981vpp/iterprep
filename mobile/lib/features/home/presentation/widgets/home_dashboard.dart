@@ -273,10 +273,7 @@ class HomeRecentActivity extends StatelessWidget {
                   ],
                 )
               : rows.isEmpty
-              ? Text(
-                  'Chưa ghi nhận phiên đánh giá cho mục tiêu này.',
-                  style: AppTypography.caption(context),
-                )
+              ? const _ActivityEmptyState()
               : Row(
                   children: [
                     const _TileIcon(CupertinoIcons.clock),
@@ -305,6 +302,124 @@ class HomeRecentActivity extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ActivityEmptyState extends StatelessWidget {
+  const _ActivityEmptyState();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Column(
+      children: [
+        ExcludeSemantics(
+          child: CustomPaint(
+            size: const Size(104, 88),
+            painter: _ActivityIllustration(
+              paper: AppColors.resolve(context, AppColors.surface),
+              tint: AppColors.resolve(context, AppColors.paper),
+              line: AppColors.resolve(context, AppColors.line),
+              accent: AppColors.resolve(context, AppColors.kickerInk),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Chưa có phiên đánh giá',
+          textAlign: TextAlign.center,
+          style: AppTypography.cardTitle(context),
+        ),
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 260),
+          child: Text(
+            'Các phiên đánh giá cho mục tiêu này sẽ được lưu tại đây.',
+            textAlign: TextAlign.center,
+            style: AppTypography.body(context).copyWith(
+              fontSize: 14,
+              color: AppColors.resolve(context, AppColors.muted),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        CupertinoButton(
+          key: const ValueKey('home-activity-assessment'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          onPressed: () => context.go('/assessment'),
+          child: Text(
+            'Đến mục Đánh giá',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyStrong(context).copyWith(
+              fontSize: 14,
+              color: AppColors.resolve(context, AppColors.kickerInk),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ActivityIllustration extends CustomPainter {
+  const _ActivityIllustration({
+    required this.paper,
+    required this.tint,
+    required this.line,
+    required this.accent,
+  });
+  final Color paper, tint, line, accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 104, size.height / 88);
+    canvas.drawOval(const Rect.fromLTWH(13, 74, 78, 7), Paint()..color = tint);
+    canvas.drawCircle(const Offset(50, 41), 34, Paint()..color = tint);
+    final outline = Paint()
+      ..color = line
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    canvas.save();
+    canvas.translate(45, 40);
+    canvas.rotate(-.1);
+    final sheet = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(-21, -29, 42, 58),
+      const Radius.circular(7),
+    );
+    canvas.drawRRect(sheet, Paint()..color = paper);
+    canvas.drawRRect(sheet, outline);
+    for (final y in [-12.0, -1.0, 10.0]) {
+      canvas.drawLine(Offset(-10, y), Offset(y == 10 ? 3 : 10, y), outline);
+    }
+    canvas.restore();
+    canvas.drawCircle(const Offset(69, 59), 17, Paint()..color = paper);
+    final clock = Paint()
+      ..color = accent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawCircle(const Offset(69, 59), 16, clock);
+    canvas.drawPath(
+      Path()
+        ..moveTo(69, 50)
+        ..lineTo(69, 59)
+        ..lineTo(75, 62),
+      clock,
+    );
+    canvas.drawCircle(const Offset(83, 20), 3, Paint()..color = line);
+    canvas.drawLine(const Offset(13, 50), const Offset(19, 50), outline);
+    canvas.drawLine(const Offset(16, 47), const Offset(16, 53), outline);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_ActivityIllustration oldDelegate) =>
+      paper != oldDelegate.paper ||
+      tint != oldDelegate.tint ||
+      line != oldDelegate.line ||
+      accent != oldDelegate.accent;
 }
 
 String _status(String status) => switch (status) {
