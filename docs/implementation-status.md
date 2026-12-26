@@ -1,5 +1,16 @@
 # Trạng thái khung phát triển
 
+Theo yêu cầu owner, `feat/mobile-profile-actions` (phụ thuộc PR #60, `7a5ca81`)
+bỏ thẻ mục tiêu và lượt đọc mục tiêu khỏi Cá nhân. Menu thêm lối vào hồ sơ năng
+lực, lịch sử đánh giá, chỉnh thông tin cá nhân, trợ giúp và giới thiệu ứng dụng.
+`/profile/help` có 6 câu hỏi tìm kiếm/mở rộng được, liên kết tới màn nghiệp vụ
+hiện có và phân biệt thăm dò với kết quả chính thức. Không thêm backend/DB,
+không đổi guard hoặc tạo tính năng hỗ trợ giả. Pixel debug được hot restart để
+nạp route mới, giữ dữ liệu app và phiên debug.
+23 kiểm tra Cá nhân/trợ giúp và full Mobile 686 PASS; analyzer/format PASS.
+Preview synthetic sáng/tối đã xem; test chữ lớn, bàn phím, route và footer cuộn.
+Chưa nghiệm thu thao tác người dùng trên iOS hoặc đo hiệu năng thiết bị.
+
 Nhánh `feat/mobile-ai-elements` phụ thuộc PR #59 (`6715263`), thay Flyer Chat bằng
 `flutter_ai_elements` 0.5.1 (bản Flutter cộng đồng). Lời chào dùng component gốc;
 gợi ý là tile Cupertino gọn có icon, tự xếp một cột theo chữ/màn hình. Renderer

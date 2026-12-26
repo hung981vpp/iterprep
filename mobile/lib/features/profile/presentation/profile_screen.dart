@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/auth.dart';
-import '../../career/career.dart';
 import '../profile_providers.dart';
 import 'appearance_controller.dart';
 
@@ -20,7 +19,8 @@ class ProfileScreen extends ConsumerWidget {
     final dark = ref.watch(brightnessProvider) == Brightness.dark;
     final name = profile?.displayName ?? account?.label ?? 'Chào bạn';
     final email = profile?.email ?? account?.email;
-    final goalState = account == null ? null : ref.watch(goalRefreshProvider);
+    void openPersonal(String route) =>
+        context.push(account == null ? '/login' : route);
     return _ProfileBackground(
       child: AppPage(
         title: 'Cá nhân',
@@ -62,33 +62,35 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.page),
-          _ProfileGoal(
-            state: goalState,
-            onPressed: account == null
-                ? () => context.push('/login')
-                : goalState!.isLoading
-                ? null
-                : goalState.hasError
-                ? () => ref.invalidate(goalRefreshProvider)
-                : goalState.value == null
-                ? () => context.push('/onboarding')
-                : () => context.push('/goal/history'),
-          ),
-          const SizedBox(height: AppSpacing.md),
+          const _GroupLabel('Học tập'),
           _SettingsGroup(
             children: [
               _SettingsRow(
+                icon: CupertinoIcons.chart_bar_alt_fill,
+                title: 'Hồ sơ năng lực',
+                subtitle: 'Xem kết quả và kỹ năng cần củng cố',
+                onPressed: () => openPersonal('/competency'),
+              ),
+              const _GroupDivider(),
+              _SettingsRow(
                 icon: CupertinoIcons.clock,
-                title: 'Lịch sử học tập',
-                subtitle: 'Xem lại đánh giá và các buổi luyện tập',
-                onPressed: () => context.push('/history'),
+                title: 'Lịch sử đánh giá',
+                subtitle: 'Xem lại các phiên đánh giá đã lưu',
+                onPressed: () => openPersonal('/history'),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.section),
-          const _GroupLabel('Tùy chỉnh'),
+          const _GroupLabel('Tài khoản & giao diện'),
           _SettingsGroup(
             children: [
+              _SettingsRow(
+                icon: CupertinoIcons.person_crop_circle,
+                title: 'Thông tin cá nhân',
+                subtitle: 'Xem tài khoản và cập nhật tên hiển thị',
+                onPressed: () => openPersonal('/profile/account'),
+              ),
+              const _GroupDivider(),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.lg,
@@ -143,6 +145,31 @@ class ProfileScreen extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.section),
+          const _GroupLabel('Hỗ trợ'),
+          _SettingsGroup(
+            children: [
+              _SettingsRow(
+                icon: CupertinoIcons.question_circle,
+                title: 'Trung tâm trợ giúp',
+                subtitle: 'Tìm hướng dẫn và câu hỏi thường gặp',
+                onPressed: () => context.push('/profile/help'),
+              ),
+              const _GroupDivider(),
+              _SettingsRow(
+                icon: CupertinoIcons.info_circle,
+                title: 'Về IterPrep',
+                subtitle: 'Tìm hiểu về ứng dụng',
+                onPressed: () => showMessage(
+                  context,
+                  'IterPrep',
+                  'Ứng dụng hỗ trợ chuẩn bị phỏng vấn IT qua đánh giá, '
+                      'hồ sơ năng lực và học tập theo mục tiêu.\n\n'
+                      'Phiên bản ${const String.fromEnvironment('FLUTTER_BUILD_NAME', defaultValue: '0.1.0')}',
+                ),
+              ),
+            ],
+          ),
           if (account != null) ...[
             const SizedBox(height: AppSpacing.lg),
             _SettingsGroup(
@@ -172,149 +199,6 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ProfileGoal extends StatelessWidget {
-  const _ProfileGoal({required this.state, required this.onPressed});
-
-  final AsyncValue<CareerGoal?>? state;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final loading = state?.isLoading ?? false;
-    final failed = state?.hasError ?? false;
-    final goal = loading || failed ? null : state?.value;
-    final title = state == null
-        ? 'Điểm đến tiếp theo của bạn'
-        : loading
-        ? 'Đang tải mục tiêu…'
-        : failed
-        ? 'Chưa tải được mục tiêu'
-        : goal?.role ?? 'Bạn muốn trở thành ai?';
-    final detail = state == null
-        ? 'Đăng nhập để chọn hướng học phù hợp.'
-        : loading
-        ? 'Đang lấy mục tiêu bạn đã lưu.'
-        : failed
-        ? 'Thử kết nối lại để xem mục tiêu đã lưu.'
-        : goal == null
-        ? 'Chọn vị trí và công nghệ bạn muốn chinh phục.'
-        : null;
-    final action = state == null
-        ? 'Đăng nhập để bắt đầu'
-        : loading
-        ? 'Đang tải'
-        : failed
-        ? 'Thử lại'
-        : goal == null
-        ? 'Chọn mục tiêu'
-        : 'Xem mục tiêu';
-    return CupertinoButton(
-      key: const ValueKey('profile-goal'),
-      padding: EdgeInsets.zero,
-      onPressed: onPressed,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          color: AppColors.resolve(context, AppColors.brandNavySurface),
-          borderRadius: BorderRadius.circular(AppRadius.hero),
-          border: Border.all(
-            color: AppColors.resolve(context, AppColors.brandNavyBorder),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const ExcludeSemantics(
-                  child: Icon(
-                    CupertinoIcons.flag,
-                    size: 18,
-                    color: AppColors.onBrandNavyMuted,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    'Mục tiêu của tôi',
-                    style: AppTypography.caption(context)
-                        .copyWith(color: AppColors.onBrandNavyMuted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              title,
-              style: AppTypography.section(context)
-                  .copyWith(fontSize: 22, color: AppColors.brandCream),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (detail != null)
-              Text(
-                detail,
-                style: AppTypography.caption(context)
-                    .copyWith(color: AppColors.onBrandNavyMuted),
-              )
-            else
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (final text in [goal!.level, goal.technology])
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.brandCream.withValues(alpha: .1),
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Text(
-                        text,
-                        style: AppTypography.caption(context)
-                            .copyWith(color: AppColors.brandCream),
-                      ),
-                    ),
-                ],
-              ),
-            const SizedBox(height: AppSpacing.lg),
-            Container(
-              height: .5,
-              color: AppColors.brandCream.withValues(alpha: .2),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    action,
-                    style: AppTypography.bodyStrong(context)
-                        .copyWith(fontSize: 14, color: AppColors.brandCream),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                if (loading)
-                  const CupertinoActivityIndicator(color: AppColors.brandCream)
-                else
-                  const ExcludeSemantics(
-                    child: Icon(
-                      CupertinoIcons.arrow_right,
-                      size: 18,
-                      color: AppColors.brandCream,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -473,6 +357,18 @@ class _SettingsGroup extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
       ),
+    ),
+  );
+}
+
+class _GroupDivider extends StatelessWidget {
+  const _GroupDivider();
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 64),
+    child: Container(
+      height: .5,
+      color: AppColors.resolve(context, AppColors.line),
     ),
   );
 }
