@@ -8,11 +8,54 @@ import '../../auth/auth.dart';
 import '../profile_providers.dart';
 import 'appearance_controller.dart';
 
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _confirmingSignOut = false;
+
+  Future<void> _signOut() async {
+    if (_confirmingSignOut || ref.read(authActionProvider).busy) return;
+    final accountId = ref.read(authSessionProvider).asData?.value.account?.id;
+    if (accountId == null) return;
+    setState(() => _confirmingSignOut = true);
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('Đăng xuất?'),
+        content: const Text('Bạn có muốn đăng xuất khỏi IterPrep?'),
+        actions: [
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Hủy'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Đăng xuất'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed != true ||
+        ref.read(authSessionProvider).asData?.value.account?.id != accountId) {
+      setState(() => _confirmingSignOut = false);
+      return;
+    }
+    final success = await ref.read(authActionProvider.notifier).signOut();
+    if (!mounted) return;
+    setState(() => _confirmingSignOut = false);
+    if (success) context.go('/login');
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final account = ref.watch(authSessionProvider).asData?.value.account;
     final profile = ref.watch(accountProfileProvider).asData?.value;
     final action = ref.watch(authActionProvider);
@@ -179,9 +222,9 @@ class ProfileScreen extends ConsumerWidget {
                   title: 'Đăng xuất',
                   destructive: true,
                   busy: action.busy,
-                  onPressed: action.busy
+                  onPressed: action.busy || _confirmingSignOut
                       ? null
-                      : () => ref.read(authActionProvider.notifier).signOut(),
+                      : _signOut,
                 ),
               ],
             ),

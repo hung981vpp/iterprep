@@ -10,6 +10,11 @@ nạp route mới, giữ dữ liệu app và phiên debug.
 23 kiểm tra Cá nhân/trợ giúp và full Mobile 686 PASS; analyzer/format PASS.
 Preview synthetic sáng/tối đã xem; test chữ lớn, bàn phím, route và footer cuộn.
 Chưa nghiệm thu thao tác người dùng trên iOS hoặc đo hiệu năng thiết bị.
+Follow-up Cá nhân thêm xác nhận đăng xuất; hủy giữ phiên, thành công thay stack
+bằng màn login, thất bại giữ phiên và báo lỗi. Không đổi sign-out scope hoặc
+cấu hình Auth. Regression kiểm tra cả ba nhánh và không còn Back vào profile
+sau khi đăng xuất thành công.
+26 kiểm tra Cá nhân/trợ giúp và full Mobile 689 PASS; analyzer/format PASS.
 
 Nhánh `feat/mobile-ai-elements` phụ thuộc PR #59 (`6715263`), thay Flyer Chat bằng
 `flutter_ai_elements` 0.5.1 (bản Flutter cộng đồng). Lời chào dùng component gốc;

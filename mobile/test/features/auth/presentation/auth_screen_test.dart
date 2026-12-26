@@ -94,7 +94,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Đăng xuất'));
       await tester.pumpAndSettle();
-      expect(find.text('Đăng nhập để lưu hành trình học'), findsOneWidget);
+      expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CupertinoAlertDialog),
+          matching: find.text('Đăng xuất'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Đăng nhập với Google'), findsOneWidget);
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/login',
+      );
       expect(find.text('learner@example.com'), findsNothing);
       expect(tester.takeException(), isNull);
     },

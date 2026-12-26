@@ -280,6 +280,76 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('canceling sign-out keeps the account on profile', (t) async {
+    final (container, _) = await mount(t);
+    await t.ensureVisible(find.text('Đăng xuất'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Đăng xuất'));
+    await t.pumpAndSettle();
+    expect(find.text('Bạn có muốn đăng xuất khỏi IterPrep?'), findsOneWidget);
+    expect(container.read(authRepositoryProvider).current.account, isNotNull);
+    await t.tap(find.text('Hủy'));
+    await t.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsNothing);
+    expect(container.read(authRepositoryProvider).current.account, isNotNull);
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/profile',
+    );
+  });
+
+  testWidgets(
+    'confirmed sign-out clears session and replaces profile with login',
+    (t) async {
+      final (container, _) = await mount(t);
+      await t.ensureVisible(find.text('Đăng xuất'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Đăng xuất'));
+      await t.pumpAndSettle();
+      await t.tap(
+        find.descendant(
+          of: find.byType(CupertinoAlertDialog),
+          matching: find.text('Đăng xuất'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(container.read(authRepositoryProvider).current.account, isNull);
+      expect(
+        container.read(routerProvider).routeInformationProvider.value.uri.path,
+        '/login',
+      );
+      expect(container.read(routerProvider).canPop(), isFalse);
+      expect(find.text('Đăng nhập với Google'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('failed sign-out stays on profile with the account intact', (
+    t,
+  ) async {
+    final (container, _) = await mount(t);
+    final auth = container.read(authRepositoryProvider) as FakeAuthRepository;
+    auth.failure = const AuthFailure('Chưa thể đăng xuất. Bạn thử lại nhé.');
+    await t.ensureVisible(find.text('Đăng xuất'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Đăng xuất'));
+    await t.pumpAndSettle();
+    await t.tap(
+      find.descendant(
+        of: find.byType(CupertinoAlertDialog),
+        matching: find.text('Đăng xuất'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(auth.current.account, isNotNull);
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/profile',
+    );
+    expect(find.text('Chưa thể đăng xuất. Bạn thử lại nhé.'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('help search expands relevant answers and clears empty search', (
     t,
   ) async {

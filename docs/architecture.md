@@ -27,6 +27,9 @@ mục cá nhân. `/profile/help` tìm kiếm FAQ cục bộ, mở câu trả l�
 màn liên quan; không gọi AI hoặc tạo ticket hỗ trợ giả. Giới thiệu ứng dụng,
 giao diện và đăng xuất dùng lại cơ chế hiện có. Không suy ra điểm năng lực,
 chuỗi ngày học hoặc tiến độ từ dữ liệu hồ sơ.
+Đăng xuất ở Cá nhân cần xác nhận Cupertino. Controller trả kết quả thành công/
+thất bại; chỉ khi thành công mới `go('/login')` để thay stack, hủy/lỗi giữ màn
+hiện tại. Không đổi phạm vi đăng xuất local của AuthRepository.
 
 Theo lựa chọn mới của owner, riêng Admin Web sử dụng component gốc của Colorlib
 Kite (`admin_web/packages/kite_ui`) và theme Slate/light/dark; mobile giữ giao diện
