@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.agents.provider_transport.contracts import Limits
+
 
 class Safe(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
@@ -76,6 +78,7 @@ class Policy(Safe):
     status: Literal["AVAILABLE", "BLOCKED"]
     signature: Literal["VALID"] | None = None
     reason: Literal["POLICY_UNAVAILABLE"] | None = None
+    limits: Limits | None = None
 
 
 class Job(Safe):

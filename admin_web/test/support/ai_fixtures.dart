@@ -10,6 +10,21 @@ const iId = '33333333-3333-4333-8333-333333333333';
 const jId = '44444444-4444-4444-8444-444444444444';
 const sId = '55555555-5555-4555-8555-555555555555';
 const hash = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const providerLimits = {
+  'connect_seconds': 1.0,
+  'read_seconds': 1.0,
+  'write_seconds': 1.0,
+  'pool_seconds': 1.0,
+  'dns_seconds': 1.0,
+  'max_request_bytes': 4096,
+  'max_response_bytes': 8192,
+  'max_header_bytes': 1024,
+  'max_json_depth': 16,
+  'max_json_items': 1000,
+  'max_concurrency': 1,
+  'max_dns_addresses': 4,
+  'max_embedding_batch': 8,
+};
 Map<String, dynamic> get providerJson => {
   'id': pId,
   'provider_key': pId,
@@ -69,6 +84,7 @@ class AiFixtureApi extends FixtureApi {
   int? aiStatus;
   Completer<void>? pending;
   bool noCurrent = true, empty = false;
+  bool providerPolicyReady = false;
   Future<ResponseBody> aiRespond(RequestOptions r) async {
     final path = r.uri.path.replaceFirst('/v1/', '');
     if (!path.startsWith('admin/ai/')) return super.respond(r);
@@ -137,7 +153,22 @@ class AiFixtureApi extends FixtureApi {
     if (path.endsWith('policies/current')) {
       return jsonResponse(
         envelope({
-          'policies': {'security_id': null, 'test_budget_id': null},
+          'policies': {
+            'security_id': providerPolicyReady
+                ? {
+                    'status': 'AVAILABLE',
+                    'signature': 'VALID',
+                    'ref': {
+                      'id': sId,
+                      'version': 1,
+                      'sha256': hash,
+                      'environment': 'test_ui',
+                    },
+                    'limits': providerLimits,
+                  }
+                : null,
+            'test_budget_id': null,
+          },
           'policy_epoch': 1,
           'environment': 'test_ui',
         }),
