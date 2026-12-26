@@ -148,7 +148,7 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.section),
           Center(
             child: Text(
-              'IterPrep · Học theo mục tiêu của bạn',
+              'Phiên bản ${const String.fromEnvironment('FLUTTER_BUILD_NAME', defaultValue: '0.1.0')}',
               textAlign: TextAlign.center,
               style: AppTypography.caption(context),
             ),
