@@ -3,6 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:trina_grid/trina_grid.dart';
 
+import '../shadcn.dart';
+import 'display.dart';
+import 'menu.dart';
 import 'tokens.dart';
 
 export 'package:trina_grid/trina_grid.dart'
@@ -31,6 +34,8 @@ class KiteDataTable extends StatelessWidget {
     required this.rows,
     this.onLoaded,
     this.onRowTap,
+    this.rowActionBuilder,
+    this.rowActionTitle = 'Actions',
     this.rowActionIcon = Icons.arrow_forward,
     this.rowActionTooltip = 'Open',
     this.pageSize = 25,
@@ -41,12 +46,12 @@ class KiteDataTable extends StatelessWidget {
   final List<TrinaRow<dynamic>> rows;
   final void Function(TrinaGridStateManager)? onLoaded;
 
-  /// Opens the row. Rendered as an explicit trailing action column, because
-  /// double-tap is undiscoverable and, on desktop, trina_grid detects it with
-  /// a manual timing window that is easy to miss. Double-tap still works as a
-  /// shortcut for anyone who tries it.
+  /// Opens the row from the default trailing menu.
   final void Function(int rowIdx)? onRowTap;
 
+  /// Supplies an existing feature menu without adding another action column.
+  final Widget Function(int rowIdx)? rowActionBuilder;
+  final String rowActionTitle;
   final IconData rowActionIcon;
   final String rowActionTooltip;
   final int pageSize;
@@ -56,6 +61,7 @@ class KiteDataTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = KiteColors.of(context);
     final t = KiteText.of(context);
+    final hasActions = rowActionBuilder != null || onRowTap != null;
 
     return ClipRRect(
       borderRadius: KiteRadius.allMd,
@@ -67,34 +73,46 @@ class KiteDataTable extends StatelessWidget {
         child: TrinaGrid(
           columns: [
             ...columns,
-            if (onRowTap != null)
+            if (hasActions)
               TrinaColumn(
-                title: '',
+                title: rowActionTitle,
                 field: '_actions',
-                width: 64,
-                minWidth: 64,
+                width: 112,
+                minWidth: 112,
+                suppressedAutoSize: true,
                 readOnly: true,
                 enableSorting: false,
                 enableColumnDrag: false,
                 enableContextMenu: false,
                 enableDropToResize: false,
                 textAlign: TrinaColumnTextAlign.center,
+                titleTextAlign: TrinaColumnTextAlign.center,
                 type: TrinaColumnType.text(),
                 renderer: (ctx) => Center(
-                  child: IconButton(
-                    icon: Icon(rowActionIcon, size: 16),
-                    tooltip: rowActionTooltip,
-                    color: c.mutedForeground,
-                    splashRadius: 16,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => onRowTap!(ctx.rowIdx),
-                  ),
+                  child:
+                      rowActionBuilder?.call(ctx.rowIdx) ??
+                      KiteMenu(
+                        trigger: (context, open) => KiteTooltip(
+                          message: rowActionTitle,
+                          child: ShadIconButton.ghost(
+                            icon: const Icon(LucideIcons.ellipsis, size: 16),
+                            onPressed: open,
+                          ),
+                        ),
+                        items: [
+                          KiteMenuItem(
+                            label: rowActionTooltip,
+                            icon: rowActionIcon,
+                            onPressed: () => onRowTap!(ctx.rowIdx),
+                          ),
+                        ],
+                      ),
                 ),
               ),
           ],
           rows: [
             for (final row in rows)
-              if (onRowTap == null)
+              if (!hasActions)
                 row
               else
                 TrinaRow(

@@ -627,6 +627,8 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
         busy,
       )),
       paginate: false,
+      rowActionTitle: 'Thao tác',
+      rowActionBuilder: (index) => _rowMenu(rows[index]),
       columns: [
         for (final field in fields)
           TrinaColumn(
@@ -696,19 +698,6 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                   )
                 : null,
           ),
-        TrinaColumn(
-          title: widget.section == 'accounts' ? 'Thao tác' : '',
-          field: '_menu',
-          width: widget.section == 'accounts' ? 112 : 64,
-          minWidth: widget.section == 'accounts' ? 112 : 64,
-          type: TrinaColumnType.text(),
-          readOnly: true,
-          enableSorting: false,
-          enableColumnDrag: false,
-          enableContextMenu: false,
-          enableDropToResize: false,
-          renderer: (cell) => _rowMenu(rows[cell.rowIdx]),
-        ),
       ],
       rows: [
         for (final row in rows)
@@ -723,7 +712,6 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
                           field: field == 'roles' ? field : null,
                         ),
                 ),
-              '_menu': TrinaCell(value: ''),
             },
           ),
       ],

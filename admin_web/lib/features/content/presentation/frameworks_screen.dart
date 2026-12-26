@@ -311,6 +311,8 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
       KiteDataTable(
         key: ValueKey(filtered.map((f) => '${f.id}:${f.revision}').join('|')),
         paginate: false,
+        rowActionTitle: 'Thao tác',
+        rowActionBuilder: (index) => _rowMenu(filtered[index]),
         columns: [
           for (final entry in const {
             'role': 'Vị trí',
@@ -329,25 +331,11 @@ class _FrameworksScreenState extends ConsumerState<FrameworksScreen> {
               enableColumnDrag: false,
               enableContextMenu: false,
             ),
-          TrinaColumn(
-            title: '',
-            field: '_menu',
-            width: 64,
-            minWidth: 64,
-            type: TrinaColumnType.text(),
-            readOnly: true,
-            enableSorting: false,
-            enableColumnDrag: false,
-            enableContextMenu: false,
-            enableDropToResize: false,
-            renderer: (cell) => Center(child: _rowMenu(filtered[cell.rowIdx])),
-          ),
         ],
         rows: [
           for (final f in filtered)
             TrinaRow(
               cells: {
-                '_menu': TrinaCell(value: ''),
                 'role': TrinaCell(value: f.role),
                 'technology': TrinaCell(value: f.technologyName),
                 'level': TrinaCell(value: levelLabels[f.level] ?? f.level),

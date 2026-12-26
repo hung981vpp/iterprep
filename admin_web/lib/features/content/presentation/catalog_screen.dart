@@ -252,6 +252,8 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 rows.map((r) => '${r.id}:${r.code}:${r.active}').join('|'),
               ),
               paginate: false,
+              rowActionTitle: 'Thao tác',
+              rowActionBuilder: (index) => _rowMenu(rows[index]),
               columns: [
                 for (final column in const {
                   'name': 'Tên',
@@ -269,26 +271,11 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                     enableColumnDrag: false,
                     enableContextMenu: false,
                   ),
-                TrinaColumn(
-                  title: '',
-                  field: '_menu',
-                  width: 64,
-                  minWidth: 64,
-                  type: TrinaColumnType.text(),
-                  readOnly: true,
-                  enableSorting: false,
-                  enableColumnDrag: false,
-                  enableContextMenu: false,
-                  enableDropToResize: false,
-                  renderer: (cell) =>
-                      Center(child: _rowMenu(rows[cell.rowIdx])),
-                ),
               ],
               rows: [
                 for (final item in rows)
                   TrinaRow(
                     cells: {
-                      '_menu': TrinaCell(value: ''),
                       'name': TrinaCell(value: item.name),
                       'code': TrinaCell(value: item.code),
                       'description': TrinaCell(value: item.description ?? '—'),

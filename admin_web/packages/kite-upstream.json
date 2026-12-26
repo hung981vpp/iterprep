@@ -41,9 +41,9 @@
     },
     {
       "path": "lib/src/data_table.dart",
-      "sha256": "6e4f5b27e23d3039cf5c3ede8d5cd30bf8833db0653b436cdb30498f08d6aebe",
+      "sha256": "bb7c6b454e98bb2398dc948e8c503b4a5f4e082fe0b3819eab241263acff3ec3",
       "upstream_sha256": "96ade90c4b416832526aba7a47bbb3a95930b574132a2c6cb70fa6f4958e1b95",
-      "patch": "Comment-only suppression of the Flutter 3.50 legacy Material import deprecation; no component behavior change."
+      "patch": "IterPrep single localized action column (112px, centered, excluded from autosizing), using existing KiteMenu for default or feature-specific row actions; preserves server pagination and exact row callbacks. Existing legacy Material import annotation retained."
     },
     {
       "path": "lib/src/display.dart",

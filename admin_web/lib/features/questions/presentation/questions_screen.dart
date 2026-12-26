@@ -345,6 +345,7 @@ class _QuestionsState extends ConsumerState<QuestionsScreen> {
   ) => KiteDataTable(
     key: ValueKey(items.map((q) => '${q.id}:${q.revision}').join('|')),
     paginate: false,
+    rowActionTitle: 'Thao tác',
     columns: [
       for (final entry in const {
         'stem': 'Nội dung câu hỏi',

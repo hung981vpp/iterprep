@@ -425,7 +425,13 @@ void main() {
           find.textContaining('Cần xác minh đầy đủ trước khi kích hoạt'),
           findsOneWidget,
         );
-        await press(tester, find.byTooltip('Xem chi tiết'));
+        await press(
+          tester,
+          find.byWidgetPredicate(
+            (widget) => widget is KiteTooltip && widget.message == 'Thao tác',
+          ),
+        );
+        await press(tester, find.text('Xem chi tiết'));
         expect(
           c.read(routerProvider).routeInformationProvider.value.uri.path,
           '/settings/ai/$resource/$id',
