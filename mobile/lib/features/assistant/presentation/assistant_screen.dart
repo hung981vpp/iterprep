@@ -60,6 +60,11 @@ class _AssistantChatState extends State<_AssistantChat> {
     final line = AppColors.resolve(context, AppColors.line);
     final brightness = CupertinoTheme.brightnessOf(context);
     final motion = AppMotion.resolve(context, AppMotion.regular);
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardVisible = keyboardHeight > 0;
+    final compactComposer =
+        keyboardVisible &&
+        MediaQuery.sizeOf(context).height - keyboardHeight < 300;
     final theme = chat.ChatTheme(
       colors: chat.ChatColors(
         primary: primary,
@@ -120,77 +125,82 @@ class _AssistantChatState extends State<_AssistantChat> {
                   ),
                   child: material.Material(
                     color: background,
-                    child: chat_ui.Chat(
-                      currentUserId: widget.userId ?? 'signed-out',
-                      resolveUser: (id) async => chat.User(id: id, name: 'Bạn'),
-                      chatController: _messages,
-                      theme: theme,
-                      builders: chat.Builders(
-                        // The library's sliver list measures the composer so
-                        // suggestions remain reachable with large text/keyboard.
-                        emptyChatListBuilder: (_) => const SizedBox.shrink(),
-                        chatAnimatedListBuilder: (context, itemBuilder) =>
-                            chat_ui.ChatAnimatedList(
-                              itemBuilder: itemBuilder,
-                              handleSafeArea: false,
-                              initialScrollToEndMode:
-                                  chat_ui.InitialScrollToEndMode.none,
-                              insertAnimationDuration: motion,
-                              removeAnimationDuration: motion,
-                              scrollToEndAnimationDuration: motion,
-                              topPadding: 0,
-                              topSliver: SliverToBoxAdapter(
-                                child: AssistantWelcome(onSuggestion: _suggest),
+                    child: Actions(
+                      actions: <Type, Action<Intent>>{
+                        EditableTextTapOutsideIntent:
+                            CallbackAction<EditableTextTapOutsideIntent>(
+                              onInvoke: (intent) {
+                                intent.focusNode.unfocus();
+                                return null;
+                              },
+                            ),
+                      },
+                      child: chat_ui.Chat(
+                        currentUserId: widget.userId ?? 'signed-out',
+                        resolveUser: (id) async =>
+                            chat.User(id: id, name: 'Bạn'),
+                        chatController: _messages,
+                        theme: theme,
+                        builders: chat.Builders(
+                          // The library's sliver list measures the composer so
+                          // suggestions remain reachable with large text/keyboard.
+                          emptyChatListBuilder: (_) => const SizedBox.shrink(),
+                          chatAnimatedListBuilder: (context, itemBuilder) =>
+                              chat_ui.ChatAnimatedList(
+                                itemBuilder: itemBuilder,
+                                handleSafeArea: false,
+                                initialScrollToEndMode:
+                                    chat_ui.InitialScrollToEndMode.none,
+                                insertAnimationDuration: motion,
+                                removeAnimationDuration: motion,
+                                scrollToEndAnimationDuration: motion,
+                                topPadding: 0,
+                                topSliver: SliverToBoxAdapter(
+                                  child: AssistantWelcome(
+                                    onSuggestion: _suggest,
+                                  ),
+                                ),
+                              ),
+                          composerBuilder: (_) => chat_ui.Composer(
+                            key: const ValueKey('assistant-composer'),
+                            textEditingController: _draft,
+                            focusNode: _focus,
+                            left: 16,
+                            right: 16,
+                            bottom: 4,
+                            sigmaX: 0,
+                            sigmaY: 0,
+                            handleSafeArea: false,
+                            padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
+                            gap: 4,
+                            backgroundColor: background,
+                            inputFillColor: surface,
+                            inputBorder: material.OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              borderSide: BorderSide(color: line),
+                            ),
+                            hintText: 'Nhắn với IterPrep…',
+                            textColor: ink,
+                            hintColor: muted,
+                            keyboardAppearance: brightness,
+                            maxLines: compactComposer ? 1 : 3,
+                            attachmentIcon: null,
+                            sendIcon: Semantics(
+                              label: 'Gửi tin nhắn, chưa khả dụng',
+                              child: const Icon(
+                                CupertinoIcons.arrow_up_circle_fill,
+                                size: 36,
                               ),
                             ),
-                        composerBuilder: (_) => chat_ui.Composer(
-                          key: const ValueKey('assistant-composer'),
-                          textEditingController: _draft,
-                          focusNode: _focus,
-                          left: 16,
-                          right: 16,
-                          bottom: 4,
-                          sigmaX: 0,
-                          sigmaY: 0,
-                          handleSafeArea: false,
-                          padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
-                          gap: 4,
-                          topWidget: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                            child: Text(
-                              'Trò chuyện đang được chuẩn bị',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.caption(context)
-                                  .copyWith(fontSize: 11),
+                            // Until a real chat API exists, drafts stay here and
+                            // are never presented as delivered or AI responses.
+                            sendButtonDisabled: true,
+                            inputClearMode: chat_ui.InputClearMode.never,
+                            sendIconColor: primary,
+                            emptyFieldSendIconColor: AppColors.resolve(
+                              context,
+                              AppColors.disabledInk,
                             ),
-                          ),
-                          backgroundColor: background,
-                          inputFillColor: surface,
-                          inputBorder: material.OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(24),
-                            borderSide: BorderSide(color: line),
-                          ),
-                          hintText: 'Nhắn với IterPrep…',
-                          textColor: ink,
-                          hintColor: muted,
-                          keyboardAppearance: brightness,
-                          maxLines: 3,
-                          attachmentIcon: null,
-                          sendIcon: Semantics(
-                            label: 'Gửi tin nhắn, chưa khả dụng',
-                            child: const Icon(
-                              CupertinoIcons.arrow_up_circle_fill,
-                              size: 36,
-                            ),
-                          ),
-                          // Until a real chat API exists, drafts stay here and
-                          // are never presented as delivered or AI responses.
-                          sendButtonDisabled: true,
-                          inputClearMode: chat_ui.InputClearMode.never,
-                          sendIconColor: primary,
-                          emptyFieldSendIconColor: AppColors.resolve(
-                            context,
-                            AppColors.disabledInk,
                           ),
                         ),
                       ),

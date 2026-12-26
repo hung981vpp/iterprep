@@ -1,5 +1,26 @@
 # Trạng thái khung phát triển
 
+Follow-up PR #58 bỏ chú thích phía trên ô chat theo yêu cầu owner, không còn
+thêm/bớt slot theo IME để input không bị remount. Regression kiểm tra cùng một
+EditableTextState, focus và kết nối bàn phím qua các chiều cao IME: trước sửa
+3/3 FAIL do EditableText cũ bị dispose, sau sửa 3/3 PASS. Cập nhật trên chính
+nhánh `fix/mobile-assistant-keyboard`, giữ vị trí ô nhập và logic ẩn tab đã có.
+Owner đã xác nhận bàn phím giữ ổn định trên Pixel. Bổ sung chạm ngoài ô nhập
+để đóng bàn phím bằng action Flutter chỉ trong màn chat; 3 regression kiểm tra
+đóng/mở lại, giữ focus khi chạm ô nhập và giữ nguyên draft đều PASS. Đã hot
+reload lên Pixel, giữ phiên debug và dữ liệu. Full Mobile 659 PASS, analyzer và
+format PASS; thao tác chạm ngoài đã kiểm tra bằng widget test, chờ owner thử
+trực tiếp trên Pixel. Chưa kiểm tra IME iOS.
+
+Bản sửa bàn phím AI Agent ở `fix/mobile-assistant-keyboard`, phụ thuộc PR #57
+(`203307c`), bỏ resize IME kép giữa shell và page chat. Ô nhập bám bàn phím,
+tab/padding tab chỉ ẩn khi AI Agent đang mở IME, hiện lại khi đóng. Composer
+gọn hơn trên viewport thấp và giữ draft. Ba regression qua app shell thật
+tái hiện lỗi trước sửa; sau sửa 20 kiểm tra liên quan và full Mobile 659 PASS,
+analyzer/format PASS. Pixel debug hot reload thành công; ảnh chỉ đọc sau reload
+đang ở trạng thái bàn phím đóng và draft còn nguyên. Vị trí IME mở được kiểm
+bằng widget regression; chưa nghiệm thu lại IME iOS hoặc đo hiệu năng thiết bị.
+
 Theo yêu cầu owner, toàn bộ Mobile dùng Google Sans từ `AppTypography.family`,
 gồm Auth/onboarding, Home, đánh giá, hồ sơ năng lực, lộ trình, luyện tập,
 AI Agent và Cá nhân. Các chỗ đặt Be Vietnam Pro trực tiếp đã dùng font chung;
