@@ -25,11 +25,12 @@ class AppPage extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
-    navigationBar: compact
+    navigationBar: compact && back
         ? CupertinoNavigationBar(
             backgroundColor: AppColors.resolve(context, AppColors.background),
             border: null,
             automaticallyImplyLeading: false,
+            middle: const SizedBox.shrink(),
             leading: back
                 ? CupertinoNavigationBarBackButton(
                     previousPageTitle: 'Quay lại',
@@ -38,129 +39,119 @@ class AppPage extends StatelessWidget {
                         context.canPop() ? context.pop() : context.go('/home'),
                   )
                 : null,
-            middle: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodyStrong(context).copyWith(fontSize: 18),
-              ),
-            ),
           )
         : null,
-    child: SafeArea(
-      child: CustomScrollView(
-        physics: onRefresh == null
-            ? null
-            : const BouncingScrollPhysics(
-                parent: AlwaysScrollableScrollPhysics(),
-              ),
-        slivers: [
-          if (onRefresh != null)
-            CupertinoSliverRefreshControl(onRefresh: onRefresh),
-          SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (back && !compact)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.md,
-                            ),
-                            child: CupertinoButton(
-                              padding: EdgeInsets.zero,
-                              onPressed: () => context.canPop()
-                                  ? context.pop()
-                                  : context.go('/home'),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: AppColors.resolve(
-                                    context,
-                                    AppColors.tint,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.pill,
-                                  ),
-                                  border: Border.all(
+    child: Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: title,
+      child: SafeArea(
+        child: CustomScrollView(
+          physics: onRefresh == null
+              ? null
+              : const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+          slivers: [
+            if (onRefresh != null)
+              CupertinoSliverRefreshControl(onRefresh: onRefresh),
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (back && !compact)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.md,
+                              ),
+                              child: CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                onPressed: () => context.canPop()
+                                    ? context.pop()
+                                    : context.go('/home'),
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
                                     color: AppColors.resolve(
                                       context,
-                                      AppColors.line,
+                                      AppColors.tint,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    border: Border.all(
+                                      color: AppColors.resolve(
+                                        context,
+                                        AppColors.line,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpacing.lg,
-                                    vertical: 11,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        CupertinoIcons.chevron_left,
-                                        size: 16,
-                                        color: AppColors.resolve(
-                                          context,
-                                          AppColors.headingInk,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.lg,
+                                      vertical: 11,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          CupertinoIcons.chevron_left,
+                                          size: 16,
+                                          color: AppColors.resolve(
+                                            context,
+                                            AppColors.headingInk,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Quay lại',
-                                        style: AppTypography.bodyStrong(context)
-                                            .copyWith(
-                                              fontSize: 14,
-                                              color: AppColors.resolve(
-                                                context,
-                                                AppColors.headingInk,
-                                              ),
-                                            ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Quay lại',
+                                          style:
+                                              AppTypography.bodyStrong(context)
+                                                  .copyWith(
+                                                    fontSize: 14,
+                                                    color: AppColors.resolve(
+                                                      context,
+                                                      AppColors.headingInk,
+                                                    ),
+                                                  ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      if (!compact) ...[
-                        const PreviewLabel(),
-                        const SizedBox(height: 22),
-                        if (eyebrow != null) ...[
-                          Kicker(eyebrow!),
-                          const SizedBox(height: AppSpacing.sm),
+                        if (!compact) ...[
+                          const PreviewLabel(),
+                          const SizedBox(height: 22),
+                          if (eyebrow != null) ...[
+                            Kicker(eyebrow!),
+                            const SizedBox(height: AppSpacing.sm),
+                          ],
                         ],
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: heading(30, context: context),
-                          ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          MutedText(subtitle!),
+                        ],
+                        SizedBox(
+                          height: compact ? AppSpacing.lg : AppSpacing.xxl,
                         ),
+                        ...children,
                       ],
-                      if (subtitle != null) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        MutedText(subtitle!),
-                      ],
-                      SizedBox(
-                        height: compact ? AppSpacing.lg : AppSpacing.xxl,
-                      ),
-                      ...children,
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
