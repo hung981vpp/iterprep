@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+Trang chủ Mobile được thiết kế lại trên `style/mobile-home-refresh`, phụ thuộc
+PR #62 (`c034681`). Lời chào, thẻ bước tiếp theo nền navy, lối tắt học tập và AI
+Agent dùng Google Sans/palette hiện có. Giữ nguyên dữ liệu goal/learning, recovery
+và route nhiệm vụ; không tạo điểm, tiến độ hoặc phản hồi AI giả.
+29 kiểm tra riêng Trang chủ và full Mobile 694 PASS; analyzer/format PASS.
+Preview synthetic sáng/tối đã xem; có regression 375px, xoay ngang, chữ 2x và
+giảm chuyển động. Hot reload Pixel thành công; ảnh ADB xác nhận Trang chủ mới
+với mục tiêu đã lưu. Giữ phiên debug, không build/cài APK mới cho đợt UI này.
+Chưa kiểm tra thao tác trên iOS hoặc đo hiệu năng thiết bị thật.
+
 Admin Web dùng Google Sans đóng gói offline, gồm typography chung, component
 Kite/Shadcn, biểu mẫu và màn tải HTML ban đầu. Font variable và giấy phép OFL
 được giữ trong asset riêng của Admin. Nhánh `style/admin-google-sans` phụ thuộc
