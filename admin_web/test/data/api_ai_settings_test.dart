@@ -13,6 +13,36 @@ import '../support/ai_fixtures.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  test(
+    'Model validation identifies the field without exposing server details',
+    () async {
+      final auth = FakeAuth()..login();
+      addTearDown(auth.close);
+      final adapter = Adapter(
+        (r) => jsonResponse({
+          'detail': {
+            'code': 'invalid_provider_model',
+            'input': 'SYNTHETIC_SECRET_MUST_NOT_DISPLAY',
+          },
+        }, status: 422),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      await expectLater(
+        AdminApi(dio, auth, 'user-1').request('admin/ai/provider-versions'),
+        throwsA(
+          isA<ApiFailure>()
+              .having((e) => e.message, 'message', contains('Tên model'))
+              .having(
+                (e) => e.message,
+                'secret',
+                isNot(contains('SYNTHETIC_SECRET')),
+              ),
+        ),
+      );
+    },
+  );
   for (final invalid in [
     'legacy',
     'blocked',

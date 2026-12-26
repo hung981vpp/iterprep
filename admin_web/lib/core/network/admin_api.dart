@@ -101,6 +101,7 @@ class AdminApi {
           : null;
       final status = e.response?.statusCode;
       final message = switch (code) {
+        'invalid_provider_model' => 'Tên model chưa hợp lệ. Nhập đúng tên từ nhà cung cấp, tối đa 200 ký tự và không có khoảng trắng.',
         'revision_conflict' =>
           'Bản nháp đã thay đổi. Tải lại trước khi sửa tiếp.',
         'publication_not_ready' =>
