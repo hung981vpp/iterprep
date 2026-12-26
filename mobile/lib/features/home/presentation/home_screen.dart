@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,6 +8,7 @@ import '../../../shared/widgets/widgets.dart';
 import '../../career/career.dart';
 import '../../learning/presentation/learning_controller.dart';
 import '../../../core/network/api_client.dart';
+import 'widgets/home_header.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -142,12 +144,8 @@ class HomeScreen extends ConsumerWidget {
       heroAction = 'Đến trợ lý học tập';
       heroTap = () => context.go('/ai');
     }
-    return AppPage(
-      title: 'Trang chủ',
-      compact: true,
+    return _HomePage(
       children: [
-        const _WelcomeHeader(),
-        const SizedBox(height: AppSpacing.xxl),
         if (checking) ...[
           const Align(
             alignment: Alignment.centerLeft,
@@ -317,57 +315,62 @@ class _NavCard extends StatelessWidget {
   );
 }
 
-class _WelcomeHeader extends StatelessWidget {
-  const _WelcomeHeader();
+class _HomePage extends StatelessWidget {
+  const _HomePage({required this.children});
+  final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Chào bạn,', style: AppTypography.body(context)),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Hôm nay,\nmình học gì?',
-              style: AppTypography.display(context).copyWith(fontSize: 32),
+  Widget build(BuildContext context) => CupertinoPageScaffold(
+    child: Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: 'Trang chủ',
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        key: const ValueKey('home-page-system-bars'),
+        value: appSystemOverlayStyle(CupertinoTheme.brightnessOf(context))
+            .copyWith(
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Một bước nhỏ, gần hơn với mục tiêu.',
-              style: AppTypography.caption(context).copyWith(fontSize: 13),
+        child: Stack(
+          children: [
+            SafeArea(
+              child: CustomScrollView(
+                slivers: [
+                  const SliverToBoxAdapter(child: HomeHeader()),
+                  SliverToBoxAdapter(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: children,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Keep a brown backing under light system icons while the curved
+            // banner scrolls away; its transparent corners must not expose cream.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top,
+              child: ColoredBox(
+                key: const ValueKey('home-status-bar-backing'),
+                color: AppColors.resolve(context, AppColors.homeHeaderSurface),
+              ),
             ),
           ],
         ),
       ),
-      const SizedBox(width: AppSpacing.sm),
-      CupertinoButton(
-        key: const ValueKey('home-profile'),
-        padding: EdgeInsets.zero,
-        onPressed: () => context.go('/profile'),
-        child: Semantics(
-          label: 'Mở trang cá nhân',
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.resolve(context, AppColors.surface),
-              border: Border.all(
-                color: AppColors.resolve(context, AppColors.line),
-              ),
-            ),
-            child: Icon(
-              CupertinoIcons.person,
-              size: 22,
-              color: AppColors.resolve(context, AppColors.headingInk),
-            ),
-          ),
-        ),
-      ),
-    ],
+    ),
   );
 }
 

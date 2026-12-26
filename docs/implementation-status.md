@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+Theo ảnh tham khảo owner khoanh riêng header, `style/mobile-home-curved-header`
+(phụ thuộc PR #63, `a79bbfd`) thay lời chào lớn bằng banner sát mép, đáy cong và
+họa tiết chéo. Header dùng nâu thương hiệu và chữ kem theo yêu cầu owner;
+giữ palette, logo và font Google Sans của IterPrep.
+Lời chào theo Auth; hai nút mở màn AI Agent/Cá nhân hiện có. Nội dung học tập,
+guard và dữ liệu không đổi. Status bar có nền nâu cố định để không mất tương
+phản lúc banner cuộn ra khỏi màn hình. Full Mobile 697 PASS; analyzer/format PASS.
+Preview synthetic sáng/tối đã xem; ảnh Pixel xác nhận bản nâu cuối cùng sau
+hot reload. Giữ phiên debug, không build/cài APK mới; chưa kiểm tra iOS.
+
 Trang chủ Mobile được thiết kế lại trên `style/mobile-home-refresh`, phụ thuộc
 PR #62 (`c034681`). Lời chào, thẻ bước tiếp theo nền navy, lối tắt học tập và AI
 Agent dùng Google Sans/palette hiện có. Giữ nguyên dữ liệu goal/learning, recovery

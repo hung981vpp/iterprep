@@ -18,6 +18,8 @@ import 'package:iterprep/features/competency/presentation/competency_screen.dart
 import 'package:iterprep/features/learning/presentation/learning_screen.dart';
 import 'package:iterprep/features/profile/presentation/appearance_controller.dart';
 import 'package:iterprep/features/auth/auth_providers.dart';
+import 'package:iterprep/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/features/home/presentation/widgets/home_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/api_adapter.dart';
@@ -161,6 +163,72 @@ void main() {
   setUpAll(loadFonts);
 
   group('Home data states', () {
+    for (final dark in [false, true]) {
+      testWidgets(
+        'curved banner reaches screen edges and clears the status bar dark=$dark',
+        (tester) async {
+          tester.view.padding = const FakeViewPadding(top: 44);
+          addTearDown(tester.view.resetPadding);
+          await mountHome(
+            tester,
+            goalServer(),
+            dark: dark,
+            size: const Size(375, 812),
+          );
+          final banner = tester.getRect(find.byType(HomeHeader));
+          expect(banner.left, 0);
+          expect(banner.top, 44);
+          expect(banner.width, 375);
+          final profile = tester.getRect(
+            find.byKey(const ValueKey('home-profile')),
+          );
+          expect(profile.top, greaterThanOrEqualTo(44));
+          expect(profile.width, greaterThanOrEqualTo(44));
+          expect(profile.height, greaterThanOrEqualTo(44));
+          final bars = tester
+              .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+                find.byKey(const ValueKey('home-page-system-bars')),
+              )
+              .value;
+          expect(bars.statusBarIconBrightness, Brightness.light);
+          expect(
+            bars.systemNavigationBarIconBrightness,
+            dark ? Brightness.light : Brightness.dark,
+          );
+          final surface = dark
+              ? AppColors.homeHeaderSurface.darkColor
+              : AppColors.homeHeaderSurface.color;
+          final contrast =
+              (AppColors.brandCream.computeLuminance() + .05) /
+              (surface.computeLuminance() + .05);
+          expect(contrast, greaterThanOrEqualTo(4.5));
+          final backing = find.byKey(const ValueKey('home-status-bar-backing'));
+          expect(tester.getRect(backing), const Rect.fromLTWH(0, 0, 375, 44));
+          await tester.ensureVisible(find.text('Lịch sử đánh giá và học tập'));
+          await tester.pumpAndSettle();
+          expect(tester.getRect(backing), const Rect.fromLTWH(0, 0, 375, 44));
+          expect(
+            tester.widget<ColoredBox>(backing).color.toARGB32(),
+            surface.toARGB32(),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+    testWidgets(
+      'the greeting follows Auth without requesting a profile or retaining the prior name',
+      (tester) async {
+        final container = await mountHome(tester, goalServer());
+        expect(find.text('Chào bạn, Người học!'), findsOneWidget);
+        final auth =
+            container.read(authRepositoryProvider) as FakeAuthRepository;
+        auth.emit(const AuthSnapshot());
+        await tester.pumpAndSettle();
+        expect(find.text('Chào bạn!'), findsOneWidget);
+        expect(find.text('Chào bạn, Người học!'), findsNothing);
+        expect(requestLog.where((path) => path.contains('/me')), isEmpty);
+      },
+    );
     void expectNeutralShortcuts() {
       expect(find.byKey(const ValueKey('home-nav-competency')), findsOneWidget);
       expect(find.byKey(const ValueKey('home-nav-learning')), findsOneWidget);
@@ -341,9 +409,17 @@ void main() {
       final container = await mountHome(tester, goalServer());
       for (final entry in {
         'home-nav-assistant': '/ai',
+        'home-header-assistant': '/ai',
         'home-profile': '/profile',
       }.entries) {
         container.read(routerProvider).go('/home');
+        await tester.pumpAndSettle();
+        // The shell restores the previous scroll position. Reveal the banner
+        // before looking up its lazily built actions on the next visit.
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(0);
         await tester.pumpAndSettle();
         final shortcut = find.byKey(ValueKey(entry.key));
         await tester.ensureVisible(shortcut);
