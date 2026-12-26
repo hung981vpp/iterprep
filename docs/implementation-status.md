@@ -15,6 +15,11 @@ bằng màn login, thất bại giữ phiên và báo lỗi. Không đổi sign-
 cấu hình Auth. Regression kiểm tra cả ba nhánh và không còn Back vào profile
 sau khi đăng xuất thành công.
 26 kiểm tra Cá nhân/trợ giúp và full Mobile 689 PASS; analyzer/format PASS.
+Sau khi mất phiên debug, app mở lại APK cũ nên hot reload trước đó không còn.
+Đã build/cài đè APK debug mới bằng `adb install -r`, kiểm tra chữ ký khớp bản cũ
+và SHA-256 bản cài khớp `0bb35b89135ef2aabb9467395ffd40ff88b3b30954f9ba5e788cf2a46de90b81`.
+Ảnh Pixel sau khi khởi chạy binary mới xác nhận menu mới, không có thẻ mục tiêu,
+tài khoản vẫn đăng nhập. Giữ phiên debug mới; không thử đăng xuất tài khoản thật.
 
 Nhánh `feat/mobile-ai-elements` phụ thuộc PR #59 (`6715263`), thay Flyer Chat bằng
 `flutter_ai_elements` 0.5.1 (bản Flutter cộng đồng). Lời chào dùng component gốc;
