@@ -37,6 +37,11 @@ Riêng nhánh AI Agent, page chat chịu trách nhiệm resize theo bàn phím m
 shell ngoài không trừ lại inset. Khi IME mở, ẩn thanh tab và bỏ phần padding dự
 phòng của tab ở cả giao diện Glass lẫn chữ lớn. Composer thu về một dòng khi
 viewport thấp; nội dung soạn vẫn giữ nguyên khi đổi chiều cao hoặc đóng IME.
+Giữ slot `Composer.topWidget` luôn tồn tại, chỉ đổi visibility của chú thích;
+không đổi số child phía trước input row khi IME mở để tránh remount EditableText,
+mất focus và đóng kết nối bàn phím.
+Màn chat xử lý `EditableTextTapOutsideIntent` để chạm ngoài ô nhập sẽ bỏ focus,
+đóng bàn phím; giữ nguyên draft và hành vi chọn chữ bên trong ô nhập.
 
 Thông báo thao tác Admin dùng `KiteToast` có sẵn, gồm thành công, cảnh báo và lỗi;
 không dùng alert đỏ cho trạng thái OAuth đang chờ. Loading hiển thị riêng. Hướng

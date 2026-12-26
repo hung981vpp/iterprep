@@ -1,5 +1,17 @@
 # Trạng thái khung phát triển
 
+Follow-up PR #58 giữ `Composer.topWidget` không null khi ẩn chú thích để input
+không bị remount lúc IME mở. Regression cũ được bổ sung kiểm tra cùng một
+EditableTextState, focus và kết nối bàn phím qua các chiều cao IME: trước sửa
+3/3 FAIL do EditableText cũ bị dispose, sau sửa 3/3 PASS. Cập nhật trên chính
+nhánh `fix/mobile-assistant-keyboard`, giữ vị trí ô nhập và logic ẩn tab đã có.
+Owner đã xác nhận bàn phím giữ ổn định trên Pixel. Bổ sung chạm ngoài ô nhập
+để đóng bàn phím bằng action Flutter chỉ trong màn chat; 3 regression kiểm tra
+đóng/mở lại, giữ focus khi chạm ô nhập và giữ nguyên draft đều PASS. Đã hot
+reload lên Pixel, giữ phiên debug và dữ liệu. Full Mobile 659 PASS, analyzer và
+format PASS; thao tác chạm ngoài đã kiểm tra bằng widget test, chờ owner thử
+trực tiếp trên Pixel. Chưa kiểm tra IME iOS.
+
 Bản sửa bàn phím AI Agent ở `fix/mobile-assistant-keyboard`, phụ thuộc PR #57
 (`203307c`), bỏ resize IME kép giữa shell và page chat. Ô nhập bám bàn phím,
 tab/padding tab chỉ ẩn khi AI Agent đang mở IME, hiện lại khi đóng. Composer

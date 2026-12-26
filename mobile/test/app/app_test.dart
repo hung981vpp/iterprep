@@ -51,12 +51,28 @@ void main() {
       final field = find.byType(material.TextField);
       const draft = 'Tôi có thể tạm dừng và tiếp tục bài đánh giá như thế nào?';
       await tester.enterText(field, draft);
+      final editable = tester.state<EditableTextState>(
+        find.byType(EditableText),
+      );
+      final focus = tester.widget<Composer>(find.byType(Composer)).focusNode!;
+      expect(focus.hasFocus, isTrue);
       for (final keyboard in [config.keyboard, config.keyboard + 20, 0.0]) {
         tester.view.viewInsets = FakeViewPadding(
           bottom: keyboard * config.ratio,
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(
+          tester.state<EditableTextState>(find.byType(EditableText)),
+          same(editable),
+          reason: 'Opening IME must not recreate the text input',
+        );
+        expect(
+          focus.hasFocus,
+          isTrue,
+          reason: 'Changing IME height must preserve input focus',
+        );
+        if (keyboard > 0) expect(tester.testTextInput.isVisible, isTrue);
         expect(
           tester
               .widget<Composer>(find.byType(Composer))
@@ -85,6 +101,35 @@ void main() {
           );
         }
       }
+      // A touch inside the editor keeps IME open; a background touch closes it.
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isTrue);
+      tester.view.viewInsets = FakeViewPadding(
+        bottom: config.keyboard * config.ratio,
+      );
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(4, 40));
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      tester.view.viewInsets = const FakeViewPadding();
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(focus.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(
+        tester
+            .widget<Composer>(find.byType(Composer))
+            .textEditingController!
+            .text,
+        draft,
+      );
+      expect(
+        tester.state<EditableTextState>(find.byType(EditableText)),
+        same(editable),
+      );
       container.read(routerProvider).go('/profile');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
