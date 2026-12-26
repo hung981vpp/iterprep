@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/ai_settings/presentation/ai_editor_screen.dart';
+import 'package:iterprep_admin/features/ai_settings/ai_settings_providers.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
 import 'package:iterprep_admin/shared/navigation/admin_detail_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -437,6 +438,153 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets(
+    'Model options load after debounce, search, select and allow manual entry',
+    (tester) async {
+      final api = AiFixtureApi()..providerPolicyReady = true;
+      final adapter = Adapter(api.aiRespond);
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers/new');
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-field-base_url')),
+        'https://provider.example/v1',
+      );
+      final bearer = find.byKey(const ValueKey('ai-field-bearer'));
+      await tester.ensureVisible(bearer);
+      await tester.enterText(bearer, 'SYNTHETIC_FIRST');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(bearer, 'SYNTHETIC_FINAL');
+      await tester.pump(const Duration(milliseconds: 799));
+      expect(
+        adapter.requests.where((r) => r.path.endsWith('models/discover')),
+        isEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 2));
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.where((r) => r.path.endsWith('models/discover')),
+        hasLength(1),
+      );
+      final options = find.byKey(const ValueKey('ai-model-options'));
+      await tester.ensureVisible(options);
+      await tester.tap(options);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-model-search')),
+        'luna',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('ai-model-option-cx/gpt-5.6-luna(max)')),
+      );
+      await tester.pumpAndSettle();
+      final model = find.byKey(const ValueKey('ai-field-model'));
+      expect(
+        tester.widget<ShadInput>(model).controller!.text,
+        'cx/gpt-5.6-luna(max)',
+      );
+      await tester.enterText(model, 'SYNTHETIC-manual');
+      expect(
+        tester.widget<ShadInput>(model).controller!.text,
+        'SYNTHETIC-manual',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Model-list auth failure leaves manual entry available without reflecting the key',
+    (tester) async {
+      final api = AiFixtureApi()..providerPolicyReady = true;
+      final adapter = Adapter(
+        (r) => r.path.endsWith('models/discover')
+            ? jsonResponse({
+                'detail': {
+                  'code': 'provider_auth',
+                  'raw': 'SYNTHETIC_SECRET_REFLECTION',
+                },
+              }, status: 502)
+            : api.aiRespond(r),
+      );
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers/new');
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-field-base_url')),
+        'https://provider.example/v1',
+      );
+      final bearer = find.byKey(const ValueKey('ai-field-bearer'));
+      await tester.ensureVisible(bearer);
+      await tester.enterText(bearer, 'SYNTHETIC_KEY');
+      await tester.pump(const Duration(milliseconds: 801));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('API chưa chấp nhận khóa này'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SYNTHETIC_SECRET_REFLECTION'), findsNothing);
+      expect(
+        tester
+            .widget<ShadInput>(find.byKey(const ValueKey('ai-field-model')))
+            .enabled,
+        isTrue,
+      );
+      expect(c.read(aiModelCatalogProvider).models, isEmpty);
+    },
+  );
+  for (final change in ['url', 'logout']) {
+    testWidgets('Late model list is discarded after $change', (tester) async {
+      final auth = FakeAuth()..login();
+      final api = AiFixtureApi()..providerPolicyReady = true;
+      final pending = Completer<ResponseBody>();
+      final adapter = Adapter(
+        (r) => r.path.endsWith('models/discover')
+            ? pending.future
+            : api.aiRespond(r),
+      );
+      final c = await mountAdmin(tester, auth: auth, adapter: adapter);
+      c.read(routerProvider).go('/settings/ai/providers/new');
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('ai-field-base_url')),
+        'https://provider.example/v1',
+      );
+      final bearer = find.byKey(const ValueKey('ai-field-bearer'));
+      await tester.ensureVisible(bearer);
+      await tester.enterText(bearer, 'SYNTHETIC_KEY');
+      await tester.pump(const Duration(milliseconds: 801));
+      await tester.pump();
+      expect(c.read(aiModelCatalogProvider).loading, isTrue);
+      if (change == 'logout') {
+        await auth.signOut();
+      } else {
+        await tester.enterText(
+          find.byKey(const ValueKey('ai-field-base_url')),
+          '',
+        );
+      }
+      await tester.pump();
+      pending.complete(
+        jsonResponse({
+          'models': ['SYNTHETIC_OLD_MODEL'],
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('SYNTHETIC_OLD_MODEL'), findsNothing);
+      if (change == 'url') {
+        expect(c.read(aiModelCatalogProvider).models, isEmpty);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+  testWidgets(
     'Missing server configuration is explained without manual fields or writes',
     (tester) async {
       final api = AiFixtureApi();
@@ -707,7 +855,7 @@ void main() {
         final pending = Completer<ResponseBody>();
         final writes = <Map<String, dynamic>>[];
         final adapter = Adapter((r) {
-          if (r.method == 'POST') {
+          if (r.method == 'POST' && r.path.endsWith('provider-versions')) {
             writes.add(jsonDecode(jsonEncode(r.data)) as Map<String, dynamic>);
             if (logoutDuringWrite) return pending.future;
             return jsonResponse({

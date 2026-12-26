@@ -38,9 +38,10 @@ def test_unconfigured_control_plane_is_503_not_fake_success(client):
     "body",
     [{"credential": {"bearer": "SYNTHETIC_SECRET_CANARY"}}, {"unknown": "SYNTHETIC_SECRET_CANARY"}],
 )
-def test_validation_never_echoes_secret_input(client, body):
+@pytest.mark.parametrize("path", ["provider-versions", "models/discover"])
+def test_validation_never_echoes_secret_input(client, body, path):
     r = client.post(
-        "/v1/admin/ai/provider-versions",
+        f"/v1/admin/ai/{path}",
         json=body,
         headers={"Authorization": "Bearer synthetic", "Idempotency-Key": str(uuid4())},
     )
@@ -48,9 +49,10 @@ def test_validation_never_echoes_secret_input(client, body):
     assert set(r.json()["detail"]) == {"code", "correlation_id"}
 
 
-def test_actual_body_size_bound(client):
+@pytest.mark.parametrize("path", ["provider-versions", "models/discover"])
+def test_actual_body_size_bound(client, path):
     r = client.post(
-        "/v1/admin/ai/provider-versions",
+        f"/v1/admin/ai/{path}",
         content=b"x" * 65537,
         headers={"Authorization": "Bearer synthetic", "Content-Type": "application/json"},
     )

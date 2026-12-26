@@ -146,6 +146,21 @@ class ProviderDraft(RequestModel):
         return self
 
 
+class ModelCatalogRequest(RequestModel):
+    base_url: str
+    bearer: SecretStr
+
+    @field_validator("base_url")
+    @classmethod
+    def url(cls, value):
+        return ProviderDraft.url(value)
+
+    @field_validator("bearer")
+    @classmethod
+    def credential(cls, value):
+        return NewCredential.secret(value)
+
+
 class TestRequest(RequestModel):
     probe_kind: Literal["PLAN", "GENERATE", "EMBEDDING_SINGLE", "EMBEDDING_BATCH"] | None = None
     budget_policy_id: UUID

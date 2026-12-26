@@ -1,4 +1,4 @@
-"""Admin-only A2 control plane. No imports of providers, graphs or runtime AI services."""
+"""Admin-only A2 control plane; model-name lookup never admits inference or activation."""
 
 import hmac
 import time
@@ -12,6 +12,7 @@ from app.core.database import DatabaseUnavailable
 
 from .contracts import NewCredential
 from .crypto import ControlError, Keyrings, canonical, sha
+from .model_catalog import ModelCatalogReader
 from .policies import PolicyTrust, permits_provider, validate_test_policy
 
 
@@ -37,6 +38,39 @@ def ref(row):
 class ConfigurationService:
     def __init__(self, database, environment, keys: Keyrings, trust: PolicyTrust):
         self.database, self.environment, self.keys, self.trust = database, environment, keys, trust
+        self.catalog_reader = ModelCatalogReader()
+
+    def models(self, user, request):
+        # Reuse current signed destination/limits and actual admin authority.
+        with self.transaction(user) as c:
+            heads = self.heads(c)
+            if not heads or not heads["security_id"]:
+                raise ControlError("operator_policy_unavailable", 503)
+            row, policy = self.policy(c, heads["security_id"], "SECURITY")
+            pinned = ref(row)
+            if request.base_url not in policy.allowed_base_urls:
+                raise ControlError("provider_destination_not_allowed", 422)
+            if (
+                "STANDARD_V1" not in policy.allowed_profiles
+                or request.base_url == "https://api.xingchiapi.com/v1"
+            ):
+                raise ControlError("provider_unsupported_capability", 422)
+        # No transaction held during network I/O; credentials remain in memory only.
+        models = self.catalog_reader(
+            policy,
+            {
+                "base_url": request.base_url,
+                "bearer": request.bearer,
+                "policy_sha256": pinned["sha256"],
+            },
+        )
+        # Discard a result if admin access or the current policy changed in flight.
+        with self.transaction(user) as c:
+            heads = self.heads(c)
+            if not heads or str(heads["security_id"]) != str(policy.id):
+                raise ControlError("configuration_conflict")
+            self.policy(c, policy.id, "SECURITY")
+        return {"models": models}
 
     @contextmanager
     def transaction(self, user, *, write=False):
