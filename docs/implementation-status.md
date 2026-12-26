@@ -1,7 +1,7 @@
 # Trạng thái khung phát triển
 
-Follow-up PR #58 giữ `Composer.topWidget` không null khi ẩn chú thích để input
-không bị remount lúc IME mở. Regression cũ được bổ sung kiểm tra cùng một
+Follow-up PR #58 bỏ chú thích phía trên ô chat theo yêu cầu owner, không còn
+thêm/bớt slot theo IME để input không bị remount. Regression kiểm tra cùng một
 EditableTextState, focus và kết nối bàn phím qua các chiều cao IME: trước sửa
 3/3 FAIL do EditableText cũ bị dispose, sau sửa 3/3 PASS. Cập nhật trên chính
 nhánh `fix/mobile-assistant-keyboard`, giữ vị trí ô nhập và logic ẩn tab đã có.

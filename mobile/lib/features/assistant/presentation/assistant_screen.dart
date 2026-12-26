@@ -173,20 +173,6 @@ class _AssistantChatState extends State<_AssistantChat> {
                             handleSafeArea: false,
                             padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
                             gap: 4,
-                            // Composer conditionally inserts this slot. Keep it
-                            // non-null so the input row retains its element/focus.
-                            topWidget: Visibility(
-                              visible: !keyboardVisible,
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                                child: Text(
-                                  'Trò chuyện đang được chuẩn bị',
-                                  textAlign: TextAlign.center,
-                                  style: AppTypography.caption(context)
-                                      .copyWith(fontSize: 11),
-                                ),
-                              ),
-                            ),
                             backgroundColor: background,
                             inputFillColor: surface,
                             inputBorder: material.OutlineInputBorder(
