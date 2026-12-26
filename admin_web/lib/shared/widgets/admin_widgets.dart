@@ -10,6 +10,7 @@ import 'admin_scroll_view.dart';
 
 export 'admin_skeleton.dart';
 export 'admin_form_grid.dart';
+export 'admin_editor_page.dart';
 
 class AdminPage extends StatelessWidget {
   const AdminPage({

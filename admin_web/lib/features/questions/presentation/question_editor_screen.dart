@@ -209,9 +209,13 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
     final techs = ref.watch(catalogProvider(CatalogKind.technology));
     final skillRows = skills.asData?.value ?? [],
         techRows = techs.asData?.value ?? [];
-    return AdminPage(
-      isForm: true,
-      eyebrow: 'CHUYÊN GIA NỘI DUNG · BIÊN SOẠN CÂU HỎI',
+    return AdminEditorPage(
+      icon: LucideIcons.notebookPen,
+      summary: 'Soạn đề bài, các phương án và phần giải thích trước khi gửi kiểm duyệt.',
+      notes: const [
+        'Chọn một đáp án đúng và giải thích vì sao các phương án còn lại chưa phù hợp.',
+        'Đính kèm nguồn có quyền sử dụng. Lưu nháp không đồng nghĩa với được đưa vào đánh giá.',
+      ],
       title: widget.original == null ? 'Soạn câu hỏi' : 'Sửa bản nháp',
       subtitle: 'Lưu bản nháp trước. Gửi kiểm duyệt là thao tác riêng.',
       actions: [
@@ -586,51 +590,50 @@ class _EditorState extends ConsumerState<QuestionEditorForm> {
           ),
         ),
         const SizedBox(height: AdminSpacing.xl),
-        Paper(
-          padding: const EdgeInsets.all(AdminSpacing.lg),
-          child: Wrap(
-            alignment: WrapAlignment.end,
-            spacing: AdminSpacing.md,
-            runSpacing: AdminSpacing.md,
-            children: [
-              AdminButton(
-                'Xem trước',
-                secondary: true,
-                leading: Icon(
-                  preview ? LucideIcons.eyeOff : LucideIcons.eye,
-                  size: 15,
-                ),
-                onPressed: () => setState(() => preview = !preview),
+        AdminEditorActions(
+          children: [
+            AdminButton(
+              'Hủy',
+              secondary: true,
+              onPressed: command.busy ? null : () => context.go('/questions'),
+            ),
+            AdminButton(
+              'Xem trước',
+              secondary: true,
+              leading: Icon(
+                preview ? LucideIcons.eyeOff : LucideIcons.eye,
+                size: 15,
               ),
-              AdminButton(
-                'Lưu bản nháp',
-                busy: command.busy,
-                leading: const Icon(LucideIcons.save, size: 15),
-                onPressed: () async {
-                  final value = draft;
-                  if (!RegExp(
-                    r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
-                  ).hasMatch(value.familyKey)) {
-                    setState(
-                      () => error = 'Mã nhóm câu hỏi cần đúng định dạng UUID (36 ký tự, gồm chữ, số và dấu gạch nối).',
-                    );
-                    return;
-                  }
-                  if (value.error != null) {
-                    setState(() => error = value.error);
-                    return;
-                  }
-                  setState(() => error = null);
-                  final saved = await ref
-                      .read(questionCommandsProvider.notifier)
-                      .save(value, previous: widget.original);
-                  if (saved != null && context.mounted) {
-                    context.go('/questions/${saved.id}');
-                  }
-                },
-              ),
-            ],
-          ),
+              onPressed: () => setState(() => preview = !preview),
+            ),
+            AdminButton(
+              'Lưu bản nháp',
+              busy: command.busy,
+              leading: const Icon(LucideIcons.save, size: 15),
+              onPressed: () async {
+                final value = draft;
+                if (!RegExp(
+                  r'^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$',
+                ).hasMatch(value.familyKey)) {
+                  setState(
+                    () => error = 'Mã nhóm câu hỏi cần đúng định dạng UUID (36 ký tự, gồm chữ, số và dấu gạch nối).',
+                  );
+                  return;
+                }
+                if (value.error != null) {
+                  setState(() => error = value.error);
+                  return;
+                }
+                setState(() => error = null);
+                final saved = await ref
+                    .read(questionCommandsProvider.notifier)
+                    .save(value, previous: widget.original);
+                if (saved != null && context.mounted) {
+                  context.go('/questions/${saved.id}');
+                }
+              },
+            ),
+          ],
         ),
         if (preview)
           QuestionPreview(

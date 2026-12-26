@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kite_ui/shadcn.dart';
 
-import '../../../core/theme/admin_theme.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../auth/auth_providers.dart';
 import '../console_providers.dart';
@@ -65,8 +64,14 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
   );
 
   @override
-  Widget build(BuildContext context) => AdminPage(
-    isForm: true,
+  Widget build(BuildContext context) => AdminEditorPage(
+    icon: LucideIcons.bookOpen,
+    summary:
+        'Nguồn tri thức giúp trợ lý tìm tài liệu và dẫn chứng cho câu trả lời.',
+    notes: const [
+      'Chỉ nhập nội dung có quyền sử dụng và giữ thông tin xuất xứ.',
+      'Thao tác nhập có thể dùng hạn mức xử lý văn bản. Kiểm tra cấu hình trước khi gửi.',
+    ],
     title: 'Nhập nguồn tri thức',
     subtitle:
         'Thêm tài liệu Markdown, khai báo quyền sử dụng và phạm vi kiến thức.',
@@ -217,12 +222,13 @@ class _SourceEditorState extends ConsumerState<SourceEditor> {
             error!,
             tone: submitted ? AdminNoticeTone.success : AdminNoticeTone.error,
           ),
-        const Divider(height: 32),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: AdminSpacing.md,
-          runSpacing: AdminSpacing.md,
+        AdminEditorActions(
           children: [
+            AdminButton(
+              'Hủy',
+              secondary: true,
+              onPressed: busy ? null : () => context.go('/sources'),
+            ),
             AdminButton(
               'Xác nhận gửi nhập nguồn',
               busy: busy,

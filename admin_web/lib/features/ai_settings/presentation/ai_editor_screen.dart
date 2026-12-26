@@ -377,11 +377,17 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                     ),
                   ),
                 ),
-              Wrap(
-                alignment: WrapAlignment.end,
-                spacing: AdminSpacing.md,
-                runSpacing: AdminSpacing.md,
+              AdminEditorActions(
                 children: [
+                  AiButton(
+                    'Hủy',
+                    onPressed: command.busy
+                        ? null
+                        : () {
+                            clearSecrets();
+                            context.go('/settings/ai');
+                          },
+                  ),
                   if (widget.mode == 'build')
                     AiButton(
                       'Xem trước tập tài liệu',
@@ -397,15 +403,6 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                             widget.mode == 'build' && preview == null
                         ? null
                         : submit,
-                  ),
-                  AiButton(
-                    'Hủy',
-                    onPressed: command.busy
-                        ? null
-                        : () {
-                            clearSecrets();
-                            context.go('/settings/ai');
-                          },
                   ),
                 ],
               ),

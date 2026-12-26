@@ -135,6 +135,25 @@ Bao gồm kiểm tra mở đúng ID của bảng kỹ năng/công nghệ, quyề
 viewport nhỏ và chữ lớn. Ảnh vẫn là fixture synthetic; không thay backend, API,
 phân quyền, dữ liệu hoặc component vendored của Kite.
 
+### Bố cục thêm và sửa nội dung
+
+Các màn kỹ năng/công nghệ, khung năng lực, câu hỏi, nhập nguồn và cấu hình AI
+dùng `AdminEditorPage`: header theo Kite, nội dung chiếm chiều rộng khả dụng và
+cột hướng dẫn 280 px khi vùng nội dung rộng từ 1400 px. Khi hẹp hoặc chữ lớn,
+hướng dẫn chuyển xuống dưới form; trường nhập giữ controller và dữ liệu đang soạn.
+Đây là composition trình bày, không thêm state, repository hoặc hợp đồng API.
+
+Kỹ năng/công nghệ đặt mã và tên cùng hàng khi đủ chỗ, có placeholder và xem trước
+tên hiển thị; mã cũ vẫn khóa. Footer `AdminEditorActions` phân tách phần nhập với
+Hủy/Lưu và hành động xem trước hiện có. AI giữ clear-secret khi hủy, quyền, preview
+và xác nhận nhạy cảm. Không lưu tự động hoặc gửi request khi thay bố cục.
+
+Ảnh review synthetic được render qua widget tests vào
+`output/research/admin-editor-layouts`, không dùng computer use. Kiểm tra gồm
+light/dark, 375 px, landscape 844×390, desktop 1440/1920 và form đang có bản nháp.
+Toàn bộ 252 test Admin PASS, analyzer sạch và build release local PASS.
+Preview phục vụ đúng hash artifact local; artifact production không thay đổi.
+
 ### Skeleton cho trạng thái tải dữ liệu
 
 Các vùng tải nội dung Admin dùng skeleton cùng token màu Kite: hàng/cột cho bảng,

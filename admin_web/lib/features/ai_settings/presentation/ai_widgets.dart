@@ -284,8 +284,13 @@ class AiPageFrame extends ConsumerWidget {
       );
     }
     if (isForm) {
-      return AdminPage(
-        isForm: true,
+      return AdminEditorPage(
+        icon: LucideIcons.slidersHorizontal,
+        summary: 'Thiết lập dịch vụ AI bằng thông tin và quyền đã được người vận hành cấp.',
+        notes: const [
+          'Khóa truy cập chỉ gửi tới máy chủ và không hiển thị lại sau khi lưu.',
+          'Kiểm tra kết nối không tự kích hoạt dịch vụ. Giữ đúng phạm vi và hạn mức được phép.',
+        ],
         title: title,
         actions: actions,
         children: [
