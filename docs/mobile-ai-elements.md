@@ -1,0 +1,45 @@
+# AI Elements trong Mobile
+
+Thư viện: [`flutter_ai_elements` 0.5.1](https://pub.dev/packages/flutter_ai_elements),
+bản Flutter cộng đồng, BSD-3-Clause. Không phải package React do Vercel phát hành.
+Giữ phiên bản cố định trong pubspec/lock; giấy phép dependency được Flutter đóng
+gói trong notices. Không sao chép hoặc sửa source thư viện.
+
+| Thành phần | Sử dụng |
+| --- | --- |
+| `AiEmptyState`, `AiSuggestions` | Lời chào và gợi ý, chỉ điền draft khi chạm |
+| `AiConversationView`, `AiMessageBubble` | Danh sách nhận message qua props, không tự tải |
+| `AiResponse`, `AiCodeBlock` | Markdown/code và sao chép code của thư viện |
+| `AiSources` | Nguồn được truyền vào, không tự tra cứu/xác minh nguồn |
+| `AiMessageActions` | Sao chép câu trả lời đã hoàn tất |
+| `AiLoader`, `AiErrorBanner` | Chỉ xuất hiện theo trạng thái/callback được truyền vào |
+
+Màn runtime hiện truyền danh sách trống, không có dữ liệu hội thoại mẫu. Soạn
+draft/gợi ý vẫn dùng được; gửi và phím bàn phím không tạo tin, không gọi mạng,
+không xóa draft. Backend chat, streaming thật, RAG citations thật, lưu lịch sử,
+thử lại generation, đánh giá phản hồi và voice chưa được nối ở đợt UI này.
+Các trạng thái đó được xem bằng fixture synthetic trong widget tests; không có
+chế độ giả phản hồi ẩn trong app.
+
+`AiComposer` 0.5.1 xóa controller ngay khi submit và chỉ có `enabled` chung cho
+cả editor/gửi. Vì cần giữ soạn nháp trong khi chưa gửi được, editor dùng
+`CupertinoTextField` và nút gửi disabled, không patch package hoặc giả callback.
+Khi mở API chat thật cần đánh giá lại chính sách submit/receipt/draft.
+
+Theme/l10n SDK Material nằm riêng trong `AssistantElementsTheme`. Flutter SDK
+hiện tại deprecated SDK Material; tuy nhiên package 0.5.1 dùng lớp đó, không
+tương thích `ThemeExtension` của fork `material_ui`. Chỉ import/đăng ký locale
+ở scope này có compatibility ignore cụ thể. App vẫn dùng Cupertino và Google
+Sans; code dùng font monospace hệ thống. `uses-material-design` chỉ đóng gói
+glyph Material Icons cần cho các component, không đổi UI root.
+
+Chỉ hiển thị nội dung công khai user/assistant. Không render system messages,
+reasoning, raw tool payload, attachment hoặc unknown data part. Nguồn chỉ nhận
+HTTP(S), không tải favicon, mở URL chỉ qua callback chủ động; không thể coi
+nguồn do UI hiển thị là bằng chứng RAG đã kiểm chứng.
+
+Kiểm tra giữ cùng EditableTextState/focus/draft khi IME đổi chiều cao, đóng/mở,
+chạm ngoài và chữ lớn. Component preview sáng/tối dùng fixture `example.test`;
+font monospace Windows chỉ được đọc khi xuất preview local, không tái phân phối.
+Ảnh/output/debug log không vào Git. Không có thay đổi backend, gateway, model,
+quyền provider, quota, database hoặc kết quả đánh giá năng lực.
