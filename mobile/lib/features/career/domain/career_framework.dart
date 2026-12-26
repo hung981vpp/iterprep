@@ -9,11 +9,13 @@ class CareerFramework {
     required this.technology,
     required this.version,
     required this.skills,
+    this.exploratory = false,
   });
   final String id, role, level, technology;
   final String? careerRoleId;
   final int version;
   final List<String> skills;
+  final bool exploratory;
 
   CareerGoal get goal => CareerGoal(
     role: role,

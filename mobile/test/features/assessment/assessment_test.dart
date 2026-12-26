@@ -187,6 +187,30 @@ Future<void> tap(WidgetTester t, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'Exploratory observations show counts without ability conclusions',
+    (t) async {
+      final raw = Map<String, dynamic>.from(
+        contract()['completed_unpublished'] as Map,
+      );
+      raw['measurement_mode'] = 'EXPLORATORY';
+      raw['result_available'] = false;
+      raw['exploratory_summary'] = [
+        {'skill_id': 'skill', 'answered': 2, 'correct': 1},
+      ];
+      final repo = FixtureRepository()
+        ..value = ApiAssessmentRepository.parse(raw);
+      await mount(t, repo);
+      expect(find.text('1/2 câu đúng trong bài thăm dò'), findsOneWidget);
+      expect(find.text('Đạt mục tiêu'), findsNothing);
+      expect(find.text('Chưa đạt mục tiêu'), findsNothing);
+      expect(find.text('Xem hồ sơ năng lực'), findsNothing);
+      expect(find.textContaining('Ước lượng:'), findsNothing);
+      raw['exploratory_summary'][0]['correct'] = 3;
+      expect(() => ApiAssessmentRepository.parse(raw), throwsFormatException);
+    },
+  );
+
   test(
     'safe parser preserves stable option IDs and withholds unpublished results',
     () {
@@ -434,7 +458,7 @@ void main() {
       repo.value = ApiAssessmentRepository.parse(raw);
       await tap(t, 'Tải lại trạng thái');
       expect(find.text('Chưa đạt mục tiêu'), findsNothing);
-      expect(find.textContaining('Chưa đủ điều kiện'), findsOneWidget);
+      expect(find.textContaining('không phải mức năng lực'), findsOneWidget);
     },
   );
   testWidgets('confirmation cannot affect a replaced session', (t) async {

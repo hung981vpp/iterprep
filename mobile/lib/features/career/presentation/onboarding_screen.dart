@@ -138,7 +138,16 @@ class CareerOnboardingScreen extends ConsumerWidget {
             for (final technology in technologies)
               OnboardingChoice(
                 title: technology,
-                subtitle: 'Khung năng lực ${state.level} đã công bố',
+                subtitle:
+                    remote.asData!.value.frameworks.any(
+                      (f) =>
+                          f.careerRoleId == state.role!.id &&
+                          f.level == state.level &&
+                          f.technology == technology &&
+                          f.exploratory,
+                    )
+                    ? 'Đánh giá thăm dò · chưa có kết quả năng lực chính thức'
+                    : 'Khung năng lực ${state.level} đã công bố',
                 icon: CupertinoIcons.chevron_left_slash_chevron_right,
                 selected: state.technology == technology,
                 enabled: !state.saving,

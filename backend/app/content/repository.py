@@ -15,6 +15,7 @@ class CareerError(Exception):
 
 FRAMEWORK_COLUMNS = """f.id,f.career_role_id,r.name as role,f.level,f.technology,
     t.name as technology_name,f.version,
+    case when f.status='DRAFT' then 'EXPLORATORY' else 'CALIBRATED' end as measurement_mode,
     coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'weight',fs.weight,
         'target_theta',fs.target_theta,'is_required',fs.is_required) order by s.name,s.id)
         from app_private.framework_skills fs join app_private.skills s on s.id=fs.skill_id
@@ -72,7 +73,8 @@ class CareerRepository:
                 "select "
                 + FRAMEWORK_COLUMNS
                 + FRAMEWORK_JOINS
-                + """where f.status='PUBLISHED' and r.is_active and t.is_active
+                + """where (f.status='PUBLISHED' or
+                app_private.exploratory_framework_available(f.id)) and r.is_active and t.is_active
                 and (%s::uuid is null or f.id>%s) and (%s::uuid is null or r.id=%s)
                 and (%s::text is null or f.level=%s) and (%s::text is null or f.technology=%s)
                 order by f.id limit %s""",
@@ -90,7 +92,9 @@ class CareerRepository:
                 "select "
                 + FRAMEWORK_COLUMNS
                 + FRAMEWORK_JOINS
-                + "where f.id=%s and f.status='PUBLISHED' and r.is_active and t.is_active",
+                + """where f.id=%s and (f.status='PUBLISHED' or
+                app_private.exploratory_framework_available(f.id)) and r.is_active
+                and t.is_active""",
                 (framework_id,),
             ).fetchone()
             if not row:
@@ -169,7 +173,9 @@ class CareerRepository:
             row = c.execute(
                 "select f.id"
                 + FRAMEWORK_JOINS
-                + "where f.id=%s and f.status='PUBLISHED' and r.is_active and t.is_active",
+                + """where f.id=%s and (f.status='PUBLISHED' or
+                app_private.exploratory_framework_available(f.id)) and r.is_active
+                and t.is_active""",
                 (framework_id,),
             ).fetchone()
             if not row:

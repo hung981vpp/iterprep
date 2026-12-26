@@ -11,6 +11,7 @@ from app.agents.provider_configuration.service import ConfigurationService
 from app.agents.provider_runtime.resolver import ProviderResolver
 from app.agents.service import AIService
 from app.api.v1.router import router as v1_router
+from app.assessment.exploratory import ExploratoryService
 from app.assessment.repository import AssessmentRepository
 from app.assessment.service import AssessmentService
 from app.content.authoring_repository import ContentRepository
@@ -168,7 +169,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else None
     )
     application.state.assessment_service = (
-        AssessmentService(AssessmentRepository(assessment_database))
+        AssessmentService(
+            AssessmentRepository(assessment_database),
+            exploratory=ExploratoryService(assessment_database),
+        )
         if assessment_database
         else None
     )

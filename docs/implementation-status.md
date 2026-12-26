@@ -1,5 +1,23 @@
 # Trạng thái khung phát triển
 
+Nhánh `feat/exploratory-assessment-flow` tiếp nối PR #53 hoàn thiện đường thăm dò
+Backend Python/Fresher qua chọn mục tiêu, làm bài, khôi phục/tạm dừng và thống kê
+đúng/đã làm theo 6 kỹ năng. Dùng API/DTO/controller hiện có; ngân hàng được pin bằng
+release riêng, không công bố khung hay gán theta/tham số IRT. Công cụ chỉ đọc
+`scripts/prepare-exploratory-release.py` đã đối chiếu 48 họ câu độc lập đã duyệt;
+packet riêng chuẩn bị 12 câu/phiên (2/kỹ năng), chưa kích hoạt. Migration
+`20261226033723_exploratory_assessment_flow.sql` mới được kiểm tra trên DB disposable,
+chưa áp Cloud hoặc deploy backend/Pixel. Không gọi provider hay sửa kết quả đo.
+Kiểm tra local: 636 test Mobile, 35 regression backend liên quan và 78 database
+PASS; 17 test Assessment/security được chạy lại sau khi thêm thời gian phản hồi.
+Analyzer Mobile và Ruff PASS. Đây là kiểm tra fixture/DB disposable, chưa phải
+nghiệm thu phiên người dùng trên Pixel hoặc GACAT đã hiệu chuẩn.
+APK production release đã build thành công (65.310.027 byte), chưa cài thiết bị.
+CI đầu phát hiện Learning thiếu quyền khi dùng chung truy vấn họ câu đã gặp;
+đã sửa bằng projection chỉ trả mã họ câu của chính người học, không cấp quyền đọc
+phiên/đáp án cho Learning. Kiểm tra bổ sung: 9 test thăm dò/RLS, 35 regression
+Learning/Assessment, vòng học synthetic và toàn bộ 78 kiểm tra database PASS.
+
 Mô tả Công nghệ được bổ sung trên nhánh `feat/technology-descriptions`, phụ thuộc
 PR #52: form thêm/sửa, bảng, drawer và API Admin dùng cùng trường nullable tối đa
 4.000 ký tự; hỗ trợ xóa về trống và giữ nhật ký thao tác. Migration

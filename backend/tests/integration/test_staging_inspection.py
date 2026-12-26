@@ -23,7 +23,7 @@ def test_operator_queries_are_read_only_and_execute_against_current_schema(filen
         versions = [
             p.name.split("_", 1)[0] for p in sorted((ROOT / "supabase/migrations").glob("*.sql"))
         ]
-        assert len(versions) == 28
+        assert len(versions) == 29
         # Only the test harness writes synthetic migration metadata; the inspected SQL never does.
         for version in versions[:-1]:
             db.execute("insert into supabase_migrations.schema_migrations values(%s)", (version,))

@@ -48,6 +48,17 @@ nghiệp vụ đánh giá, luyện tập và AI còn là thiết kế, chưa ho�
 
 ## Cấp repository
 
+Đánh giá thăm dò chưa hiệu chuẩn nằm trong module Assessment và dùng các endpoint
+`/assessments` hiện có. `exploratory_releases` mở rõ phạm vi khung nháp/câu nghiên
+cứu đã duyệt; `exploratory_sessions` lưu quan sát riêng vì bảng IRT bắt buộc tham
+số câu hỏi. Luồng này phân bổ câu theo kỹ năng, không gọi đó là GACAT thích ứng,
+không tạo `question_parameters` hoặc `skill_results`. API trả `EXPLORATORY`,
+`result_available=false` và số câu đúng/đã làm theo kỹ năng. Khung vẫn DRAFT,
+theta vẫn null; xuất bản khung, kết quả chính thức, AI và Learning giữ guard cũ.
+Mục tiêu được chọn khi có release ACTIVE khớp revision, hoặc khung PUBLISHED.
+RLS, khóa người dùng/evidence, receipt và audit được dùng lại. Release chỉ được
+chuyên gia mở rõ ràng; thu hồi/revision mới/rút câu sẽ dừng phiên thăm dò.
+
 ```text
 mobile/                 App Flutter người học
 admin_web/              Flutter Web quản trị độc lập

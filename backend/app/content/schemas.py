@@ -20,7 +20,7 @@ class FrameworkSkill(BaseModel):
     id: UUID
     name: str
     weight: float
-    target_theta: float
+    target_theta: float | None
     is_required: bool
 
 
@@ -33,6 +33,7 @@ class Framework(BaseModel):
     technology_name: str
     version: int
     skills: list[FrameworkSkill]
+    measurement_mode: Literal["CALIBRATED", "EXPLORATORY"] = "CALIBRATED"
 
 
 class FrameworkPage(BaseModel):
