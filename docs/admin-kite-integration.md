@@ -138,21 +138,33 @@ phân quyền, dữ liệu hoặc component vendored của Kite.
 ### Skeleton cho trạng thái tải dữ liệu
 
 Các vùng tải nội dung Admin dùng skeleton cùng token màu Kite: hàng/cột cho bảng,
-thẻ cho danh sách, biểu mẫu cho chi tiết, ô thống kê cho tổng quan và dòng gọn cho
+thẻ cho danh sách, biểu mẫu, bố cục hai cột cho chi tiết câu hỏi,
+ô thống kê cho tổng quan và dòng gọn cho
 khôi phục phiên/kiểm tra tài khoản. Component thuộc IterPrep, không sửa package Kite
 hoặc thêm dependency. Chỉ là hình giữ chỗ, không có dữ liệu hay thao tác giả.
 
-Hiệu ứng opacity nhẹ dùng ticker, dừng khi rời vùng hiển thị; giảm chuyển động hoặc
+Header bảng 44 px, hàng 46 px và vùng thao tác 112 px khớp component bảng.
+Form rộng dùng hai cột cho các trường ngắn, thu về một cột trên màn hẹp.
+Danh sách AI dùng đúng skeleton bảng/card; vùng thông tin phụ dùng dạng gọn,
+không hiện form giữ chỗ cho mọi request. Khung nền/viền đứng yên; chỉ các hình giữ
+chỗ chuyển opacity nhẹ trong 1,5 giây, tăng tương phản vừa phải ở theme tối.
+
+Hiệu ứng dùng ticker, dừng khi TickerMode bị tắt; giảm chuyển động hoặc
 accessible navigation hiển thị tĩnh. Nhãn tải dành cho trình đọc màn hình được giữ,
 không công bố theo từng frame. Lỗi, danh sách trống và quyền bị từ chối giữ nguyên;
 spinner ở nút lưu/command đang chạy vẫn ngăn thao tác lặp như trước. Không đổi
 request, retry, cache hay vòng đời provider.
 
-Kiểm tra local sau thay đổi: **141 PASS, 0 FAIL, 0 SKIP**; analyze, format và web
+Kiểm tra local ban đầu: **141 PASS, 0 FAIL, 0 SKIP**; analyze, format và web
 release build PASS. Bao gồm nhịp opacity, bật/tắt giảm chuyển động, dispose ticker,
 bảng bị thu nhỏ, năm dạng skeleton trên hai theme và viewport 375/1440 với chữ 2×.
 Regression tải → lỗi/trống/dữ liệu giữ nguyên, chỉ đổi assertion từ chữ nhìn thấy
-sang nhãn accessibility. Ảnh skeleton trong `tmp/admin-kite/screenshots` là fixture.
+sang nhãn accessibility. Ảnh review mới được render bằng widget test vào
+`output/research/admin-skeleton-refresh`, gồm bảng/form/tổng quan/chi tiết sáng và
+tối; không điều khiển trình duyệt và không dùng dữ liệu người dùng.
+Đợt làm gọn skeleton: **248 test Admin PASS**, analyzer sạch và build local PASS.
+Regression bổ sung kiểm tra mật độ/cột thao tác, nền card không pulse, TickerMode,
+và AI tải → lỗi → thử lại → danh sách trống ở cả màn card và desktop table.
 
 ### Dropdown tài khoản trên topbar
 

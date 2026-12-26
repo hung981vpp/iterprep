@@ -374,14 +374,16 @@ class AiAsync<T> extends StatelessWidget {
     super.key,
     required this.data,
     required this.retry,
+    this.loading = const AdminSkeleton.compact(label: 'Đang tải cấu hình…'),
   });
   final AsyncValue<T> value;
   final Widget Function(T) data;
   final VoidCallback retry;
+  final Widget loading;
 
   @override
   Widget build(BuildContext context) => value.when(
-    loading: () => const AdminSkeleton(label: 'Đang tải cấu hình…'),
+    loading: () => loading,
     error: (error, stack) => FeedbackPanel(
       error is ApiFailure && error.status == 403
           ? 'Không có quyền quản trị AI.'

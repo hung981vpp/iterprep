@@ -360,7 +360,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       ];
       Widget? access;
       if (ref.watch(adminAccountProvider).isLoading) {
-        access = const AdminSkeleton(label: 'Đang kiểm tra quyền…');
+        access = const AdminSkeleton.compact(label: 'Đang kiểm tra quyền…');
       } else if (!allowed) {
         access = const FeedbackPanel(
           'Bạn chưa có quyền thực hiện thao tác này. Quyền quản trị viên và chuyên gia nội dung được cấp riêng.',
@@ -483,7 +483,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       actions: pageActions,
       children: [
         if (ref.watch(adminAccountProvider).isLoading)
-          const AdminSkeleton(label: 'Đang kiểm tra quyền…')
+          const AdminSkeleton.compact(label: 'Đang kiểm tra quyền…')
         else if (!allowed)
           const Paper(
             child: FeedbackPanel(
