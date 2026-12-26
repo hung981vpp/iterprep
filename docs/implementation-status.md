@@ -1,5 +1,26 @@
 # Trạng thái khung phát triển
 
+Theo yêu cầu owner, `feat/mobile-profile-actions` (phụ thuộc PR #60, `7a5ca81`)
+bỏ thẻ mục tiêu và lượt đọc mục tiêu khỏi Cá nhân. Menu thêm lối vào hồ sơ năng
+lực, lịch sử đánh giá, chỉnh thông tin cá nhân, trợ giúp và giới thiệu ứng dụng.
+`/profile/help` có 6 câu hỏi tìm kiếm/mở rộng được, liên kết tới màn nghiệp vụ
+hiện có và phân biệt thăm dò với kết quả chính thức. Không thêm backend/DB,
+không đổi guard hoặc tạo tính năng hỗ trợ giả. Pixel debug được hot restart để
+nạp route mới, giữ dữ liệu app và phiên debug.
+23 kiểm tra Cá nhân/trợ giúp và full Mobile 686 PASS; analyzer/format PASS.
+Preview synthetic sáng/tối đã xem; test chữ lớn, bàn phím, route và footer cuộn.
+Chưa nghiệm thu thao tác người dùng trên iOS hoặc đo hiệu năng thiết bị.
+Follow-up Cá nhân thêm xác nhận đăng xuất; hủy giữ phiên, thành công thay stack
+bằng màn login, thất bại giữ phiên và báo lỗi. Không đổi sign-out scope hoặc
+cấu hình Auth. Regression kiểm tra cả ba nhánh và không còn Back vào profile
+sau khi đăng xuất thành công.
+26 kiểm tra Cá nhân/trợ giúp và full Mobile 689 PASS; analyzer/format PASS.
+Sau khi mất phiên debug, app mở lại APK cũ nên hot reload trước đó không còn.
+Đã build/cài đè APK debug mới bằng `adb install -r`, kiểm tra chữ ký khớp bản cũ
+và SHA-256 bản cài khớp `0bb35b89135ef2aabb9467395ffd40ff88b3b30954f9ba5e788cf2a46de90b81`.
+Ảnh Pixel sau khi khởi chạy binary mới xác nhận menu mới, không có thẻ mục tiêu,
+tài khoản vẫn đăng nhập. Giữ phiên debug mới; không thử đăng xuất tài khoản thật.
+
 Nhánh `feat/mobile-ai-elements` phụ thuộc PR #59 (`6715263`), thay Flyer Chat bằng
 `flutter_ai_elements` 0.5.1 (bản Flutter cộng đồng). Lời chào dùng component gốc;
 gợi ý là tile Cupertino gọn có icon, tự xếp một cột theo chữ/màn hình. Renderer
