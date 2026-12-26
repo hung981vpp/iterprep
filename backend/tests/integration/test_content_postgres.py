@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pg_support import Bridge, Database
+from psycopg.errors import CheckViolation
 
 from app.content.authoring_repository import ContentError, ContentRepository
 from app.content.authoring_schemas import (
@@ -143,6 +144,34 @@ def test_catalog_crud_pagination_inactive_and_conflicts(setup):
     )
 
 
+def test_technology_description_round_trips_preserves_omitted_and_clears(setup):
+    db, repo, _, _, _ = setup
+    code = "desc_" + uuid4().hex
+    created = repo.create_technology(
+        EXPERT, TechnologyCreate(code=code, name="Fixture", description="First line\nSecond line")
+    )
+    assert created.description == "First line\nSecond line"
+    renamed = repo.update_technology(EXPERT, code, TechnologyUpdate(name="Renamed"))
+    assert renamed.description == created.description
+    assert (
+        next(t for t in repo.technologies(EXPERT, 100, None, None).items if t.code == code)
+        == renamed
+    )
+    assert (
+        repo.update_technology(EXPERT, code, TechnologyUpdate(description=None)).description is None
+    )
+    events = db.execute(
+        "select details from app_private.audit_events where entity_type='technologies' "
+        "and action='content.technology.update' and details->>'code'=%s order by created_at,id",
+        (code,),
+    ).fetchall()
+    assert any(event["details"]["fields"] == ["description"] for event in events)
+    with pytest.raises(CheckViolation):
+        db.execute(
+            "update app_private.technologies set description=%s where code=%s", ("x" * 4001, code)
+        )
+
+
 def test_framework_creation_and_clone_are_idempotent_and_versioned(setup):
     _, repo, draft, _, _ = setup
     key = uuid4()
@@ -246,6 +275,11 @@ def test_publication_preserves_history_and_freezes_measurement_and_taxonomy(setu
         lambda: repo.update_technology(EXPERT, tech.code, TechnologyUpdate(is_active=False)),
         409,
     )
+    expect_error(
+        "content_constraint",
+        lambda: repo.update_technology(EXPERT, tech.code, TechnologyUpdate(description="Changed")),
+        409,
+    )
     with pytest.raises(DatabaseUnavailable):
         with Database(db, "tn_content").transaction(EXPERT) as c:
             c.execute(
@@ -261,6 +295,11 @@ def test_publication_preserves_history_and_freezes_measurement_and_taxonomy(setu
     expect_error(
         "content_constraint",
         lambda: repo.update_skill(EXPERT, skill.id, SkillUpdate(description="New meaning")),
+        409,
+    )
+    expect_error(
+        "content_constraint",
+        lambda: repo.update_technology(EXPERT, tech.code, TechnologyUpdate(description="Changed")),
         409,
     )
     assert not repo.update_skill(EXPERT, skill.id, SkillUpdate(is_active=False)).is_active
@@ -319,6 +358,25 @@ def test_content_http_uses_schema_validation_and_real_repository(setup):
     )
     base = "/v1/admin/content"
     with TestClient(app) as client:
+        technology_code = "http_" + uuid4().hex
+        created = client.post(
+            base + "/technologies",
+            json={
+                "code": technology_code,
+                "name": "Fixture",
+                "description": "Synthetic description",
+            },
+        )
+        assert created.status_code == 201
+        assert created.json()["description"] == "Synthetic description"
+        items = client.get(base + "/technologies", params={"limit": 100}).json()["items"]
+        assert next(t for t in items if t["code"] == technology_code)["description"] == (
+            "Synthetic description"
+        )
+        cleared = client.patch(
+            base + "/technologies/" + technology_code, json={"description": None}
+        )
+        assert cleared.status_code == 200 and cleared.json()["description"] is None
         response = client.post(
             base + "/frameworks",
             json=draft.model_dump(mode="json"),

@@ -36,24 +36,27 @@ class Input(BaseModel):
 class TechnologyCreate(Input):
     code: Code
     name: Name
+    description: Description | None = None
 
 
 class TechnologyUpdate(Input):
     name: Name | None = None
+    description: Description | None = None
     is_active: StrictBool | None = None
 
     @model_validator(mode="after")
     def has_changes(self) -> Self:
         if not self.model_fields_set or any(
-            getattr(self, k) is None for k in self.model_fields_set
+            getattr(self, k) is None for k in self.model_fields_set if k != "description"
         ):
-            raise ValueError("At least one non-null change is required")
+            raise ValueError("At least one valid change is required")
         return self
 
 
 class TechnologyRecord(BaseModel):
     code: str
     name: str
+    description: str | None = None
     is_active: bool
 
 

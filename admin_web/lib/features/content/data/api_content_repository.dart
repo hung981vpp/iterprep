@@ -101,10 +101,8 @@ class ApiContentRepository implements ContentRepository {
       if (id == null) 'code': code,
       'name': name,
       if (id != null) 'is_active': active,
-      if (kind == CatalogKind.skill) ...{
-        'description': description,
-        'misconceptions': misconceptions,
-      },
+      'description': description,
+      if (kind == CatalogKind.skill) ...{'misconceptions': misconceptions},
     };
     final result = await api.request(
       '$base/${_path(kind)}${id == null ? '' : '/$id'}',

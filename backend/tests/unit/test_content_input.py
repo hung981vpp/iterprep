@@ -23,6 +23,10 @@ from app.content.authoring_schemas import (
         (TechnologyUpdate, {"name": None}),
         (TechnologyUpdate, {"code": "changed"}),
         (TechnologyUpdate, {"is_active": "true"}),
+        (TechnologyCreate, {"code": "valid", "name": "Name", "description": "x" * 4001}),
+        (TechnologyUpdate, {"description": "x" * 4001}),
+        (TechnologyUpdate, {"description": "null\x00text"}),
+        (TechnologyUpdate, {"description": None, "name": None}),
         (SkillCreate, {"code": "valid", "name": "x" * 161}),
         (SkillCreate, {"code": "valid", "name": "Name", "misconceptions": [{"untyped": "value"}]}),
         (SkillUpdate, {}),
@@ -60,6 +64,18 @@ from app.content.authoring_schemas import (
 def test_invalid_authoring_inputs_cannot_override_backend_fields(model, payload):
     with pytest.raises(ValidationError):
         model.model_validate(payload)
+
+
+def test_technology_description_distinguishes_omission_from_explicit_clear():
+    assert TechnologyCreate(code="valid", name="Name").description is None
+    assert TechnologyUpdate(name="Name").model_dump(exclude_unset=True) == {"name": "Name"}
+    assert TechnologyUpdate(description=None).model_dump(exclude_unset=True) == {
+        "description": None
+    }
+    assert TechnologyUpdate(description="  First line\nSecond line  ").description == (
+        "First line\nSecond line"
+    )
+    assert TechnologyUpdate(description="x" * 4000).description == "x" * 4000
 
 
 def test_duplicate_skills_and_client_supplied_version_or_author_are_rejected():
