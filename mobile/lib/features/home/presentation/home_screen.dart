@@ -145,6 +145,22 @@ class HomeScreen extends ConsumerWidget {
       heroTap = () => context.go('/ai');
     }
     return _HomePage(
+      onRefresh: signedOut
+          ? null
+          : () async {
+              final minimumDisplay = Future<void>.delayed(
+                const Duration(milliseconds: 1500),
+              );
+              try {
+                ref.invalidate(goalRefreshProvider);
+                await ref.read(goalRefreshProvider.future);
+              } catch (_) {
+                // The watched provider renders load failures in Home. Complete the
+                // refresh control as well so its indicator never remains stuck.
+              } finally {
+                await minimumDisplay;
+              }
+            },
       children: [
         if (checking) ...[
           const Align(
@@ -316,8 +332,9 @@ class _NavCard extends StatelessWidget {
 }
 
 class _HomePage extends StatefulWidget {
-  const _HomePage({required this.children});
+  const _HomePage({required this.children, this.onRefresh});
   final List<Widget> children;
+  final Future<void> Function()? onRefresh;
 
   @override
   State<_HomePage> createState() => _HomePageState();
@@ -375,6 +392,37 @@ class _HomePageState extends State<_HomePage> {
               child: CustomScrollView(
                 controller: _scroll,
                 slivers: [
+                  if (widget.onRefresh != null)
+                    CupertinoSliverRefreshControl(
+                      onRefresh: widget.onRefresh,
+                      builder: (context, mode, pulled, trigger, extent) {
+                        final progress = (pulled / trigger).clamp(0.0, 1.0);
+                        return ColoredBox(
+                          key: const ValueKey('home-pull-refresh'),
+                          color: AppColors.resolve(
+                            context,
+                            AppColors.homeHeaderSurface,
+                          ),
+                          child: Center(
+                            child: mode == RefreshIndicatorMode.inactive
+                                ? const SizedBox.shrink()
+                                : mode == RefreshIndicatorMode.drag
+                                ? CupertinoActivityIndicator.partiallyRevealed(
+                                    color: AppColors.brandCream,
+                                    radius: 11,
+                                    progress: progress,
+                                  )
+                                : CupertinoActivityIndicator(
+                                    color: AppColors.brandCream,
+                                    radius: 11,
+                                    animating: !MediaQuery.disableAnimationsOf(
+                                      context,
+                                    ),
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
                   const SliverToBoxAdapter(child: HomeHeader()),
                   SliverToBoxAdapter(
                     child: Center(

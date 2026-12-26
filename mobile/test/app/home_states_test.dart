@@ -19,6 +19,7 @@ import 'package:iterprep/features/learning/presentation/learning_screen.dart';
 import 'package:iterprep/features/profile/presentation/appearance_controller.dart';
 import 'package:iterprep/features/auth/auth_providers.dart';
 import 'package:iterprep/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/features/career/career.dart';
 import 'package:iterprep/features/home/presentation/widgets/home_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -221,8 +222,15 @@ void main() {
           await tester.pump();
           final pulledBanner = tester.getRect(find.byType(HomeHeader));
           expect(pulledBanner.top, greaterThan(44));
+          final refreshSurface = tester.getRect(
+            find.byKey(const ValueKey('home-pull-refresh')),
+          );
+          final backingRect = tester.getRect(backing);
+          expect(refreshSurface.top, lessThanOrEqualTo(backingRect.bottom));
           expect(
-            tester.getRect(backing).bottom,
+            refreshSurface.bottom > backingRect.bottom
+                ? refreshSurface.bottom
+                : backingRect.bottom,
             greaterThanOrEqualTo(pulledBanner.top),
           );
           await capture(
@@ -247,9 +255,71 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Chào bạn!'), findsOneWidget);
         expect(find.text('Chào bạn, Người học!'), findsNothing);
+        expect(find.byType(CupertinoSliverRefreshControl), findsNothing);
         expect(requestLog.where((path) => path.contains('/me')), isEmpty);
       },
     );
+    for (final fails in [false, true]) {
+      testWidgets(
+        'pull refresh shows loading until the real goal read finishes (fails=$fails)',
+        (tester) async {
+          var reads = 0;
+          final release = Completer<void>();
+          final container = await mountHome(tester, (request) async {
+            if (request.uri.path.endsWith('/goals')) {
+              reads++;
+              if (reads > 1) {
+                await release.future;
+                if (fails) return unavailableServer()(request);
+              }
+            }
+            return goalServer()(request);
+          });
+          expect(reads, 1);
+          final drag = await tester.startGesture(const Offset(190, 300));
+          await drag.moveBy(const Offset(0, 300));
+          await tester.pump();
+          await drag.up();
+          for (var frame = 0; frame < 20 && reads < 2; frame++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(reads, 2);
+          expect(container.read(goalRefreshProvider).isLoading, isTrue);
+          final spinner = find.descendant(
+            of: find.byType(CupertinoSliverRefreshControl),
+            matching: find.byType(CupertinoActivityIndicator),
+          );
+          expect(spinner, findsOneWidget);
+          expect(
+            tester.widget<CupertinoActivityIndicator>(spinner).animating,
+            isTrue,
+          );
+          expect(find.text('Backend Developer'), findsWidgets);
+          await capture(
+            tester,
+            'fixture-mobile-home-refresh-${fails ? "error-pending" : "pending"}',
+          );
+          if (fails) {
+            await tester.pump(const Duration(seconds: 2));
+            expect(spinner, findsOneWidget);
+          }
+          release.complete();
+          await tester.pump();
+          if (!fails) {
+            await tester.pump(const Duration(milliseconds: 700));
+            expect(spinner, findsOneWidget);
+          }
+          await tester.pumpAndSettle();
+          expect(reads, 2);
+          expect(container.read(goalRefreshProvider).hasError, fails);
+          expect(spinner, findsNothing);
+          if (fails) {
+            expect(find.text('Máy chủ tạm ngưng (503)'), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
     void expectNeutralShortcuts() {
       expect(find.byKey(const ValueKey('home-nav-competency')), findsOneWidget);
       expect(find.byKey(const ValueKey('home-nav-learning')), findsOneWidget);
