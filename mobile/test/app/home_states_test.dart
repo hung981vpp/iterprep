@@ -120,6 +120,9 @@ Future<ProviderContainer> mountHome(
     });
   final container = ProviderContainer(
     overrides: [
+      homeSalutationProvider.overrideWith(
+        (ref) => Stream.value('Chào buổi tối'),
+      ),
       preferencesProvider.overrideWithValue(
         await SharedPreferences.getInstance(),
       ),
@@ -163,6 +166,26 @@ Future<ProviderContainer> mountHome(
 void main() {
   setUpAll(loadFonts);
 
+  test(
+    'Home salutation follows morning, noon, afternoon and evening boundaries',
+    () {
+      for (final entry in {
+        0: 'Chào buổi tối',
+        4: 'Chào buổi tối',
+        5: 'Chào buổi sáng',
+        10: 'Chào buổi sáng',
+        11: 'Chào buổi trưa',
+        13: 'Chào buổi trưa',
+        14: 'Chào buổi chiều',
+        17: 'Chào buổi chiều',
+        18: 'Chào buổi tối',
+        23: 'Chào buổi tối',
+      }.entries) {
+        expect(homeSalutation(entry.key), entry.value);
+      }
+    },
+  );
+
   group('Home data states', () {
     for (final dark in [false, true]) {
       testWidgets(
@@ -180,12 +203,19 @@ void main() {
           expect(banner.left, 0);
           expect(banner.top, 44);
           expect(banner.width, 375);
-          final profile = tester.getRect(
-            find.byKey(const ValueKey('home-profile')),
+          expect(find.byKey(const ValueKey('home-profile')), findsNothing);
+          expect(
+            find.byKey(const ValueKey('home-header-assistant')),
+            findsNothing,
           );
-          expect(profile.top, greaterThanOrEqualTo(44));
-          expect(profile.width, greaterThanOrEqualTo(44));
-          expect(profile.height, greaterThanOrEqualTo(44));
+          expect(
+            find.text('Một bước nhỏ, gần hơn với mục tiêu.'),
+            findsNothing,
+          );
+          expect(
+            tester.getRect(find.byKey(const ValueKey('home-greeting'))).top,
+            greaterThanOrEqualTo(44),
+          );
           final bars = tester
               .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
                 find.byKey(const ValueKey('home-page-system-bars')),
@@ -248,13 +278,13 @@ void main() {
       'the greeting follows Auth without requesting a profile or retaining the prior name',
       (tester) async {
         final container = await mountHome(tester, goalServer());
-        expect(find.text('Chào bạn, Người học!'), findsOneWidget);
+        expect(find.text('Chào buổi tối, Người học!'), findsOneWidget);
         final auth =
             container.read(authRepositoryProvider) as FakeAuthRepository;
         auth.emit(const AuthSnapshot());
         await tester.pumpAndSettle();
-        expect(find.text('Chào bạn!'), findsOneWidget);
-        expect(find.text('Chào bạn, Người học!'), findsNothing);
+        expect(find.text('Chào buổi tối!'), findsOneWidget);
+        expect(find.text('Chào buổi tối, Người học!'), findsNothing);
         expect(find.byType(CupertinoSliverRefreshControl), findsNothing);
         expect(requestLog.where((path) => path.contains('/me')), isEmpty);
       },
@@ -276,7 +306,11 @@ void main() {
             return goalServer()(request);
           });
           expect(reads, 1);
-          final drag = await tester.startGesture(const Offset(190, 300));
+          final drag = await tester.startGesture(
+            tester.getCenter(find.byType(HomeHeader)),
+          );
+          await drag.moveBy(const Offset(0, 30));
+          await tester.pump();
           await drag.moveBy(const Offset(0, 300));
           await tester.pump();
           await drag.up();
@@ -494,15 +528,9 @@ void main() {
         );
       }
     }
-    testWidgets('new Home shortcuts open existing AI and profile routes', (
-      tester,
-    ) async {
+    testWidgets('Home assistant card opens its existing route', (tester) async {
       final container = await mountHome(tester, goalServer());
-      for (final entry in {
-        'home-nav-assistant': '/ai',
-        'home-header-assistant': '/ai',
-        'home-profile': '/profile',
-      }.entries) {
+      for (final entry in {'home-nav-assistant': '/ai'}.entries) {
         container.read(routerProvider).go('/home');
         await tester.pumpAndSettle();
         // The shell restores the previous scroll position. Reveal the banner
