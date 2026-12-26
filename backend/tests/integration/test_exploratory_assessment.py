@@ -12,6 +12,7 @@ from app.assessment.exploratory import ExploratoryService
 from app.assessment.repository import AssessmentError, AssessmentRepository
 from app.assessment.service import AssessmentService
 from app.content.repository import CareerRepository
+from app.core.database import DatabaseUnavailable
 from app.core.settings import Settings
 from app.identity.dependencies import get_current_user
 from app.identity.principal import Principal
@@ -211,6 +212,27 @@ def test_release_is_explicit_immutable_and_revocation_hides_catalog(env):
     assert (
         e.db.scalar("select count(*) id from app_private.frameworks where status='PUBLISHED'") == 0
     )
+
+
+def test_practice_reads_only_own_reserved_families_without_raw_session_access(env):
+    e = env
+    e.service.start(e.user, e.goal, uuid4())
+    learning = Database(e.db, "tn_learning")
+    with learning.transaction(e.user, read_only=True) as c:
+        assert len(AssessmentRepository.exposed(c, e.user)) == 12
+    with learning.transaction(e.other, read_only=True) as c:
+        assert AssessmentRepository.exposed(c, e.other) == set()
+    with pytest.raises(DatabaseUnavailable), learning.transaction(e.user) as c:
+        c.execute("select scope,progress from app_private.exploratory_sessions")
+    for role in ("anon", "authenticated", "service_role", "tn_content"):
+        assert not e.db.scalar(
+            "select has_function_privilege(%s,"
+            "'app_private.exploratory_exposed_families()','EXECUTE') id",
+            (role,),
+        )
+    e.db.execute("update public.profiles set account_status='LOCKED' where id=%s", (e.user,))
+    with learning.transaction(e.user, read_only=True) as c:
+        assert AssessmentRepository.exposed(c, e.user) == set()
 
 
 def test_locked_account_expires_and_no_cross_mode_results(env):

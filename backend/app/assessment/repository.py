@@ -209,8 +209,7 @@ class AssessmentRepository:
             str(row["family_key"])
             for row in c.execute(
                 """select distinct family_key from app_private.question_exposures where user_id=%s
-                union select (pin->>'family_key')::uuid from app_private.exploratory_sessions e
-                cross join lateral jsonb_array_elements(e.scope->'questions') pin""",
+                union select family_key from app_private.exploratory_exposed_families()""",
                 (user,),
             ).fetchall()
         }

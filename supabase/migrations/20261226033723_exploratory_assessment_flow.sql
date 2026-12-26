@@ -114,4 +114,16 @@ grant update(status,progress,finished_at,stop_reason) on app_private.exploratory
 create policy exploratory_session_owner on app_private.exploratory_sessions for all to tn_assessment
  using(app_private.owns_goal(goal_id)) with check(app_private.owns_goal(goal_id));
 
+-- Practice needs only the caller's reserved families, never raw answers or pinned keys.
+create function app_private.exploratory_exposed_families() returns table(family_key uuid)
+language sql stable security definer set search_path='' as $$
+ select distinct (pin->>'family_key')::uuid
+ from app_private.exploratory_sessions e
+ cross join lateral jsonb_array_elements(e.scope->'questions') pin
+ where current_setting('role') in ('tn_assessment','tn_learning')
+  and app_private.owns_goal(e.goal_id)
+$$;
+revoke all on function app_private.exploratory_exposed_families() from public,anon,authenticated,service_role;
+grant execute on function app_private.exploratory_exposed_families() to tn_assessment,tn_learning;
+
 commit;
