@@ -29,6 +29,7 @@ class RemoteCareerRepository implements CareerRepository {
     },
     technology: json['technology_name'] as String,
     version: json['version'] as int,
+    exploratory: json['measurement_mode'] == 'EXPLORATORY',
     skills: (json['skills'] as List)
         .map((s) => (s as Map)['name'] as String)
         .toList(),
@@ -99,7 +100,7 @@ class RemoteCareerRepository implements CareerRepository {
   Future<void> saveGoal(CareerGoal goal) async {
     final framework = goal.frameworkId;
     if (framework == null) {
-      throw const ApiFailure('Hãy chọn một khung năng lực đã công bố.');
+      throw const ApiFailure('Hãy chọn mục tiêu đang được mở đăng ký.');
     }
     if (_pendingFramework != framework) {
       _pendingFramework = framework;

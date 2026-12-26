@@ -8,6 +8,11 @@ import 'session_ownership.dart';
 
 String assessmentMessage(String? code) => switch (code) {
   'ready' => 'Bạn đã có thể bắt đầu đánh giá.',
+  'exploratory_ready' => 'Bài thăm dò gồm các câu hỏi được phân bổ theo 6 kỹ năng. Chưa áp dụng GACAT thích ứng hoặc hiệu chuẩn IRT; kết quả chỉ ghi nhận số câu đúng, không kết luận năng lực.',
+  'exploratory_release_unavailable' =>
+    'Đợt đánh giá thăm dò chưa được mở hoặc đã dừng.',
+  'exploratory_baseline_not_supported' =>
+    'Kết quả thăm dò chưa dùng làm mốc so sánh năng lực.',
   'assessment_already_open' =>
     'Bạn có phiên đang mở. Hãy tiếp tục phiên hiện tại.',
   'candidate_pool_insufficient' || 'candidate_coverage_insufficient' =>
@@ -181,6 +186,22 @@ class ApiAssessmentRepository implements AssessmentRepository {
       resultAvailable: available,
       expiresAt: DateTime.parse(j['expires_at'] as String),
       stopReason: j['stop_reason'] as String?,
+      exploratorySummary: mode == 'EXPLORATORY' && status == 'COMPLETED'
+          ? List.unmodifiable(
+              (j['exploratory_summary'] as List? ?? []).map((r) {
+                final answered = r['answered'] as int;
+                final correct = r['correct'] as int;
+                if (answered < 0 || correct < 0 || correct > answered) {
+                  throw const FormatException('Exploratory observation count');
+                }
+                return ExploratoryObservation(
+                  r['skill_id'] as String,
+                  answered,
+                  correct,
+                );
+              }),
+            )
+          : const [],
       question: q == null
           ? null
           : AssessmentQuestion(

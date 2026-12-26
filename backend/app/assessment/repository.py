@@ -92,7 +92,7 @@ class AssessmentRepository:
         return row["response_meta"] if row else None
 
     @staticmethod
-    def record(c, user, operation, key, request_hash, resource, result):
+    def record(c, user, operation, key, request_hash, resource, result, *, entity="assessments"):
         c.execute(
             """insert into app_private.request_receipts
             (user_id,operation,idempotency_key,request_hash,resource_id,response_meta)
@@ -121,10 +121,11 @@ class AssessmentRepository:
             details["diagnosis_outcomes"] = outcomes or [{"reason": "NOT_CONFIGURED"}]
         c.execute(
             """insert into app_private.audit_events(actor_user_id,action,entity_type,
-            entity_id,outcome,details) values(%s,%s,'assessments',%s,'SUCCESS',%s)""",
+            entity_id,outcome,details) values(%s,%s,%s,%s,'SUCCESS',%s)""",
             (
                 user,
                 operation,
+                entity,
                 resource,
                 Jsonb(details),
             ),
@@ -207,7 +208,9 @@ class AssessmentRepository:
         return {
             str(row["family_key"])
             for row in c.execute(
-                "select distinct family_key from app_private.question_exposures where user_id=%s",
+                """select distinct family_key from app_private.question_exposures where user_id=%s
+                union select (pin->>'family_key')::uuid from app_private.exploratory_sessions e
+                cross join lateral jsonb_array_elements(e.scope->'questions') pin""",
                 (user,),
             ).fetchall()
         }

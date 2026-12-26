@@ -47,6 +47,12 @@ class SkillResult(BaseModel):
     posterior_sd: float | None
 
 
+class ExploratoryObservation(BaseModel):
+    skill_id: UUID
+    answered: int = Field(ge=0)
+    correct: int = Field(ge=0)
+
+
 class Session(BaseModel):
     id: UUID
     goal_id: UUID
@@ -59,6 +65,7 @@ class Session(BaseModel):
     stop_reason: str | None
     accepted_item_id: UUID | None = None
     results: list[SkillResult] = Field(default_factory=list)
+    exploratory_summary: list[ExploratoryObservation] = Field(default_factory=list)
 
 
 class Readiness(BaseModel):

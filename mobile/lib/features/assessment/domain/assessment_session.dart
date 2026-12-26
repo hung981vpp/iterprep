@@ -32,6 +32,12 @@ class AssessmentSkillResult {
   final double? theta, sd;
 }
 
+class ExploratoryObservation {
+  const ExploratoryObservation(this.skillId, this.answered, this.correct);
+  final String skillId;
+  final int answered, correct;
+}
+
 class AssessmentSession {
   const AssessmentSession({
     required this.id,
@@ -44,6 +50,7 @@ class AssessmentSession {
     required this.results,
     this.question,
     this.stopReason,
+    this.exploratorySummary = const [],
   });
   final String id, goalId, status, measurementMode;
   final int answeredCount;
@@ -52,5 +59,6 @@ class AssessmentSession {
   final AssessmentQuestion? question;
   final String? stopReason;
   final List<AssessmentSkillResult> results;
+  final List<ExploratoryObservation> exploratorySummary;
   bool get terminal => status == 'COMPLETED' || status == 'CANCELLED';
 }

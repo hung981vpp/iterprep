@@ -133,7 +133,13 @@ class GoalScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Kicker('Khung đã công bố · phiên bản ${draft.version ?? 1}'),
+              Kicker(
+                catalog.frameworks.any(
+                      (f) => f.id == draft.frameworkId && f.exploratory,
+                    )
+                    ? 'Phạm vi thăm dò · chưa công bố năng lực'
+                    : 'Khung đã công bố · phiên bản ${draft.version ?? 1}',
+              ),
               const SizedBox(height: 12),
               ...catalog
                   .goalSkills(draft)

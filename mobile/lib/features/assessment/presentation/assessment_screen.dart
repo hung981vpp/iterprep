@@ -143,6 +143,12 @@ class AssessmentScreen extends ConsumerWidget {
           _gap,
         ],
         if (session != null) ...[
+          if (session.measurementMode == 'EXPLORATORY') ...[
+            const Notice(
+              'Đánh giá thăm dò · chưa hiệu chuẩn. Bài làm ghi nhận phản hồi theo kỹ năng, không tính điểm năng lực chính thức.',
+            ),
+            _gap,
+          ],
           if (goal != null && session.goalId != goal.id) ...[
             const Notice(
               'Phiên này thuộc mục tiêu trước. Hãy hoàn tất hoặc hủy phiên trước khi bắt đầu mục tiêu mới.',
@@ -219,7 +225,8 @@ class AssessmentScreen extends ConsumerWidget {
           ] else ...[
             AssessmentResultsCard(session: session, names: names),
             _gapLg,
-            if (session.status == 'COMPLETED') ...[
+            if (session.status == 'COMPLETED' &&
+                session.measurementMode == 'CALIBRATED') ...[
               ActionButton(
                 'Xem hồ sơ năng lực',
                 onPressed: () {
@@ -450,7 +457,29 @@ class AssessmentResultsCard extends StatelessWidget {
           ),
         ),
         _gapLg,
-        if (!session.resultAvailable ||
+        if (session.measurementMode == 'EXPLORATORY' && !cancelled) ...[
+          const Notice(
+            'Đây là kết quả của bài thăm dò, không phải mức năng lực hay kết luận đạt/chưa đạt.',
+          ),
+          _gap,
+          for (final observation in session.exploratorySummary)
+            PaperCard(
+              padding: AppSpacing.lg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    names[observation.skillId] ?? 'Kỹ năng',
+                    style: AppTypography.cardTitle(context),
+                  ),
+                  _gap,
+                  Text(
+                    '${observation.correct}/${observation.answered} câu đúng trong bài thăm dò',
+                  ),
+                ],
+              ),
+            ),
+        ] else if (!session.resultAvailable ||
             session.status != 'COMPLETED' ||
             session.measurementMode != 'CALIBRATED')
           const Notice(

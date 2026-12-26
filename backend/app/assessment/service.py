@@ -28,12 +28,18 @@ def json_values(value):
 
 class AssessmentService:
     def __init__(
-        self, repository: AssessmentRepository, *, allow_test_configs=False, selector=None
+        self,
+        repository: AssessmentRepository,
+        *,
+        allow_test_configs=False,
+        selector=None,
+        exploratory=None,
     ):
         self.repo = repository
         # Test-only dependency injection: never an HTTP field or runtime environment switch.
         self.allow_test_configs = allow_test_configs
         self.selector = selector or RoundRobinUUID()
+        self.exploratory = exploratory
 
     def _eligible(self, q, scope, policy, now, exposed):
         parameter = {
@@ -217,9 +223,14 @@ class AssessmentService:
                 "where goal_id=%s and (%s::uuid is null or id<%s) order by id desc limit %s",
                 (goal_id, cursor, cursor, limit),
             ).fetchall()
+            if self.exploratory:
+                rows += self.exploratory.history(c, goal_id, limit, cursor)
+                rows = sorted(rows, key=lambda r: r["id"], reverse=True)[:limit]
             return [{k: str(v) if v is not None else None for k, v in r.items()} for r in rows]
 
     def readiness(self, user, goal_id, mode="INITIAL", baseline_id=None):
+        if self.exploratory and self.exploratory.handles(user, goal=goal_id):
+            return self.exploratory.readiness(user, goal_id, mode, baseline_id)
         with self.repo.transaction(user) as c:
             self.repo.authorize(c)
             try:
@@ -363,7 +374,12 @@ class AssessmentService:
         return Session.model_validate(result)
 
     def start(self, user, goal_id, key, mode="INITIAL", baseline_id=None):
+        if self.exploratory and self.exploratory.handles(user, goal=goal_id):
+            return self.exploratory.start(user, goal_id, key, mode, baseline_id)
+
         def run(c, _, now):
+            if self.exploratory and self.exploratory.row(c):
+                raise AssessmentError("assessment_already_open")
             if self.repo.open_for_goal(c, goal_id):
                 raise AssessmentError("assessment_already_open")
             scope, policy, engine, pool, now = self._prepare(c, user, goal_id, mode, baseline_id)
@@ -577,6 +593,15 @@ class AssessmentService:
         )
 
     def answer(self, user, identifier, item_id, option, key):
+        if self.exploratory and self.exploratory.handles(user, identifier):
+            return self.exploratory.command(
+                user,
+                key,
+                "answer",
+                {"session": str(identifier), "item_id": str(item_id), "option_id": option},
+                identifier,
+            )
+
         def run(c, row, now):
             if row["status"] != "ACTIVE":
                 raise AssessmentError("assessment_not_active")
@@ -656,6 +681,11 @@ class AssessmentService:
         )
 
     def next_item(self, user, identifier, key):
+        if self.exploratory and self.exploratory.handles(user, identifier):
+            return self.exploratory.command(
+                user, key, "next", {"session": str(identifier)}, identifier
+            )
+
         def run(c, row, now):
             if row["status"] != "ACTIVE":
                 raise AssessmentError("assessment_not_active")
@@ -675,6 +705,11 @@ class AssessmentService:
         self.repo.status(c, row["id"], "CANCELLED", reason=reason, now=now)
 
     def transition(self, user, identifier, action, key):
+        if self.exploratory and self.exploratory.handles(user, identifier):
+            return self.exploratory.command(
+                user, key, action, {"session": str(identifier)}, identifier
+            )
+
         def run(c, row, now):
             if row["status"] in ("COMPLETED", "CANCELLED"):
                 raise AssessmentError("assessment_terminal")
@@ -699,6 +734,8 @@ class AssessmentService:
         )
 
     def get(self, user, identifier=None):
+        if self.exploratory and self.exploratory.handles(user, identifier):
+            return self.exploratory.get(user, identifier)
         with self.repo.transaction(user, read_only=True) as c:
             self.repo.authorize(c)
             if identifier is None:
@@ -711,6 +748,11 @@ class AssessmentService:
             return Session.model_validate(self.repo.present(c, identifier))
 
     def finish(self, user, identifier, key):
+        if self.exploratory and self.exploratory.handles(user, identifier):
+            return self.exploratory.command(
+                user, key, "finish", {"session": str(identifier)}, identifier
+            )
+
         def run(c, row, now):
             if row["status"] != "ACTIVE":
                 raise AssessmentError("assessment_not_active")

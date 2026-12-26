@@ -42,6 +42,34 @@ RemoteCareerRepository repository(
 
 void main() {
   test(
+    'Explicit exploratory catalog accepts a draft scope without client theta',
+    () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      final adapter = ApiAdapter(
+        (request) => jsonResponse({
+          'items': [
+            framework('pilot', 'FRESHER')..['measurement_mode'] = 'EXPLORATORY',
+          ],
+          'next_cursor': null,
+        }),
+      );
+      final catalog = await repository(adapter, auth).fetchCatalog();
+      expect(catalog.frameworks.single.exploratory, isTrue);
+      expect(
+        catalog
+            .choose(
+              role: 'Backend Developer',
+              level: 'Fresher',
+              technology: 'Python',
+            )!
+            .frameworkId,
+        'pilot',
+      );
+    },
+  );
+
+  test(
     'Reads all active role IDs, codes and current names from the role API',
     () async {
       final auth = FakeAuthRepository()..signedIn();
