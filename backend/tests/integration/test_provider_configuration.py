@@ -288,7 +288,8 @@ def test_cursor_epoch_and_read_only(f):
         f.service.read(f.admin, "providers", limit=1, cursor=page["next_cursor"])
 
 
-def test_real_admin_http_creation_and_mask(f):
+@pytest.mark.parametrize("model", ["SYNTHETIC-model", "cx/gpt-5.6-luna(max)", "invalid model"])
+def test_real_admin_http_creation_and_mask(f, model):
     from types import SimpleNamespace
 
     from fastapi.testclient import TestClient
@@ -305,11 +306,19 @@ def test_real_admin_http_creation_and_mask(f):
     with TestClient(app) as c:
         response = c.post(
             "/v1/admin/ai/provider-versions",
-            json=f.body,
+            json={**f.body, "model": model},
             headers={"Authorization": "Bearer synthetic", "Idempotency-Key": str(uuid4())},
         )
+        if model == "invalid model":
+            assert response.status_code == 422
+            assert response.json()["detail"]["code"] == "invalid_provider_model"
+            assert model not in response.text and CANARY not in response.text
+            assert response.headers["cache-control"] == "no-store"
+            return
         assert response.status_code == 201, response.json()
         assert CANARY not in response.text and response.json()["credential_display"] == "********"
+        stored = f.service.read(f.admin, "provider", UUID(response.json()["id"]))
+        assert stored["provider"]["model"] == model
 
 
 def test_v2_config_draft_history_and_direct_activation_blocked(f):
