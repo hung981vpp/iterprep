@@ -227,21 +227,8 @@ class HomeScreen extends ConsumerWidget {
             Notice(failure?.message ?? 'Chưa tải được mục tiêu đã lưu.'),
           const SizedBox(height: 12),
         ],
-        if (goal != null && !signedOut) ...[
-          HomeGoalSummary(goal: goal),
-          const SizedBox(height: AppSpacing.xl),
-        ],
-        if (goal?.id != null && !signedOut && !syncFailed) ...[
-          Text('Tổng quan học tập', style: AppTypography.section(context)),
-          const SizedBox(height: AppSpacing.md),
-          HomeOverviewCards(
-            goalId: goal!.id!,
-            assessment: currentAssessment ?? const AsyncLoading(),
-            learning: learning ?? const LearningView(loading: true),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-        ],
         _NextStepCard(
+          goal: !signedOut ? goal : null,
           kicker: heroKicker,
           title: heroTitle,
           subtitle: heroSubtitle,
@@ -249,7 +236,15 @@ class HomeScreen extends ConsumerWidget {
           onPressed: heroTap,
           loading: checking,
         ),
-        const SizedBox(height: AppSpacing.section),
+        const SizedBox(height: AppSpacing.xl),
+        if (goal?.id != null && !signedOut && !syncFailed) ...[
+          HomeOverviewCards(
+            goalId: goal!.id!,
+            assessment: currentAssessment ?? const AsyncLoading(),
+            learning: learning ?? const LearningView(loading: true),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
         const HomeQuickActions(),
         const SizedBox(height: AppSpacing.section),
         HomeRecentActivity(
@@ -384,6 +379,7 @@ class _HomePageState extends State<_HomePage> {
 
 class _NextStepCard extends StatelessWidget {
   const _NextStepCard({
+    this.goal,
     required this.kicker,
     required this.title,
     required this.subtitle,
@@ -391,132 +387,89 @@ class _NextStepCard extends StatelessWidget {
     required this.onPressed,
     required this.loading,
   });
+  final CareerGoal? goal;
   final String kicker, title, subtitle, action;
   final VoidCallback? onPressed;
   final bool loading;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(AppRadius.hero),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.resolve(context, AppColors.brandNavySurface),
-        border: Border.all(
-          color: AppColors.resolve(context, AppColors.brandNavyBorder),
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.hero),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -30,
-            right: -34,
-            child: ExcludeSemantics(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  size: const Size(190, 190),
-                  painter: _JourneyLines(),
-                ),
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('home-next-step'),
+    padding: const EdgeInsets.all(AppSpacing.xl),
+    decoration: BoxDecoration(
+      color: AppColors.resolve(context, AppColors.surface),
+      border: Border.all(color: AppColors.resolve(context, AppColors.line)),
+      borderRadius: BorderRadius.circular(AppRadius.hero),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (goal != null) ...[
+          HomeGoalSummary(goal: goal!),
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      CupertinoIcons.flag,
-                      color: AppColors.onBrandNavyMuted,
-                      size: 16,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        kicker,
-                        style: AppTypography.caption(context)
-                            .copyWith(color: AppColors.onBrandNavyMuted),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                Text(
-                  title,
-                  style: AppTypography.display(context)
-                      .copyWith(fontSize: 21, color: AppColors.brandCream),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  subtitle,
-                  style: AppTypography.body(
-                    context,
-                  ).copyWith(fontSize: 14, color: AppColors.onBrandNavyMuted),
-                ),
-                const SizedBox(height: AppSpacing.xxl),
-                CupertinoButton(
-                  color: AppColors.brandCream,
-                  disabledColor: AppColors.onBrandNavyMuted,
-                  borderRadius: BorderRadius.circular(AppRadius.control),
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  onPressed: onPressed,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          action,
-                          style: AppTypography.bodyStrong(context).copyWith(
-                            fontSize: 14,
-                            color: AppColors.brandNavy.color,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      if (loading)
-                        CupertinoActivityIndicator(
-                          radius: 8,
-                          color: AppColors.brandNavy.color,
-                          animating: !MediaQuery.disableAnimationsOf(context),
-                        )
-                      else
-                        Icon(
-                          CupertinoIcons.arrow_right,
-                          color: AppColors.brandNavy.color,
-                          size: 19,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+            child: Container(
+              height: 1,
+              color: AppColors.resolve(context, AppColors.line),
             ),
           ),
         ],
-      ),
+        Text(
+          kicker,
+          style: AppTypography.caption(context).copyWith(
+            color: AppColors.resolve(context, AppColors.kickerInk),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          title,
+          style: AppTypography.display(context).copyWith(fontSize: 22),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          subtitle,
+          style: AppTypography.body(context).copyWith(
+            fontSize: 14,
+            color: AppColors.resolve(context, AppColors.muted),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        CupertinoButton(
+          key: const ValueKey('home-next-step-action'),
+          color: AppColors.resolve(context, AppColors.primary),
+          disabledColor: AppColors.resolve(context, AppColors.disabledFill),
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          onPressed: onPressed,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  action,
+                  style: AppTypography.bodyStrong(context).copyWith(
+                    fontSize: 14,
+                    color: AppColors.resolve(context, AppColors.onPrimary),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              if (loading)
+                CupertinoActivityIndicator(
+                  radius: 8,
+                  color: AppColors.resolve(context, AppColors.onPrimary),
+                  animating: !MediaQuery.disableAnimationsOf(context),
+                )
+              else
+                Icon(
+                  CupertinoIcons.arrow_right,
+                  color: AppColors.resolve(context, AppColors.onPrimary),
+                  size: 18,
+                ),
+            ],
+          ),
+        ),
+      ],
     ),
   );
-}
-
-/// Decorative path only; it does not represent measured progress.
-class _JourneyLines extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * .82, size.height * .28);
-    final line = Paint()
-      ..color = AppColors.brandCream.withValues(alpha: .055)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (final radius in [48.0, 76.0, 104.0, 132.0]) {
-      canvas.drawCircle(center, radius, line);
-    }
-    canvas.drawCircle(
-      Offset(center.dx - 72, center.dy + 24),
-      5,
-      Paint()..color = AppColors.brandCream.withValues(alpha: .12),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_JourneyLines oldDelegate) => false;
 }
