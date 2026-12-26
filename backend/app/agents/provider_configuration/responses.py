@@ -21,7 +21,17 @@ class ModelCatalog(Safe):
     models: list[str] = Field(max_length=2000)
 
 
+class ConnectionSetup(Safe):
+    id: str
+    provider_id: str
+    status: Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED"]
+    phase: Literal["PREPARING", "TESTING", "VERIFYING", "ACTIVATING", "DONE"]
+    result_code: str | None
+    active_config_id: str | None
+
+
 class Provider(Safe):
+    enabled_for_app: bool = False
     id: str
     provider_key: str
     version: int

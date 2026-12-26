@@ -70,8 +70,13 @@ class ProviderTestWorker:
         with self.transaction() as c:
             return [UUID(x) for x in self.command(c, "OWNERS", {"batch_size": batch_size})]
 
-    def claim(self, actor):
+    def claim(self, actor, *, job_id=None):
         with self.transaction(actor) as c:
+            if job_id is not None:
+                return c.execute(
+                    "select app_private.ai_claim_connection_probe(%s,%s,%s) as result",
+                    (job_id, self.environment, self.lease_seconds),
+                ).fetchone()["result"]
             return self.command(c, "CLAIM", {"lease_seconds": self.lease_seconds})
 
     @staticmethod
@@ -106,12 +111,12 @@ class ProviderTestWorker:
         with self.transaction(actor) as c:
             return self.command(c, "FINISH", self.identity(claimed) | {"result": result})
 
-    def work_once(self, actor):
+    def work_once(self, actor, *, job_id=None):
         # Explicit no-cost mode never claims or calls upstream; maintenance still works.
         live = self.resolver.factory.evidence_class == "LIVE_COMPATIBILITY"
         if live and not self.allow_live:
             return {"status": "BLOCKED", "result_code": "execution_not_authorized"}
-        claimed = self.claim(actor)
+        claimed = self.claim(actor, job_id=job_id)
         if claimed is None:
             return None
         kind = claimed["probe_kind"]

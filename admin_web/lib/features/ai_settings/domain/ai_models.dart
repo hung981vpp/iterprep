@@ -30,6 +30,7 @@ class AiRecord {
     'data_scope',
     'verification_ref',
     'usable_for_v2',
+    'enabled_for_app',
     'activation_blockers',
     'ai_contract',
     'source_config_id',
@@ -171,6 +172,8 @@ class AiImpact {
 }
 
 abstract interface class AiSettingsRepository {
+  Future<AiConnectionSetup> startSetup(String providerId, String key);
+  Future<AiConnectionSetup> setupStatus(String id);
   Future<List<String>> discoverModels(String baseUrl, String apiKey);
   Future<AiObservation> observe(String resource, {String? id});
   Future<AiPage> page(
@@ -190,4 +193,64 @@ abstract interface class AiSettingsRepository {
     AiImpact? impact,
   });
   Future<Map<String, dynamic>> preview(Map<String, dynamic> body);
+}
+
+class AiConnectionSetup {
+  AiConnectionSetup(Map source)
+    : id = source['id'] as String,
+      providerId = source['provider_id'] as String,
+      status = source['status'] as String,
+      phase = source['phase'] as String,
+      code = source['result_code'] as String?,
+      configId = source['active_config_id'] as String? {
+    final uuid = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+    if (!uuid.hasMatch(id) ||
+        !uuid.hasMatch(providerId) ||
+        configId != null && !uuid.hasMatch(configId!) ||
+        status != 'SUCCEEDED' && configId != null ||
+        !{'QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED'}.contains(status) ||
+        !{
+          'PREPARING',
+          'TESTING',
+          'VERIFYING',
+          'ACTIVATING',
+          'DONE',
+        }.contains(phase) ||
+        status == 'SUCCEEDED' &&
+            (configId == null || code != 'setup_enabled')) {
+      throw const FormatException('Trạng thái kết nối chưa hợp lệ.');
+    }
+  }
+  final String id, providerId, status, phase;
+  final String? code, configId;
+  bool get pending => status == 'QUEUED' || status == 'RUNNING';
+  String get message => pending
+      ? switch (phase) {
+          'TESTING' => 'Đang kiểm tra API…',
+          'VERIFYING' => 'Đang xác minh kết quả…',
+          'ACTIVATING' => 'Đang bật dịch vụ…',
+          _ => 'Đang chuẩn bị kiểm tra…',
+        }
+      : status == 'SUCCEEDED'
+      ? 'Đã kiểm tra và bật trong ứng dụng.'
+      : switch (code) {
+          'setup_test_authorization_missing' =>
+            'Máy chủ chưa được cấp hạn mức kiểm tra API.',
+          'setup_api_check_failed' =>
+            'API chưa vượt qua kiểm tra. Kiểm tra lại địa chỉ, model và khóa.',
+          'setup_acceptance_missing' =>
+            'API đã phản hồi đúng. Còn thiếu xác nhận sử dụng trên máy chủ.',
+          'setup_application_config_missing' =>
+            'Máy chủ chưa có đủ cấu hình AI và dữ liệu tìm kiếm để bật.',
+          'setup_application_config_ambiguous' => 'Có nhiều cấu hình phù hợp. Người vận hành cần chọn cấu hình dùng cho ứng dụng.',
+          'setup_configuration_changed' =>
+            'Cấu hình vừa thay đổi. Hãy tải lại rồi thử lại.',
+          'setup_operational_provider_required' =>
+            'Kết nối thử nghiệm không được bật cho ứng dụng.',
+          'setup_expired' =>
+            'Chưa hoàn tất trong thời gian cho phép. Kết nối vẫn được lưu.',
+          _ => 'Chưa bật được dịch vụ. Kết nối vẫn được lưu; hãy kiểm tra trạng thái trước khi thử lại.',
+        };
 }

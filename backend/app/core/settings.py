@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     operations_database_url: SecretStr = SecretStr("")
     provider_worker_database_url: SecretStr = SecretStr("")
     ai_configuration_environment: str = "unconfigured"
+    ai_connection_setup_enabled: bool = False
     ai_keyring_directory: str = ""
     ai_policy_trust_directory: str = ""
     r2_endpoint: str = ""

@@ -161,6 +161,10 @@ class ModelCatalogRequest(RequestModel):
         return NewCredential.secret(value)
 
 
+class ConnectionSetupRequest(RequestModel):
+    pass
+
+
 class TestRequest(RequestModel):
     probe_kind: Literal["PLAN", "GENERATE", "EMBEDDING_SINGLE", "EMBEDDING_BATCH"] | None = None
     budget_policy_id: UUID
