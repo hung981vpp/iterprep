@@ -33,11 +33,9 @@ Color pick(Color c, bool dark) =>
     c is CupertinoDynamicColor ? (dark ? c.darkColor : c.color) : c;
 
 Future<void> loadFonts() async {
-  await (FontLoader('BeVietnamPro')
-        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Bold.ttf')))
-      .load();
+  await (FontLoader(
+    'GoogleSans',
+  )..addFont(rootBundle.load('assets/fonts/GoogleSans-Variable.ttf'))).load();
   await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
         rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
       ))

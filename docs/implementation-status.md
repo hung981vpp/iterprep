@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+Theo yêu cầu owner, toàn bộ Mobile dùng Google Sans từ `AppTypography.family`,
+gồm Auth/onboarding, Home, đánh giá, hồ sơ năng lực, lộ trình, luyện tập,
+AI Agent và Cá nhân. Các chỗ đặt Be Vietnam Pro trực tiếp đã dùng font chung;
+helper font riêng AI Agent được bỏ. Pubspec chỉ đóng gói Google Sans cho chữ,
+kèm giấy phép OFL; font/icon hệ thống không đổi. Admin Web giữ Be Vietnam Pro.
+Nhánh `style/mobile-google-sans` phụ thuộc PR #56 (`3261209`); không đổi backend,
+dữ liệu, màu sắc, kích thước chữ hoặc logic nghiệp vụ.
+Full Mobile 656 PASS, analyzer/format PASS; preview Cá nhân light/dark đã xem.
+Pixel debug hot reload thành công, giữ phiên debug và dữ liệu; chưa kiểm tra iOS.
+
 UI AI Agent được tách khỏi màn Learning trên nhánh `feat/mobile-assistant-chat-ui`,
 phụ thuộc PR #55 (`beb2284`). Dùng Flyer Chat 2.12.0/Core 2.9.1, gồm lời chào,
 gợi ý học tập/hỗ trợ, composer và liên kết lộ trình hiện có. Giữ palette,

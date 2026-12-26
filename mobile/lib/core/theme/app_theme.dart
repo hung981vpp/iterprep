@@ -237,9 +237,9 @@ abstract final class AppMotion {
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }
 
-/// All interface typography is Be Vietnam Pro. Colors resolve per theme.
+/// Mobile interface typography uses bundled Google Sans. Colors resolve per theme.
 abstract final class AppTypography {
-  static const family = 'BeVietnamPro';
+  static const family = 'GoogleSans';
 
   static TextStyle display(BuildContext c) => TextStyle(
     fontFamily: family,

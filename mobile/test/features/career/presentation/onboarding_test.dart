@@ -418,7 +418,7 @@ void main() {
       );
       expect(tester.getTopLeft(heading), headingPosition);
       expect(tester.getTopLeft(button), buttonPosition);
-      expect(tester.widget<Text>(heading).style?.fontFamily, 'BeVietnamPro');
+      expect(tester.widget<Text>(heading).style?.fontFamily, 'GoogleSans');
       expect(tester.takeException(), isNull);
     },
   );

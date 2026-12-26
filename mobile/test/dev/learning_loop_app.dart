@@ -67,7 +67,7 @@ Future<void> main() async {
                   child: Text(
                     'SYNTHETIC • AI giả lập • Không phải đo năng lực thật',
                     style: TextStyle(
-                      fontFamily: 'BeVietnamPro',
+                      fontFamily: 'GoogleSans',
                       color: Color(0xFFFFFFFF),
                       fontSize: 12,
                     ),

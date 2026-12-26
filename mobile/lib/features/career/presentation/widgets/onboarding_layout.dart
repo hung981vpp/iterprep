@@ -167,7 +167,7 @@ class _StepButton extends StatelessWidget {
   });
 
   static const textStyle = TextStyle(
-    fontFamily: 'BeVietnamPro',
+    fontFamily: AppTypography.family,
     fontSize: 14,
     height: 1.35,
     fontWeight: FontWeight.w600,
