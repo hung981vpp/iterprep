@@ -10,10 +10,12 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpcore
+from pydantic import SecretStr
 
 from app.agents.provider import ProviderError
 
 from .contracts import (
+    MODEL_ID_PATTERN,
     CallBudget,
     Credentials,
     Limits,
@@ -218,17 +220,75 @@ class SecureTransport:
                 (b"Content-Length", str(len(data)).encode("ascii")),
             ]
         )
+        from .contracts import private_endpoint
+
+        return self._exchange(
+            spec.base_url,
+            headers,
+            data,
+            deadline,
+            method="POST",
+            path=path,
+            credentials=credentials,
+            endpoint=private_endpoint(spec.base_url, spec.purpose, (self.policy,)),
+        )
+
+    def models(self, base_url: str, bearer: SecretStr) -> list[str]:
+        """Read only /models; not inference, capability evidence or provider activation."""
+        from .urls import canonical_url
+
+        validate_context(self.context)
+        base_url = canonical_url(base_url)
+        if base_url not in self.policy.allowed_base_urls:
+            raise ProviderError("provider_policy_mismatch")
+        raw = bearer.get_secret_value()
+        if not raw or len(raw) > 8192 or any(ord(c) < 33 or ord(c) > 126 for c in raw):
+            raise ProviderError("invalid_credentials")
+        headers = [
+            (b"Accept", b"application/json"),
+            (b"Accept-Encoding", b"identity"),
+            (b"Connection", b"close"),
+            (b"Host", urlsplit(base_url).hostname.encode("ascii")),
+            (b"Authorization", b"Bearer " + raw.encode("ascii")),
+        ]
+        with protected_trace_scope():
+            response = self._exchange(
+                base_url,
+                headers,
+                b"",
+                Deadline(time.monotonic() + 15),
+                method="GET",
+                path="models",
+            )
+        items = response.body.get("data")
+        if not isinstance(items, list) or len(items) > 2000:
+            raise ProviderError("provider_invalid_structure")
+        # Never forward provider metadata, errors or reflected keys to the browser.
+        return sorted(
+            {
+                item["id"]
+                for item in items
+                if isinstance(item, dict)
+                and isinstance(item.get("id"), str)
+                and len(item["id"]) <= 200
+                and re.fullmatch(MODEL_ID_PATTERN, item["id"])
+                and raw not in item["id"]
+            },
+            key=str.casefold,
+        )
+
+    def _exchange(
+        self, base_url, headers, data, deadline, *, method, path, credentials=None, endpoint=None
+    ):
+        limits = self.policy.limits
         if sum(len(k) + len(v) + 4 for k, v in headers) > limits.max_header_bytes:
             raise ProviderError("provider_headers_too_large")
         if not self.slots.acquire(timeout=deadline.left(limits.pool_seconds)):
             raise ProviderError("provider_busy", True)
-        from .contracts import private_endpoint
-
-        endpoint = private_endpoint(spec.base_url, spec.purpose, (self.policy,))
         provider_request_id = None
         try:
             backend = PinnedBackend(
-                urlsplit(spec.base_url).hostname,
+                urlsplit(base_url).hostname,
                 self.resolver,
                 deadline,
                 limits,
@@ -256,8 +316,8 @@ class SecureTransport:
                     }.items()
                 }
                 with pool.stream(
-                    "POST",
-                    spec.base_url + "/" + path,
+                    method,
+                    base_url + "/" + path,
                     headers=headers,
                     content=data,
                     extensions={"timeout": timeouts},
@@ -267,7 +327,9 @@ class SecureTransport:
                         > limits.max_header_bytes
                     ):
                         raise ProviderError("provider_headers_too_large")
-                    provider_request_id = _provider_request_id(response.headers, credentials)
+                    provider_request_id = (
+                        _provider_request_id(response.headers, credentials) if credentials else None
+                    )
                     if 300 <= response.status < 400:
                         raise ProviderError("provider_redirect")
                     head = {}

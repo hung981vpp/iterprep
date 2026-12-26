@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/admin_api.dart';
@@ -15,6 +17,106 @@ final aiAdminProvider = Provider<bool>((ref) {
       account.id == ref.watch(adminUserIdProvider) &&
       account.roles.contains('admin');
 });
+
+class AiModelCatalogState {
+  const AiModelCatalogState({
+    this.models = const [],
+    this.loading = false,
+    this.message,
+  });
+  final List<String> models;
+  final bool loading;
+  final String? message;
+}
+
+final aiModelCatalogProvider =
+    NotifierProvider.autoDispose<AiModelCatalog, AiModelCatalogState>(
+      AiModelCatalog.new,
+    );
+
+class AiModelCatalog extends Notifier<AiModelCatalogState> {
+  Timer? _timer;
+  int _generation = 0;
+
+  @override
+  AiModelCatalogState build() {
+    ref.watch(aiSettingsRepositoryProvider);
+    ref.watch(aiAdminProvider);
+    ref.watch(adminSessionProvider);
+    ref.onDispose(() {
+      _timer?.cancel();
+      _generation++;
+    });
+    return const AiModelCatalogState();
+  }
+
+  void reset() {
+    _timer?.cancel();
+    _generation++;
+    state = const AiModelCatalogState();
+  }
+
+  void schedule(
+    String baseUrl,
+    String apiKey, {
+    required bool enabled,
+    bool immediate = false,
+  }) {
+    reset();
+    final uri = Uri.tryParse(baseUrl);
+    if (!enabled ||
+        !ref.read(aiAdminProvider) ||
+        apiKey.isEmpty ||
+        uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      return;
+    }
+    final generation = _generation;
+    _timer = Timer(
+      immediate ? Duration.zero : const Duration(milliseconds: 800),
+      () => _load(baseUrl, apiKey, generation),
+    );
+  }
+
+  Future<void> _load(String baseUrl, String apiKey, int generation) async {
+    if (!ref.mounted ||
+        generation != _generation ||
+        !ref.read(aiAdminProvider)) {
+      return;
+    }
+    final repository = ref.read(aiSettingsRepositoryProvider);
+    state = const AiModelCatalogState(loading: true);
+    try {
+      final models = await repository.discoverModels(baseUrl, apiKey);
+      if (!ref.mounted ||
+          generation != _generation ||
+          !identical(repository, ref.read(aiSettingsRepositoryProvider))) {
+        return;
+      }
+      state = AiModelCatalogState(
+        models: models,
+        message: models.isEmpty
+            ? 'API chưa có danh sách model. Bạn có thể nhập tên model.'
+            : null,
+      );
+    } catch (e) {
+      if (ref.mounted &&
+          generation == _generation &&
+          identical(repository, ref.read(aiSettingsRepositoryProvider))) {
+        state = AiModelCatalogState(
+          message: e is ApiFailure
+              ? e.message
+              : 'Chưa lấy được danh sách. Bạn có thể nhập tên model.',
+        );
+      }
+    }
+  }
+}
+
 final aiObservationProvider = FutureProvider.autoDispose
     .family<AiObservation, (String, String?)>((ref, q) {
       if (!ref.watch(aiAdminProvider)) {

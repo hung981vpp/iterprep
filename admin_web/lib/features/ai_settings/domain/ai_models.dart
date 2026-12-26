@@ -171,6 +171,7 @@ class AiImpact {
 }
 
 abstract interface class AiSettingsRepository {
+  Future<List<String>> discoverModels(String baseUrl, String apiKey);
   Future<AiObservation> observe(String resource, {String? id});
   Future<AiPage> page(
     String resource, {

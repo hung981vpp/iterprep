@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.agents.provider_transport.contracts import Limits
 
@@ -15,6 +15,10 @@ class Epochs(Safe):
     policy_epoch: int
     operation_epoch: int
     catalog_epoch: int
+
+
+class ModelCatalog(Safe):
+    models: list[str] = Field(max_length=2000)
 
 
 class Provider(Safe):

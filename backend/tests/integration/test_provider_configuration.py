@@ -10,6 +10,7 @@ from provider_configuration_fixture import CANARY, LIMITS, allow_probe, fixture
 
 from app.agents.provider_configuration.contracts import (
     ImpactMutation,
+    ModelCatalogRequest,
     ProviderDraft,
 )
 from app.agents.provider_configuration.contracts import (
@@ -33,6 +34,90 @@ def f(bridge, tmp_path):
 
 def create(f, key=None):
     return f.service.mutate(f.admin, "CREATE_PROVIDER", key or uuid4(), f.draft)
+
+
+def catalog_policy(f):
+    security = {
+        **f.security,
+        "id": str(uuid4()),
+        "version": 2,
+        "allowed_base_urls": ["https://catalog.example/v1"],
+        "allowed_profiles": ["STANDARD_V1"],
+    }
+    f.command("REGISTER_SECURITY", f.signed(security))
+    f.command("HEAD_SECURITY", {"id": security["id"]})
+
+
+def test_model_catalog_http_is_admin_only_ephemeral_and_not_provider_evidence(f):
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+
+    from app.core.settings import Settings
+    from app.identity.principal import Principal
+    from app.main import create_app
+
+    catalog_policy(f)
+    calls = []
+
+    def lookup(policy, request):
+        assert str(policy.id) != str(f.security["id"])
+        assert request["bearer"].get_secret_value() == CANARY
+        calls.append(request["base_url"])
+        return ["cx/gpt-5.6-luna(max)"]
+
+    f.service.catalog_reader = lookup
+    app = create_app(Settings(_env_file=None))
+    app.state.provider_configuration_service = f.service
+    app.state.token_verifier = SimpleNamespace(
+        verify=lambda token: Principal(
+            f.admin if token == "admin" else uuid4(), uuid4(), None, None, None
+        )
+    )
+    with TestClient(app) as c:
+        for actor, expected in [(None, 401), ("learner", 403), ("admin", 200)]:
+            result = c.post(
+                "/v1/admin/ai/models/discover",
+                json={"base_url": "https://catalog.example/v1/", "bearer": CANARY},
+                headers={"Authorization": f"Bearer {actor}"} if actor else {},
+            )
+            assert result.status_code == expected, result.text
+            assert CANARY not in result.text and result.headers["cache-control"] == "no-store"
+        assert result.json() == {"models": ["cx/gpt-5.6-luna(max)"]}
+    assert calls == ["https://catalog.example/v1"]
+    for table in ("ai_provider_versions", "ai_provider_credentials", "ai_admin_jobs"):
+        assert f.db.execute(f"select count(*) as n from app_private.{table}").fetchone()["n"] == 0
+
+
+@pytest.mark.parametrize("case", ["destination", "untrusted", "revoked_in_flight"])
+def test_model_catalog_current_policy_guards(f, case):
+    catalog_policy(f)
+    request = ModelCatalogRequest.model_validate(
+        {"base_url": "https://catalog.example/v1", "bearer": CANARY}
+    )
+    calls = []
+
+    def revoke_trust():
+        path = f.trust.directory / "trust.json"
+        document = json.loads(path.read_text())
+        for key in document.values():
+            key["state"] = "REVOKED"
+        path.write_text(json.dumps(document))
+
+    def lookup(policy, candidate):
+        calls.append(True)
+        if case == "revoked_in_flight":
+            revoke_trust()
+        return ["SYNTHETIC-model"]
+
+    f.service.catalog_reader = lookup
+    if case == "destination":
+        request = request.model_copy(update={"base_url": "https://elsewhere.example/v1"})
+    if case == "untrusted":
+        revoke_trust()
+    with pytest.raises(ControlError):
+        f.service.models(f.admin, request)
+    assert len(calls) == (1 if case == "revoked_in_flight" else 0)
 
 
 def test_current_security_supplies_exact_verified_limits_for_provider_form(f):
