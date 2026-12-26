@@ -1,5 +1,11 @@
 # Trạng thái khung phát triển
 
+Header hiện tại trên `style/mobile-home-greeting` (phụ thuộc PR #64, `5e8fd2f`)
+đã bỏ hai nút tròn và mô tả phụ. Lời chào giữ tên Auth, đổi theo sáng/trưa/chiều/
+tối bằng giờ địa phương, cập nhật mỗi phút. Giữ nguyên nền nâu, logo, font và
+pull-to-refresh. 35 kiểm tra Trang chủ và full Mobile 700 PASS; analyzer/format
+PASS. Hot reload và ảnh Pixel xác nhận giao diện mới; chưa kiểm tra iOS.
+
 Theo ảnh tham khảo owner khoanh riêng header, `style/mobile-home-curved-header`
 (phụ thuộc PR #63, `a79bbfd`) thay lời chào lớn bằng banner sát mép, đáy cong và
 họa tiết chéo. Header dùng nâu thương hiệu và chữ kem theo yêu cầu owner;
