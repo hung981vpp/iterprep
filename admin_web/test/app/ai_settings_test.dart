@@ -23,9 +23,8 @@ void main() {
     await (FontLoader(
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-    final loader = FontLoader('BeVietnamPro')
-      ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'));
+    final loader = FontLoader('GoogleSans')
+      ..addFont(rootBundle.load('assets/fonts/GoogleSans-Variable.ttf'));
     await loader.load();
     final icons = FontLoader('packages/lucide_icons_flutter/Lucide')
       ..addFont(
