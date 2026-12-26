@@ -380,3 +380,23 @@ Không migration/grant/dependency mới. Chi tiết/công thức/flow/golden/res
 REASSESS uses a pinned compatible published baseline and fresh configured prior, with all
 assessment/practice/solution family exclusions. INITIAL/engines/withdrawal/publication/receipts
 remain unchanged. [Reassessment](reassessment.md) details provenance, restore and comparison.
+
+
+## Reviewed research content in exploratory sessions
+
+An explicitly frozen EXPLORATORY session may use APPROVED/VALID RESEARCH content
+with active, scale-compatible PROVISIONAL parameters, including AI-origin items.
+Research scope, source import identity, family independence, withdrawal fencing and
+all other hard eligibility checks remain intact. The default/legacy selector boundary
+and CALIBRATED sessions continue to reject research content and provisional AI items.
+Exploratory completion still exposes no official theta, MET/BELOW or usable AI gap
+assessment. No research weights, difficulty hints or synthetic fixtures become approved
+parameters or targets through this change.
+
+Migration `20261219134951_exploratory_reviewed_candidates.sql` replaces only the two
+candidate guards with unchanged invoker authority/search_path/grants. It creates no
+config, approval, parameter or runtime login and has not been applied to Cloud.
+Rollback: stop new exploratory sessions and restore the two previous function bodies
+from the committed migrations, then use the previous backend image. Preserve existing
+session/evidence history; do not delete answers or edit migration history. Record a
+reversal through an additive migration rather than rewriting an applied migration.

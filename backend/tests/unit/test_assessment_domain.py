@@ -171,3 +171,39 @@ def test_assessment_runtime_settings_require_own_login_and_verified_tls():
     ]:
         with pytest.raises(ValidationError):
             Settings(_env_file=None, assessment_database_url=invalid)
+
+
+@pytest.mark.parametrize("origin", ["AI", "EXPERT"])
+def test_reviewed_research_provisional_is_only_eligible_in_explicit_exploratory(origin):
+    q, p, options = base_item()
+    q.update(origin=origin, data_scope="RESEARCH")
+    p["kind"] = options["parameter_kind"] = "PROVISIONAL"
+    assert not eligible(q, p, **options)
+    options["measurement_mode"] = "EXPLORATORY"
+    assert eligible(q, p, **options)
+    options["measurement_mode"] = "invalid"
+    assert not eligible(q, p, **options)
+    options["measurement_mode"] = "EXPLORATORY"
+    p["kind"] = options["parameter_kind"] = "CALIBRATED"
+    assert not eligible(q, p, **options)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("review_status", "DRAFT"),
+        ("review_status", "IN_REVIEW"),
+        ("validation_status", "PRACTICE_READY"),
+        ("retired_at", "retired"),
+        ("data_scope", "unknown"),
+        ("technologies", ["wrong"]),
+    ],
+)
+def test_exploratory_does_not_bypass_content_guards(field, value):
+    q, p, options = base_item()
+    q.update(origin="AI", data_scope="RESEARCH")
+    p["kind"] = options["parameter_kind"] = "PROVISIONAL"
+    options["measurement_mode"] = "EXPLORATORY"
+    assert eligible(q, p, **options)
+    q[field] = value
+    assert not eligible(q, p, **options)

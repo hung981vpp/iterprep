@@ -1290,3 +1290,11 @@ learner synthetic riêng, fake provider, không phải kết quả năng lực M
 AI thật. Corpus sáu nguồn/tám chunk đã kiểm tra retrieval và citations qua RAG
 SQL hiện có; không phải đánh giá chất lượng BGE-M3. Xem
 [mốc M3 và cách tái lập](m3-learning-loop.md). Không có thay đổi Cloud hoặc gateway.
+
+
+Backend Python/Fresher: owner chốt 6 kỹ năng lõi/18 tiêu chí; 4 kỹ năng giữ ở phần mở rộng.
+Đối chiếu production 19/12/2026: 72 câu hiện hành chờ Expert Review; 6 bản sửa có version mới, giữ
+6 bản gốc/provenance. Chưa có expert approval, parameter hay framework publication.
+Nhánh sửa eligibility hỗ trợ reviewed RESEARCH + PROVISIONAL chỉ trong EXPLORATORY;
+publication guards và engine giữ nguyên. Migration additive chưa apply Cloud; chưa
+mở thăm dò production khi thiếu quyết định chuyên gia và cấu hình đo có provenance.
