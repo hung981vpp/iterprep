@@ -21,6 +21,7 @@ import 'package:iterprep/features/auth/auth_providers.dart';
 import 'package:iterprep/features/auth/domain/auth_repository.dart';
 import 'package:iterprep/features/career/career.dart';
 import 'package:iterprep/features/home/presentation/widgets/home_header.dart';
+import 'package:iterprep/features/notifications/presentation/notifications_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/api_adapter.dart';
@@ -216,6 +217,12 @@ void main() {
             tester.getRect(find.byKey(const ValueKey('home-greeting'))).top,
             greaterThanOrEqualTo(44),
           );
+          final bell = tester.getRect(
+            find.byKey(const ValueKey('home-notifications')),
+          );
+          expect(bell.top, greaterThanOrEqualTo(44));
+          expect(bell.width, greaterThanOrEqualTo(44));
+          expect(bell.height, greaterThanOrEqualTo(44));
           final bars = tester
               .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
                 find.byKey(const ValueKey('home-page-system-bars')),
@@ -549,6 +556,82 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+  });
+  group('Notifications destination', () {
+    testWidgets(
+      'the bell opens notifications and Back restores Home without API dispatch',
+      (tester) async {
+        final container = await mountHome(tester, goalServer());
+        final before = List<String>.of(requestLog);
+        await tester.tap(find.byKey(const ValueKey('home-notifications')));
+        await tester.pumpAndSettle();
+        expect(container.read(routerProvider).state.uri.path, '/notifications');
+        expect(find.byType(NotificationsScreen), findsOneWidget);
+        expect(find.text('Thông báo sắp có mặt'), findsOneWidget);
+        expect(find.byKey(const ValueKey('main-glass-tabs')), findsNothing);
+        expect(requestLog, before);
+        await tester.tap(find.byType(CupertinoNavigationBarBackButton));
+        await tester.pumpAndSettle();
+        expect(container.read(routerProvider).state.uri.path, '/home');
+        expect(find.byType(HomeHeader), findsOneWidget);
+        expect(requestLog, before);
+      },
+    );
+    testWidgets(
+      'a guest deep link has a working Home fallback and no inbox requests',
+      (tester) async {
+        final container = await mountHome(
+          tester,
+          emptyServer(),
+          signedIn: false,
+        );
+        final before = List<String>.of(requestLog);
+        container.read(routerProvider).go('/notifications');
+        await tester.pumpAndSettle();
+        expect(find.byType(NotificationsScreen), findsOneWidget);
+        expect(requestLog, before);
+        await tester.tap(find.byType(CupertinoNavigationBarBackButton));
+        await tester.pumpAndSettle();
+        expect(container.read(routerProvider).state.uri.path, '/home');
+        expect(tester.takeException(), isNull);
+      },
+    );
+    for (final config in [
+      (size: const Size(375, 812), dark: false, scale: 1.0),
+      (size: const Size(320, 740), dark: true, scale: 2.0),
+      (size: const Size(812, 375), dark: false, scale: 2.0),
+    ]) {
+      testWidgets('Notifications adapts and Home action works $config', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = config.scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final container = await mountHome(
+          tester,
+          goalServer(),
+          dark: config.dark,
+          size: config.size,
+        );
+        final before = List<String>.of(requestLog);
+        container.read(routerProvider).go('/notifications');
+        await tester.pumpAndSettle();
+        expect(find.text('Thông báo sắp có mặt'), findsOneWidget);
+        expect(find.byType(CupertinoActivityIndicator), findsNothing);
+        expect(requestLog, before);
+        expect(tester.takeException(), isNull);
+        await capture(
+          tester,
+          'fixture-notifications-${config.dark ? "dark" : "light"}-${config.size.width.toInt()}',
+        );
+        final home = find.text('Về Trang chủ');
+        await tester.ensureVisible(home);
+        await tester.pumpAndSettle();
+        await tester.tap(home);
+        await tester.pumpAndSettle();
+        expect(container.read(routerProvider).state.uri.path, '/home');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
   group('login fixture screenshots', () {
     for (final dark in [false, true]) {
