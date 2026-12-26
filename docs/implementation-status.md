@@ -1,5 +1,13 @@
 # Trạng thái khung phát triển
 
+`style/mobile-home-dashboard-hierarchy` phụ thuộc PR #67 (`f31a1ff`), gom mục
+tiêu và bước tiếp theo vào một thẻ sáng với nút nâu, đặt trước phần tổng quan.
+Hai chỉ số dùng chung một panel nhỏ; nhãn trạng thái trống bớt nổi bật, các lối
+tắt dùng icon trên nền nhẹ thay vì ba thẻ viền. Giữ nguyên dữ liệu, các guard,
+route và ưu tiên khôi phục/tiếp tục học. 44 kiểm tra Home/Notifications/next-task
+PASS; analyzer PASS. Đã xem preview sáng/tối, kiểm tra chữ lớn/xoay ngang và ảnh
+Pixel sau hot reload. Không build/cài APK mới hoặc triển khai production.
+
 `feat/mobile-home-mini-dashboard` phụ thuộc PR #66 (`66d60a5`), thay Trang chủ
 bằng mục tiêu gọn, hai ô tổng quan phiên/nhiệm vụ, bước tiếp theo, ba lối tắt và
 bản ghi đánh giá gần nhất. Provider Home ghép repository đọc hiện có sau khi
