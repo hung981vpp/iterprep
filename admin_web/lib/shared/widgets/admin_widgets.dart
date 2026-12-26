@@ -688,27 +688,39 @@ class AdminMetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 148,
-          child: Text(
-            label,
-            style: AdminTypography.caption(context)
-                .copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-        const SizedBox(width: AdminSpacing.sm),
-        Expanded(
-          child: Text(
-            value,
-            style: tabular
-                ? AdminTypography.code(context)
-                : AdminTypography.body(context),
-          ),
-        ),
-      ],
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final name = Text(
+          label,
+          style: AdminTypography.caption(context)
+              .copyWith(fontWeight: FontWeight.w600),
+        );
+        final text = Text(
+          value,
+          style: tabular
+              ? AdminTypography.code(context)
+              : AdminTypography.body(context),
+        );
+        if (box.maxWidth < 360 ||
+            MediaQuery.textScalerOf(context).scale(14) > 21) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              name,
+              const SizedBox(height: AdminSpacing.xs),
+              text,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 148, child: name),
+            const SizedBox(width: AdminSpacing.sm),
+            Expanded(child: text),
+          ],
+        );
+      },
     ),
   );
 }
@@ -832,11 +844,13 @@ class AdminDropdown extends StatelessWidget {
         ),
       ),
     );
-    if (!expand) return select(defaultWidth);
     return LayoutBuilder(
-      builder: (context, constraints) => select(
-        constraints.hasBoundedWidth ? constraints.maxWidth : defaultWidth,
-      ),
+      builder: (context, constraints) {
+        final available = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : defaultWidth;
+        return select(expand ? available : defaultWidth.clamp(0, available));
+      },
     );
   }
 }

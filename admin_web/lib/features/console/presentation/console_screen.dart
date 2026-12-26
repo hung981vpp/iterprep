@@ -833,7 +833,9 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
       animateIn: reduced ? const [] : null,
       animateOut: reduced ? const [] : null,
       builder: (sheetContext) => ShadSheet(
-        constraints: const BoxConstraints(maxWidth: 540),
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.sizeOf(context).width * .5).clamp(0, 540),
+        ),
         title: const Text('Chi tiết tài khoản'),
         actions: [
           AdminButton(
@@ -1051,6 +1053,53 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
     ],
   );
 
+  void _openRecordDetails(Map<String, dynamic> row) {
+    if (!mounted || busy || !ref.read(consoleAllowedProvider(widget.section))) {
+      return;
+    }
+    final origin = ref.read(consoleRepositoryProvider);
+    final session = ref.read(adminSessionProvider);
+    if (widget.section == 'accounts') {
+      _openAccountDetails(row);
+      return;
+    }
+    final reduced = AdminMotion.resolve(context) == Duration.zero;
+    showShadSheet<void>(
+      context: context,
+      side: ShadSheetSide.right,
+      animateIn: reduced ? const [] : null,
+      animateOut: reduced ? const [] : null,
+      builder: (_) => Consumer(
+        builder: (context, modalRef, _) {
+          final valid =
+              identical(origin, modalRef.watch(consoleRepositoryProvider)) &&
+              identical(session, modalRef.watch(adminSessionProvider));
+          return ShadSheet(
+            constraints: BoxConstraints(
+              maxWidth: (MediaQuery.sizeOf(context).width * .5).clamp(0, 680),
+            ),
+            title: Text(valid ? 'Chi tiết bản ghi' : 'Phiên đã thay đổi'),
+            actions: [
+              AdminButton(
+                'Đóng',
+                secondary: true,
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+            child: SizedBox(
+              width: 520,
+              child: valid
+                  ? _buildRowCard(context, row, readOnly: true)
+                  : const Text(
+                      'Đóng cửa sổ và tải lại dữ liệu của tài khoản hiện tại.',
+                    ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _rowMenu(Map<String, dynamic> row) {
     final origin = ref.read(consoleRepositoryProvider);
     final session = ref.read(adminSessionProvider);
@@ -1077,46 +1126,7 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
             icon: LucideIcons.eye,
             onPressed: () {
               if (!current()) return;
-              if (widget.section == 'accounts') {
-                _openAccountDetails(row);
-                return;
-              }
-              showShadDialog<void>(
-                context: context,
-                builder: (_) => Consumer(
-                  builder: (context, modalRef, _) {
-                    final valid =
-                        identical(
-                          origin,
-                          modalRef.watch(consoleRepositoryProvider),
-                        ) &&
-                        identical(
-                          session,
-                          modalRef.watch(adminSessionProvider),
-                        );
-                    return ShadDialog(
-                      title: Text(
-                        valid ? 'Chi tiết bản ghi' : 'Phiên đã thay đổi',
-                      ),
-                      actions: [
-                        AdminButton(
-                          'Đóng',
-                          secondary: true,
-                          onPressed: () => Navigator.pop(context),
-                        ),
-                      ],
-                      child: SizedBox(
-                        width: 520,
-                        child: valid
-                            ? _buildRowCard(context, row, readOnly: true)
-                            : const Text(
-                                'Đóng cửa sổ và tải lại dữ liệu của tài khoản hiện tại.',
-                              ),
-                      ),
-                    );
-                  },
-                ),
-              );
+              _openRecordDetails(row);
             },
           ),
           for (final action in actions(row))
@@ -1558,13 +1568,12 @@ class _ConsoleState extends ConsumerState<ConsoleScreen> {
     final rowActions = readOnly
         ? <AdminButton>[]
         : [
-            if (widget.section == 'accounts')
-              AdminButton(
-                'Xem chi tiết',
-                secondary: true,
-                leading: const Icon(LucideIcons.eye, size: 14),
-                onPressed: () => _openAccountDetails(row),
-              ),
+            AdminButton(
+              'Xem chi tiết',
+              secondary: true,
+              leading: const Icon(LucideIcons.eye, size: 14),
+              onPressed: busy ? null : () => _openRecordDetails(row),
+            ),
             ...actions(row),
           ];
     final content = Column(

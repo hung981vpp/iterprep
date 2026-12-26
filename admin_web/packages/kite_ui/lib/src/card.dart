@@ -33,11 +33,29 @@ class KiteCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (title != null) ...[
-            Row(
-              children: [
-                Expanded(child: Text(title!, style: t.large)),
-                ?trailing,
-              ],
+            LayoutBuilder(
+              builder: (context, box) {
+                final heading = Text(title!, style: t.large);
+                if (box.maxWidth < 360 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 21) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      heading,
+                      if (trailing != null) ...[
+                        const SizedBox(height: KiteSpace.sm),
+                        trailing!,
+                      ],
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: heading),
+                    ?trailing,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: KiteSpace.lg),
           ],

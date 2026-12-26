@@ -11,6 +11,7 @@ import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/ai_settings/presentation/ai_editor_screen.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:iterprep_admin/shared/navigation/admin_detail_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
 
@@ -280,8 +281,14 @@ void main() {
             c.read(routerProvider).go(route);
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull, reason: route);
+            final drawer = find.byType(AdminDetailDrawer);
+            final warning = find.textContaining(
+              'Cần xác minh đầy đủ trước khi kích hoạt',
+            );
             expect(
-              find.textContaining('Cần xác minh đầy đủ trước khi kích hoạt'),
+              drawer.evaluate().isEmpty
+                  ? warning
+                  : find.descendant(of: drawer, matching: warning),
               findsOneWidget,
             );
           }

@@ -917,11 +917,18 @@ class AiDetailScreen extends ConsumerWidget {
                                       final reduced =
                                           AdminMotion.resolve(context) ==
                                           Duration.zero;
-                                      await showShadDialog<void>(
+                                      await showShadSheet<void>(
                                         context: context,
+                                        side: ShadSheetSide.right,
                                         animateIn: reduced ? const [] : null,
                                         animateOut: reduced ? const [] : null,
-                                        builder: (c) => ShadDialog.alert(
+                                        builder: (c) => ShadSheet(
+                                          constraints: BoxConstraints(
+                                            maxWidth:
+                                                (MediaQuery.sizeOf(c).width *
+                                                        .5)
+                                                    .clamp(0, 620),
+                                          ),
                                           title: Text(
                                             'Tác động nếu kích hoạt — chỉ xem',
                                             style: AdminTypography.cardTitle(c),

@@ -7,6 +7,7 @@ import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/features/auth/account_provider.dart';
 import 'package:iterprep_admin/features/auth/domain/admin_auth.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
+import 'package:iterprep_admin/shared/navigation/admin_detail_page.dart';
 import 'package:iterprep_admin/shared/widgets/admin_logo.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' hide Adapter;
@@ -405,7 +406,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.frames.last['status'], 'PUBLISHED');
       expect(find.text('Lưu kỹ năng'), findsNothing);
-      final inputs = tester.widgetList<ShadInput>(find.byType(ShadInput));
+      final inputs = tester.widgetList<ShadInput>(
+        find.descendant(
+          of: find.byType(AdminDetailDrawer),
+          matching: find.byType(ShadInput),
+        ),
+      );
       expect(inputs.every((f) => !f.enabled), isTrue);
       await tapText(tester, 'Ngừng sử dụng');
       await tester.tap(find.text('Xác nhận'));
