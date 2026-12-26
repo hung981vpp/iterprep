@@ -4,8 +4,13 @@ Mô tả Công nghệ được bổ sung trên nhánh `feat/technology-descripti
 PR #52: form thêm/sửa, bảng, drawer và API Admin dùng cùng trường nullable tối đa
 4.000 ký tự; hỗ trợ xóa về trống và giữ nhật ký thao tác. Migration
 `20261224193000_technology_descriptions.sql` chỉ thêm cột và bảo vệ mô tả của danh
-mục đã công bố như kỹ năng. Chưa áp Cloud hoặc điền mô tả cho dữ liệu thật;
-artifact review tách khỏi bản web đang phục vụ. Contract Mobile không thay đổi.
+mục đã công bố như kỹ năng. Owner đã duyệt áp Cloud: 28/28 migration, 10 dòng
+Công nghệ cũ và owner/ACL/RLS giữ nguyên. Backup mã hóa riêng bảng, function và
+metadata đã kiểm tra giải mã; full dump mới bị timeout, không ghi nhận là thành công.
+Admin local/backend đã cập nhật, contract và restricted TLS read PASS; chưa kiểm
+tra bằng phiên browser đăng nhập. Không tự điền mô tả. Admin/VPS production chưa
+deploy; artifact production và contract Mobile không thay đổi. CI source `ce7e0aa`
+PASS; cập nhật trạng thái vận hành trong commit tài liệu tiếp theo.
 
 Khung nháp có thể lưu kỹ năng/trọng số khi chưa có mức theta. Nội dung tiêu chí,
 mô tả mức đạt, nguồn nghiên cứu và độ phủ câu hỏi được lưu riêng trong
