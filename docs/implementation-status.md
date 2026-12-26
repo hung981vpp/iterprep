@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+Đợt polish Cá nhân ở `style/mobile-profile-polish` phụ thuộc PR #58 (`81312aa`):
+hồ sơ căn giữa với avatar lớn hơn, thẻ navy hiển thị mục tiêu đã lưu, mô tả ngắn
+cho lịch sử và giao diện. Dùng lại provider/route hiện có; loading/lỗi/trống và
+khách có trạng thái riêng, không thêm thống kê hoặc kết quả đo giả. Preview
+synthetic sáng/tối đã xem; Pixel hot reload và ảnh chỉ đọc xác nhận hiển thị
+mục tiêu thật Backend Developer/Fresher/Python. Giữ phiên debug và dữ liệu.
+15 kiểm tra Cá nhân và full Mobile 666 PASS; analyzer/format PASS. Các tình huống
+gồm màn nhỏ/ngang/tablet, sáng/tối, chữ lớn, tải lỗi rồi thử lại, điều hướng và
+footer cuộn tới được phía trên tab. Chưa kiểm tra iOS hoặc hiệu năng thiết bị.
+
 Follow-up PR #58 bỏ chú thích phía trên ô chat theo yêu cầu owner, không còn
 thêm/bớt slot theo IME để input không bị remount. Regression kiểm tra cùng một
 EditableTextState, focus và kết nối bàn phím qua các chiều cao IME: trước sửa
