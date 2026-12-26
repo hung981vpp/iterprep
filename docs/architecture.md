@@ -7,8 +7,9 @@ callback native `click.hwungg.iterprep://login-callback`. Supabase Cloud tên
 `iterprep` vẫn giữ ref `yfckoueypahwxajjhqmb`, dữ liệu và các capability role hiện có.
 Các prefix lưu phiên cũ và namespace UUID không đổi khi đổi thương hiệu.
 
-Typography mặc định dùng Be Vietnam Pro. Theo yêu cầu owner, riêng màn AI Agent
-Mobile đang thử Google Sans; các màn khác giữ nguyên font. Onboarding thuộc feature `career`:
+Mobile dùng Google Sans đóng gói offline cho toàn bộ chữ, gồm tiêu đề, ô nhập,
+nút, thanh tab và AI Agent; Admin Web giữ Be Vietnam Pro. `AppTypography.family`
+là nguồn font chung của Mobile. Onboarding thuộc feature `career`:
 controller giữ bản nháp ba bước trong bộ nhớ theo tài khoản; lưu qua `goalProvider`
 và repository hiện có. `/start` chọn trang theo mục tiêu đọc từ API, không đánh
 dấu hoàn tất bằng cờ local. `/onboarding` có header/footer cố định và chỉ cuộn

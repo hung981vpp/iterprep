@@ -90,7 +90,7 @@ class OnboardingCatalogEmpty extends StatelessWidget {
                 Text(
                   'Tải lại',
                   style: TextStyle(
-                    fontFamily: 'BeVietnamPro',
+                    fontFamily: AppTypography.family,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: ink,

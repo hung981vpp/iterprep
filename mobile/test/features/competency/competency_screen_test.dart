@@ -527,8 +527,8 @@ void main() {
     });
   }
   testWidgets('synthetic light and dark review screenshots', (t) async {
-    final loader = FontLoader('BeVietnamPro')
-      ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'));
+    final loader = FontLoader('GoogleSans')
+      ..addFont(rootBundle.load('assets/fonts/GoogleSans-Variable.ttf'));
     await loader.load();
     await (FontLoader('packages/cupertino_icons/CupertinoIcons')..addFont(
           rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),

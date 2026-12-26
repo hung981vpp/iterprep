@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart' as material;
 
 import '../../../core/theme/app_theme.dart';
 import '../../auth/auth_providers.dart';
-import 'assistant_typography.dart';
 import 'assistant_welcome.dart';
 
 class AssistantScreen extends ConsumerWidget {
@@ -72,12 +71,12 @@ class _AssistantChatState extends State<_AssistantChat> {
         surfaceContainerHigh: AppColors.resolve(context, AppColors.tint),
       ),
       typography: chat.ChatTypography(
-        bodyLarge: AssistantTypography.body(context),
-        bodyMedium: AssistantTypography.body(context),
-        bodySmall: AssistantTypography.caption(context),
-        labelLarge: AssistantTypography.bodyStrong(context),
-        labelMedium: AssistantTypography.caption(context),
-        labelSmall: AssistantTypography.caption(context),
+        bodyLarge: AppTypography.body(context),
+        bodyMedium: AppTypography.body(context),
+        bodySmall: AppTypography.caption(context),
+        labelLarge: AppTypography.bodyStrong(context),
+        labelMedium: AppTypography.caption(context),
+        labelSmall: AppTypography.caption(context),
       ),
       shape: BorderRadius.circular(AppRadius.card),
     );
@@ -100,7 +99,7 @@ class _AssistantChatState extends State<_AssistantChat> {
                 child: material.Theme(
                   data: material.ThemeData(
                     brightness: brightness,
-                    fontFamily: AssistantTypography.family,
+                    fontFamily: AppTypography.family,
                     inputDecorationTheme: material.InputDecorationThemeData(
                       enabledBorder: material.OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
@@ -161,7 +160,7 @@ class _AssistantChatState extends State<_AssistantChat> {
                             child: Text(
                               'Trò chuyện đang được chuẩn bị',
                               textAlign: TextAlign.center,
-                              style: AssistantTypography.caption(context)
+                              style: AppTypography.caption(context)
                                   .copyWith(fontSize: 11),
                             ),
                           ),
