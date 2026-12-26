@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../auth/auth.dart';
+import '../../career/career.dart';
 import '../profile_providers.dart';
 import 'appearance_controller.dart';
 
@@ -19,6 +20,7 @@ class ProfileScreen extends ConsumerWidget {
     final dark = ref.watch(brightnessProvider) == Brightness.dark;
     final name = profile?.displayName ?? account?.label ?? 'Chào bạn';
     final email = profile?.email ?? account?.email;
+    final goalState = account == null ? null : ref.watch(goalRefreshProvider);
     return _ProfileBackground(
       child: AppPage(
         title: 'Cá nhân',
@@ -29,52 +31,56 @@ class ProfileScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             onPressed: () =>
                 context.push(account == null ? '/login' : '/profile/account'),
-            child: Row(
+            child: Column(
               children: [
                 _ProfileAvatar(name: name, imageUrl: account?.avatarUrl),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
                         name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: AppTypography.section(context)
-                            .copyWith(fontSize: 22),
+                            .copyWith(fontSize: 24),
                       ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        account == null
-                            ? 'Đăng nhập để lưu hành trình học'
-                            : email ?? 'Quản lý tài khoản',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.caption(context)
-                            .copyWith(fontSize: 13),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    const _Disclosure(),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.md),
-                const _Disclosure(),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  account == null
+                      ? 'Đăng nhập để lưu hành trình học'
+                      : email ?? 'Quản lý tài khoản',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.caption(context).copyWith(fontSize: 13),
+                ),
               ],
             ),
           ),
           const SizedBox(height: AppSpacing.page),
-          const _GroupLabel('Học tập'),
+          _ProfileGoal(
+            state: goalState,
+            onPressed: account == null
+                ? () => context.push('/login')
+                : goalState!.isLoading
+                ? null
+                : goalState.hasError
+                ? () => ref.invalidate(goalRefreshProvider)
+                : goalState.value == null
+                ? () => context.push('/onboarding')
+                : () => context.push('/goal/history'),
+          ),
+          const SizedBox(height: AppSpacing.md),
           _SettingsGroup(
             children: [
               _SettingsRow(
-                icon: CupertinoIcons.flag,
-                title: 'Mục tiêu của tôi',
-                onPressed: () => context.push('/goal/history'),
-              ),
-              const _GroupDivider(),
-              _SettingsRow(
                 icon: CupertinoIcons.clock,
                 title: 'Lịch sử học tập',
+                subtitle: 'Xem lại đánh giá và các buổi luyện tập',
                 onPressed: () => context.push('/history'),
               ),
             ],
@@ -93,9 +99,21 @@ class ProfileScreen extends ConsumerWidget {
                     const _RowIcon(CupertinoIcons.moon_stars),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
-                      child: Text(
-                        'Chế độ tối',
-                        style: AppTypography.body(context),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Chế độ tối',
+                            style: AppTypography.body(context),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            dark
+                                ? 'Dịu mắt trong không gian tối'
+                                : 'Đang dùng giao diện sáng',
+                            style: AppTypography.caption(context),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -126,7 +144,7 @@ class ProfileScreen extends ConsumerWidget {
             ],
           ),
           if (account != null) ...[
-            const SizedBox(height: AppSpacing.page),
+            const SizedBox(height: AppSpacing.lg),
             _SettingsGroup(
               children: [
                 _SettingsRow(
@@ -145,7 +163,7 @@ class ProfileScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             Notice(action.message!),
           ],
-          const SizedBox(height: AppSpacing.section),
+          const SizedBox(height: AppSpacing.xl),
           Center(
             child: Text(
               'Phiên bản ${const String.fromEnvironment('FLUTTER_BUILD_NAME', defaultValue: '0.1.0')}',
@@ -154,6 +172,149 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileGoal extends StatelessWidget {
+  const _ProfileGoal({required this.state, required this.onPressed});
+
+  final AsyncValue<CareerGoal?>? state;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final loading = state?.isLoading ?? false;
+    final failed = state?.hasError ?? false;
+    final goal = loading || failed ? null : state?.value;
+    final title = state == null
+        ? 'Điểm đến tiếp theo của bạn'
+        : loading
+        ? 'Đang tải mục tiêu…'
+        : failed
+        ? 'Chưa tải được mục tiêu'
+        : goal?.role ?? 'Bạn muốn trở thành ai?';
+    final detail = state == null
+        ? 'Đăng nhập để chọn hướng học phù hợp.'
+        : loading
+        ? 'Đang lấy mục tiêu bạn đã lưu.'
+        : failed
+        ? 'Thử kết nối lại để xem mục tiêu đã lưu.'
+        : goal == null
+        ? 'Chọn vị trí và công nghệ bạn muốn chinh phục.'
+        : null;
+    final action = state == null
+        ? 'Đăng nhập để bắt đầu'
+        : loading
+        ? 'Đang tải'
+        : failed
+        ? 'Thử lại'
+        : goal == null
+        ? 'Chọn mục tiêu'
+        : 'Xem mục tiêu';
+    return CupertinoButton(
+      key: const ValueKey('profile-goal'),
+      padding: EdgeInsets.zero,
+      onPressed: onPressed,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: BoxDecoration(
+          color: AppColors.resolve(context, AppColors.brandNavySurface),
+          borderRadius: BorderRadius.circular(AppRadius.hero),
+          border: Border.all(
+            color: AppColors.resolve(context, AppColors.brandNavyBorder),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const ExcludeSemantics(
+                  child: Icon(
+                    CupertinoIcons.flag,
+                    size: 18,
+                    color: AppColors.onBrandNavyMuted,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Mục tiêu của tôi',
+                    style: AppTypography.caption(context)
+                        .copyWith(color: AppColors.onBrandNavyMuted),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              title,
+              style: AppTypography.section(context)
+                  .copyWith(fontSize: 22, color: AppColors.brandCream),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (detail != null)
+              Text(
+                detail,
+                style: AppTypography.caption(context)
+                    .copyWith(color: AppColors.onBrandNavyMuted),
+              )
+            else
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final text in [goal!.level, goal.technology])
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.brandCream.withValues(alpha: .1),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        text,
+                        style: AppTypography.caption(context)
+                            .copyWith(color: AppColors.brandCream),
+                      ),
+                    ),
+                ],
+              ),
+            const SizedBox(height: AppSpacing.lg),
+            Container(
+              height: .5,
+              color: AppColors.brandCream.withValues(alpha: .2),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    action,
+                    style: AppTypography.bodyStrong(context)
+                        .copyWith(fontSize: 14, color: AppColors.brandCream),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                if (loading)
+                  const CupertinoActivityIndicator(color: AppColors.brandCream)
+                else
+                  const ExcludeSemantics(
+                    child: Icon(
+                      CupertinoIcons.arrow_right,
+                      size: 18,
+                      color: AppColors.brandCream,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -254,22 +415,29 @@ class _ProfileAvatar extends StatelessWidget {
       ),
     );
     return ExcludeSemantics(
-      child: ClipOval(
-        child: Container(
-          width: 64,
-          height: 64,
-          color: AppColors.resolve(context, AppColors.tint),
-          child: imageUrl == null
-              ? fallback
-              : Image.network(
-                  imageUrl!,
-                  width: 64,
-                  height: 64,
-                  fit: BoxFit.cover,
-                  frameBuilder: (_, child, frame, _) =>
-                      frame == null ? fallback : child,
-                  errorBuilder: (_, _, _) => fallback,
-                ),
+      child: Container(
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.resolve(context, AppColors.line)),
+        ),
+        child: ClipOval(
+          child: Container(
+            width: 80,
+            height: 80,
+            color: AppColors.resolve(context, AppColors.tint),
+            child: imageUrl == null
+                ? fallback
+                : Image.network(
+                    imageUrl!,
+                    width: 80,
+                    height: 80,
+                    fit: BoxFit.cover,
+                    frameBuilder: (_, child, frame, _) =>
+                        frame == null ? fallback : child,
+                    errorBuilder: (_, _, _) => fallback,
+                  ),
+          ),
         ),
       ),
     );
@@ -309,28 +477,18 @@ class _SettingsGroup extends StatelessWidget {
   );
 }
 
-class _GroupDivider extends StatelessWidget {
-  const _GroupDivider();
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 52),
-    child: Container(
-      height: .5,
-      color: AppColors.resolve(context, AppColors.line),
-    ),
-  );
-}
-
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
     required this.icon,
     required this.title,
     required this.onPressed,
+    this.subtitle,
     this.destructive = false,
     this.busy = false,
   });
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback? onPressed;
   final bool destructive, busy;
   @override
@@ -350,9 +508,18 @@ class _SettingsRow extends StatelessWidget {
           _RowIcon(icon, color: color),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Text(
-              title,
-              style: AppTypography.body(context).copyWith(color: color),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.body(context).copyWith(color: color),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(subtitle!, style: AppTypography.caption(context)),
+                ],
+              ],
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -372,8 +539,13 @@ class _RowIcon extends StatelessWidget {
   final Color? color;
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox(
-      width: 24,
+    child: Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: AppColors.resolve(context, AppColors.paper),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
       child: Icon(
         icon,
         size: 21,
