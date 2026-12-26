@@ -36,86 +36,107 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final assistant = shell.currentIndex == 3;
+    final hideTabs = assistant && media.viewInsets.bottom > 0;
     // Glass labels are single-line. Retain wrapping labels at large text sizes.
     if (MediaQuery.textScalerOf(context).scale(11) > 16) {
-      return _largeTextLayout(context);
+      return _largeTextLayout(context, hideTabs: hideTabs);
     }
     final selected = AppColors.resolve(context, AppColors.tabSelected);
     final unselected = AppColors.resolve(context, AppColors.tabUnselected);
     const barHeight = 64.0;
-    final media = MediaQuery.of(context);
     return GlassScaffold(
       backgroundColor: AppColors.resolve(context, AppColors.background),
       edgeFade: false,
+      // The chat page owns keyboard resizing. Resizing this outer scaffold too
+      // would subtract the same inset twice because its MediaQuery is restored below.
+      resizeToAvoidBottomInset: assistant ? false : null,
       body: MediaQuery(
         data: media.copyWith(
           padding: media.padding.copyWith(
-            bottom: media.padding.bottom + barHeight + 24,
+            bottom: media.padding.bottom + (hideTabs ? 0 : barHeight + 24),
           ),
         ),
         child: shell,
       ),
-      bottomBar: GlassTabBar.bottom(
-        key: const ValueKey('main-glass-tabs'),
-        selectedIndex: shell.currentIndex,
-        onTabSelected: _select,
-        quality: GlassQuality.standard,
-        backgroundQuality: GlassQuality.standard,
-        horizontalPadding: 16,
-        verticalPadding: 12,
-        barHeight: barHeight,
-        iconSize: 24,
-        selectedIconColor: selected,
-        selectedLabelColor: selected,
-        unselectedIconColor: unselected,
-        unselectedLabelColor: unselected,
-        indicatorColor: AppColors.resolve(context, AppColors.tabIndicator),
-        selectedLabelStyle: AppTypography.tabLabel(selected, selected: true),
-        unselectedLabelStyle: AppTypography.tabLabel(unselected),
-        glowOpacity: 0,
-        tabs: [
-          for (var index = 0; index < _labels.length; index++)
-            GlassTab(
-              icon: Icon(_icons[index]),
-              activeIcon: Icon(_activeIcons[index]),
-              label: _labels[index],
-              semanticLabel: _labels[index],
+      bottomBar: hideTabs
+          ? null
+          : GlassTabBar.bottom(
+              key: const ValueKey('main-glass-tabs'),
+              selectedIndex: shell.currentIndex,
+              onTabSelected: _select,
+              quality: GlassQuality.standard,
+              backgroundQuality: GlassQuality.standard,
+              horizontalPadding: 16,
+              verticalPadding: 12,
+              barHeight: barHeight,
+              iconSize: 24,
+              selectedIconColor: selected,
+              selectedLabelColor: selected,
+              unselectedIconColor: unselected,
+              unselectedLabelColor: unselected,
+              indicatorColor: AppColors.resolve(
+                context,
+                AppColors.tabIndicator,
+              ),
+              selectedLabelStyle: AppTypography.tabLabel(
+                selected,
+                selected: true,
+              ),
+              unselectedLabelStyle: AppTypography.tabLabel(unselected),
+              glowOpacity: 0,
+              tabs: [
+                for (var index = 0; index < _labels.length; index++)
+                  GlassTab(
+                    icon: Icon(_icons[index]),
+                    activeIcon: Icon(_activeIcons[index]),
+                    label: _labels[index],
+                    semanticLabel: _labels[index],
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 
-  Widget _largeTextLayout(BuildContext context) => CupertinoPageScaffold(
+  Widget _largeTextLayout(
+    BuildContext context, {
+    required bool hideTabs,
+  }) => CupertinoPageScaffold(
+    resizeToAvoidBottomInset: shell.currentIndex != 3,
     child: Column(
       children: [
         Expanded(child: shell),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(
-                color: AppColors.resolve(context, AppColors.line),
+        if (!hideTabs)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(
+                  color: AppColors.resolve(context, AppColors.line),
+                ),
               ),
             ),
+            child: CupertinoTabBar(
+              key: const ValueKey('main-accessible-tabs'),
+              height: _tabBarHeight(context),
+              currentIndex: shell.currentIndex,
+              activeColor: AppColors.resolve(context, AppColors.tabSelected),
+              inactiveColor: AppColors.resolve(
+                context,
+                AppColors.tabUnselected,
+              ),
+              backgroundColor: AppColors.resolve(context, AppColors.surface),
+              border: const Border(),
+              onTap: _select,
+              items: [
+                for (var index = 0; index < _labels.length; index++)
+                  BottomNavigationBarItem(
+                    icon: Icon(_icons[index]),
+                    label: _labels[index],
+                  ),
+              ],
+            ),
           ),
-          child: CupertinoTabBar(
-            key: const ValueKey('main-accessible-tabs'),
-            height: _tabBarHeight(context),
-            currentIndex: shell.currentIndex,
-            activeColor: AppColors.resolve(context, AppColors.tabSelected),
-            inactiveColor: AppColors.resolve(context, AppColors.tabUnselected),
-            backgroundColor: AppColors.resolve(context, AppColors.surface),
-            border: const Border(),
-            onTap: _select,
-            items: [
-              for (var index = 0; index < _labels.length; index++)
-                BottomNavigationBarItem(
-                  icon: Icon(_icons[index]),
-                  label: _labels[index],
-                ),
-            ],
-          ),
-        ),
       ],
     ),
   );

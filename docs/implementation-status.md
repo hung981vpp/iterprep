@@ -1,5 +1,14 @@
 # Trạng thái khung phát triển
 
+Bản sửa bàn phím AI Agent ở `fix/mobile-assistant-keyboard`, phụ thuộc PR #57
+(`203307c`), bỏ resize IME kép giữa shell và page chat. Ô nhập bám bàn phím,
+tab/padding tab chỉ ẩn khi AI Agent đang mở IME, hiện lại khi đóng. Composer
+gọn hơn trên viewport thấp và giữ draft. Ba regression qua app shell thật
+tái hiện lỗi trước sửa; sau sửa 20 kiểm tra liên quan và full Mobile 659 PASS,
+analyzer/format PASS. Pixel debug hot reload thành công; ảnh chỉ đọc sau reload
+đang ở trạng thái bàn phím đóng và draft còn nguyên. Vị trí IME mở được kiểm
+bằng widget regression; chưa nghiệm thu lại IME iOS hoặc đo hiệu năng thiết bị.
+
 Theo yêu cầu owner, toàn bộ Mobile dùng Google Sans từ `AppTypography.family`,
 gồm Auth/onboarding, Home, đánh giá, hồ sơ năng lực, lộ trình, luyện tập,
 AI Agent và Cá nhân. Các chỗ đặt Be Vietnam Pro trực tiếp đã dùng font chung;

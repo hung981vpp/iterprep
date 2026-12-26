@@ -60,6 +60,11 @@ class _AssistantChatState extends State<_AssistantChat> {
     final line = AppColors.resolve(context, AppColors.line);
     final brightness = CupertinoTheme.brightnessOf(context);
     final motion = AppMotion.resolve(context, AppMotion.regular);
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboardVisible = keyboardHeight > 0;
+    final compactComposer =
+        keyboardVisible &&
+        MediaQuery.sizeOf(context).height - keyboardHeight < 300;
     final theme = chat.ChatTheme(
       colors: chat.ChatColors(
         primary: primary,
@@ -155,15 +160,22 @@ class _AssistantChatState extends State<_AssistantChat> {
                           handleSafeArea: false,
                           padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
                           gap: 4,
-                          topWidget: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                            child: Text(
-                              'Trò chuyện đang được chuẩn bị',
-                              textAlign: TextAlign.center,
-                              style: AppTypography.caption(context)
-                                  .copyWith(fontSize: 11),
-                            ),
-                          ),
+                          topWidget: keyboardVisible
+                              ? null
+                              : Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    0,
+                                    8,
+                                    4,
+                                  ),
+                                  child: Text(
+                                    'Trò chuyện đang được chuẩn bị',
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.caption(context)
+                                        .copyWith(fontSize: 11),
+                                  ),
+                                ),
                           backgroundColor: background,
                           inputFillColor: surface,
                           inputBorder: material.OutlineInputBorder(
@@ -174,7 +186,7 @@ class _AssistantChatState extends State<_AssistantChat> {
                           textColor: ink,
                           hintColor: muted,
                           keyboardAppearance: brightness,
-                          maxLines: 3,
+                          maxLines: compactComposer ? 1 : 3,
                           attachmentIcon: null,
                           sendIcon: Semantics(
                             label: 'Gửi tin nhắn, chưa khả dụng',

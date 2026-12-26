@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:flutter_chat_ui/flutter_chat_ui.dart';
+import 'package:material_ui/material_ui.dart' as material;
 import 'package:iterprep/app/app.dart';
 import 'package:iterprep/features/home/presentation/home_screen.dart';
 import 'package:iterprep/app/router.dart';
@@ -28,6 +30,67 @@ Future<ProviderContainer> mountApp(
 }
 
 void main() {
+  for (final config in [
+    (size: const Size(393, 851), ratio: 2.75, scale: 1.0, keyboard: 300.0),
+    (size: const Size(390, 844), ratio: 1.0, scale: 2.0, keyboard: 320.0),
+    (size: const Size(844, 390), ratio: 1.0, scale: 2.0, keyboard: 180.0),
+  ]) {
+    testWidgets('assistant composer follows keyboard in real shell $config', (
+      tester,
+    ) async {
+      tester.view.physicalSize = config.size * config.ratio;
+      tester.view.devicePixelRatio = config.ratio;
+      tester.platformDispatcher.textScaleFactorTestValue = config.scale;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final container = await mountApp(tester);
+      container.read(routerProvider).go('/ai');
+      await tester.pumpAndSettle();
+      final field = find.byType(material.TextField);
+      const draft = 'Tôi có thể tạm dừng và tiếp tục bài đánh giá như thế nào?';
+      await tester.enterText(field, draft);
+      for (final keyboard in [config.keyboard, config.keyboard + 20, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboard * config.ratio,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .widget<Composer>(find.byType(Composer))
+              .textEditingController!
+              .text,
+          draft,
+        );
+        if (keyboard > 0) {
+          expect(find.byKey(const ValueKey('main-glass-tabs')), findsNothing);
+          expect(
+            find.byKey(const ValueKey('main-accessible-tabs')),
+            findsNothing,
+          );
+          final rect = tester.getRect(find.byType(Composer));
+          final keyboardTop = config.size.height - keyboard;
+          expect(keyboardTop - rect.bottom, inInclusiveRange(0, 20));
+          expect(rect.top, greaterThanOrEqualTo(0));
+        } else {
+          expect(
+            find.byKey(
+              ValueKey(
+                config.scale > 1 ? 'main-accessible-tabs' : 'main-glass-tabs',
+              ),
+            ),
+            findsOneWidget,
+          );
+        }
+      }
+      container.read(routerProvider).go('/profile');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final dark in [false, true]) {
     testWidgets(
       'Glass tabs switch routes and retain scroll state (dark=$dark)',
