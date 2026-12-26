@@ -24,11 +24,9 @@ Future<void> _loadFonts() async {
   await (FontLoader(
     'MaterialIcons',
   )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-  await (FontLoader('BeVietnamPro')
-        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-SemiBold.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Bold.ttf')))
-      .load();
+  await (FontLoader(
+    'GoogleSans',
+  )..addFont(rootBundle.load('assets/fonts/GoogleSans-Variable.ttf'))).load();
   await (FontLoader('packages/lucide_icons_flutter/Lucide')..addFont(
         rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
       ))
