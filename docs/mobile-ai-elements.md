@@ -7,7 +7,7 @@ gói trong notices. Không sao chép hoặc sửa source thư viện.
 
 | Thành phần | Sử dụng |
 | --- | --- |
-| `AiEmptyState`, `AiSuggestions` | Lời chào và gợi ý, chỉ điền draft khi chạm |
+| `AiEmptyState` + tile Cupertino | Lời chào và gợi ý có icon, chỉ điền draft khi chạm |
 | `AiConversationView`, `AiMessageBubble` | Danh sách nhận message qua props, không tự tải |
 | `AiResponse`, `AiCodeBlock` | Markdown/code và sao chép code của thư viện |
 | `AiSources` | Nguồn được truyền vào, không tự tra cứu/xác minh nguồn |
@@ -20,6 +20,10 @@ không xóa draft. Backend chat, streaming thật, RAG citations thật, lưu l�
 thử lại generation, đánh giá phản hồi và voice chưa được nối ở đợt UI này.
 Các trạng thái đó được xem bằng fixture synthetic trong widget tests; không có
 chế độ giả phản hồi ẩn trong app.
+
+Gợi ý dùng tile Cupertino thay grid `AiSuggestions` gốc vì API 0.5.1 không có
+slot icon/layout tùy biến. Giữ nội dung prompt, màu theme và tự xếp một cột trên
+màn hẹp/chữ lớn; không patch source thư viện.
 
 `AiComposer` 0.5.1 xóa controller ngay khi submit và chỉ có `enabled` chung cho
 cả editor/gửi. Vì cần giữ soạn nháp trong khi chưa gửi được, editor dùng

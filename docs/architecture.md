@@ -33,9 +33,10 @@ Xem [tích hợp Kite](admin-kite-integration.md) về phiên bản, MIT và com
 
 Màn AI Agent Mobile dùng `flutter_ai_elements` 0.5.1, bản Flutter cộng đồng theo
 vocabulary AI Elements (không phải bộ React của Vercel). Các widget presentation
-`AiEmptyState`, `AiSuggestions`, `AiConversationView`, `AiMessageBubble`,
+`AiEmptyState`, `AiConversationView`, `AiMessageBubble`,
 Markdown/code, `AiSources`, `AiMessageActions`, `AiLoader`, `AiErrorBanner`
 dùng palette hiện có và Google Sans. Xem [phạm vi tích hợp](mobile-ai-elements.md).
+Gợi ý dùng tile Cupertino gọn với icon theo nội dung; tự xếp một cột khi chữ lớn.
 Theme/localization Material chỉ ở feature `assistant`; ứng dụng vẫn Cupertino/
 Riverpod. Editor Cupertino giữ draft theo tài khoản, đóng IME khi chạm ngoài và
 khóa gửi khi chưa có chat API. Không tạo chat controller/transport, không gọi

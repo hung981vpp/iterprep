@@ -94,7 +94,6 @@ void main() {
         expect(find.byType(AssistantConversation), findsOneWidget);
         expect(find.byType(AssistantComposer), findsOneWidget);
         expect(find.byType(AiEmptyState), findsOneWidget);
-        expect(find.byType(AiSuggestions), findsOneWidget);
         expect(find.byType(CupertinoNavigationBar), findsNothing);
         expect(t.takeException(), isNull);
         final composer = t.getRect(
