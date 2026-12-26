@@ -28,6 +28,9 @@ dependencies:
   google_sign_in: 7.2.0
   google_sign_in_ios: 6.4.0
   liquid_glass_widgets: 1.26.1
+  flutter_chat_core: 2.9.1
+  flutter_chat_ui: 2.12.0
+  material_ui: 1.13.0
 dev_dependencies:
   google_sign_in_platform_interface: 3.1.0
   http: 1.6.0
@@ -43,7 +46,16 @@ flutter:
   assets:
     - assets/auth/
     - assets/branding/app-logo-v1.png
+    - assets/fonts/GoogleSans-OFL.txt
   fonts:
+    - family: GoogleSans
+      fonts:
+        - asset: assets/fonts/GoogleSans-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/GoogleSans-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/GoogleSans-Variable.ttf
+          weight: 700
     - family: BeVietnamPro
       fonts:
         - asset: assets/fonts/BeVietnamPro-Regular.ttf
