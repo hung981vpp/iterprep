@@ -1,247 +1,252 @@
 # IterPrep
 
-Hệ thống ôn phỏng vấn IT và đánh giá thích ứng theo mục tiêu nghề nghiệp.
-Repository hiện ở giai đoạn **khung phát triển**, chưa phải sản phẩm hoàn chỉnh.
+Ứng dụng ôn phỏng vấn IT và đánh giá năng lực theo mục tiêu nghề nghiệp.
+Người học chọn vị trí, cấp độ và công nghệ, làm bài đánh giá, xem hồ sơ năng lực,
+ôn tập và trò chuyện với trợ lý AI. Web Admin dành cho quản trị viên và chuyên gia
+quản lý nội dung, tài khoản và cấu hình hệ thống.
 
-## Tên dự án
+Dự án đang được phát triển và thử nghiệm. **Đánh giá thăm dò không phải kết quả
+năng lực đã hiệu chuẩn**; có mã triển khai không đồng nghĩa mọi dịch vụ đã được
+cấu hình hoặc bật trên production.
 
-| Thành phần | Tên |
-| --- | --- |
-| App | **IterPrep** |
-| GitHub Repository | [`iterprep`](https://github.com/hung981vpp/iterprep) |
-| Flutter Project | `iterprep` |
-| Android Application ID | `click.hwungg.iterprep` |
-| iOS Bundle ID | `click.hwungg.iterprep` |
-| Supabase Project | `iterprep` |
-| Backend Service | `iterprep-api` |
-| Web Admin | `iterprep-admin` (Dart package: `iterprep_admin`) |
+## Các ứng dụng
 
-Đổi tên ngày 09/12/2026; vẫn dùng project Supabase ref `yfckoueypahwxajjhqmb` và
-database hiện có. Callback native mới là `click.hwungg.iterprep://login-callback`.
-ID app mới được hệ điều hành coi là ứng dụng riêng và cần đăng nhập lại. Khóa cache,
-định dạng lưu phiên và namespace sinh ID dữ liệu hiện có được giữ tương thích.
+| Thành phần | Công nghệ | Vai trò |
+| --- | --- | --- |
+| [Mobile](mobile/README.md) | Flutter, Cupertino UI, Riverpod, GoRouter, Dio | App Android/iOS cho người học |
+| [Admin Web](admin_web/README.md) | Flutter Web, Kite UI, Riverpod | Quản trị nội dung và vận hành |
+| [Backend](backend/README.md) | FastAPI, Pydantic, PostgreSQL | API có xác thực và phân quyền theo module |
 
-## Cấu trúc
+Mobile dùng Warm Editorial với tông nâu/kem, Liquid Glass và Google Sans đóng gói
+offline. Admin sử dụng Kite UI và cùng font Google Sans. Android Application ID
+và iOS Bundle ID là `click.hwungg.iterprep`.
 
-```text
-mobile/                 Flutter Android/iOS, có Web để xem trước
-admin_web/              Flutter Web quản trị, tách khỏi app người học
-backend/                Một dịch vụ FastAPI chia module
-supabase/migrations/    Nơi đặt DDL, grants và RLS sau khi thiết kế schema
-research/               Mô phỏng và thực nghiệm, tách khỏi dữ liệu người học
-deploy/                 Docker Compose local và mẫu Caddy
-docs/                   Kiến trúc, phạm vi và trạng thái hiện thực
-.github/workflows/      Kiểm tra Flutter và Python
-```
+## Tính năng và phạm vi hiện tại
 
-Kiến trúc đã chọn: **Supabase Cloud** cho Auth và PostgreSQL/pgvector;
-**Cloudflare R2** cho ảnh, avatar, PDF và tài liệu; **FastAPI + Caddy** trên VPS.
-Database lưu metadata/object key; backend kiểm tra quyền và cấp URL truy cập file
-có thời hạn. R2 hiện mới là lựa chọn kiến trúc, chưa có bucket hoặc adapter kết nối.
+| Khu vực | Đã có trong mã nguồn | Điều kiện hoặc giới hạn |
+| --- | --- | --- |
+| Tài khoản và mục tiêu | Supabase Auth, khôi phục phiên, chọn mục tiêu theo vị trí/cấp độ/công nghệ, lịch sử mục tiêu | API dùng các kết nối database riêng; tài khoản quản trị cần quyền được cấp |
+| Trang chủ và Cá nhân | Dashboard học tập, mục tiêu hiện tại, hoạt động gần đây, hồ sơ, trợ giúp, giao diện sáng/tối và xác nhận đăng xuất | Hiển thị dữ liệu API thật; lỗi tải không được coi là chưa có mục tiêu |
+| Đánh giá | Readiness, phiên đánh giá, trả lời, tạm dừng/tiếp tục, lịch sử và luồng thăm dò Backend Python/Fresher | Cần đợt thăm dò/khung/ngân hàng đủ điều kiện; không tự điền theta hoặc giả hiệu chuẩn |
+| Năng lực và ôn tập | Engine Rasch 1PL/Grid EAP, hồ sơ năng lực, lộ trình, nhiệm vụ luyện tập và đánh giá lại | Công bố kết quả chính thức phụ thuộc dữ liệu và điều kiện đo lường; AI không được sửa điểm |
+| AI Agent | Chat thật qua backend, SSE streaming, Markdown/code, dừng trả lời, sao chép và cuộn tới tin mới nhất | Bật riêng ở máy chủ; lịch sử chat hiện ở bộ nhớ theo tài khoản, chưa đồng bộ nhiều thiết bị; chưa thao tác app bằng tool |
+| Web Admin | Tổng quan, tài khoản/quyền, công nghệ, kỹ năng, khung, câu hỏi, kiểm duyệt, nguồn, phản ánh, cấu hình và nhật ký | Các API cần đúng quyền và cấu hình runtime; chỉnh sửa nội dung giữ phiên bản/lịch sử |
+| Kết nối AI | Lưu kết nối, tải danh sách model và kiểm tra kết nối từ Admin | Kiểm tra kết nối không tự kích hoạt AI/RAG; worker, ngân sách và nguồn có điều kiện riêng |
 
-## Đã có gì
+Chi tiết theo giai đoạn và bằng chứng kiểm tra được ghi ở
+[trạng thái triển khai](docs/implementation-status.md). Dữ liệu nghiên cứu, bài luyện
+tập, thăm dò và đánh giá chính thức được giữ tách biệt. Ngân hàng có đáp án và dữ
+liệu người tham gia không được đưa vào Git.
 
-- Mobile: 5 tab, Auth, tài khoản và mục tiêu qua API; cache cũ được giữ, chuyển sáng/tối.
-- Mobile Auth: Google/GitHub qua Supabase, theo dõi phiên, hiển thị tài khoản và đăng xuất.
-- Web quản trị: Supabase Auth + quyền DB, quản lý công nghệ/kỹ năng/khung qua Content API.
-- Backend: JWT/JWKS, Identity, career và Content authoring, ba login DB riêng/TLS/RLS.
-- Khung thư mục cho dữ liệu, thuật toán, AI, nghiên cứu và triển khai.
-
-Auth mobile đã có mã tích hợp; hai provider đã bật, callback và khôi phục phiên sau
-hot restart đã qua trên iPhone. Chưa kiểm thử riêng từng provider/logout/cold launch.
-Xem [cấu hình Google/GitHub](docs/auth-setup.md). Cloud đã có schema/RLS nghiệp vụ;
-chưa có ngân hàng câu hỏi, đánh giá IRT/GACAT hoặc AI/RAG. Hai client có adapter API;
-chưa xác minh request bằng token người dùng thật từ thiết bị/Admin Web. Tài khoản
-quản trị cần grant DB hợp lệ, không được tự cấp khi đăng nhập.
-
-## Question Bank Research / Muse v0.3.2
-
-Ngân hàng ứng viên chính hiện là Muse v0.3.2, theo lựa chọn của người vận hành; xem
-[tiếp nhận và kiểm thử importer](docs/question-bank-muse-v032.md). Gói Codex v0.3 là lịch sử riêng tư.
-Đã có mã quản lý ngân hàng câu hỏi và kiểm duyệt trong backend/Admin, importer riêng tư
-và mapping nghiên cứu. Migration mới chỉ kiểm thử cục bộ; chưa thay đổi Cloud. Gói dữ liệu
-có đáp án nằm ngoài Git, chưa duyệt và không dùng cho assessment chính thức.
-Xem [API/importer](docs/question-bank-api.md), [mapping](docs/research-skill-mapping.md),
-[pilot](docs/pilot-study-design.md) và [kết quả kiểm thử](docs/implementation-status.md).
-
-## Rasch 1PL / Grid EAP (Phase 4)
-
-Đã có engine số học thuần với posterior immutable theo kỹ năng, golden test tích phân
-độc lập và mô phỏng SYNTHETIC có seed/manifest. Cấu hình mặc định chưa được thẩm định;
-đã có Assessment Session API INITIAL ở Phase 5, chưa có tham số b cho 72 câu Muse. Xem
-[psychometric-engine.md](docs/psychometric-engine.md) và [bàn giao](docs/phase4-handoff.md).
-Không có thay đổi Cloud/production từ giai đoạn này.
-
-## Assessment Service (Phase 5)
-
-INITIAL session/readiness/issuance/answers và pause/resume/cancel/finish đã có API,
-snapshot bất biến, transaction/receipt/audit và eligibility/boundary gating. Chưa
-triển khai runtime Cloud hoặc có ngân hàng đủ điều kiện thật. Xem
-[service + diagrams](docs/assessment-service.md) và [API/errors](docs/assessment-api.md).
-
-## Client assets (public R2)
-
-Before any Flutter command after cloning, restore the 50 images at their original paths:
+## Kiến trúc
 
 ```text
-python scripts/assets/inventory.py --check
-python scripts/assets/download.py
-python scripts/assets/inventory.py --check --verify-local
+mobile/                 Ứng dụng Flutter cho người học
+admin_web/              Ứng dụng Flutter Web quản trị độc lập
+backend/                FastAPI chia module theo nghiệp vụ
+supabase/migrations/    Schema, quyền và RLS được quản lý bằng migration
+supabase/checks/        Kiểm thử database trên PGlite tạm
+research/               Mô phỏng và thực nghiệm
+scripts/                Launcher, build, kiểm tra và công cụ vận hành
+deploy/                 Docker Compose, Caddy và quy trình triển khai
+docs/                   Kiến trúc, API và hướng dẫn chuyên biệt
 ```
 
-Python 3.12+ and public HTTPS are sufficient; no R2 credentials/backend environment are
-needed. Images are ignored and must not be committed, including launcher icons, splash
-images and onboarding artwork. Fonts and platform metadata remain in Git. Manifest paths,
-SHA-256 and immutable URLs are authoritative. See [local asset setup and contribution
-workflow](docs/r2-assets.md) and the [exact 50-image inventory](docs/asset-inventory.md).
+Supabase Cloud cung cấp Auth và PostgreSQL/pgvector. FastAPI kiểm tra JWT, vai trò
+và quyền truy cập trên từng thao tác. Backend được triển khai bằng Docker
+Compose/Caddy; mỗi module dùng login database giới hạn riêng, không dùng tài khoản
+quản trị làm tài khoản runtime.
 
-CI downloads missing images before Flutter pub get/analyze/tests. If download/checksum
-verification fails, stop and check connectivity/source availability; do not regenerate
-hashes to accept different content or force-add images. Git history is not rewritten.
-The accepted clean rehearsal built Android APK, Mobile Web and Admin Web; iOS native
-build remains untested for this migration. The Android MaterialIcons warning is recorded
-in the asset guide; this migration does not change UI/fonts.
+Cloudflare R2 phục vụ tài nguyên tĩnh công khai và có adapter lưu tài liệu nghiệp
+vụ riêng. Bucket, khóa và quyền truy cập tài liệu cần cấu hình server-side;
+database giữ metadata/object key, backend cấp URL truy cập có thời hạn.
+Không dùng bucket ảnh công khai để chứa tài liệu riêng tư.
 
-## Chạy Flutter
+## Bắt đầu trên máy phát triển
 
-Đã chạy debug trên iPhone bằng xcross và Android Emulator Pixel 5/API 33
-(BlueStacks 5 đã thử ở bản trước). Mở máy ảo bằng
-[launcher emulator](scripts/start-android-emulator.ps1), sau đó dùng
-[launcher Android](scripts/debug-android.ps1) với `-DeviceId emulator-5554` từ gốc repo;
-xem [SDK/JDK và debug loop](docs/android-debug.md). Giữ phiên debug mở, dùng hot
-reload/hot restart cho các lần sửa UI tiếp theo.
+Các lệnh dưới đây chạy từ thư mục gốc repository, trừ khi có `Push-Location`.
 
-Yêu cầu Flutter **3.50.2** / Dart **3.14.2** (bản SDK đang dùng để kiểm tra).
-`cupertino_ui` được dùng theo API của SDK này. Nếu `flutter` chưa nằm trong PATH,
-thêm `<thu-muc-flutter>/bin` vào PATH của terminal hiện tại.
+### 1. Công cụ và tài nguyên
 
-App người học:
-
-```powershell
-cd mobile
-flutter pub get
-flutter run -d chrome --web-port 8080
-```
-
-Web quản trị, trong terminal khác:
-
-```powershell
-cd admin_web
-flutter pub get
-flutter run -d chrome --web-port 8081 --dart-define-from-file=config/development.json
-```
-
-Android: chạy `flutter devices`, sau đó `flutter run -d <device-id>` từ `mobile/`.
-Build iOS trên máy Windows này dùng bộ xcross portable như phần dưới.
-Việc kiểm tra Web không thay cho kiểm thử thiết bị thật.
-
-### iOS với xcross portable trên Windows
-
-Máy hiện có bộ công cụ tại `E:\DATN\xcross`. Dùng launcher để cache, cấu hình và
-tệp tạm đi đúng thư mục của bộ portable. Với các lệnh Flutter thông thường, dùng
-`E:\DATN\xcross\flutter.cmd` hoặc nạp môi trường bằng:
+- Flutter **3.50.2**, Dart **3.14.2**: phiên bản dùng trong CI và tương thích
+  `cupertino_ui` của dự án.
+- Python **3.12+** cho backend và công cụ assets.
+- Node.js/npm cho bộ kiểm thử database; Android SDK/JDK cho Android.
+- Trên máy Windows đã cấu hình portable, nạp môi trường trước các lệnh SDK:
 
 ```powershell
 . 'E:\DATN\xcross\portable-env.ps1'
 ```
 
-Từ gốc repository, kiểm tra và build iOS:
+Ảnh được khôi phục từ manifest R2 công khai, không lưu trực tiếp trong Git:
 
 ```powershell
-cd mobile
-& 'E:\DATN\xcross\xcross.cmd' flutter doctor
-& 'E:\DATN\xcross\xcross.cmd' flutter build --debug
-# Khi cần build release ra IPA:
-& 'E:\DATN\xcross\xcross.cmd' flutter build --release --ipa
+python scripts/assets/inventory.py --check
+python scripts/assets/download.py
+python scripts/assets/inventory.py --check --verify-local
 ```
 
-Cú pháp đã được đối chiếu với CLI. Đã chạy doctor, build/ký/cài/chạy debug màn chào mừng
-trên iPhone iOS 27, attach debugger và hot reload thành công. Xem [debug iOS](docs/ios-debug.md).
-Callback OAuth và khôi phục phiên sau hot restart đã qua; cold launch/logout vẫn cần thử. Không tự chạy
-`flutter run`/`xcross flutter run` nếu chỉ cần build, vì lệnh run có thể cài app lên thiết bị.
-Luồng Flutter iOS tiêu chuẩn dùng macOS/Xcode vẫn là một lựa chọn khác; xcross là
-luồng công cụ riêng của máy Windows này và cần kiểm chứng với các plugin của dự án.
+Không cần khóa R2 để tải các assets này. Xem [hướng dẫn assets](docs/r2-assets.md)
+và [danh mục tài nguyên](docs/asset-inventory.md); không sửa checksum để chấp nhận
+nội dung tải sai.
 
-Mobile dùng VPS production theo [hướng dẫn Mobile](mobile/README.md):
-`config/production.example.json` → `config/production.json` (ignored), API
-`https://api.tracnghiem247.click/v1`. `scripts/debug-android.ps1 -DeviceId emulator-5554`
-chọn cấu hình này và app thật; không cần backend local hoặc ADB reverse.
-Chọn `-ConfigPath config/development.json` khi cần chạy local rõ ràng.
+### 2. Cấu hình local
 
-Các file `config/development.example.json` dành cho cấu hình công khai.
-Với mobile, sao chép thành `config/development.json` và điền URL/publishable key:
+Tạo file từ mẫu **chỉ khi chưa có**, giữ nguyên cấu hình đã dùng:
+
+```powershell
+if (!(Test-Path backend/.env)) {
+    Copy-Item backend/.env.example backend/.env
+}
+if (!(Test-Path mobile/config/development.json)) {
+    Copy-Item mobile/config/development.example.json mobile/config/development.json
+}
+if (!(Test-Path admin_web/config/development.json)) {
+    Copy-Item admin_web/config/development.example.json admin_web/config/development.json
+}
+```
+
+Hai client chỉ nhận URL API, Supabase publishable key và public OAuth client IDs.
+Mật khẩu database, service-role key, khóa AI/R2 và keyring chỉ ở backend hoặc
+công cụ vận hành, không được bundle vào app hay commit.
+
+| Backend cần cấu hình | Mục đích |
+| --- | --- |
+| `SUPABASE_URL`, `DATABASE_URL` | Xác thực và tài khoản qua login `tn_identity_api` |
+| `LEARNING_DATABASE_URL` | Danh mục/mục tiêu và Learning qua `tn_learning_api` |
+| `CONTENT_DATABASE_URL` | Biên soạn nội dung qua `tn_content_api` |
+| `ASSESSMENT_DATABASE_URL` | Phiên và kết quả qua `tn_assessment_api` |
+| `AGENTS_DATABASE_URL`, `AI_CHAT_ENABLED`, `AI_CHAT_PROVIDER_ID` | Chat AI với provider đã lưu; cần keyring và policy hợp lệ |
+| `RAG_DATABASE_URL`, biến R2 và cấu hình vận hành liên quan | Nhập nguồn/truy xuất khi sử dụng AI/RAG |
+
+Không thay thế các login bằng nhau. Thiếu `LEARNING_DATABASE_URL` có thể khiến
+`/v1/goals` trả 503 dù `/health` vẫn trả 200. Health chỉ xác nhận process đang chạy.
+Xem [cấu hình runtime](docs/runtime-readiness.md) và
+[thiết lập Auth](docs/auth-setup.md). Áp migration hoặc provision tài khoản Cloud
+là bước vận hành riêng, không được thực hiện tự động khi chạy app.
+
+### 3. Backend — cổng 8000
+
+```powershell
+python -m venv backend/.venv
+Push-Location backend
+.venv/Scripts/python.exe -m pip install -e '.[dev]' -c requirements-ai.lock
+Pop-Location
+./scripts/debug-backend.ps1
+```
+
+Backend local: `http://127.0.0.1:8000`, API prefix `/v1`, Swagger `/docs`.
+Launcher đọc `backend/.env`, kiểm tra Supabase JWKS rồi chạy uvicorn có reload.
+Phải có kết nối mạng tới Auth/PostgreSQL và đúng CORS origin của client.
+
+### 4. Mobile — Android/iOS
+
+```powershell
+Push-Location mobile
+flutter pub get
+Pop-Location
+./scripts/start-android-emulator.ps1
+```
+
+Trong terminal khác, chạy Pixel với **backend local**:
+
+```powershell
+./scripts/debug-android.ps1 -DeviceId emulator-5554 -ConfigPath config/development.json
+```
+
+Launcher tạo ADB reverse tới cổng API loopback. Giữ terminal debug mở để dùng
+`r` (hot reload) hoặc `R` (hot restart); không cài lại/xóa dữ liệu cho mỗi lần sửa UI.
+Mặc định launcher Android chọn `config/production.json`, vì vậy cần truyền
+`-ConfigPath` rõ ràng khi chạy local. Đổi dart-defines cần build lại.
+
+Nếu chỉ xem trước Mobile trên Web, từ `mobile/`:
 
 ```powershell
 flutter run -d chrome --web-port 8080 --dart-define-from-file=config/development.json
 ```
 
-Mobile và Admin khởi tạo Supabase Auth khi có cấu hình hợp lệ. Xem
-[Admin Web](admin_web/README.md) cho callback 8081, CORS, quyền và các màn đã nối.
-Khi nối API trên Android Emulator,
-dùng `http://10.0.2.2:8000/v1` thay cho `localhost`; thiết bị thật cần địa chỉ máy chủ
-truy cập được. Chỉ URL và publishable key được đưa vào client.
+Cổng **8080 là Mobile Web preview**, không phải backend. iOS trên Windows dùng
+`scripts/debug-ios.ps1` và xcross portable; xem [Android debug](docs/android-debug.md)
+và [iOS debug](docs/ios-debug.md). Kết quả chạy Web không thay cho kiểm tra native.
 
-## Chạy backend
-
-Máy Windows này có thể dùng `powershell -ExecutionPolicy Bypass -File scripts/debug-backend.ps1`
-từ gốc repo. Launcher kiểm tra kết nối JWKS rồi mở API local với auto reload;
-process cần truy cập Supabase Auth và PostgreSQL trên Internet.
-
-Python 3.12 trở lên; môi trường kiểm tra dùng Python 3.13. Từ gốc repository:
+### 5. Admin Web — cổng 8081
 
 ```powershell
-python -m venv backend/.venv
-backend/.venv/Scripts/python.exe -m pip install -e "./backend[dev]"
-Copy-Item backend/.env.example backend/.env
-cd backend
-.venv/Scripts/python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+Push-Location admin_web
+flutter pub get
+Pop-Location
+./scripts/debug-admin.ps1
 ```
 
-Chỉ sao chép `.env.example` nếu chưa có `.env`. Các giá trị để trống vẫn cho phép
-chạy khung. Mở `http://localhost:8000/docs` hoặc `http://localhost:8000/health`.
-`/health` chỉ xác nhận tiến trình API, không xác nhận kết nối cloud hay AI.
-Backend có `GET /v1/me` xác minh bearer Supabase rồi đọc profile/status/roles từ DB.
-JWT/JWKS không cần secret; Identity DB dùng login riêng và TLS verify-full. Cấu hình
-`DATABASE_URL` đã lưu local trong `.env` ignored. Không dùng credential quản trị trong
-runtime. Xem [hợp đồng API](docs/backend-api.md) và [database](docs/database.md).
+Mở `http://localhost:8081`. Đăng nhập bằng Google với tài khoản đã được cấp vai trò
+Admin/Chuyên gia; backend quyết định quyền, client không tự cấp vai trò.
+Supabase Redirect URLs cần có `http://localhost:8081/auth/callback` và callback
+HTTPS của Admin production. Giữ đúng hostname/cổng đã cấu hình.
 
-Dependency Python khai báo trong `backend/pyproject.toml`; hiện chưa có lockfile Python.
-Hai ứng dụng Flutter có `pubspec.lock` riêng.
+## Tách local và production
 
-## Kiểm tra
+- Mỗi client có `development.json` và `production.json` riêng, tạo từ các file
+  `.example.json`. Không ghi đè cấu hình hoặc output của môi trường kia.
+- Build Admin bằng launcher từ gốc repo:
 
-Từ mỗi thư mục Flutter (`mobile/`, `admin_web/`):
+  ```powershell
+  ./scripts/build-admin.ps1 -Target local
+  ./scripts/build-admin.ps1 -Target production
+  ```
+
+  Output lần lượt là `admin_web/build/web-local` và
+  `admin_web/build/web-production`. Build local yêu cầu URL loopback;
+  production yêu cầu HTTPS ngoài loopback. Xem bản local đã build bằng
+  `backend/.venv/Scripts/python.exe scripts/preview-admin.py`.
+- Docker local: `docker compose -f deploy/compose.yaml up --build`, backend bind
+  `127.0.0.1:8000`; Compose không tạo database local thay Supabase.
+- CI chạy Flutter, backend, database và deployment checks. Sau khi Checks trên
+  đúng commit `main` PASS, workflow có thể phát hành backend image; staging CD
+  có cờ bật và điều kiện riêng. Merge code không chứng minh production đã cập nhật.
+
+Chi tiết ở [triển khai runtime](docs/runtime-deployment.md),
+[CI/CD](docs/continuous-deployment.md) và [Mobile](mobile/README.md).
+
+## Kiểm thử
+
+Sau khi khôi phục assets và cài dependencies, mở terminal đã nạp SDK:
 
 ```powershell
-dart format --output=none --set-exit-if-changed lib test
+Push-Location mobile
 flutter analyze
 flutter test
-```
+Pop-Location
 
-Từ `backend/`:
+Push-Location admin_web
+flutter analyze
+flutter test
+Pop-Location
 
-```powershell
+npm ci --ignore-scripts --prefix supabase/checks
+npm test --prefix supabase/checks
+
+Push-Location backend
 .venv/Scripts/python.exe -m ruff check .
 .venv/Scripts/python.exe -m ruff format --check .
 .venv/Scripts/python.exe -m pytest
+Pop-Location
 ```
 
-## Docker local
+Các bài SQL integration dùng PGlite tạm; thiếu dependencies có thể khiến chúng
+bị SKIP. Fixture/simulation/CI không chứng minh provider thật, môi trường Cloud
+hoặc thiết bị đã chạy thành công. Ghi riêng kết quả kiểm tra thực tế; không đưa
+khóa, nội dung chat cá nhân hay dữ liệu người học vào log/fixture công khai.
 
-```powershell
-docker compose -f deploy/compose.yaml up --build
-docker compose -f deploy/compose.yaml down
-```
+## Tài liệu
 
-Compose chỉ chạy backend trên `127.0.0.1:8000`, dùng Supabase Cloud ở bước tích hợp;
-không tạo database local. Mẫu Caddy chưa được bật. Chưa triển khai môi trường thật.
+| Nội dung | Hướng dẫn |
+| --- | --- |
+| Kiến trúc và trạng thái triển khai | [Kiến trúc](docs/architecture.md) · [Trạng thái](docs/implementation-status.md) |
+| Giao diện và dependencies | [Warm Editorial](docs/design-system.md) · [Kite UI](docs/admin-kite-integration.md) · [Thư viện](docs/dependencies.md) |
+| Câu hỏi và nghiên cứu | [Question Bank API](docs/question-bank-api.md) · [Muse v0.3.2](docs/question-bank-muse-v032.md) · [Thiết kế pilot](docs/pilot-study-design.md) |
+| Đánh giá và đo lường | [Assessment API](docs/assessment-api.md) · [Rasch/Grid EAP](docs/psychometric-engine.md) |
+| Học tập và trợ lý | [Learning API](docs/learning-api.md) · [Chat/SSE](docs/assistant-live-chat.md) |
+| Kết nối AI và vận hành | [Kiểm tra kết nối](docs/ai-connection-check.md) · [Runtime readiness](docs/runtime-readiness.md) · [Worker](docs/worker-operations.md) |
 
-## Tài liệu làm việc
-
-- [Kiến trúc và quy tắc nền tảng](docs/architecture.md)
-- [Trạng thái và trình tự triển khai](docs/implementation-status.md)
-- [Quy ước giao diện Warm Editorial](docs/design-system.md)
-- [Thư viện và quy ước tích hợp](docs/dependencies.md)
-
-Tài liệu đầu vào do người dùng cung cấp được dùng làm đặc tả tham khảo. Các ngưỡng,
-trọng số, tham số IRT và kết quả prototype chưa được coi là dữ liệu đã kiểm định.
+Tài liệu đầu vào được dùng làm đặc tả tham khảo. Tham số IRT, trọng số, ngưỡng và
+kết quả mô phỏng/nghiên cứu cần thẩm định trước khi dùng để kết luận năng lực.
