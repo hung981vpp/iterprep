@@ -290,7 +290,12 @@ class AssistantMessage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Expanded(child: content),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: content,
+                  ),
+                ),
               ],
             )
           : content,
