@@ -21,6 +21,11 @@ Lỗi/trống không có danh sách thay thế cố định. Công nghệ/khung 
 lọc theo `career_role_id` và cấp độ, lưu bằng framework ID; lựa chọn nháp không
 được ghi vào cache mục tiêu cũ. Intern/Fresher vẫn là hai cấp độ của onboarding.
 
+Màn Cá nhân đọc mục tiêu từ `goalRefreshProvider` hiện có, hiển thị vị trí/cấp độ/
+công nghệ và mở lại lịch sử mục tiêu. Loading/lỗi không được diễn giải thành chưa
+có mục tiêu; chỉ mời chọn mục tiêu khi máy chủ xác nhận trống. Khách mở đăng nhập.
+Không suy ra điểm năng lực, chuỗi ngày học hoặc tiến độ từ dữ liệu hồ sơ.
+
 Theo lựa chọn mới của owner, riêng Admin Web sử dụng component gốc của Colorlib
 Kite (`admin_web/packages/kite_ui`) và theme Slate/light/dark; mobile giữ giao diện
 hiện có. Riverpod, GoRouter, Dio, Auth và các ranh giới backend không đổi.
