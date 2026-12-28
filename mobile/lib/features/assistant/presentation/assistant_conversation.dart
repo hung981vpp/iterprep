@@ -217,9 +217,28 @@ class AssistantMessage extends StatelessWidget {
             message: message,
             // Sources are grouped below; internal reasoning, tool payloads,
             // files and unknown data are never rendered by default.
-            partBuilder: (_, part, _) => part is TextPart
-                ? (!complete ? AiResponse(text: part.text) : null)
-                : const SizedBox.shrink(),
+            partBuilder: (_, part, _) {
+              if (part is! TextPart) return const SizedBox.shrink();
+              if (!assistant) return null;
+              final firstText = message.parts.whereType<TextPart>().first;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (identical(part, firstText)) ...[
+                    Text(
+                      'Trợ lý AI IterPrep',
+                      style: AppTypography.caption(context).copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.resolve(context, AppColors.muted),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  AiResponse(text: part.text),
+                ],
+              );
+            },
           ),
           if (assistant && complete && sources.isNotEmpty) ...[
             Text(
