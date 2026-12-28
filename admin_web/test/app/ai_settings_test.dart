@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep_admin/app/router.dart';
 import 'package:iterprep_admin/core/theme/admin_theme.dart';
 import 'package:iterprep_admin/features/ai_settings/presentation/ai_editor_screen.dart';
+import 'package:iterprep_admin/features/ai_settings/presentation/ai_provider_detail.dart';
 import 'package:iterprep_admin/features/ai_settings/ai_settings_providers.dart';
 import 'package:iterprep_admin/shared/widgets/admin_widgets.dart';
 import 'package:iterprep_admin/shared/navigation/admin_detail_page.dart';
@@ -284,7 +285,9 @@ void main() {
             expect(tester.takeException(), isNull, reason: route);
             final drawer = find.byType(AdminDetailDrawer);
             final warning = find.textContaining(
-              'Cần xác minh đầy đủ trước khi kích hoạt',
+              route == '/settings/ai/providers/$pId'
+                  ? 'Cần hoàn tất kiểm tra trước khi dùng trong ứng dụng.'
+                  : 'Cần xác minh đầy đủ trước khi kích hoạt',
             );
             expect(
               drawer.evaluate().isEmpty
@@ -314,8 +317,9 @@ void main() {
       );
       c.read(routerProvider).go('/settings/ai/providers/$pId');
       await tester.pumpAndSettle();
-      expect(find.textContaining('********'), findsOneWidget);
-      expect(find.text('Chưa xác định'), findsOneWidget);
+      expect(find.textContaining('••••••••'), findsOneWidget);
+      expect(find.text('Đã lưu kết nối'), findsOneWidget);
+      expect(find.text('Đã xác minh dịch vụ'), findsNothing);
       c.read(routerProvider).go('/settings/ai/jobs/$jId');
       await tester.pumpAndSettle();
       expect(
@@ -605,11 +609,13 @@ void main() {
         await tester.ensureVisible(f);
         await tester.enterText(f, e.value);
       }
-      await tester.ensureVisible(find.text('Xác nhận'));
+      await tester.ensureVisible(find.text('Lưu kết nối'));
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<AdminButton>(find.widgetWithText(AdminButton, 'Xác nhận'))
+            .widget<AdminButton>(
+              find.widgetWithText(AdminButton, 'Lưu kết nối'),
+            )
             .onPressed,
         isNull,
       );
@@ -629,11 +635,18 @@ void main() {
       );
       expect(
         tester
-            .widget<AdminButton>(find.widgetWithText(AdminButton, 'Xác nhận'))
+            .widget<AdminButton>(
+              find.widgetWithText(AdminButton, 'Lưu kết nối'),
+            )
             .onPressed,
         isNotNull,
       );
-      expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+      expect(
+        adapter.requests.where(
+          (r) => r.method == 'POST' && r.path.endsWith('provider-versions'),
+        ),
+        isEmpty,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -649,7 +662,7 @@ void main() {
       );
       c.read(routerProvider).go('/settings/ai/providers/$pId');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Ngừng dùng dịch vụ AI'));
+      await tester.tap(find.byKey(const ValueKey('ai-provider-more')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ngừng dùng dịch vụ AI'));
       await tester.pumpAndSettle();
@@ -660,6 +673,125 @@ void main() {
       expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
     },
   );
+  testWidgets(
+    'Provider detail keeps technical codes and operator controls collapsed',
+    (tester) async {
+      final api = AiFixtureApi();
+      final adapter = Adapter(api.aiRespond);
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers/$pId');
+      await tester.pumpAndSettle();
+      final panel = find.byType(AiProviderDetail);
+      expect(
+        find.descendant(of: panel, matching: find.text('Kết nối AI')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: panel, matching: find.text('SYNTHETIC-generation')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: panel, matching: find.text('Đã lưu kết nối')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: panel, matching: find.text('Mã khóa truy cập')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: panel, matching: find.text('Yêu cầu kiểm tra')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: panel, matching: find.text('Tra cứu tác vụ')),
+        findsNothing,
+      );
+      expect(
+        adapter.requests.where((r) => r.path.endsWith('test-readiness')),
+        isEmpty,
+      );
+      await tester.ensureVisible(find.text('Thông tin kỹ thuật'));
+      await tester.tap(find.text('Thông tin kỹ thuật'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: panel, matching: find.text('Mã khóa truy cập')),
+        findsOneWidget,
+      );
+      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    },
+  );
+  testWidgets(
+    'Saving a connection is one write with no extra confirmation or activation',
+    (tester) async {
+      final api = AiFixtureApi()..providerPolicyReady = true;
+      final writes = <String>[];
+      final adapter = Adapter((r) {
+        if (r.method == 'POST' && !r.path.endsWith('models/discover')) {
+          writes.add(r.path);
+        }
+        return api.aiRespond(r);
+      });
+      final c = await mountAdmin(
+        tester,
+        auth: FakeAuth()..login(),
+        adapter: adapter,
+      );
+      c.read(routerProvider).go('/settings/ai/providers/new');
+      await tester.pumpAndSettle();
+      for (final e in {
+        'base_url': 'https://provider.example/v1',
+        'model': 'cx/gpt-5.6-luna(max)',
+        'bearer': 'SYNTHETIC_KEY',
+      }.entries) {
+        final field = find.byKey(ValueKey('ai-field-${e.key}'));
+        await tester.ensureVisible(field);
+        await tester.enterText(field, e.value);
+      }
+      await tester.ensureVisible(find.text('Lưu kết nối'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu kết nối'));
+      await tester.pumpAndSettle();
+      expect(writes, ['admin/ai/provider-versions']);
+      expect(find.byType(ShadDialog), findsNothing);
+      expect(find.byType(AiProviderDetail), findsOneWidget);
+      expect(
+        c.read(routerProvider).routerDelegate.currentConfiguration.uri.path,
+        '/settings/ai/providers/$pId',
+      );
+    },
+  );
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets(
+      'Compact provider detail fits a half-width drawer in $brightness',
+      (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final api = AiFixtureApi();
+        final c = await mountAdmin(
+          tester,
+          auth: FakeAuth()..login(),
+          adapter: Adapter(api.aiRespond),
+        );
+        c.read(adminBrightnessProvider.notifier).set(brightness);
+        c.read(routerProvider).go('/settings/ai/providers/$pId');
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getSize(find.byKey(const ValueKey('admin-detail-drawer')))
+              .width,
+          lessThanOrEqualTo(187.5),
+        );
+        expect(find.byType(AiProviderDetail), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   testWidgets('Operation draft form submits exact source and never activates', (
     tester,
   ) async {
@@ -715,6 +847,9 @@ void main() {
         adapter: adapter,
       );
       c.read(routerProvider).go('/settings/ai/providers/$pId');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Kiểm tra và vận hành nâng cao'));
+      await tester.tap(find.text('Kiểm tra và vận hành nâng cao'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Yêu cầu kiểm tra'));
       await tester.pumpAndSettle();
@@ -896,15 +1031,13 @@ void main() {
           await tester.tap(find.text(e.value));
           await tester.pumpAndSettle();
         }
-        await tester.ensureVisible(find.text('Xác nhận'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Xác nhận'));
+        await tester.ensureVisible(find.text('Lưu kết nối'));
         await tester.pumpAndSettle();
         expect(writes, isEmpty);
         final secretController = tester
             .widget<ShadInput>(find.byKey(const ValueKey('ai-field-bearer')))
             .controller!;
-        await tester.tap(find.text('Xác nhận').last);
+        await tester.tap(find.text('Lưu kết nối'));
         if (logoutDuringWrite) {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 50));
@@ -917,6 +1050,7 @@ void main() {
           );
         }
         await tester.pumpAndSettle();
+        expect(find.byType(ShadDialog), findsNothing);
         expect(writes.single['credential'], {
           'mode': 'replace',
           'bearer': 'SYNTHETIC_WRITE_ONLY',
@@ -969,6 +1103,7 @@ void main() {
       for (final route in {
         'overview': '/settings/ai',
         'providers': '/settings/ai/providers',
+        'provider-detail': '/settings/ai/providers/$pId',
         'provider-new': '/settings/ai/providers/new',
         'index': '/settings/ai/indexes/$iId',
       }.entries) {

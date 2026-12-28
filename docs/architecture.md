@@ -79,6 +79,12 @@ hướng, gọi suy luận hoặc tự kích hoạt AI. Ô Model có tìm kiếm
 được; đổi kết nối hoặc phiên đăng nhập loại bỏ phản hồi cũ. Cấu hình dùng lại khóa
 và giao thức vendor riêng tiếp tục nhập tên model thủ công.
 
+Chi tiết dịch vụ AI dùng drawer gọn: model, địa chỉ, giao thức, khóa đã lưu và
+thao tác chỉnh sửa. Mã kỹ thuật và công cụ vận hành nằm trong phần mở rộng;
+ngừng sử dụng/thu hồi khóa ở menu ba chấm và giữ xác nhận tác động. Lưu kết nối
+tạo bản nháp bằng một lần nhấn, không hỏi xác nhận lần hai và không tự kích hoạt.
+Chỉnh sửa vẫn tạo phiên bản mới, không sửa lịch sử hoặc phục hồi khóa đã thu hồi.
+
 Màn AI Agent Mobile dùng `flutter_ai_elements` 0.5.1, bản Flutter cộng đồng theo
 vocabulary AI Elements (không phải bộ React của Vercel). Các widget presentation
 `AiEmptyState`, `AiConversationView`, `AiMessageBubble`,

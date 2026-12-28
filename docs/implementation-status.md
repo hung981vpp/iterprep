@@ -1,5 +1,13 @@
 # Trạng thái khung phát triển
 
+`style/ai-provider-simple-details` phụ thuộc PR #74 (`1ea4303`), rút gọn chi tiết
+dịch vụ AI: chỉ hiện model/kết nối/khóa đã lưu, không lặp thanh điều hướng hay
+hiện UUID/hash mặc định. Công cụ vận hành và metadata ở accordion; thao tác ngừng
+dịch vụ/thu hồi khóa ở menu ba chấm, giữ xác nhận tác động. Lưu kết nối nháp dùng
+một lần nhấn, không tự kích hoạt; chỉnh sửa vẫn tạo phiên bản mới. 50 kiểm tra
+UI/drawer và Dart analyzer PASS; đã xem ảnh fixture sáng/tối và kiểm tra drawer
+không vượt nửa màn hình. Không đổi backend, quyền, dữ liệu hay điều kiện xác minh.
+
 `feat/ai-provider-model-catalog` phụ thuộc PR #73 (`a84cc0d`), thêm tự tải danh
 sách model khi nhập địa chỉ/API key mới: debounce 800 ms, ô nhập có tìm kiếm/chọn
 và luôn cho nhập tay. Backend chỉ gọi `GET /models` tại địa chỉ được policy hiện
