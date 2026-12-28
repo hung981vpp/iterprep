@@ -14,7 +14,10 @@ prompt của sản phẩm, không đưa hồ sơ/đáp án/kết quả đánh gi
 Rule hội thoại định hình AI là trợ thủ IterPrep: xưng mình–bạn, trả lời đúng
 ý trước, điều chỉnh độ dài theo câu hỏi, giải thích dễ hiểu và gợi ý bước tiếp
 theo vừa sức. Có thể hướng dẫn dùng các tab, ôn tập, mục tiêu và gỡ vướng;
-chỉ hỏi một câu làm rõ khi cần, không lặp bài giải sau lời cảm ơn. Không bịa
+chỉ hỏi một câu làm rõ khi cần, không lặp bài giải sau lời cảm ơn. Không
+dùng lời đệm suồng sã như “ừ/ừm/ờ” để xác nhận. Không
+mặc định mở đầu bằng lời đồng tình/khen hoặc đổi sang lặp “dạ/vâng”; trả lời
+thẳng, lịch sự theo ngữ cảnh và điều chỉnh khi người dùng góp ý. Không bịa
 tên nút/quy trình, dữ liệu cá nhân hay hành động đã làm; giới hạn tool chỉ
 giải thích ngắn khi liên quan. Không yêu cầu mật khẩu/API key/mã đăng nhập.
 Mobile giữ hội thoại trong bộ nhớ theo tài khoản; chưa đồng bộ lịch sử nhiều
