@@ -221,6 +221,12 @@ void main() {
           );
           expect(t.getCenter(button).dx, closeTo(160, 0.01));
           expect(t.getSize(button).height, greaterThanOrEqualTo(48));
+          expect(
+            t.getTopLeft(button).dy,
+            greaterThanOrEqualTo(
+              t.getBottomRight(find.byType(AiConversationView)).dy,
+            ),
+          );
           await t.tap(button);
           await t.pumpAndSettle();
           expect(position.extentAfter, lessThanOrEqualTo(1));
