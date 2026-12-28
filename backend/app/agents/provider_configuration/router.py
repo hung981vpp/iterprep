@@ -65,8 +65,14 @@ class SensitiveRoute(APIRoute):
                 return await original(request)
             except ResponseValidationError:
                 return failure("invalid_internal_configuration_response", 500)
-            except RequestValidationError:
-                return failure("invalid_configuration_request", 422)
+            except RequestValidationError as e:
+                # Report only an allowlisted field code, never values or error bodies.
+                code = (
+                    "invalid_provider_model"
+                    if any(error["loc"] == ("body", "model") for error in e.errors())
+                    else "invalid_configuration_request"
+                )
+                return failure(code, 422)
             except ControlError as e:
                 return failure(e.code, e.status)
             except HTTPException as e:

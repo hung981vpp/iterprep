@@ -69,7 +69,8 @@ def permit(model):
 
 @pytest.mark.parametrize("contract", [candidate, draft, permit])
 @pytest.mark.parametrize(
-    "model", ["@cf/baai/bge-m3", "cx/gpt-5.6-luna", "SYNTHETIC-model", "a" * 200]
+    "model",
+    ["@cf/baai/bge-m3", "cx/gpt-5.6-luna", "cx/gpt-5.6-luna(max)", "SYNTHETIC-model", "a" * 200],
 )
 def test_model_ids_preserved_across_draft_permit_and_runtime(contract, model):
     assert contract(model).model == model
@@ -91,6 +92,9 @@ def test_model_ids_preserved_across_draft_permit_and_runtime(contract, model):
         "@cf/baai/bge-m3/extra",
         "@cf/baai/" + "a" * 192,
         "a" * 201,
+        "cx/gpt-5.6-luna(max)\n",
+        "cx/model name",
+        "cx/model?api_key=hidden",
     ],
 )
 def test_model_ids_reject_other_namespaces_controls_and_overlong_values(contract, model):

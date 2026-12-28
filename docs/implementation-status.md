@@ -1,5 +1,12 @@
 # Trạng thái khung phát triển
 
+`fix/ai-provider-model-alias` phụ thuộc PR #72 (`3d56cf4`), cho phép tên model
+gateway có dấu ngoặc như `cx/gpt-5.6-luna(max)` qua draft, permit và runtime.
+Tên vẫn giữ nguyên trong JSON, tối đa 200 ký tự; không mở rộng URL hay quyền gọi
+dịch vụ. Lỗi định dạng model trả mã riêng để Admin chỉ rõ ô cần sửa, không trả
+input hoặc khóa. 99 kiểm tra backend và 56 kiểm tra Admin PASS; Ruff và analyzer
+PASS. Chỉ cập nhật local, chưa gọi AI hoặc triển khai production.
+
 `style/mobile-home-dashboard-hierarchy` phụ thuộc PR #67 (`f31a1ff`), gom mục
 tiêu và bước tiếp theo vào một thẻ sáng với nút nâu, đặt trước phần tổng quan.
 Hai chỉ số dùng chung một panel nhỏ; nhãn trạng thái trống bớt nổi bật, các lối
