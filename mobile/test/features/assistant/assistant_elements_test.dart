@@ -106,6 +106,49 @@ void main() {
     }
   }
 
+  for (final dark in [false, true]) {
+    testWidgets('waiting dots share the assistant bubble dark=$dark', (
+      t,
+    ) async {
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        dark: dark,
+        size: const Size(320, 740),
+        scale: 1.5,
+      );
+      final bubble = find.byType(AiMessageBubble);
+      final loader = find.byType(AiLoader);
+      expect(bubble, findsOneWidget);
+      expect(find.descendant(of: bubble, matching: loader), findsOneWidget);
+      expect(find.text('Trợ lý AI IterPrep'), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.sparkles), findsOneWidget);
+      expect(t.widget<AiLoader>(loader).dotSize, 5);
+      expect(find.byType(AiMessageActions), findsNothing);
+      final waitingBounds = t.getRect(bubble);
+      expect(waitingBounds.left, closeTo(46, 0.01));
+      expect(waitingBounds.right, closeTo(274, 0.01));
+      expect(t.takeException(), isNull);
+
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        partialReply: 'Nội dung trả lời thật',
+        dark: dark,
+        size: const Size(320, 740),
+        scale: 1.5,
+      );
+      expect(find.byType(AiLoader), findsNothing);
+      expect(find.byType(AiMessageBubble), findsOneWidget);
+      expect(find.text('Trợ lý AI IterPrep'), findsOneWidget);
+      expect(t.getRect(bubble).left, waitingBounds.left);
+      expect(t.getRect(bubble).right, waitingBounds.right);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'assistant bubble renders real partial text immediately without copy actions',
     (t) async {

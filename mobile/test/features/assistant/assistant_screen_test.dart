@@ -223,10 +223,12 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byIcon(CupertinoIcons.stop_circle_fill), findsOneWidget);
     expect(find.byIcon(CupertinoIcons.arrow_up_circle_fill), findsNothing);
+    expect(find.byType(AiLoader), findsOneWidget);
     await t.enterText(find.byType(CupertinoTextField), 'Synthetic next draft');
     await t.tap(find.byIcon(CupertinoIcons.stop_circle_fill));
     await t.pumpAndSettle();
     expect(find.byIcon(CupertinoIcons.arrow_up_circle_fill), findsOneWidget);
+    expect(find.byType(AiLoader), findsNothing);
     expect(find.text('Đã dừng trả lời'), findsOneWidget);
     expect(
       t

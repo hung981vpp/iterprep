@@ -155,6 +155,12 @@ class _AssistantConversationState extends State<AssistantConversation> {
                     ),
                     showLoader:
                         widget.responding && widget.partialReply.isEmpty,
+                    loadingBuilder: (_) => Semantics(
+                      label: 'Đang soạn câu trả lời',
+                      child: const ExcludeSemantics(
+                        child: AssistantMessage.waiting(),
+                      ),
+                    ),
                     messageBuilder: (_, message) => AssistantMessage(
                       key: ValueKey(message.id),
                       message: message,
@@ -195,9 +201,23 @@ class _AssistantConversationState extends State<AssistantConversation> {
 }
 
 class AssistantMessage extends StatelessWidget {
-  const AssistantMessage({super.key, required this.message, this.onSourceTap});
+  const AssistantMessage({super.key, required this.message, this.onSourceTap})
+    : _waiting = false;
+
+  // Presentation only: this placeholder is never added to chat history.
+  const AssistantMessage.waiting({super.key})
+    : message = const AiMessage(
+        id: 'waiting-indicator',
+        role: AiRole.assistant,
+        status: AiMessageStatus.streaming,
+        parts: [TextPart('')],
+      ),
+      onSourceTap = null,
+      _waiting = true;
+
   final AiMessage message;
   final ValueChanged<SourcePart>? onSourceTap;
+  final bool _waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +256,16 @@ class AssistantMessage extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                 ],
-                AiResponse(text: part.text),
+                if (_waiting)
+                  const SizedBox(
+                    height: 20,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AiLoader(dotSize: 5, dotSpacing: 4),
+                    ),
+                  )
+                else
+                  AiResponse(text: part.text),
               ],
             );
           },
