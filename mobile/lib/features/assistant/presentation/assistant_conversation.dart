@@ -208,64 +208,89 @@ class AssistantMessage extends StatelessWidget {
               s.url.host.isNotEmpty,
         )
         .toList(growable: false);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AiMessageBubble(
+          message: message,
+          // Sources are grouped below; internal reasoning, tool payloads,
+          // files and unknown data are never rendered by default.
+          partBuilder: (_, part, _) {
+            if (part is! TextPart) return const SizedBox.shrink();
+            if (!assistant) return null;
+            final firstText = message.parts.whereType<TextPart>().first;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (identical(part, firstText)) ...[
+                  Text(
+                    'Trợ lý AI IterPrep',
+                    style: AppTypography.caption(context).copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.resolve(context, AppColors.muted),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
+                AiResponse(text: part.text),
+              ],
+            );
+          },
+        ),
+        if (assistant && complete && sources.isNotEmpty) ...[
+          Text(
+            'Nguồn tham khảo',
+            style: AppTypography.caption(context).copyWith(
+              color: Color(
+                AppColors.resolve(context, AppColors.muted).toARGB32(),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AiSources(sources: sources, maxVisible: 3, onTap: onSourceTap),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (assistant && complete && message.text.trim().isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox.square(
+              dimension: 48,
+              child: FittedBox(
+                alignment: Alignment.topLeft,
+                child: AiMessageActions(message: message, iconSize: 11),
+              ),
+            ),
+          ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AiMessageBubble(
-            message: message,
-            // Sources are grouped below; internal reasoning, tool payloads,
-            // files and unknown data are never rendered by default.
-            partBuilder: (_, part, _) {
-              if (part is! TextPart) return const SizedBox.shrink();
-              if (!assistant) return null;
-              final firstText = message.parts.whereType<TextPart>().first;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (identical(part, firstText)) ...[
-                    Text(
-                      'Trợ lý AI IterPrep',
-                      style: AppTypography.caption(context).copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.resolve(context, AppColors.muted),
-                      ),
+      child: assistant
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    margin: const EdgeInsets.only(top: 4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.resolve(context, AppColors.tint),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                  ],
-                  AiResponse(text: part.text),
-                ],
-              );
-            },
-          ),
-          if (assistant && complete && sources.isNotEmpty) ...[
-            Text(
-              'Nguồn tham khảo',
-              style: AppTypography.caption(context).copyWith(
-                color: Color(
-                  AppColors.resolve(context, AppColors.muted).toARGB32(),
+                    child: Icon(
+                      CupertinoIcons.sparkles,
+                      size: 16,
+                      color: AppColors.resolve(context, AppColors.primary),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            AiSources(sources: sources, maxVisible: 3, onTap: onSourceTap),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-          if (assistant && complete && message.text.trim().isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox.square(
-                dimension: 48,
-                child: FittedBox(
-                  alignment: Alignment.topLeft,
-                  child: AiMessageActions(message: message, iconSize: 11),
-                ),
-              ),
-            ),
-        ],
-      ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: content),
+              ],
+            )
+          : content,
     );
   }
 }
