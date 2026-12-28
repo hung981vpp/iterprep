@@ -663,7 +663,7 @@ void main() {
         expect(container.read(routerProvider).state.uri.path, '/notifications');
         expect(find.byType(NotificationsScreen), findsOneWidget);
         expect(find.text('Thông báo sắp có mặt'), findsOneWidget);
-        expect(find.byKey(const ValueKey('main-glass-tabs')), findsNothing);
+        expect(find.byKey(const ValueKey('main-flat-tabs')), findsNothing);
         expect(requestLog, before);
         await tester.tap(find.byType(CupertinoNavigationBarBackButton));
         await tester.pumpAndSettle();
