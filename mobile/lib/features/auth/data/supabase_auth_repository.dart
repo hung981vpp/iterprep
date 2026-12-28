@@ -46,8 +46,23 @@ class SupabaseAuthRepository implements AuthRepository {
         displayName: name is String && name.trim().isNotEmpty
             ? name.trim()
             : null,
+        avatarUrl: _googleAvatar(metadata),
       ),
     );
+  }
+
+  static String? _googleAvatar(Map<String, dynamic>? metadata) {
+    for (final value in [metadata?['avatar_url'], metadata?['picture']]) {
+      if (value is! String || value.length > 2048) continue;
+      final url = Uri.tryParse(value);
+      if (url != null &&
+          url.scheme == 'https' &&
+          url.userInfo.isEmpty &&
+          RegExp(r'^lh[0-9]+\.googleusercontent\.com$').hasMatch(url.host)) {
+        return value;
+      }
+    }
+    return null;
   }
 
   @override

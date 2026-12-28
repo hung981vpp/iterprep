@@ -424,7 +424,13 @@ void main() {
     final r = LearningFake();
     await mount(t, r, route: '/ai');
     await t.pumpAndSettle();
-    expect(find.text('Trợ lý học tập'), findsOneWidget);
+    expect(find.text('Trợ lý học tập'), findsNothing);
+    expect(
+      find.text(
+        'Đề xuất việc học từ bằng chứng và nguồn tham khảo. Bạn luôn là người xác nhận lộ trình.',
+      ),
+      findsOneWidget,
+    );
     expect(find.byType(CupertinoTextField), findsNothing);
     expect(r.commands, isEmpty);
   });

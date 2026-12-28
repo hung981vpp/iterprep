@@ -45,7 +45,7 @@ class FakeGoogleTokens implements GoogleTokenSource {
   }
 }
 
-String fixtureSession({bool expired = false}) {
+String fixtureSession({bool expired = false, Map<String, dynamic>? metadata}) {
   final expires =
       DateTime.now()
           .add(Duration(hours: expired ? -1 : 1))
@@ -65,7 +65,7 @@ String fixtureSession({bool expired = false}) {
       'email': 'learner@example.com',
       'created_at': '2026-12-08T00:00:00Z',
       'app_metadata': {},
-      'user_metadata': {'name': 'Người học', 'role': 'admin'},
+      'user_metadata': metadata ?? {'name': 'Người học', 'role': 'admin'},
     },
   });
 }
@@ -91,6 +91,24 @@ void main() {
     );
   });
   tearDown(() => client.dispose());
+
+  test(
+    'Google avatar is display-only and requires the provider HTTPS host',
+    () async {
+      for (final sample in <String, String?>{
+        'https://lh3.googleusercontent.com/a/photo=s96-c':
+            'https://lh3.googleusercontent.com/a/photo=s96-c',
+        'http://lh3.googleusercontent.com/a/photo': null,
+        'https://lh3.googleusercontent.com.example.test/photo': null,
+        'https://user@lh3.googleusercontent.com/photo': null,
+      }.entries) {
+        await client.auth.setInitialSession(
+          fixtureSession(metadata: {'picture': sample.key}),
+        );
+        expect(repository.current.account?.avatarUrl, sample.value);
+      }
+    },
+  );
 
   test('API token source refreshes an expired Supabase session without changing account identity', () async {
     var refreshes = 0;

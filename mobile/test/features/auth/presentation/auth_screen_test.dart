@@ -94,7 +94,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Đăng xuất'));
       await tester.pumpAndSettle();
-      expect(find.text('Chưa đăng nhập'), findsOneWidget);
+      expect(find.text('Đăng nhập để lưu hành trình học'), findsOneWidget);
       expect(find.text('learner@example.com'), findsNothing);
       expect(tester.takeException(), isNull);
     },
