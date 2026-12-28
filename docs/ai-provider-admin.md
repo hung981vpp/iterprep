@@ -22,7 +22,7 @@ HTTP, provider SDK, browser-to-gateway call or local secret persistence is added
 |---|---|
 | /settings/ai | Independent Generation/Embedding summaries; current config/no-active; signed policy refs and readiness blockers; mismatched snapshot-epoch warning |
 | /settings/ai/providers | Bounded pagination, purpose/state filters, revision list |
-| /settings/ai/providers/new | Explicit purpose, HTTPS URL, adapter/profile/model, write-only new credential or same-destination credential reuse, exact signed policy ref and all bounded limits |
+| /settings/ai/providers/new | URL/model/write-only API key first; collapsible advanced protocol, credential reuse, exact signed policy ref and bounded limits; missing required configuration expands advanced without submitting |
 | /settings/ai/providers/:id | Immutable/masked metadata, current readiness, new revision/rotation, explicit test, impact-confirmed retirement and irreversible credential revocation |
 | /settings/ai/configs | Current/history pagination, new DRAFT from a source config |
 | /settings/ai/configs/:id | Safe refs/fingerprints, observed current comparison, read-only activation impact, rollback impact and new DRAFT; guarded activation after exact eligibility |
@@ -32,9 +32,12 @@ HTTP, provider SDK, browser-to-gateway call or local secret persistence is added
 | /settings/ai/jobs | Manual exact-ID lookup of provider-test or reindex receipt |
 | /settings/ai/jobs/:id, /settings/ai/builds/:id | Sanitized status/reason, reservation or call count/usage-known metadata, manual refresh; cancel test only when applicable |
 
-The sole supplied generation candidate can be filled by an explicit button using
-https://api.xingchiapi.com/v1 and gpt-6-luna/Responses. It is not an operational
-or verified default. Embedding configuration remains independent and explicit.
+The basic provider form leaves URL, model and API key blank. Technical selections
+start with standard OpenAI-compatible bearer authentication, a new key and Chat
+Completions (Embeddings for the independent embedding purpose). They are visible
+in advanced settings and can be changed; these selections attest no verification
+or activation. Policy identities, grants and limits are never invented or filled
+with guessed values. Conditional vendor/reuse/embedding controls remain available.
 No model-discovery endpoint is invented and no browser request is sent to /models.
 
 ## Sensitive operations and evidence

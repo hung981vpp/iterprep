@@ -35,10 +35,26 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
   String key = aiUuid();
   String? error;
   Map<String, dynamic>? preview;
+  final advanced = ShadAccordionController<String>();
 
   @override
   void initState() {
     super.initState();
+    if (widget.mode == 'create-provider') {
+      for (final entry in {
+        'data_scope': 'OPERATIONAL',
+        'adapter': widget.purpose == 'GENERATION'
+            ? 'OPENAI_CHAT_COMPLETIONS_V1'
+            : 'OPENAI_EMBEDDINGS_V1',
+        'profile': 'STANDARD_V1',
+        'bearer_mode': 'REQUIRED',
+        'credential_mode': 'replace',
+        if (widget.purpose == 'GENERATION')
+          'chat_token_parameter': 'max_completion_tokens',
+      }.entries) {
+        controllers[entry.key]!.text = entry.value;
+      }
+    }
     final previous = widget.parent;
     if (previous != null) {
       for (final k in [
@@ -65,6 +81,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
 
   @override
   void dispose() {
+    advanced.dispose();
     for (final c in controllers.values) {
       c.clear();
       c.dispose();
@@ -92,6 +109,11 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       final bearer = input.remove('bearer'),
           vendor = input.remove('vendor'),
           credentialId = input.remove('credential_id');
+      if (mode == 'replace' &&
+          input['bearer_mode'] == 'REQUIRED' &&
+          bearer == null) {
+        throw const FormatException('Vui lòng nhập API key.');
+      }
       if (mode == 'reuse' && credentialId == null) {
         throw const FormatException(
           'Nhập mã khóa truy cập để dùng lại khóa đã lưu.',
@@ -202,6 +224,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       data = body();
     } on FormatException catch (e) {
       clearSecrets();
+      if (widget.mode == 'create-provider') advanced.value = ['advanced'];
       setState(() => error = e.message);
       return;
     }
@@ -262,6 +285,194 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     }
   }
 
+  Widget field(
+    AiField f,
+    bool busy, {
+    String? label,
+    String? hint,
+  }) => KiteField(
+    label: label ?? f.label,
+    hint: hint ?? f.hint,
+    child: f.choices != null
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: AdminDropdown(
+              f.choices![controllers[f.key]!.text] ?? 'Chọn…',
+              key: ValueKey('ai-choice-${f.key}'),
+              expand: true,
+              value: controllers[f.key]!.text,
+              choices: f.choices!,
+              onChanged: busy
+                  ? null
+                  : (picked) {
+                      setState(() {
+                        if (f.key == 'credential_mode' || f.key == 'profile') {
+                          clearSecrets();
+                        }
+                        if (f.key == 'credential_mode' && picked == 'replace') {
+                          controllers['credential_id']!.clear();
+                        }
+                        if (f.key == 'profile' && picked == 'STANDARD_V1') {
+                          controllers['bearer_mode']!.text = 'REQUIRED';
+                        }
+                        if (f.key == 'profile' &&
+                            picked == 'XINGCHI_RESPONSES_V1') {
+                          controllers['adapter']!.text = 'OPENAI_RESPONSES_V1';
+                        }
+                        controllers[f.key]!.text = picked;
+                        preview = null;
+                        key = aiUuid();
+                      });
+                    },
+            ),
+          )
+        : ShadInput(
+            key: ValueKey('ai-field-${f.key}'),
+            controller: controllers[f.key],
+            enabled: !busy,
+            placeholder:
+                f.key == 'bearer' &&
+                    controllers['bearer_mode']?.text == 'REQUIRED'
+                ? const Text('Nhập API key')
+                : f.optional
+                ? const Text('Không bắt buộc')
+                : null,
+            obscureText: f.type == 'secret',
+            autocorrect: false,
+            enableSuggestions: false,
+            maxLines: f.type == 'uuids' ? 3 : 1,
+            maxLength: f.type == 'secret' ? 8192 : 2048,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            onChanged: (_) {
+              if (preview != null) setState(() => preview = null);
+            },
+          ),
+  );
+
+  Widget providerGroup(String title, Set<String> keys, bool busy) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        title,
+        style: KiteText.of(context).small.copyWith(fontWeight: FontWeight.w600),
+      ),
+      const SizedBox(height: KiteSpace.md),
+      AdminFormGrid(
+        minColumnWidth: 320,
+        children: [
+          for (final f in fields.where((f) => keys.contains(f.key)))
+            field(f, busy, label: f.key == 'profile' ? 'Chuẩn kết nối' : null),
+        ],
+      ),
+    ],
+  );
+
+  Widget providerFields(bool busy) {
+    final reuse = controllers['credential_mode']!.text == 'reuse';
+    final vendor = controllers['profile']!.text == 'XINGCHI_RESPONSES_V1';
+    final adapter = fields.firstWhere((f) => f.key == 'adapter');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Kết nối API', style: KiteText.of(context).h4),
+        const SizedBox(height: KiteSpace.lg),
+        AdminFormGrid(
+          minColumnWidth: 320,
+          children: [
+            field(
+              fields.firstWhere((f) => f.key == 'base_url'),
+              busy,
+              label: 'Địa chỉ API',
+              hint: 'Địa chỉ HTTPS, thường kết thúc bằng /v1.',
+            ),
+            field(
+              fields.firstWhere((f) => f.key == 'model'),
+              busy,
+              label: 'Model',
+              hint: 'Nhập đúng tên model từ nhà cung cấp.',
+            ),
+          ],
+        ),
+        if (!reuse)
+          field(
+            fields.firstWhere((f) => f.key == 'bearer'),
+            busy,
+            label: 'API key',
+            hint: 'Chỉ gửi tới máy chủ, không thể xem lại sau khi lưu.',
+          )
+        else
+          Text(
+            'Đang dùng lại khóa đã lưu. Đổi trong thiết lập nâng cao.',
+            style: KiteText.of(context).muted,
+          ),
+        ShadAccordion<String>(
+          controller: advanced,
+          maintainState: false,
+          children: [
+            ShadAccordionItem<String>(
+              value: 'advanced',
+              underlineTitleOnHover: false,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Thiết lập nâng cao', style: KiteText.of(context).small),
+                  const SizedBox(height: KiteSpace.xs),
+                  Text(
+                    '${adapter.choices![controllers['adapter']!.text] ?? 'Chọn giao thức'} · ${reuse ? 'Dùng lại khóa' : 'Khóa mới'}',
+                    style: KiteText.of(context).muted,
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  providerGroup('Giao thức và xác thực', {
+                    'data_scope',
+                    'adapter',
+                    'profile',
+                    'credential_mode',
+                    if (vendor) 'bearer_mode',
+                    if (vendor && !reuse) 'vendor',
+                    if (reuse) 'credential_id',
+                    if (controllers['adapter']!.text ==
+                        'OPENAI_CHAT_COMPLETIONS_V1')
+                      'chat_token_parameter',
+                    if (widget.purpose == 'EMBEDDING') ...{
+                      'embedding_space_id',
+                      'dimensions',
+                      'dimensions_mode',
+                    },
+                  }, busy),
+                  const SizedBox(height: KiteSpace.lg),
+                  Text(
+                    'Dùng thông số được người vận hành cấp; không tự tạo quyền hoặc hạn mức.',
+                    style: KiteText.of(context).muted,
+                  ),
+                  const SizedBox(height: KiteSpace.md),
+                  providerGroup('Cấu hình máy chủ', {
+                    'security_id',
+                    'security_version',
+                    'security_sha256',
+                    'environment',
+                  }, busy),
+                  const SizedBox(height: KiteSpace.lg),
+                  providerGroup('Giới hạn sử dụng', {
+                    for (final f in limitFields) f.key,
+                  }, busy),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: KiteSpace.sm),
+        Text(
+          'Lưu bản nháp chưa kích hoạt dịch vụ. Cấu hình máy chủ và giới hạn vẫn cần đầy đủ.',
+          style: KiteText.of(context).muted,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(adminUserIdProvider, (old, next) {
@@ -292,11 +503,6 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       isForm: true,
       title: title,
       children: [
-        if (widget.mode == 'create-provider') ...[
-          const AiNotice(
-            'Khóa chỉ được gửi tới máy chủ qua tài khoản quản trị và không thể xem lại sau khi lưu. Ô khóa sẽ được xóa khi có lỗi hoặc đóng biểu mẫu. Mỗi phiên bản phải có đủ giới hạn đã được người vận hành cho phép.',
-          ),
-        ],
         if (widget.mode == 'build')
           const AiNotice(
             'Chế độ chỉ dùng lại không gọi dịch vụ AI. Chỉ được lấy trực tiếp dữ liệu từ một bộ dữ liệu gốc đã xác minh; cùng mô hình hoặc số chiều chưa chứng minh hai bộ dữ liệu tương đương. Xem trước không gọi dịch vụ AI.',
@@ -305,58 +511,13 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AdminFormGrid(
-                minColumnWidth: 320,
-                children: [
-                  for (final f in fields)
-                    KiteField(
-                      label: f.label,
-                      hint: f.hint,
-                      child: f.choices != null
-                          ? Align(
-                              alignment: Alignment.centerLeft,
-                              child: AdminDropdown(
-                                f.choices![controllers[f.key]!.text] ?? 'Chọn…',
-                                key: ValueKey('ai-choice-${f.key}'),
-                                expand: true,
-                                value: controllers[f.key]!.text,
-                                choices: f.choices!,
-                                onChanged: command.busy
-                                    ? null
-                                    : (picked) {
-                                        setState(() {
-                                          controllers[f.key]!.text = picked;
-                                          preview = null;
-                                          key = aiUuid();
-                                        });
-                                      },
-                              ),
-                            )
-                          : ShadInput(
-                              key: ValueKey('ai-field-${f.key}'),
-                              controller: controllers[f.key],
-                              enabled: !command.busy,
-                              placeholder: f.optional
-                                  ? const Text('Không bắt buộc')
-                                  : null,
-                              obscureText: f.type == 'secret',
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              maxLines: f.type == 'uuids' ? 3 : 1,
-                              maxLength: f.type == 'secret' ? 8192 : 2048,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              onChanged: (_) {
-                                if (preview != null) {
-                                  setState(() => preview = null);
-                                }
-                              },
-                            ),
-                    ),
-                ],
-              ),
+              if (widget.mode == 'create-provider')
+                providerFields(command.busy)
+              else
+                AdminFormGrid(
+                  minColumnWidth: 320,
+                  children: [for (final f in fields) field(f, command.busy)],
+                ),
               if (error != null)
                 AdminToastNotice(error!, tone: AdminNoticeTone.error),
               if (command.error != null)

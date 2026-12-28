@@ -267,6 +267,7 @@ void main() {
           for (final route in [
             '/settings/ai',
             '/settings/ai/providers',
+            '/settings/ai/providers/new',
             '/settings/ai/providers/$pId',
             '/settings/ai/configs',
             '/settings/ai/configs/$cId',
@@ -390,6 +391,92 @@ void main() {
     // Disposal or identity listener clears the existing controller before dropping it.
     expect(controller.text, isEmpty);
     expect(find.byType(AiEditorScreen), findsNothing);
+  });
+  testWidgets('Provider basics stay empty and survive advanced disclosure', (
+    tester,
+  ) async {
+    final api = AiFixtureApi();
+    final adapter = Adapter(api.aiRespond);
+    final c = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: adapter,
+    );
+    c.read(routerProvider).go('/settings/ai/providers/new');
+    await tester.pumpAndSettle();
+    expect(find.byType(ShadInput), findsNWidgets(3));
+    for (final key in ['base_url', 'model', 'bearer']) {
+      expect(
+        tester
+            .widget<ShadInput>(find.byKey(ValueKey('ai-field-$key')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+    }
+    final bearer = find.byKey(const ValueKey('ai-field-bearer'));
+    await tester.ensureVisible(bearer);
+    await tester.enterText(bearer, 'SYNTHETIC_DISCLOSURE_ONLY');
+    final controller = tester.widget<ShadInput>(bearer).controller!;
+    final advanced = find.text('Thiết lập nâng cao');
+    await tester.ensureVisible(advanced);
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
+    expect(find.text('Cấu hình máy chủ'), findsOneWidget);
+    expect(find.byKey(const ValueKey('ai-field-vendor')), findsNothing);
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShadInput), findsNWidgets(3));
+    expect(controller.text, 'SYNTHETIC_DISCLOSURE_ONLY');
+    expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('Missing operator configuration opens advanced without writing', (
+    tester,
+  ) async {
+    final api = AiFixtureApi();
+    final adapter = Adapter(api.aiRespond);
+    final c = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: adapter,
+    );
+    c.read(routerProvider).go('/settings/ai/providers/new');
+    await tester.pumpAndSettle();
+    for (final e in {
+      'base_url': 'https://synthetic-provider.example/v1',
+      'model': 'SYNTHETIC-generation',
+      'bearer': 'SYNTHETIC_WRITE_ONLY',
+    }.entries) {
+      final f = find.byKey(ValueKey('ai-field-${e.key}'));
+      await tester.ensureVisible(f);
+      await tester.enterText(f, e.value);
+    }
+    await tester.ensureVisible(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ShadAccordion<String>>(find.byType(ShadAccordion<String>))
+          .controller!
+          .value,
+      ['advanced'],
+    );
+    final policy = find.byKey(const ValueKey('ai-field-security_id'));
+    await Scrollable.ensureVisible(tester.element(policy), alignment: .4);
+    await tester.pumpAndSettle();
+    expect(policy.hitTestable(), findsOneWidget);
+    expect(tester.widget<ShadInput>(policy).controller!.text, isEmpty);
+    expect(
+      tester
+          .widget<ShadInput>(find.byKey(const ValueKey('ai-field-bearer')))
+          .controller!
+          .text,
+      isEmpty,
+    );
+    expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
+    expect(tester.takeException(), isNull);
   });
   testWidgets(
     'Sensitive retirement requires impact and explicit confirmation',
@@ -624,6 +711,9 @@ void main() {
         final c = await mountAdmin(tester, auth: auth, adapter: adapter);
         c.read(routerProvider).go('/settings/ai/providers/new');
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Thiết lập nâng cao'));
+        await tester.tap(find.text('Thiết lập nâng cao'));
+        await tester.pumpAndSettle();
         for (final e in {
           'base_url': 'https://synthetic-provider.example/v1',
           'model': 'SYNTHETIC-generation',
@@ -653,12 +743,7 @@ void main() {
         }
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
-        for (final e in {
-          'adapter': 'Responses API',
-          'profile': 'Chuẩn OpenAI-compatible',
-          'bearer_mode': 'Bắt buộc',
-          'credential_mode': 'Thay bằng khóa mới',
-        }.entries) {
+        for (final e in {'adapter': 'Responses API'}.entries) {
           final f = find.byKey(ValueKey('ai-choice-${e.key}'));
           await tester.ensureVisible(f);
           await tester.pumpAndSettle();
@@ -735,13 +820,14 @@ void main() {
       adapter: Adapter(api.aiRespond),
       captureKey: const ValueKey('a5-capture'),
     );
-    final output = Directory('../tmp/a5-screenshots');
+    final output = Directory('../output/research/ai-provider-form');
     await tester.runAsync(() => output.create(recursive: true));
     for (final theme in [Brightness.light, Brightness.dark]) {
       c.read(adminBrightnessProvider.notifier).set(theme);
       for (final route in {
         'overview': '/settings/ai',
         'providers': '/settings/ai/providers',
+        'provider-new': '/settings/ai/providers/new',
         'index': '/settings/ai/indexes/$iId',
       }.entries) {
         c.read(routerProvider).go(route.value);
