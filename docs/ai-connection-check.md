@@ -29,5 +29,8 @@ Nhà cung cấp không hỗ trợ `/models` trả lỗi rõ ràng; vẫn cho lư
 
 Migration bổ sung `20261228052736_ai_saved_connection_check.sql` chỉ thêm helper
 hẹp, không thay dữ liệu, role membership, ngân hàng câu hỏi hay kết quả đánh giá.
+Migration `20261228054750_ai_connection_check_claim_context.sql` đọc user claim
+đã xác thực do ModuleDatabase đặt, tương thích owner không có USAGE schema Auth
+trên Cloud. Giữ nguyên kiểm tra Admin/ACTIVE account và ACL, không cấp quyền Auth.
 Luồng setup/activation cũ giữ tương thích và mặc định tắt. Bước kiểm tra kết nối
 không sử dụng hoặc mở rộng trust SECURITY sang BUDGET.

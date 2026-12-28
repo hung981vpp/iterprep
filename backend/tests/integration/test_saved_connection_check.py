@@ -19,6 +19,8 @@ from app.main import create_app
 @pytest.fixture(scope="module")
 def bridge():
     b = Bridge()
+    # Match hosted hardening: even private custom owners cannot use managed Auth.
+    b.execute("revoke usage on schema auth from tn_provider_runtime_owner")
     yield b
     b.close()
 
@@ -139,6 +141,9 @@ def test_saved_check_rejects_unauthorized_or_stale_connections(f, case):
 
 
 def test_client_and_worker_roles_cannot_read_saved_check_context(f):
+    assert not f.db.scalar(
+        "select has_schema_privilege('tn_provider_runtime_owner','auth','USAGE') id"
+    )
     for role in (
         "anon",
         "authenticated",
