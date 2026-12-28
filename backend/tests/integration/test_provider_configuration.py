@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 import psycopg
 import pytest
 from pg_support import Bridge, Database
-from provider_configuration_fixture import CANARY, allow_probe, fixture
+from provider_configuration_fixture import CANARY, LIMITS, allow_probe, fixture
 
 from app.agents.provider_configuration.contracts import (
     ImpactMutation,
@@ -16,6 +16,7 @@ from app.agents.provider_configuration.contracts import (
     TestRequest as ProbeRequest,
 )
 from app.agents.provider_configuration.crypto import ControlError
+from app.agents.provider_configuration.responses import Read
 
 
 @pytest.fixture(scope="module")
@@ -32,6 +33,47 @@ def f(bridge, tmp_path):
 
 def create(f, key=None):
     return f.service.mutate(f.admin, "CREATE_PROVIDER", key or uuid4(), f.draft)
+
+
+def test_current_security_supplies_exact_verified_limits_for_provider_form(f):
+    result = f.service.read(f.admin, "policies")
+    policy = Read.model_validate(result).policies["security_id"]
+    assert policy.status == "AVAILABLE" and policy.signature == "VALID"
+    assert policy.limits.model_dump() == LIMITS
+    assert policy.ref.model_dump() == f.body["security_policy_ref"]
+    assert CANARY not in json.dumps(result)
+    assert (
+        f.db.execute("select count(*) as n from app_private.ai_provider_versions").fetchone()["n"]
+        == 0
+    )
+    draft = ProviderDraft.model_validate_json(
+        json.dumps(
+            {
+                **f.body,
+                "security_policy_ref": policy.ref.model_dump(),
+                "limits": policy.limits.model_dump(),
+            }
+        )
+    )
+    created = f.service.mutate(f.admin, "CREATE_PROVIDER", uuid4(), draft)
+    row = f.db.execute(
+        "select config from app_private.ai_provider_versions where id=%s", (created["id"],)
+    ).fetchone()["config"]
+    assert row["security_policy_ref"] == f.body["security_policy_ref"]
+    assert row["limits"] == LIMITS
+
+
+def test_untrusted_current_security_never_returns_form_limits(f):
+    path = f.trust.directory / "trust.json"
+    document = json.loads(path.read_text())
+    for key in document.values():
+        key["state"] = "REVOKED"
+    path.write_text(json.dumps(document))
+    result = f.service.read(f.admin, "policies")
+    policy = Read.model_validate(result).policies["security_id"]
+    assert policy.status == "BLOCKED"
+    assert policy.limits is None and policy.ref is None and policy.signature is None
+    assert "limits" not in result["policies"]["security_id"]
 
 
 def test_encrypted_create_mask_and_no_secret_receipt(f):

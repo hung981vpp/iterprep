@@ -66,6 +66,11 @@ Kite (`admin_web/packages/kite_ui`) và theme Slate/light/dark; mobile giữ gia
 hiện có. Riverpod, GoRouter, Dio, Auth và các ranh giới backend không đổi.
 Xem [tích hợp Kite](admin-kite-integration.md) về phiên bản, MIT và compatibility.
 
+Form thêm dịch vụ AI lấy policy ref và giới hạn vận chuyển đã được xác minh từ
+`/admin/ai/policies/current`; không yêu cầu nhập các mã/quy tắc kỹ thuật. Thiếu
+cấu hình máy chủ thì chặn lưu và cho tải lại. POST giữ nguyên ref/limits chính xác
+để backend kiểm tra lại; không tự cấp quyền, hiệu lực hoặc kết quả kiểm tra AI.
+
 Màn AI Agent Mobile dùng `flutter_ai_elements` 0.5.1, bản Flutter cộng đồng theo
 vocabulary AI Elements (không phải bộ React của Vercel). Các widget presentation
 `AiEmptyState`, `AiConversationView`, `AiMessageBubble`,

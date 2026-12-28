@@ -13,6 +13,38 @@ import '../support/ai_fixtures.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  for (final invalid in [
+    'legacy',
+    'blocked',
+    'signature',
+    'reference',
+    'limits',
+  ]) {
+    test('Provider setup refuses incomplete server defaults: $invalid', () {
+      final policy = <String, dynamic>{
+        'status': 'AVAILABLE',
+        'signature': 'VALID',
+        'ref': {
+          'id': sId,
+          'version': 1,
+          'sha256': hash,
+          'environment': 'test_ui',
+        },
+        'limits': {...providerLimits},
+      };
+      if (invalid == 'legacy') policy.remove('limits');
+      if (invalid == 'blocked') policy['status'] = 'BLOCKED';
+      if (invalid == 'signature') policy['signature'] = null;
+      if (invalid == 'reference') (policy['ref'] as Map)['sha256'] = 'invalid';
+      if (invalid == 'limits') (policy['limits'] as Map).remove('read_seconds');
+      expect(
+        AiObservation({
+          'policies': {'security_id': policy},
+        }).providerDefaults,
+        isNull,
+      );
+    });
+  }
   final contracts = jsonDecode(
     File('test/fixtures/ai_contracts.json').readAsStringSync(),
   ) as List;

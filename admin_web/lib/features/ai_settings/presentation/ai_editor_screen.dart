@@ -124,13 +124,16 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
           'Không nhập khóa mới khi chọn dùng lại khóa đã lưu.',
         );
       }
-      final sec = {
-        'id': input.remove('security_id'),
-        'version': input.remove('security_version'),
-        'sha256': input.remove('security_sha256'),
-        'environment': input.remove('environment'),
-      };
-      final limits = {for (final f in limitFields) f.key: input.remove(f.key)};
+      final defaults = ref
+          .read(aiObservationProvider(('policies', null)))
+          .asData
+          ?.value
+          .providerDefaults;
+      if (defaults == null) {
+        throw const FormatException(
+          'Máy chủ chưa có cấu hình kết nối AI hợp lệ.',
+        );
+      }
       if (input['adapter'] != 'OPENAI_CHAT_COMPLETIONS_V1') {
         input.remove('chat_token_parameter');
       }
@@ -142,8 +145,8 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         'credential': mode == 'reuse'
             ? {'mode': 'reuse', 'id': credentialId}
             : {'mode': 'replace', 'bearer': bearer, 'vendor': vendor},
-        'security_policy_ref': sec,
-        'limits': limits,
+        'security_policy_ref': defaults.policyRef,
+        'limits': defaults.limits,
         'reason': 'ADMIN_PROVIDER_REVISION',
       };
     }
@@ -367,7 +370,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     ],
   );
 
-  Widget providerFields(bool busy) {
+  Widget providerFields(bool busy, AsyncValue<AiObservation> configuration) {
     final reuse = controllers['credential_mode']!.text == 'reuse';
     final vendor = controllers['profile']!.text == 'XINGCHI_RESPONSES_V1';
     final adapter = fields.firstWhere((f) => f.key == 'adapter');
@@ -403,6 +406,33 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         else
           Text(
             'Đang dùng lại khóa đã lưu. Đổi trong thiết lập nâng cao.',
+            style: KiteText.of(context).muted,
+          ),
+        if (configuration.isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: KiteSpace.md),
+            child: Text('Đang tải cấu hình máy chủ…'),
+          )
+        else if (configuration.asData?.value.providerDefaults == null)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                configuration.hasError
+                    ? 'Chưa tải được cấu hình máy chủ. Bạn thử lại nhé.'
+                    : 'Máy chủ chưa thiết lập kết nối AI. Quy tắc và giới hạn cần được cấu hình ở máy chủ.',
+                style: KiteText.of(context).muted,
+              ),
+              AiButton(
+                'Tải lại cấu hình',
+                onPressed: () =>
+                    ref.invalidate(aiObservationProvider(('policies', null))),
+              ),
+            ],
+          )
+        else
+          Text(
+            'Quy tắc và giới hạn được lấy từ máy chủ.',
             style: KiteText.of(context).muted,
           ),
         ShadAccordion<String>(
@@ -443,22 +473,6 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                       'dimensions_mode',
                     },
                   }, busy),
-                  const SizedBox(height: KiteSpace.lg),
-                  Text(
-                    'Dùng thông số được người vận hành cấp; không tự tạo quyền hoặc hạn mức.',
-                    style: KiteText.of(context).muted,
-                  ),
-                  const SizedBox(height: KiteSpace.md),
-                  providerGroup('Cấu hình máy chủ', {
-                    'security_id',
-                    'security_version',
-                    'security_sha256',
-                    'environment',
-                  }, busy),
-                  const SizedBox(height: KiteSpace.lg),
-                  providerGroup('Giới hạn sử dụng', {
-                    for (final f in limitFields) f.key,
-                  }, busy),
                 ],
               ),
             ),
@@ -466,7 +480,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         ),
         const SizedBox(height: KiteSpace.sm),
         Text(
-          'Lưu bản nháp chưa kích hoạt dịch vụ. Cấu hình máy chủ và giới hạn vẫn cần đầy đủ.',
+          'Lưu bản nháp chưa kích hoạt dịch vụ.',
           style: KiteText.of(context).muted,
         ),
       ],
@@ -487,6 +501,12 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       if (!next) clearSecrets();
     });
     final command = ref.watch(aiCommandsProvider);
+    final configuration = widget.mode == 'create-provider'
+        ? ref.watch(aiObservationProvider(('policies', null)))
+        : null;
+    final serverReady =
+        widget.mode != 'create-provider' ||
+        configuration?.asData?.value.providerDefaults != null;
     final title = switch (widget.mode) {
       'verify' => 'Xác minh bằng quyền và bằng chứng đã được cấp',
       'create-provider' =>
@@ -512,7 +532,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (widget.mode == 'create-provider')
-                providerFields(command.busy)
+                providerFields(command.busy, configuration!)
               else
                 AdminFormGrid(
                   minColumnWidth: 320,
@@ -561,6 +581,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                     primary: true,
                     onPressed:
                         command.busy ||
+                            !serverReady ||
                             widget.mode == 'build' && preview == null
                         ? null
                         : submit,

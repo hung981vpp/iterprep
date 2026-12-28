@@ -22,7 +22,7 @@ HTTP, provider SDK, browser-to-gateway call or local secret persistence is added
 |---|---|
 | /settings/ai | Independent Generation/Embedding summaries; current config/no-active; signed policy refs and readiness blockers; mismatched snapshot-epoch warning |
 | /settings/ai/providers | Bounded pagination, purpose/state filters, revision list |
-| /settings/ai/providers/new | URL/model/write-only API key first; collapsible advanced protocol, credential reuse, exact signed policy ref and bounded limits; missing required configuration expands advanced without submitting |
+| /settings/ai/providers/new | URL/model/write-only API key first; collapsible protocol/credential options; exact policy reference and limits from the server; unavailable setup disables save and offers reload |
 | /settings/ai/providers/:id | Immutable/masked metadata, current readiness, new revision/rotation, explicit test, impact-confirmed retirement and irreversible credential revocation |
 | /settings/ai/configs | Current/history pagination, new DRAFT from a source config |
 | /settings/ai/configs/:id | Safe refs/fingerprints, observed current comparison, read-only activation impact, rollback impact and new DRAFT; guarded activation after exact eligibility |
@@ -36,8 +36,11 @@ The basic provider form leaves URL, model and API key blank. Technical selection
 start with standard OpenAI-compatible bearer authentication, a new key and Chat
 Completions (Embeddings for the independent embedding purpose). They are visible
 in advanced settings and can be changed; these selections attest no verification
-or activation. Policy identities, grants and limits are never invented or filled
-with guessed values. Conditional vendor/reuse/embedding controls remain available.
+or activation. Policy identities and limits are taken from the verified current
+security policy returned by `/policies/current`, never typed in or guessed. Missing,
+untrusted or incomplete metadata disables save with a server-setup message and reload.
+Conditional vendor/reuse/embedding controls remain available. The POST still carries
+the exact reference/limits, and the backend revalidates them against current authority.
 No model-discovery endpoint is invented and no browser request is sent to /models.
 
 ## Sensitive operations and evidence

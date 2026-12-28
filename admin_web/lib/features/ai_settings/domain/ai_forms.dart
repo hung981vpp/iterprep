@@ -118,18 +118,6 @@ List<AiField> aiFormFields(String mode, String purpose) => switch (mode) {
       type: 'uuid',
       optional: true,
     ),
-    const AiField('security_id', 'Mã bộ quy tắc bảo mật', type: 'uuid'),
-    const AiField(
-      'security_version',
-      'Phiên bản bộ quy tắc bảo mật',
-      type: 'int',
-    ),
-    const AiField(
-      'security_sha256',
-      'Mã kiểm tra bộ quy tắc bảo mật (SHA-256)',
-      type: 'hash',
-    ),
-    const AiField('environment', 'Môi trường áp dụng quy tắc'),
     if (purpose == 'GENERATION')
       const AiField(
         'chat_token_parameter',
@@ -155,7 +143,6 @@ List<AiField> aiFormFields(String mode, String purpose) => switch (mode) {
         },
       ),
     ],
-    ...limitFields,
   ],
   'test' => const [
     AiField(

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'ai_forms.dart';
+
 /// Only display-safe fields from the backend allowlist. No raw envelope is retained.
 class AiRecord {
   AiRecord(Map<dynamic, dynamic> source)
@@ -102,8 +104,55 @@ class AiObservation {
   final List<String> blockers;
   final List<Map<String, dynamic>> gates;
   final bool controlReady;
+  AiProviderDefaults? get providerDefaults =>
+      AiProviderDefaults.fromPolicy(policies['security_id']);
   bool sameEpoch(AiObservation other) =>
       jsonEncode(epochs) == jsonEncode(other.epochs);
+}
+
+/// Transport ceilings and the exact policy reference come only from the server.
+class AiProviderDefaults {
+  AiProviderDefaults._(Map<String, dynamic> policy, Map<String, dynamic> limits)
+    : policyRef = Map.unmodifiable(policy),
+      limits = Map.unmodifiable(limits);
+  final Map<String, dynamic> policyRef, limits;
+
+  static AiProviderDefaults? fromPolicy(dynamic policy) {
+    if (policy is! Map ||
+        policy['status'] != 'AVAILABLE' ||
+        policy['signature'] != 'VALID' ||
+        policy['ref'] is! Map ||
+        policy['limits'] is! Map) {
+      return null;
+    }
+    final ref = policy['ref'] as Map;
+    if (ref['id'] is! String ||
+        ref['sha256'] is! String ||
+        ref['environment'] is! String ||
+        ref['version'] is! int ||
+        (ref['version'] as int) < 1 ||
+        !RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        ).hasMatch(ref['id']) ||
+        !RegExp(r'^[a-f0-9]{64}$').hasMatch(ref['sha256']) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,31}$').hasMatch(ref['environment'])) {
+      return null;
+    }
+    try {
+      return AiProviderDefaults._(
+        {
+          for (final key in ['id', 'version', 'sha256', 'environment'])
+            key: ref[key],
+        },
+        validateAiFields(limitFields, {
+          for (final f in limitFields)
+            f.key: (policy['limits'][f.key] ?? '').toString(),
+        }),
+      );
+    } on FormatException {
+      return null;
+    }
+  }
 }
 
 class AiImpact {
