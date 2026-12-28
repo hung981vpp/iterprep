@@ -23,9 +23,16 @@ Lỗi/trống không có danh sách thay thế cố định. Công nghệ/khung 
 lọc theo `career_role_id` và cấp độ, lưu bằng framework ID; lựa chọn nháp không
 được ghi vào cache mục tiêu cũ. Intern/Fresher vẫn là hai cấp độ của onboarding.
 
-Trang chủ Mobile dùng lời chào, thẻ bước tiếp theo và lối tắt tới hồ sơ năng lực,
-lộ trình, AI Agent, mục tiêu và lịch sử. Trang tái sử dụng goal/learning projection,
-ưu tiên thao tác học đang chờ xác minh và giữ nguyên route của nhiệm vụ cụ thể.
+Trang chủ Mobile là dashboard mini: mục tiêu gọn, phiên đánh giá đang mở, nhiệm vụ
+lộ trình, bước tiếp theo, lối tắt và hoạt động gần đây. Home ghép các repository
+đọc Assessment/History đã có với goal/learning projection, chỉ tải khi xác minh
+được mục tiêu và tài khoản. Số câu thuộc phiên cùng goal; tiến độ là số nhiệm vụ
+COMPLETED trên lộ trình ACTIVE/cùng goal/còn dùng được, không phải điểm năng lực.
+SKIPPED không tính hoàn thành. Lịch sử chỉ hiển thị bản ghi mới nhất từ trang
+đầu, không suy ra tổng số phiên. Loading/lỗi khác với dữ liệu trống đã xác nhận.
+Giữ ưu tiên thao tác học đang chờ xác minh và route của nhiệm vụ cụ thể.
+Khi có phiên đánh giá cùng mục tiêu đang mở, thẻ bước tiếp theo mở lại luồng
+Đánh giá hiện có; không tự bắt đầu, tiếp tục hay gửi đáp án thay người học.
 Header tràn ngang, họa tiết chéo và cạnh dưới cong theo ảnh tham khảo, giữ nguyên
 palette kem/navy/nâu và logo IterPrep. Lời chào lấy displayName từ Auth, không gọi
 profile API, đổi theo giờ địa phương: sáng 05–10h, trưa 11–13h, chiều 14–17h,
@@ -38,7 +45,7 @@ push giả; không đọc API/storage. Header và nền status bar dùng nâu th
 giữ biểu tượng sáng rõ khi header cuộn đi.
 Nền kéo giãn phía trên header nối liền màu nâu; scroll controller chỉ cập nhật
 lớp nền này. Kéo đủ ngưỡng dùng CupertinoSliverRefreshControl, chỉ báo màu kem
-chờ Future tải lại mục tiêu hiện có đồng thời giữ tối thiểu 1,5 giây. Chỉ báo thu
+chờ tải lại mục tiêu, phiên hiện tại và lịch sử đồng thời giữ tối thiểu 1,5 giây. Chỉ báo thu
 lại sau khi cả hai hoàn tất; lỗi vẫn do provider hiển thị. Khách không có thao tác
 làm mới. Thả tay trả header về vị trí ban đầu.
 Không suy ra điểm năng lực hoặc tiến độ từ mục tiêu; lỗi đồng bộ khác với mục tiêu

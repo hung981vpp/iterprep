@@ -9,6 +9,8 @@ import '../../career/career.dart';
 import '../../learning/presentation/learning_controller.dart';
 import '../../../core/network/api_client.dart';
 import 'widgets/home_header.dart';
+import 'home_dashboard_providers.dart';
+import 'widgets/home_dashboard.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -28,9 +30,9 @@ class HomeScreen extends ConsumerWidget {
     final checking = !signedOut && goal == null && sync.isLoading;
     var (heroKicker, heroTitle, heroSubtitle, heroAction) = goal != null
         ? (
-            'Điểm đến của bạn',
-            goal.role,
-            '${goal.level} · ${goal.technology}',
+            'Bước tiếp theo',
+            'Khám phá bài đánh giá',
+            'Xem bài đánh giá dành cho mục tiêu của bạn.',
             'Xem điều kiện đánh giá',
           )
         : syncFailed
@@ -62,12 +64,35 @@ class HomeScreen extends ConsumerWidget {
         : checking
         ? null
         : () => context.push('/onboarding');
-    final learning =
-        !signedOut && goal?.id != null && !syncFailed && !sync.isLoading
+    final canReadDashboard =
+        !signedOut && goal?.id != null && !syncFailed && !sync.isLoading;
+    final learning = canReadDashboard
         ? ref.watch(learningControllerProvider)
+        : null;
+    final currentAssessment = canReadDashboard
+        ? ref.watch(homeCurrentAssessmentProvider)
+        : null;
+    final recentAssessments = canReadDashboard
+        ? ref.watch(homeRecentAssessmentsProvider)
         : null;
     final bundle = learning?.bundle;
     final active = bundle?.active;
+    final openSession = currentAssessment?.asData?.value;
+    if (currentAssessment?.isLoading == false &&
+        currentAssessment?.hasError == false &&
+        openSession != null &&
+        openSession.goalId == goal?.id &&
+        !openSession.terminal) {
+      heroKicker = 'Phiên đánh giá của bạn';
+      heroTitle = openSession.measurementMode == 'EXPLORATORY'
+          ? 'Tiếp tục bài thăm dò'
+          : 'Tiếp tục bài đánh giá';
+      heroSubtitle = openSession.status == 'PAUSED'
+          ? 'Bạn có một phiên đang tạm dừng.'
+          : 'Phiên của bạn vẫn đang mở.';
+      heroAction = 'Tiếp tục đánh giá';
+      heroTap = () => context.go('/assessment');
+    }
     if (learning?.checkpoint.pending != null) {
       heroKicker = 'Yêu cầu đang chờ xác minh';
       heroTitle = 'Tiếp tục từ đúng bước đang làm';
@@ -151,9 +176,21 @@ class HomeScreen extends ConsumerWidget {
               final minimumDisplay = Future<void>.delayed(
                 const Duration(milliseconds: 1500),
               );
+              final refreshingUser = userId;
               try {
                 ref.invalidate(goalRefreshProvider);
                 await ref.read(goalRefreshProvider.future);
+                if (!context.mounted ||
+                    ref.read(apiUserIdProvider) != refreshingUser ||
+                    ref.read(goalProvider)?.id == null) {
+                  return;
+                }
+                ref.invalidate(homeCurrentAssessmentProvider);
+                ref.invalidate(homeRecentAssessmentsProvider);
+                await Future.wait<Object?>([
+                  ref.read(homeCurrentAssessmentProvider.future),
+                  ref.read(homeRecentAssessmentsProvider.future),
+                ]);
               } catch (_) {
                 // The watched provider renders load failures in Home. Complete the
                 // refresh control as well so its indicator never remains stuck.
@@ -190,6 +227,20 @@ class HomeScreen extends ConsumerWidget {
             Notice(failure?.message ?? 'Chưa tải được mục tiêu đã lưu.'),
           const SizedBox(height: 12),
         ],
+        if (goal != null && !signedOut) ...[
+          HomeGoalSummary(goal: goal),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+        if (goal?.id != null && !signedOut && !syncFailed) ...[
+          Text('Tổng quan học tập', style: AppTypography.section(context)),
+          const SizedBox(height: AppSpacing.md),
+          HomeOverviewCards(
+            goalId: goal!.id!,
+            assessment: currentAssessment ?? const AsyncLoading(),
+            learning: learning ?? const LearningView(loading: true),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
         _NextStepCard(
           kicker: heroKicker,
           title: heroTitle,
@@ -199,136 +250,19 @@ class HomeScreen extends ConsumerWidget {
           loading: checking,
         ),
         const SizedBox(height: AppSpacing.section),
-        Text('Góc học tập', style: AppTypography.section(context)),
-        const SizedBox(height: AppSpacing.md),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final stacked =
-                constraints.maxWidth < 340 ||
-                MediaQuery.textScalerOf(context).scale(14) > 20;
-            final competency = _NavCard(
-              key: const ValueKey('home-nav-competency'),
-              icon: CupertinoIcons.chart_bar_alt_fill,
-              title: 'Hồ sơ năng lực',
-              description: 'Hiểu rõ kỹ năng của bạn',
-              onTap: () => context.push('/competency'),
-            );
-            final learning = _NavCard(
-              key: const ValueKey('home-nav-learning'),
-              icon: CupertinoIcons.book_fill,
-              title: 'Lộ trình học',
-              description: 'Học từng bước, đúng hướng',
-              onTap: () => context.go('/learning'),
-            );
-            return stacked
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      competency,
-                      const SizedBox(height: AppSpacing.md),
-                      learning,
-                    ],
-                  )
-                : IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: competency),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(child: learning),
-                      ],
-                    ),
-                  );
-          },
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        const _AssistantLink(),
-        const SectionTitle('Hành trình của bạn'),
-        LinkRow(
-          icon: CupertinoIcons.scope,
-          title: 'Mục tiêu nghề nghiệp',
-          subtitle: goal != null
-              ? '${goal.role} · ${goal.level}'
-              : backendUnavailable
-              ? 'Chưa kiểm tra được từ máy chủ'
-              : checking
-              ? 'Đang đồng bộ từ máy chủ'
-              : 'Vị trí, cấp độ và công nghệ',
-          onTap: () => context.push('/goal'),
-        ),
-        const SizedBox(height: 12),
-        LinkRow(
-          icon: CupertinoIcons.clock,
-          title: 'Lịch sử đánh giá và học tập',
-          subtitle: 'Xem các phiên đánh giá và hoạt động đã ghi nhận',
-          onTap: () => context.push('/history'),
+        const HomeQuickActions(),
+        const SizedBox(height: AppSpacing.section),
+        HomeRecentActivity(
+          history: goal?.id != null && !signedOut && sync.isLoading
+              ? const AsyncLoading()
+              : recentAssessments,
+          onRetry: canReadDashboard
+              ? () => ref.invalidate(homeRecentAssessmentsProvider)
+              : null,
         ),
       ],
     );
   }
-}
-
-/// Neutral shortcut. It states what the destination does and never a result.
-class _NavCard extends StatelessWidget {
-  const _NavCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String title, description;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => CupertinoButton(
-    padding: EdgeInsets.zero,
-    alignment: Alignment.topLeft,
-    onPressed: onTap,
-    child: SizedBox(
-      width: double.infinity,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: AppColors.resolve(context, AppColors.surface),
-          borderRadius: BorderRadius.circular(AppRadius.hero),
-          border: Border.all(color: AppColors.resolve(context, AppColors.line)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.resolve(context, AppColors.paper),
-                    borderRadius: BorderRadius.circular(AppRadius.input),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: AppColors.resolve(context, AppColors.kickerInk),
-                  ),
-                ),
-                const Spacer(),
-                Icon(
-                  CupertinoIcons.chevron_right,
-                  size: 16,
-                  color: AppColors.resolve(context, AppColors.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(title, style: AppTypography.bodyStrong(context)),
-            const SizedBox(height: 4),
-            Text(description, style: AppTypography.caption(context)),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _HomePage extends StatefulWidget {
@@ -487,7 +421,7 @@ class _NextStepCard extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.xxl),
+            padding: const EdgeInsets.all(AppSpacing.xl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -512,7 +446,7 @@ class _NextStepCard extends StatelessWidget {
                 Text(
                   title,
                   style: AppTypography.display(context)
-                      .copyWith(fontSize: 26, color: AppColors.brandCream),
+                      .copyWith(fontSize: 21, color: AppColors.brandCream),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
@@ -585,53 +519,4 @@ class _JourneyLines extends CustomPainter {
 
   @override
   bool shouldRepaint(_JourneyLines oldDelegate) => false;
-}
-
-class _AssistantLink extends StatelessWidget {
-  const _AssistantLink();
-  @override
-  Widget build(BuildContext context) => CupertinoButton(
-    key: const ValueKey('home-nav-assistant'),
-    padding: EdgeInsets.zero,
-    onPressed: () => context.go('/ai'),
-    child: Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.resolve(context, AppColors.paper),
-        borderRadius: BorderRadius.circular(AppRadius.hero),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            CupertinoIcons.sparkles,
-            size: 25,
-            color: AppColors.resolve(context, AppColors.kickerInk),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Không gian AI Agent',
-                  style: AppTypography.bodyStrong(context),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Khám phá các chủ đề học tập',
-                  style: AppTypography.caption(context),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Icon(
-            CupertinoIcons.arrow_up_right,
-            size: 18,
-            color: AppColors.resolve(context, AppColors.muted),
-          ),
-        ],
-      ),
-    ),
-  );
 }
