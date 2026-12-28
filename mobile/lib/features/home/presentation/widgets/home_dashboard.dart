@@ -16,37 +16,30 @@ class HomeGoalSummary extends StatelessWidget {
   Widget build(BuildContext context) => CupertinoButton(
     padding: EdgeInsets.zero,
     onPressed: () => context.push('/goal'),
-    child: _Surface(
-      child: Row(
-        children: [
-          const _TileIcon(CupertinoIcons.flag),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Mục tiêu hiện tại',
-                  style: AppTypography.caption(context),
-                ),
-                const SizedBox(height: 4),
-                Text(goal.role, style: AppTypography.cardTitle(context)),
-                const SizedBox(height: 4),
-                Text(
-                  '${goal.level} · ${goal.technology}',
-                  style: AppTypography.caption(context),
-                ),
-              ],
-            ),
+    child: Row(
+      children: [
+        const _TileIcon(CupertinoIcons.flag),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(goal.role, style: AppTypography.cardTitle(context)),
+              const SizedBox(height: 4),
+              Text(
+                '${goal.level} · ${goal.technology}',
+                style: AppTypography.caption(context),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Icon(
-            CupertinoIcons.chevron_right,
-            size: 15,
-            color: AppColors.resolve(context, AppColors.muted),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 8),
+        Icon(
+          CupertinoIcons.chevron_right,
+          size: 15,
+          color: AppColors.resolve(context, AppColors.muted),
+        ),
+      ],
     ),
   );
 }
@@ -114,49 +107,65 @@ class HomeOverviewCards extends StatelessWidget {
       planValue = 'Chưa có';
       planDetail = 'Chưa có lộ trình đang học';
     }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cards = [
-          _MetricCard(
-            icon: CupertinoIcons.doc_checkmark,
-            title:
-                session?.goalId == goalId &&
-                    session?.measurementMode == 'EXPLORATORY'
-                ? 'Phiên thăm dò'
-                : 'Phiên đánh giá',
-            value: value,
-            detail: detail,
-            loading: assessment.isLoading,
-            onPressed: () => context.go('/assessment'),
-          ),
-          _MetricCard(
-            icon: CupertinoIcons.checkmark_seal,
-            title: 'Nhiệm vụ học',
-            value: planValue,
-            detail: planDetail,
-            loading: learning.loading,
-            progress: progress,
-            onPressed: () => context.go('/learning'),
-          ),
-        ];
-        if (constraints.maxWidth < 300 ||
-            MediaQuery.textScalerOf(context).scale(14) > 20) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [cards[0], const SizedBox(height: 12), cards[1]],
+    return _Surface(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cards = [
+            _MetricCard(
+              icon: CupertinoIcons.doc_checkmark,
+              title:
+                  session?.goalId == goalId &&
+                      session?.measurementMode == 'EXPLORATORY'
+                  ? 'Phiên thăm dò'
+                  : 'Phiên đánh giá',
+              value: value,
+              detail: detail,
+              loading: assessment.isLoading,
+              onPressed: () => context.go('/assessment'),
+            ),
+            _MetricCard(
+              icon: CupertinoIcons.checkmark_seal,
+              title: 'Nhiệm vụ học',
+              value: planValue,
+              detail: planDetail,
+              loading: learning.loading,
+              progress: progress,
+              onPressed: () => context.go('/learning'),
+            ),
+          ];
+          if (constraints.maxWidth < 260 ||
+              MediaQuery.textScalerOf(context).scale(14) > 20) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                cards[0],
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Container(
+                    height: 1,
+                    color: AppColors.resolve(context, AppColors.line),
+                  ),
+                ),
+                cards[1],
+              ],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cards[0]),
+                Container(
+                  width: 1,
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  color: AppColors.resolve(context, AppColors.line),
+                ),
+                Expanded(child: cards[1]),
+              ],
+            ),
           );
-        }
-        return IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: cards[0]),
-              const SizedBox(width: 12),
-              Expanded(child: cards[1]),
-            ],
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 }
@@ -331,7 +340,8 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) => CupertinoButton(
     padding: EdgeInsets.zero,
     onPressed: onPressed,
-    child: _Surface(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -348,12 +358,15 @@ class _MetricCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
             value,
             style: AppTypography.tabular(
-              AppTypography.display(context)
-                  .copyWith(fontSize: value.length > 8 ? 18 : 26),
+              AppTypography.cardTitle(context).copyWith(
+                fontSize: int.tryParse(value) != null || progress != null
+                    ? 22
+                    : 16,
+              ),
             ),
           ),
           const SizedBox(height: 4),
@@ -416,10 +429,22 @@ class _QuickAction extends StatelessWidget {
   Widget build(BuildContext context) => CupertinoButton(
     padding: EdgeInsets.zero,
     onPressed: onPressed,
-    child: _Surface(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       child: Column(
         children: [
-          _TileIcon(icon),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.resolve(context, AppColors.tint),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(
+              icon,
+              size: 22,
+              color: AppColors.resolve(context, AppColors.kickerInk),
+            ),
+          ),
           const SizedBox(height: 8),
           Text(
             title,
