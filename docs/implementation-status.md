@@ -8,9 +8,11 @@ quả đánh giá hoặc tự hiệu chuẩn. Đã PASS 305 test backend/transpo
 CI PASS đúng code HEAD `de73ab5`. Đã áp migration chat lên Supabase ngày
 2026-12-28, giữ nguyên số tài khoản/câu hỏi/khung/kết quả. APK debug đã cài và
 chạy trên Pixel, giữ phiên hot reload và adb reverse tới backend local.
-Chat vẫn tắt: thiếu `AGENTS_DATABASE_URL`; role `tn_agents_api` còn NOLOGIN.
-Bật login giới hạn quyền cần owner cho phép riêng sau khi auto-review chặn.
-Chưa gửi suy luận thật hoặc xác minh chat từ giao diện Pixel.
+Owner đã cho phép riêng LOGIN giới hạn cho `tn_agents_api`; kết nối Agents
+đã lưu ở backend local. Một tin thử qua service/provider thật SUCCEEDED, có
+đúng một receipt thành công. Đã bật chat local và khởi động lại backend;
+health 200, app factory nạp đúng provider và route thiếu đăng nhập trả 401.
+Chưa xác minh gửi/nhận từ giao diện Pixel; production không thay đổi.
 Xem [chi tiết](assistant-live-chat.md).
 
 `feat/ai-connection-test` xếp trên PR #76 (`803db7c`), rút phạm vi form/drawer về

@@ -54,13 +54,22 @@ Backend 8000 và Admin 8081 trả HTTP 200. Chưa kiểm tra tương tác chat t
 Owner đã cho phép migration chat, bật local và một tin thử. Migration
 `20261228055724` đã được ghi vào lịch sử Supabase. RLS và FORCE RLS đều bật;
 quyền SET/CREATE tạm của owner đã khôi phục, không mở quyền schema Auth.
-Số tài khoản/câu hỏi/khung/kết quả trước và sau không đổi; chưa có chat receipt.
+Số tài khoản/câu hỏi/khung/kết quả trước và sau không đổi.
 
-Kết nối database riêng của Agents chưa được cấu hình: `AGENTS_DATABASE_URL`
-trống và `tn_agents_api` còn NOLOGIN. Auto-review đã chặn bật LOGIN/đặt mật khẩu
-cho role hosted vì cần owner phê duyệt thay đổi quyền truy cập lâu dài này.
-Không dùng role khác để vượt chặn. Chat giữ tắt; chưa có suy luận thật được gửi.
-Sau khi được phép, thiết lập login chỉ thuộc `tn_agents`, giữ NOSUPERUSER,
-NOBYPASSRLS, NOINHERIT, NOCREATEDB, NOCREATEROLE; lưu DSN riêng ở backend local,
-thử một tin bằng receipt ID đã giữ rồi mới bật cấu hình chat local nếu thành công.
-Không thay cấu hình production hoặc mở rộng trust ký policy.
+Sau khi auto-review yêu cầu phê duyệt riêng, owner đã cho phép bật LOGIN,
+đặt mật khẩu cho `tn_agents_api` và lưu kết nối riêng ở backend local.
+Đã xác minh role chỉ thuộc `tn_agents`, giữ NOSUPERUSER, NOBYPASSRLS,
+NOINHERIT, NOCREATEDB, NOCREATEROLE; connection limit 4. Không đưa DSN/khóa
+vào source, Mobile, PR hoặc tài liệu.
+
+Đã gửi đúng một tin chào bằng tiếng Việt qua ChatService và provider thật,
+dùng receipt ID được giữ từ lần chuẩn bị: SUCCEEDED, reply 58 ký tự, database
+có đúng một chat receipt thành công. Đây là kiểm tra service tới provider,
+không phải kiểm tra HTTP bằng phiên đăng nhập Mobile hoặc thao tác giao diện.
+
+Chỉ sau thành công mới đặt `AI_CHAT_ENABLED=true` và pin provider trong
+backend local, rồi khởi động lại uvicorn debug. App factory nạp enabled=true,
+database Agents và provider đúng; backend/Admin trả 200, POST chat thiếu
+đăng nhập trả 401 mà không gọi AI. Pixel vẫn chạy bản debug với adb reverse;
+giữ phiên hot reload để owner thử chat. Không thay cấu hình production hoặc
+mở rộng trust ký policy.
