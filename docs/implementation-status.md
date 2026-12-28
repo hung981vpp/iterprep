@@ -7,9 +7,11 @@ Giữ auth/policy/DNS/TLS/rate/idempotency, đóng upstream khi disconnect và
 kiểm tra quyền trước FINISH. Không đổi migration/quyền/production.
 Đã PASS 728 test Mobile, analyzer, 311 test backend/transport và Ruff. API thật
 SUCCEEDED qua 14 delta (đầu 6,223 s, hoàn tất 6,858 s); các lần thử bị lỗi
-định dạng kết thúc được giữ nguyên trong lịch sử. Pixel đang tắt; launcher
-QEMU thoát với 0xc0000135 nên chưa cập nhật/xác minh UI streaming trên máy.
-APK debug cấu hình development đã build PASS; backend local health 200.
+định dạng kết thúc được giữ nguyên trong lịch sử. APK debug development đã
+build PASS. Sau khi khắc phục ngữ cảnh DLL của tiến trình Codex đóng gói,
+Pixel cũ đã boot; APK ký đúng debug key cũ được cài bằng upgrade giữ dữ liệu,
+mở `/ai` và attach Flutter hot reload. Backend local health 200, adb reverse
+8000 hoạt động. Chưa xác minh thao tác gửi/nhận từ giao diện Pixel.
 Xem [chat và streaming](assistant-live-chat.md).
 
 `feat/mobile-live-assistant` xếp trên PR #77 (`f5b8dfc`), nối AI Agent với backend

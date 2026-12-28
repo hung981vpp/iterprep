@@ -119,3 +119,19 @@ QEMU thoát 0xc0000135 trước khi khởi động nên chưa xác minh UI trên
 `flutter build apk --debug --no-pub --dart-define-from-file=config/development.json`
 đã PASS (assembleDebug 222,6 giây), tạo `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
 APK này dùng API local; chưa cài trên Pixel và không thay build/config production.
+
+### Cập nhật xác minh Pixel
+
+Đã tìm đúng lỗi launcher: loader trace ghi ngữ cảnh packaged Codex chỉ tìm
+DLL trong package/executable/System32, bỏ các thư mục thư viện SDK. Thiết lập
+desktop-app policy ENABLE_PROCESS_TREE cho helper SDK theo
+[Windows process attribute](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute)
+đã cho QEMU chạy theo runtime desktop thông thường; không sửa SDK, registry,
+token hay dữ liệu AVD. Pixel `IterPrep_Pixel5_API33` boot xong, cửa sổ hiện hữu.
+
+APK build mới dùng debug key C: khác key portable E: của bản đang cài. Đã
+đối chiếu certificate SHA-256 rồi ký bản nâng cấp bằng đúng debug key portable,
+`adb install -r` SUCCESS, giữ app/data hiện có; không uninstall/wipe.
+Đã mở Activity với route `/ai`, app process chạy, reverse 8000 và backend
+health 200, attach Flutter hot reload thành công. Đây là kiểm tra launch/install/
+attach, chưa thao tác gửi chat trên giao diện hoặc xác minh phản hồi từ Pixel.
