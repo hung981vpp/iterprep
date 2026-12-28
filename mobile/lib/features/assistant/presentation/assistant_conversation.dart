@@ -4,7 +4,7 @@ import 'package:flutter_ai_elements/flutter_ai_elements.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Data-only presentation. No chat controller, transport or provider calls.
-class AssistantConversation extends StatelessWidget {
+class AssistantConversation extends StatefulWidget {
   const AssistantConversation({
     super.key,
     required this.messages,
@@ -24,9 +24,75 @@ class AssistantConversation extends StatelessWidget {
   final ValueChanged<SourcePart>? onSourceTap;
 
   @override
+  State<AssistantConversation> createState() => _AssistantConversationState();
+}
+
+class _AssistantConversationState extends State<AssistantConversation> {
+  final _scroll = ScrollController();
+  int _scrollGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleLatest();
+  }
+
+  @override
+  void didUpdateWidget(AssistantConversation oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.messages.lastOrNull?.id != widget.messages.lastOrNull?.id ||
+        oldWidget.messages.lastOrNull?.text !=
+            widget.messages.lastOrNull?.text ||
+        oldWidget.responding != widget.responding) {
+      _scheduleLatest();
+    }
+  }
+
+  void _scheduleLatest() {
+    final generation = ++_scrollGeneration;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _revealLatest(generation),
+    );
+  }
+
+  Future<void> _revealLatest(int generation) async {
+    if (!mounted || generation != _scrollGeneration || !_scroll.hasClients) {
+      return;
+    }
+    final target = _scroll.position.maxScrollExtent;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      await _scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (!mounted || generation != _scrollGeneration) return;
+    // Lazy message layout can revise the estimated extent during the scroll.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          generation == _scrollGeneration &&
+          _scroll.hasClients &&
+          _scroll.position.extentAfter > 1) {
+        _revealLatest(generation);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    _scrollGeneration++;
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Only public user/assistant content is supported in this learning surface.
-    final visible = messages
+    final visible = widget.messages
         .where(
           (m) =>
               (m.role == AiRole.user || m.role == AiRole.assistant) &&
@@ -36,33 +102,40 @@ class AssistantConversation extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: visible.isEmpty && !responding
+          child: visible.isEmpty && !widget.responding
               ? SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: emptyState,
+                  child: widget.emptyState,
                 )
-              : AiConversationView(
-                  messages: visible,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.all(AppSpacing.xxl),
-                  showLoader: responding,
-                  messageBuilder: (_, message) => AssistantMessage(
-                    key: ValueKey(message.id),
-                    message: message,
-                    onSourceTap: onSourceTap,
+              : NotificationListener<ScrollStartNotification>(
+                  onNotification: (notification) {
+                    if (notification.dragDetails != null) _scrollGeneration++;
+                    return false;
+                  },
+                  child: AiConversationView(
+                    messages: visible,
+                    scrollController: _scroll,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.all(AppSpacing.xxl),
+                    showLoader: widget.responding,
+                    messageBuilder: (_, message) => AssistantMessage(
+                      key: ValueKey(message.id),
+                      message: message,
+                      onSourceTap: widget.onSourceTap,
+                    ),
                   ),
                 ),
         ),
-        if (failed)
+        if (widget.failed)
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: AiErrorBanner(
               message:
-                  errorMessage ??
+                  widget.errorMessage ??
                   'Chưa nhận được câu trả lời. Nội dung của bạn vẫn được giữ.',
-              onRetry: onRetry,
+              onRetry: widget.onRetry,
             ),
           ),
       ],

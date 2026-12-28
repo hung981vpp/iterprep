@@ -53,6 +53,7 @@ void main() {
     Size size = const Size(390, 844),
     double scale = 1,
     bool responding = false,
+    bool disableAnimations = true,
     bool failed = false,
     VoidCallback? onRetry,
     ValueChanged<SourcePart>? onSourceTap,
@@ -68,7 +69,7 @@ void main() {
           data: MediaQueryData(
             size: size,
             textScaler: TextScaler.linear(scale),
-            disableAnimations: true,
+            disableAnimations: disableAnimations,
           ),
           child: CupertinoPageScaffold(
             child: AssistantElementsTheme(
@@ -93,7 +94,80 @@ void main() {
         ),
       ),
     );
-    await t.pumpAndSettle();
+    if (responding && !disableAnimations) {
+      // The thinking indicator keeps ticking while scroll animations settle.
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    } else {
+      await t.pumpAndSettle();
+    }
+  }
+
+  for (final reduceMotion in [false, true]) {
+    testWidgets(
+      'new sends and replies reveal the bottom reduced=$reduceMotion',
+      (t) async {
+        final history = [
+          for (var i = 0; i < 16; i++)
+            AiMessage(
+              id: 'history-$i',
+              role: i.isEven ? AiRole.user : AiRole.assistant,
+              parts: [
+                TextPart(
+                  List.filled(i % 4 + 1, 'Synthetic history $i.\n').join(),
+                ),
+              ],
+            ),
+        ];
+        await mount(t, messages: history, disableAnimations: reduceMotion);
+        ScrollPosition position() => t
+            .widget<AiConversationView>(find.byType(AiConversationView))
+            .scrollController!
+            .position;
+        expect(position().maxScrollExtent, greaterThan(0));
+        position().jumpTo(0);
+        await t.pumpAndSettle();
+        // Rebuilding without a new turn must let people keep reading history.
+        await mount(t, messages: [...history], disableAnimations: reduceMotion);
+        expect(position().pixels, 0);
+        final sent = [
+          ...history,
+          const AiMessage(
+            id: 'new-user',
+            role: AiRole.user,
+            parts: [TextPart('Synthetic new question')],
+          ),
+        ];
+        await mount(
+          t,
+          messages: sent,
+          responding: true,
+          disableAnimations: reduceMotion,
+        );
+        expect(position().extentAfter, lessThanOrEqualTo(1));
+        expect(find.byKey(const ValueKey('new-user')), findsOneWidget);
+        position().jumpTo(0);
+        await t.pump();
+        await mount(
+          t,
+          messages: [
+            ...sent,
+            AiMessage(
+              id: 'new-reply',
+              role: AiRole.assistant,
+              parts: [
+                TextPart(List.filled(40, 'Synthetic long reply.\n').join()),
+              ],
+            ),
+          ],
+          disableAnimations: reduceMotion,
+        );
+        expect(position().extentAfter, lessThanOrEqualTo(1));
+        expect(find.byKey(const ValueKey('new-reply')), findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
   }
 
   for (final dark in [false, true]) {
