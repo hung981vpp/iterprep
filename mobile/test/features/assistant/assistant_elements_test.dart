@@ -181,6 +181,58 @@ void main() {
 
   for (final reduceMotion in [false, true]) {
     testWidgets(
+      'centered latest button scrolls to the end reduced=$reduceMotion',
+      (t) async {
+        final semantics = t.ensureSemantics();
+        try {
+          const buttonKey = ValueKey('assistant-scroll-latest');
+          final button = find.byKey(buttonKey);
+          await mount(t, messages: const []);
+          expect(button, findsNothing);
+          final history = [
+            for (var i = 0; i < 16; i++)
+              AiMessage(
+                id: 'scroll-history-$i',
+                role: i.isEven ? AiRole.user : AiRole.assistant,
+                parts: [
+                  TextPart(List.filled(3, 'Synthetic history $i.\n').join()),
+                ],
+              ),
+          ];
+          await mount(
+            t,
+            messages: history,
+            dark: reduceMotion,
+            size: const Size(320, 740),
+            disableAnimations: reduceMotion,
+          );
+          final position = t
+              .widget<AiConversationView>(find.byType(AiConversationView))
+              .scrollController!
+              .position;
+          expect(position.extentAfter, lessThanOrEqualTo(1));
+          expect(button, findsNothing);
+          position.jumpTo(0);
+          await t.pumpAndSettle();
+          expect(button, findsOneWidget);
+          expect(
+            find.bySemanticsLabel('Đến tin nhắn mới nhất'),
+            findsOneWidget,
+          );
+          expect(t.getCenter(button).dx, closeTo(160, 0.01));
+          expect(t.getSize(button).height, greaterThanOrEqualTo(48));
+          await t.tap(button);
+          await t.pumpAndSettle();
+          expect(position.extentAfter, lessThanOrEqualTo(1));
+          expect(button, findsNothing);
+          expect(t.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+
+    testWidgets(
       'new sends and replies reveal the bottom reduced=$reduceMotion',
       (t) async {
         final history = [

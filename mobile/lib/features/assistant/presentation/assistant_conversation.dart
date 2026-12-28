@@ -38,6 +38,10 @@ class _AssistantConversationState extends State<AssistantConversation> {
   final _scroll = ScrollController();
   int _scrollGeneration = 0;
 
+  // Reparenting during hot reload can briefly attach both transcript views.
+  ScrollPosition? get _position =>
+      _scroll.positions.length == 1 ? _scroll.position : null;
+
   @override
   void initState() {
     super.initState();
@@ -61,8 +65,9 @@ class _AssistantConversationState extends State<AssistantConversation> {
 
   void _stopAutomaticScroll() {
     _scrollGeneration++;
-    if (_scroll.hasClients && _scroll.position.isScrollingNotifier.value) {
-      _scroll.jumpTo(_scroll.offset);
+    final position = _position;
+    if (position != null && position.isScrollingNotifier.value) {
+      _scroll.jumpTo(position.pixels);
     }
   }
 
@@ -73,11 +78,22 @@ class _AssistantConversationState extends State<AssistantConversation> {
     );
   }
 
+  bool _refreshScrollMetrics(ScrollMetricsNotification notification) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+    return false;
+  }
+
   Future<void> _revealLatest(int generation) async {
-    if (!mounted || generation != _scrollGeneration || !_scroll.hasClients) {
+    final position = _position;
+    if (!mounted ||
+        generation != _scrollGeneration ||
+        position == null ||
+        !position.hasContentDimensions) {
       return;
     }
-    final target = _scroll.position.maxScrollExtent;
+    final target = position.maxScrollExtent;
     if (MediaQuery.disableAnimationsOf(context)) {
       _scroll.jumpTo(target);
     } else {
@@ -92,8 +108,7 @@ class _AssistantConversationState extends State<AssistantConversation> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
           generation == _scrollGeneration &&
-          _scroll.hasClients &&
-          _scroll.position.extentAfter > 1) {
+          (_position?.extentAfter ?? 0) > 1) {
         _revealLatest(generation);
       }
     });
@@ -143,41 +158,109 @@ class _AssistantConversationState extends State<AssistantConversation> {
             ),
           ),
         Expanded(
-          child: visible.isEmpty && !widget.responding
-              ? SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  child: widget.emptyState,
-                )
-              : NotificationListener<ScrollStartNotification>(
-                  onNotification: (notification) {
-                    if (notification.dragDetails != null) _scrollGeneration++;
-                    return false;
-                  },
-                  child: AiConversationView(
-                    messages: visible,
-                    scrollController: _scroll,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: AppSpacing.xxl,
-                    ),
-                    showLoader:
-                        widget.responding && widget.partialReply.isEmpty,
-                    loadingBuilder: (_) => Semantics(
-                      label: 'Đang soạn câu trả lời',
-                      child: const ExcludeSemantics(
-                        child: AssistantMessage.waiting(),
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: _refreshScrollMetrics,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                visible.isEmpty && !widget.responding
+                    ? SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: widget.emptyState,
+                      )
+                    : NotificationListener<ScrollStartNotification>(
+                        onNotification: (notification) {
+                          if (notification.dragDetails != null) {
+                            _scrollGeneration++;
+                          }
+                          return false;
+                        },
+                        child: AiConversationView(
+                          messages: visible,
+                          scrollController: _scroll,
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: AppSpacing.xxl,
+                          ),
+                          showLoader:
+                              widget.responding && widget.partialReply.isEmpty,
+                          loadingBuilder: (_) => Semantics(
+                            label: 'Đang soạn câu trả lời',
+                            child: const ExcludeSemantics(
+                              child: AssistantMessage.waiting(),
+                            ),
+                          ),
+                          messageBuilder: (_, message) => AssistantMessage(
+                            key: ValueKey(message.id),
+                            message: message,
+                            onSourceTap: widget.onSourceTap,
+                          ),
+                        ),
                       ),
-                    ),
-                    messageBuilder: (_, message) => AssistantMessage(
-                      key: ValueKey(message.id),
-                      message: message,
-                      onSourceTap: widget.onSourceTap,
-                    ),
+                Positioned(
+                  bottom: 8,
+                  left: 0,
+                  right: 0,
+                  child: AnimatedBuilder(
+                    animation: _scroll,
+                    builder: (context, _) {
+                      final position = _position;
+                      if (visible.isEmpty ||
+                          position == null ||
+                          !position.hasContentDimensions ||
+                          position.extentAfter <= 48) {
+                        return const SizedBox.shrink();
+                      }
+                      return Center(
+                        child: Semantics(
+                          label: AiLocalizations.of(context).scrollToLatest,
+                          button: true,
+                          child: CupertinoButton(
+                            key: const ValueKey('assistant-scroll-latest'),
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(48, 48),
+                            onPressed: _scheduleLatest,
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.brandCream,
+                                border: Border.all(
+                                  color: AppColors.resolve(
+                                    context,
+                                    AppColors.homeHeaderSurface,
+                                  ),
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x28000000),
+                                    blurRadius: 10,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                CupertinoIcons.arrow_down_circle_fill,
+                                size: 36,
+                                color: AppColors.resolve(
+                                  context,
+                                  AppColors.homeHeaderSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
+              ],
+            ),
+          ),
         ),
         if (widget.stopped)
           Padding(
