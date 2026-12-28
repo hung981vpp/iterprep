@@ -32,11 +32,13 @@ class _AssistantChat extends ConsumerStatefulWidget {
 class _AssistantChatState extends ConsumerState<_AssistantChat> {
   final _draft = TextEditingController();
   final _focus = FocusNode();
+  final _composerTaps = ValueNotifier<int>(0);
 
   @override
   void dispose() {
     _draft.dispose();
     _focus.dispose();
+    _composerTaps.dispose();
     super.dispose();
   }
 
@@ -77,6 +79,7 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                   children: [
                     Expanded(
                       child: AssistantConversation(
+                        scrollInterruptions: _composerTaps,
                         messages: [
                           for (final m in [
                             ...state.messages,
@@ -105,6 +108,7 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                       key: const ValueKey('assistant-composer'),
                       controller: _draft,
                       focusNode: _focus,
+                      onTap: () => _composerTaps.value++,
                       busy: state.busy,
                       onSend: signedIn ? send : null,
                       compact:

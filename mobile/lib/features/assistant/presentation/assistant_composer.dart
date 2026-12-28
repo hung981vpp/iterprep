@@ -10,6 +10,7 @@ class AssistantComposer extends StatelessWidget {
     required this.focusNode,
     this.compact = false,
     this.onSend,
+    this.onTap,
     this.busy = false,
   });
 
@@ -17,6 +18,7 @@ class AssistantComposer extends StatelessWidget {
   final FocusNode focusNode;
   final bool compact;
   final VoidCallback? onSend;
+  final VoidCallback? onTap;
   final bool busy;
 
   @override
@@ -38,6 +40,7 @@ class AssistantComposer extends StatelessWidget {
                 child: CupertinoTextField(
                   controller: controller,
                   focusNode: focusNode,
+                  onTap: onTap,
                   onTapOutside: (_) => focusNode.unfocus(),
                   placeholder: 'Nhắn với IterPrep…',
                   placeholderStyle: AppTypography.body(context).copyWith(

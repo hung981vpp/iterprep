@@ -50,6 +50,7 @@ void main() {
     bool dark = false,
     Size size = const Size(390, 844),
     double scale = 1,
+    bool disableAnimations = true,
     AssistantRepository? repository,
   }) async {
     t.view.physicalSize = size;
@@ -84,7 +85,7 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
-              disableAnimations: true,
+              disableAnimations: disableAnimations,
               padding: const EdgeInsets.only(top: 24, bottom: 104),
             ),
             child: RepaintBoundary(key: captureKey, child: child!),
@@ -147,6 +148,58 @@ void main() {
       );
     },
   );
+
+  for (final alreadyFocused in [false, true]) {
+    testWidgets('tapping input stops scrolling focused=$alreadyFocused', (
+      t,
+    ) async {
+      final repository = ChatFixture()..pending = Completer<String>();
+      await mount(t, repository: repository, disableAnimations: false);
+      AssistantComposer composer() =>
+          t.widget<AssistantComposer>(find.byType(AssistantComposer));
+      ScrollPosition position() => t
+          .widget<AiConversationView>(find.byType(AiConversationView))
+          .scrollController!
+          .position;
+      composer().controller.text = 'SYNTHETIC first question';
+      await t.pump();
+      await t.tap(find.byIcon(CupertinoIcons.arrow_up_circle_fill));
+      await t.pump();
+      repository.pending!.complete(
+        List.filled(50, 'SYNTHETIC long answer.\n').join(),
+      );
+      await t.pumpAndSettle();
+      position().jumpTo(0);
+      await t.pumpAndSettle();
+      repository.pending = Completer<String>();
+      if (alreadyFocused) {
+        await t.tap(find.byType(CupertinoTextField));
+        await t.pumpAndSettle();
+      }
+      composer().controller.text = 'SYNTHETIC next question';
+      await t.pump();
+      await t.tap(find.byIcon(CupertinoIcons.arrow_up_circle_fill));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tap(find.byType(CupertinoTextField));
+      await t.pump();
+      final readingOffset = position().pixels;
+      t.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(t.view.resetViewInsets);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(composer().focusNode.hasFocus, isTrue);
+      expect(position().pixels, closeTo(readingOffset, 1));
+      await t.enterText(find.byType(CupertinoTextField), 'SYNTHETIC new draft');
+      await t.pump(const Duration(milliseconds: 300));
+      expect(position().pixels, closeTo(readingOffset, 1));
+      repository.pending!.complete('SYNTHETIC next reply');
+      await t.pumpAndSettle();
+      expect(position().extentAfter, lessThanOrEqualTo(1));
+      expect(composer().controller.text, 'SYNTHETIC new draft');
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'Logout discards a late private reply and clears the conversation',

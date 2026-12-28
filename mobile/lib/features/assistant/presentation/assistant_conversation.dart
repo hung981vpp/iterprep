@@ -14,6 +14,7 @@ class AssistantConversation extends StatefulWidget {
     this.onRetry,
     this.onSourceTap,
     this.errorMessage,
+    this.scrollInterruptions,
   });
 
   final List<AiMessage> messages;
@@ -22,6 +23,7 @@ class AssistantConversation extends StatefulWidget {
   final VoidCallback? onRetry;
   final String? errorMessage;
   final ValueChanged<SourcePart>? onSourceTap;
+  final Listenable? scrollInterruptions;
 
   @override
   State<AssistantConversation> createState() => _AssistantConversationState();
@@ -34,17 +36,27 @@ class _AssistantConversationState extends State<AssistantConversation> {
   @override
   void initState() {
     super.initState();
-    _scheduleLatest();
+    widget.scrollInterruptions?.addListener(_stopAutomaticScroll);
   }
 
   @override
   void didUpdateWidget(AssistantConversation oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollInterruptions != widget.scrollInterruptions) {
+      oldWidget.scrollInterruptions?.removeListener(_stopAutomaticScroll);
+      widget.scrollInterruptions?.addListener(_stopAutomaticScroll);
+    }
     if (oldWidget.messages.lastOrNull?.id != widget.messages.lastOrNull?.id ||
         oldWidget.messages.lastOrNull?.text !=
-            widget.messages.lastOrNull?.text ||
-        oldWidget.responding != widget.responding) {
+            widget.messages.lastOrNull?.text) {
       _scheduleLatest();
+    }
+  }
+
+  void _stopAutomaticScroll() {
+    _scrollGeneration++;
+    if (_scroll.hasClients && _scroll.position.isScrollingNotifier.value) {
+      _scroll.jumpTo(_scroll.offset);
     }
   }
 
@@ -85,6 +97,7 @@ class _AssistantConversationState extends State<AssistantConversation> {
   @override
   void dispose() {
     _scrollGeneration++;
+    widget.scrollInterruptions?.removeListener(_stopAutomaticScroll);
     _scroll.dispose();
     super.dispose();
   }
