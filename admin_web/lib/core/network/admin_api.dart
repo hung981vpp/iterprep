@@ -123,6 +123,7 @@ class AdminApi {
         'provider_invalid_structure' || 'provider_content_type' =>
           'API chưa trả danh sách model phù hợp. Bạn có thể nhập tên model.',
         'invalid_provider_model' => 'Tên model chưa hợp lệ. Nhập đúng tên từ nhà cung cấp, tối đa 200 ký tự và không có khoảng trắng.',
+        'setup_worker_unavailable' => 'Máy chủ chưa sẵn sàng kiểm tra và bật AI. Kết nối vẫn được lưu; không cần nhập thêm mã.',
         'revision_conflict' =>
           'Bản nháp đã thay đổi. Tải lại trước khi sửa tiếp.',
         'publication_not_ready' =>

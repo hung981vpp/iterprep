@@ -5,6 +5,21 @@ class ApiAiSettingsRepository implements AiSettingsRepository {
   ApiAiSettingsRepository(this.api);
   final AdminApi api;
   @override
+  Future<AiConnectionSetup> startSetup(String providerId, String key) async =>
+      AiConnectionSetup(
+        await api.request(
+          '$base/provider-versions/${_id(providerId)}/check-and-enable',
+          method: 'POST',
+          data: const <String, dynamic>{},
+          key: key,
+        ) as Map,
+      );
+
+  @override
+  Future<AiConnectionSetup> setupStatus(String id) async => AiConnectionSetup(
+    await api.request('$base/connection-setups/${_id(id)}') as Map,
+  );
+  @override
   Future<List<String>> discoverModels(String baseUrl, String apiKey) async {
     final body = <String, dynamic>{'base_url': baseUrl, 'bearer': apiKey};
     try {

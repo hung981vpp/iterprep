@@ -17,11 +17,13 @@ class AiProviderDetail extends StatelessWidget {
     required this.onRetire,
     required this.onRevoke,
     required this.advanced,
+    this.setupAction,
   });
   final AiRecord item;
   final bool busy;
   final VoidCallback onEdit, onRefresh, onRetire, onRevoke;
   final Widget advanced;
+  final Widget? setupAction;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +116,10 @@ class AiProviderDetail extends StatelessWidget {
                     : 'Chưa có khóa',
               ),
               const SizedBox(height: KiteSpace.md),
+              if (setupAction != null) ...[
+                setupAction!,
+                const SizedBox(height: KiteSpace.md),
+              ],
               Wrap(
                 spacing: KiteSpace.sm,
                 runSpacing: KiteSpace.sm,
@@ -123,6 +129,7 @@ class AiProviderDetail extends StatelessWidget {
                         ? 'Tạo phiên bản mới'
                         : 'Chỉnh sửa kết nối',
                     compact: true,
+                    secondary: setupAction != null,
                     leading: const Icon(LucideIcons.pencil, size: 15),
                     // Preserve the existing revision-creation action; it never
                     // changes this record or restores a revoked credential.
@@ -175,7 +182,9 @@ class AiProviderDetail extends StatelessWidget {
                       retired || revoked
                           ? 'Các dữ liệu đã tạo vẫn được giữ nguyên.'
                           : verified
-                          ? 'Dùng dịch vụ qua cấu hình AI đang hoạt động.'
+                          ? item.flag('enabled_for_app')
+                                ? 'Dịch vụ đang được dùng trong ứng dụng.'
+                                : 'Đã xác minh API; chưa được bật trong ứng dụng.'
                           : 'Cần hoàn tất kiểm tra trước khi dùng trong ứng dụng.',
                       style: KiteText.of(context).muted,
                     ),

@@ -26,6 +26,21 @@ test('A6.1 proofs are RLS protected and guarded commands do not grant runtime/le
     await fails("select app_private.ai_activate_operation('{}')",[],'42501');
   });
 });
+test('connection setup state and commands stay restricted to their module roles',async()=>{
+  const table=(await db.query("select relrowsecurity,relforcerowsecurity from pg_class where oid='app_private.ai_connection_setups'::regclass")).rows[0];
+  assert.deepEqual(table,{relrowsecurity:true,relforcerowsecurity:true});
+  const roles=['anon','authenticated','service_role','tn_learning','tn_agents','tn_provider_admin_worker','tn_operations','tn_ai_policy_operator'];
+  for(const capability of roles) {
+    for(const privilege of ['SELECT','INSERT','UPDATE','DELETE']) {
+      assert.equal((await db.query("select has_table_privilege($1,'app_private.ai_connection_setups',$2) as allowed",[capability,privilege])).rows[0].allowed,false);
+    }
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.ai_connection_setup(text,jsonb)','EXECUTE') as allowed",[capability])).rows[0].allowed,['tn_operations','tn_ai_policy_operator'].includes(capability));
+    assert.equal((await db.query("select has_function_privilege($1,'app_private.ai_claim_connection_probe(uuid,text,integer)','EXECUTE') as allowed",[capability])).rows[0].allowed,capability==='tn_provider_admin_worker');
+  }
+  await role('tn_operations',alice,async()=>{
+    await fails("select app_private.ai_connection_setup('START','{}')",[],'42501');
+  });
+});
 const settings={method:'fixture-only',grid:[-1,0,1],prior:[0.25,0.5,0.25],thresholds:{},weights:{info:1},
   exclusions:{},policy_version:'fixture-only',min_items:1,max_items:3,approved_by:expert};
 async function scalar(sql,params=[]) { return (await db.query(sql,params)).rows[0].id; }
@@ -86,10 +101,10 @@ after(async()=>{if(db)await db.close();});
 
 test('all business tables migrate with real pgvector and RLS',async()=>{
   const tables=(await db.query("select tablename,rowsecurity from pg_tables where schemaname='app_private'")).rows;
-  assert.equal(tables.length,50); // Includes two private raw exploratory tables.
+  assert.equal(tables.length,51); // Includes private exploratory and connection setup tables.
   for (const name of ['ai_provider_versions','ai_provider_credentials','ai_admin_jobs',
     'ai_security_policies','ai_budget_policies','ai_operator_policy_heads','ai_runtime_calls',
-    'mobile_login_receipts']) {
+    'mobile_login_receipts','ai_connection_setups']) {
     assert.ok(tables.some(t=>t.tablename===name && t.rowsecurity));
   }
   assert.ok(tables.some(t=>t.tablename==='source_ingestion_reservations'));
@@ -278,7 +293,7 @@ test('published source cannot be rewritten or deleted',async()=>{
 test('complete database verification reports no exposed private data or forbidden result writers',async()=>{
   const sql=await readFile(new URL('../verification/full-schema.sql',import.meta.url),'utf8');
   const result=(await db.exec(sql))[0].rows[0].database_check;
-  assert.equal(result.tables.length,50);
+  assert.equal(result.tables.length,51);
   assert.equal(result.public_profiles_rls,true);
   assert.equal(result.runtime_roles.length,7);
   assert.equal(result.public_private_schema_access,false);
