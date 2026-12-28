@@ -26,7 +26,8 @@ class AssistantState {
   final bool busy, canRetry;
   final String? error;
   final String partialReply;
-  final bool stopped;
+  // Existing in-memory snapshots can predate this field after hot reload.
+  final bool? stopped;
 }
 
 final assistantControllerProvider =
