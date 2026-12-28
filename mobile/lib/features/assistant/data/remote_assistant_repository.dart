@@ -55,8 +55,8 @@ class RemoteAssistantRepository implements AssistantRepository {
           }
           final reply = event['reply'];
           if (event['status'] != 'SUCCEEDED') {
-            throw const AssistantFailure(
-              'Câu trả lời chưa hoàn tất. Bạn có thể gửi lại tin nhắn.',
+            throw AssistantFailure(
+              _streamErrorMessage(event['error_code']),
               terminal: true,
             );
           }
@@ -69,15 +69,7 @@ class RemoteAssistantRepository implements AssistantRepository {
           yield ChatUpdate.complete(reply);
           return;
         } else if (event['type'] == 'error') {
-          throw AssistantFailure(switch (event['code']) {
-            'chat_busy' || 'chat_rate_limited' =>
-              'Bạn đang gửi hơi nhanh. Hãy chờ một chút nhé.',
-            'provider_timeout' =>
-              'AI trả lời lâu hơn dự kiến. Bạn có thể kiểm tra lại tin nhắn.',
-            'forbidden' =>
-              'Tài khoản hiện không có quyền thực hiện thao tác này.',
-            _ => 'Câu trả lời bị gián đoạn. Bạn có thể kiểm tra lại tin nhắn.',
-          });
+          throw AssistantFailure(_streamErrorMessage(event['code']));
         } else {
           throw const FormatException();
         }
@@ -98,6 +90,19 @@ class RemoteAssistantRepository implements AssistantRepository {
       );
     }
   }
+
+  static String _streamErrorMessage(Object? code) => switch (code) {
+    'chat_busy' ||
+    'chat_rate_limited' => 'Bạn đang gửi hơi nhanh. Hãy chờ một chút nhé.',
+    'provider_timeout' =>
+      'AI trả lời lâu hơn dự kiến. Bạn có thể kiểm tra lại tin nhắn.',
+    'chat_provider_unavailable' ||
+    'chat_unavailable' => 'Dịch vụ AI đang gián đoạn. Hãy thử gửi lại sau.',
+    'forbidden' => 'Tài khoản hiện không có quyền thực hiện thao tác này.',
+    'chat_interrupted' =>
+      'Câu trả lời đã bị ngắt. Bạn có thể gửi lại tin nhắn.',
+    _ => 'Câu trả lời bị gián đoạn. Bạn có thể kiểm tra lại tin nhắn.',
+  };
 
   @override
   Future<String> send(String requestId, List<ChatMessage> messages) async {

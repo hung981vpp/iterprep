@@ -12,6 +12,52 @@ import '../../../support/api_adapter.dart';
 import '../../../support/fake_auth_repository.dart';
 
 void main() {
+  for (final terminal in [false, true]) {
+    test('provider outage has a clear message on replay=$terminal', () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      const id = '11111111-1111-4111-8111-111111111111';
+      final event = {
+        'request_id': id,
+        if (terminal) ...{
+          'type': 'done',
+          'status': 'FAILED',
+          'error_code': 'chat_provider_unavailable',
+        } else ...{
+          'type': 'error',
+          'code': 'chat_provider_unavailable',
+        },
+      };
+      final adapter = ApiAdapter(
+        (_) => ResponseBody.fromString(
+          'data: ${jsonEncode(event)}\n\n',
+          200,
+          headers: {
+            'content-type': ['text/event-stream'],
+          },
+        ),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      await expectLater(
+        RemoteAssistantRepository(ApiClient(dio, auth, 'learner-1'))
+            .stream(id, [const ChatMessage('user', 'user', 'Synthetic')])
+            .drain<void>(),
+        throwsA(
+          isA<AssistantFailure>()
+              .having(
+                (e) => e.message,
+                'message',
+                'Dịch vụ AI đang gián đoạn. Hãy thử gửi lại sau.',
+              )
+              .having((e) => e.terminal, 'terminal', terminal),
+        ),
+      );
+      expect(adapter.requests.length, 1);
+    });
+  }
+
   test(
     'SSE yields real deltas before completion, including split Vietnamese UTF8',
     () async {

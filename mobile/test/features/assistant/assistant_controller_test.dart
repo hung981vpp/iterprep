@@ -18,10 +18,13 @@ class RepositoryFixture implements AssistantRepository {
 
   final ids = <String>[];
   bool fail = true;
+  bool terminal = false;
   @override
   Future<String> send(String id, List<ChatMessage> messages) async {
     ids.add(id);
-    if (fail) throw const AssistantFailure('SYNTHETIC lost response');
+    if (fail) {
+      throw AssistantFailure('SYNTHETIC lost response', terminal: terminal);
+    }
     return 'SYNTHETIC actual reply';
   }
 }
@@ -146,6 +149,31 @@ void main() {
       await repository.updates.close();
     },
   );
+
+  test('A confirmed failed receipt allows a fresh manual send', () async {
+    final repository = RepositoryFixture()..terminal = true;
+    final container = ProviderContainer(
+      overrides: [
+        assistantRepositoryProvider.overrideWithValue(repository),
+        apiUserIdProvider.overrideWithValue('synthetic-user'),
+      ],
+    );
+    final subscription = container.listen(
+      assistantControllerProvider,
+      (_, _) {},
+    );
+    addTearDown(subscription.close);
+    addTearDown(container.dispose);
+    final controller = container.read(assistantControllerProvider.notifier);
+    expect(await controller.send('SYNTHETIC input'), isFalse);
+    expect(container.read(assistantControllerProvider).canRetry, isFalse);
+    expect(repository.ids.length, 1);
+    repository.fail = false;
+    expect(await controller.send('SYNTHETIC input'), isTrue);
+    expect(repository.ids.length, 2);
+    expect(repository.ids.first, isNot(repository.ids.last));
+    expect(container.read(assistantControllerProvider).error, isNull);
+  });
 
   test('Resubmission reuses the request ID after an unknown outcome', () async {
     final repository = RepositoryFixture();
