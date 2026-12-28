@@ -44,3 +44,23 @@ dùng `scripts/debug-android.ps1 -DeviceId emulator-5554 -ConfigPath config/deve
 Kiểm tra fixture: SQL/crypto/rate/idempotency/HTTP auth và transport thực với I/O
 giả; widget/controller/repository test riêng. Các kiểm tra này không chứng minh
 API thật hoặc Pixel đã gửi/nhận thật; ghi riêng kết quả thực tế khi triển khai.
+
+## Trạng thái triển khai local ngày 2026-12-28
+
+CI PASS đúng code HEAD `de73ab5` (run `52237856509`). APK debug đã build/cài
+trên Pixel API 33, app đang chạy với hot reload và adb reverse cổng 8000.
+Backend 8000 và Admin 8081 trả HTTP 200. Chưa kiểm tra tương tác chat trên máy.
+
+Owner đã cho phép migration chat, bật local và một tin thử. Migration
+`20261228055724` đã được ghi vào lịch sử Supabase. RLS và FORCE RLS đều bật;
+quyền SET/CREATE tạm của owner đã khôi phục, không mở quyền schema Auth.
+Số tài khoản/câu hỏi/khung/kết quả trước và sau không đổi; chưa có chat receipt.
+
+Kết nối database riêng của Agents chưa được cấu hình: `AGENTS_DATABASE_URL`
+trống và `tn_agents_api` còn NOLOGIN. Auto-review đã chặn bật LOGIN/đặt mật khẩu
+cho role hosted vì cần owner phê duyệt thay đổi quyền truy cập lâu dài này.
+Không dùng role khác để vượt chặn. Chat giữ tắt; chưa có suy luận thật được gửi.
+Sau khi được phép, thiết lập login chỉ thuộc `tn_agents`, giữ NOSUPERUSER,
+NOBYPASSRLS, NOINHERIT, NOCREATEDB, NOCREATEROLE; lưu DSN riêng ở backend local,
+thử một tin bằng receipt ID đã giữ rồi mới bật cấu hình chat local nếu thành công.
+Không thay cấu hình production hoặc mở rộng trust ký policy.

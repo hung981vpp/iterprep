@@ -1,11 +1,16 @@
 # Trạng thái khung phát triển
 
 `feat/mobile-live-assistant` xếp trên PR #77 (`f5b8dfc`), nối AI Agent với backend
-chat riêng và provider đã lưu. Có gửi/nhận thật qua repository, loader/error,
+chat riêng và provider đã lưu. Đã triển khai luồng gửi/nhận qua repository, loader/error,
 giữ draft và chống nhận phản hồi sau logout. Key chỉ ở backend, không ghi kết
 quả đánh giá hoặc tự hiệu chuẩn. Đã PASS 305 test backend/transport liên quan,
 79 schema check, 31 test Mobile liên quan, toàn bộ 713 test Mobile và analyzer.
-Cấu hình server, kiểm tra provider thật và Pixel còn đang xác minh.
+CI PASS đúng code HEAD `de73ab5`. Đã áp migration chat lên Supabase ngày
+2026-12-28, giữ nguyên số tài khoản/câu hỏi/khung/kết quả. APK debug đã cài và
+chạy trên Pixel, giữ phiên hot reload và adb reverse tới backend local.
+Chat vẫn tắt: thiếu `AGENTS_DATABASE_URL`; role `tn_agents_api` còn NOLOGIN.
+Bật login giới hạn quyền cần owner cho phép riêng sau khi auto-review chặn.
+Chưa gửi suy luận thật hoặc xác minh chat từ giao diện Pixel.
 Xem [chi tiết](assistant-live-chat.md).
 
 `feat/ai-connection-test` xếp trên PR #76 (`803db7c`), rút phạm vi form/drawer về
