@@ -11,6 +11,12 @@ POST `/v1/assistant/chat` cần Supabase access token và Idempotency-Key UUID.
 Body chỉ có messages user/assistant xen kẽ, bắt đầu/kết thúc bằng user, tối đa
 15 message thực tế, 4.000 ký tự/message và 12.000 ký tự tổng. Backend thêm system
 prompt của sản phẩm, không đưa hồ sơ/đáp án/kết quả đánh giá vào context.
+Rule hội thoại định hình AI là trợ thủ IterPrep: xưng mình–bạn, trả lời đúng
+ý trước, điều chỉnh độ dài theo câu hỏi, giải thích dễ hiểu và gợi ý bước tiếp
+theo vừa sức. Có thể hướng dẫn dùng các tab, ôn tập, mục tiêu và gỡ vướng;
+chỉ hỏi một câu làm rõ khi cần, không lặp bài giải sau lời cảm ơn. Không bịa
+tên nút/quy trình, dữ liệu cá nhân hay hành động đã làm; giới hạn tool chỉ
+giải thích ngắn khi liên quan. Không yêu cầu mật khẩu/API key/mã đăng nhập.
 Mobile giữ hội thoại trong bộ nhớ theo tài khoản; chưa đồng bộ lịch sử nhiều
 thiết bị. Không có fallback câu trả lời mẫu khi API lỗi.
 
