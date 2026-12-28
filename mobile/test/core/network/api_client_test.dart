@@ -9,6 +9,38 @@ import '../../support/api_adapter.dart';
 import '../../support/fake_auth_repository.dart';
 
 void main() {
+  test('Stop cancels HTTP before headers arrive', () async {
+    final auth = FakeAuthRepository()..signedIn();
+    addTearDown(auth.dispose);
+    final started = Completer<void>(), stopped = Completer<void>();
+    final signal = Completer<void>();
+    final response = Completer<ResponseBody>();
+    final adapter = ApiAdapter((options) {
+      started.complete();
+      options.cancelToken!.whenCancel.then((_) {
+        stopped.complete();
+      });
+      return response.future;
+    });
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+      ..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    final request = ApiClient(dio, auth, 'learner-1')
+        .stream(
+          'assistant/chat/stream',
+          data: {},
+          idempotencyKey: 'synthetic',
+          cancelled: signal.future,
+        )
+        .drain<void>();
+    final assertion = expectLater(request, throwsA(isA<ApiFailure>()));
+    await started.future;
+    signal.complete();
+    await stopped.future.timeout(const Duration(seconds: 1));
+    await assertion;
+    response.complete(jsonResponse({}));
+  });
+
   test(
     'Streaming rejects late private chunks after logout and closes response',
     () async {

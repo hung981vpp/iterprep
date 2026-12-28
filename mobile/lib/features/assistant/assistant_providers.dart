@@ -19,12 +19,14 @@ class AssistantState {
     this.error,
     this.canRetry = false,
     this.partialReply = '',
+    this.stopped = false,
   });
   final List<ChatMessage> messages;
   final ChatMessage? pending;
   final bool busy, canRetry;
   final String? error;
   final String partialReply;
+  final bool stopped;
 }
 
 final assistantControllerProvider =
@@ -37,6 +39,7 @@ class AssistantController extends Notifier<AssistantState> {
   List<ChatMessage>? _request;
   int _generation = 0;
   StreamIterator<ChatUpdate>? _activeStream;
+  Completer<void>? _cancelRequest;
 
   @override
   AssistantState build() {
@@ -46,6 +49,7 @@ class AssistantController extends Notifier<AssistantState> {
     _request = null;
     ref.onDispose(() {
       _generation++;
+      if (_cancelRequest?.isCompleted == false) _cancelRequest!.complete();
       _activeStream?.cancel();
     });
     return const AssistantState();
@@ -97,6 +101,23 @@ class AssistantController extends Notifier<AssistantState> {
     return _submit(_request!.last);
   }
 
+  Future<void> stop() async {
+    if (!state.busy) return;
+    _generation++;
+    final source = _activeStream;
+    _activeStream = null;
+    if (_cancelRequest?.isCompleted == false) _cancelRequest!.complete();
+    _requestId = null;
+    _request = null;
+    state = AssistantState(
+      messages: state.messages,
+      pending: state.pending,
+      partialReply: state.partialReply,
+      stopped: true,
+    );
+    await source?.cancel();
+  }
+
   Future<bool> _submit(ChatMessage user) async {
     final generation = ++_generation;
     final repository = ref.read(assistantRepositoryProvider);
@@ -107,8 +128,14 @@ class AssistantController extends Notifier<AssistantState> {
         generation == _generation &&
         identical(repository, ref.read(assistantRepositoryProvider));
     try {
+      final cancellation = Completer<void>();
+      _cancelRequest = cancellation;
       final iterator = StreamIterator(
-        repository.stream(_requestId!, List.unmodifiable(_request!)),
+        repository.stream(
+          _requestId!,
+          List.unmodifiable(_request!),
+          cancelled: cancellation.future,
+        ),
       );
       _activeStream = iterator;
       String? reply;

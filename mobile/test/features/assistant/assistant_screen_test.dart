@@ -25,8 +25,16 @@ const captureKey = ValueKey('assistant-capture');
 
 class ChatFixture implements AssistantRepository {
   @override
-  Stream<ChatUpdate> stream(String id, List<ChatMessage> messages) async* {
-    yield ChatUpdate.complete(await send(id, messages));
+  Stream<ChatUpdate> stream(
+    String id,
+    List<ChatMessage> messages, {
+    Future<void>? cancelled,
+  }) async* {
+    final reply = await Future.any<String?>([
+      send(id, messages),
+      if (cancelled != null) cancelled.then<String?>((_) => null),
+    ]);
+    if (reply != null) yield ChatUpdate.complete(reply);
   }
 
   final ids = <String>[];
@@ -205,6 +213,32 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('busy send becomes stop and preserves the next draft', (t) async {
+    final repository = ChatFixture()..pending = Completer<String>();
+    await mount(t, repository: repository);
+    await t.enterText(find.byType(CupertinoTextField), 'Synthetic question');
+    await t.pump();
+    await t.tap(find.byIcon(CupertinoIcons.arrow_up_circle_fill));
+    await t.pumpAndSettle();
+    expect(find.byIcon(CupertinoIcons.stop_circle_fill), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.arrow_up_circle_fill), findsNothing);
+    await t.enterText(find.byType(CupertinoTextField), 'Synthetic next draft');
+    await t.tap(find.byIcon(CupertinoIcons.stop_circle_fill));
+    await t.pumpAndSettle();
+    expect(find.byIcon(CupertinoIcons.arrow_up_circle_fill), findsOneWidget);
+    expect(find.text('Đã dừng trả lời'), findsOneWidget);
+    expect(
+      t
+          .widget<AssistantComposer>(find.byType(AssistantComposer))
+          .controller
+          .text,
+      'Synthetic next draft',
+    );
+    repository.pending!.complete('Late reply');
+    await t.pumpAndSettle();
+    expect(find.text('Late reply'), findsNothing);
+  });
 
   testWidgets(
     'Logout discards a late private reply and clears the conversation',

@@ -96,6 +96,7 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                         partialReply: state.partialReply,
                         partialReplyId: '${state.pending?.id}-reply',
                         responding: state.busy,
+                        stopped: state.stopped,
                         failed: state.error != null,
                         errorMessage: state.error,
                         onRetry: state.canRetry
@@ -113,6 +114,8 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                       onTap: () => _composerTaps.value++,
                       busy: state.busy,
                       onSend: signedIn ? send : null,
+                      onStop: () =>
+                          ref.read(assistantControllerProvider.notifier).stop(),
                       compact:
                           MediaQuery.viewInsetsOf(context).bottom > 0 &&
                           MediaQuery.sizeOf(context).height -

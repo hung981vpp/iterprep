@@ -31,8 +31,10 @@ màn hẹp/chữ lớn; không patch source thư viện.
 
 `AiComposer` 0.5.1 xóa controller ngay khi submit và chỉ có `enabled` chung cho
 cả editor/gửi. Vì cần giữ soạn nháp trong khi chưa gửi được, editor dùng
-`CupertinoTextField` và nút gửi riêng (mờ/khóa khi busy), không patch package
+`CupertinoTextField` và nút gửi riêng (đổi thành nút dừng khi busy), không patch package
 hoặc giả callback. Loader nằm trong hội thoại khi chờ delta đầu.
+Bấm dừng hủy HTTP/consumer streaming, giữ partial và draft, không coi câu trả
+lời dở là hội thoại hoàn chỉnh; không có thao tác resume token cũ.
 Receipt server có RLS/idempotency, repository chỉ gọi backend, không giữ key model.
 
 Theme/l10n SDK Material nằm riêng trong `AssistantElementsTheme`. Flutter SDK

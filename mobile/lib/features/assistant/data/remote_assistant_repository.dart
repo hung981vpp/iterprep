@@ -10,13 +10,15 @@ class RemoteAssistantRepository implements AssistantRepository {
   @override
   Stream<ChatUpdate> stream(
     String requestId,
-    List<ChatMessage> messages,
-  ) async* {
+    List<ChatMessage> messages, {
+    Future<void>? cancelled,
+  }) async* {
     var text = '', frame = '';
     try {
       final bytes = api.stream(
         'assistant/chat/stream',
         idempotencyKey: requestId,
+        cancelled: cancelled,
         data: {
           'messages': [for (final message in messages) message.toJson()],
         },

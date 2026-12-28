@@ -8,7 +8,11 @@ import 'package:iterprep/features/assistant/domain/assistant_repository.dart';
 
 class RepositoryFixture implements AssistantRepository {
   @override
-  Stream<ChatUpdate> stream(String id, List<ChatMessage> messages) async* {
+  Stream<ChatUpdate> stream(
+    String id,
+    List<ChatMessage> messages, {
+    Future<void>? cancelled,
+  }) async* {
     yield ChatUpdate.complete(await send(id, messages));
   }
 
@@ -28,11 +32,47 @@ class StreamingFixture implements AssistantRepository {
   Future<String> send(String id, List<ChatMessage> messages) =>
       throw UnimplementedError();
   @override
-  Stream<ChatUpdate> stream(String id, List<ChatMessage> messages) =>
-      updates.stream;
+  Stream<ChatUpdate> stream(
+    String id,
+    List<ChatMessage> messages, {
+    Future<void>? cancelled,
+  }) => updates.stream;
 }
 
 void main() {
+  test(
+    'Stop keeps partial text, cancels source, and ignores late events',
+    () async {
+      final repository = StreamingFixture();
+      final container = ProviderContainer(
+        overrides: [
+          assistantRepositoryProvider.overrideWithValue(repository),
+          apiUserIdProvider.overrideWithValue('synthetic-user'),
+        ],
+      );
+      final subscription = container.listen(
+        assistantControllerProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      addTearDown(container.dispose);
+      final controller = container.read(assistantControllerProvider.notifier);
+      final pending = controller.send('Synthetic question');
+      repository.updates.add(const ChatUpdate.delta('Partial reply'));
+      await Future<void>.delayed(Duration.zero);
+      await controller.stop();
+      final stopped = container.read(assistantControllerProvider);
+      expect(stopped.stopped, isTrue);
+      expect(stopped.busy, isFalse);
+      expect(stopped.partialReply, 'Partial reply');
+      expect(stopped.messages, isEmpty);
+      repository.updates.add(const ChatUpdate.complete('Late completion'));
+      expect(await pending, isFalse);
+      expect(container.read(assistantControllerProvider), same(stopped));
+      await repository.updates.close();
+    },
+  );
+
   test(
     'real deltas update a partial bubble without becoming conversation history',
     () async {

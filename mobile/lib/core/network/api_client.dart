@@ -122,8 +122,13 @@ class ApiClient {
     String path, {
     required Object data,
     required String idempotencyKey,
+    Future<void>? cancelled,
   }) async* {
     final cancel = CancelToken();
+    cancelled?.then(
+      (_) => cancel.cancel(),
+      onError: (Object _) => cancel.cancel(),
+    );
     _checkUser();
     try {
       final token = await _auth.accessToken();

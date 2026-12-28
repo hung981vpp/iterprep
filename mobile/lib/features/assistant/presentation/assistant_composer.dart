@@ -10,6 +10,7 @@ class AssistantComposer extends StatelessWidget {
     required this.focusNode,
     this.compact = false,
     this.onSend,
+    this.onStop,
     this.onTap,
     this.busy = false,
   });
@@ -18,6 +19,7 @@ class AssistantComposer extends StatelessWidget {
   final FocusNode focusNode;
   final bool compact;
   final VoidCallback? onSend;
+  final VoidCallback? onStop;
   final VoidCallback? onTap;
   final bool busy;
 
@@ -60,19 +62,23 @@ class AssistantComposer extends StatelessWidget {
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: controller,
                 builder: (_, value, _) => Semantics(
-                  label: busy ? 'Đang trả lời' : 'Gửi tin nhắn',
+                  label: busy ? 'Dừng trả lời' : 'Gửi tin nhắn',
                   child: CupertinoButton(
                     padding: const EdgeInsets.all(6),
                     minimumSize: const Size(48, 48),
-                    onPressed: busy || value.text.trim().isEmpty
-                        ? null
-                        : onSend,
+                    onPressed: busy
+                        ? onStop
+                        : (value.text.trim().isEmpty ? null : onSend),
                     child: Icon(
-                      CupertinoIcons.arrow_up_circle_fill,
+                      busy
+                          ? CupertinoIcons.stop_circle_fill
+                          : CupertinoIcons.arrow_up_circle_fill,
                       size: 36,
                       color: AppColors.resolve(
                         context,
-                        busy || onSend == null || value.text.trim().isEmpty
+                        (busy
+                                ? onStop == null
+                                : onSend == null || value.text.trim().isEmpty)
                             ? AppColors.disabledInk
                             : AppColors.ink,
                       ),

@@ -11,6 +11,7 @@ class AssistantConversation extends StatefulWidget {
     required this.emptyState,
     this.responding = false,
     this.failed = false,
+    this.stopped = false,
     this.onRetry,
     this.onSourceTap,
     this.errorMessage,
@@ -22,6 +23,7 @@ class AssistantConversation extends StatefulWidget {
   final List<AiMessage> messages;
   final Widget emptyState;
   final bool responding, failed;
+  final bool stopped;
   final VoidCallback? onRetry;
   final String? errorMessage;
   final ValueChanged<SourcePart>? onSourceTap;
@@ -158,6 +160,22 @@ class _AssistantConversationState extends State<AssistantConversation> {
                   ),
                 ),
         ),
+        if (widget.stopped)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xxl,
+              vertical: AppSpacing.sm,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Đã dừng trả lời',
+                style: AppTypography.caption(
+                  context,
+                ).copyWith(color: AppColors.resolve(context, AppColors.muted)),
+              ),
+            ),
+          ),
         if (widget.failed)
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),

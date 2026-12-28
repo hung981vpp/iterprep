@@ -25,8 +25,14 @@ sau `finish_reason=stop/length`; thiếu finish/truncated frame vẫn báo lỗi
 Giữ lại phần hậu tố có thể là tiền tố khóa để chặn key bị chia qua nhiều frame.
 
 Text xuất hiện ngay khi có delta thật, không dùng timer tạo hiệu ứng gõ chữ.
+Bấm gửi chuyển nút thành icon dừng trong lúc busy, kể cả đang chờ delta đầu.
+Bấm dừng gửi tín hiệu cancellation tới Dio ngay (cả khi chờ response headers),
+hủy consumer stream và bỏ các phản hồi đến muộn. Giữ phần trả lời đã hiện,
+tin người dùng và draft đang soạn; hiện “Đã dừng trả lời”, trở lại nút gửi.
+Đây là dừng yêu cầu, không phải resume từ token cũ; partial không trở thành
+context hoàn chỉnh hoặc receipt thành công giả. Không tự gọi lại provider.
 Bong bóng AI có nền surface theo theme kem/navy. Khi chưa có delta mới hiện
-loader hội thoại; nút gửi mờ, editor được xóa ngay khi submit hợp lệ. Khi có
+loader hội thoại; editor được xóa ngay khi submit hợp lệ. Khi có
 delta, bong bóng Markdown/code cập nhật; chỉ hiện sao chép sau `done` thành
 công. Phần trả lời bị ngắt vẫn hiện kèm lỗi, không được đưa vào context hoàn
 chỉnh cho lần gửi kế tiếp. Retry cùng key đọc receipt, không gọi lại provider.

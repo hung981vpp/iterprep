@@ -12,7 +12,11 @@ class AssistantFailure implements Exception {
 
 abstract interface class AssistantRepository {
   Future<String> send(String requestId, List<ChatMessage> messages);
-  Stream<ChatUpdate> stream(String requestId, List<ChatMessage> messages);
+  Stream<ChatUpdate> stream(
+    String requestId,
+    List<ChatMessage> messages, {
+    Future<void>? cancelled,
+  });
 }
 
 class ChatUpdate {
