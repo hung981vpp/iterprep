@@ -5,9 +5,11 @@ thao tác Kiểm tra và bật; job theo admin/session, poll chỉ đọc, claim
 guarded verification/activation và thông báo thiếu cấu hình bằng ngôn ngữ dễ hiểu.
 Coordinator chỉ dùng các quyền đã được operator cấp; không ký chính sách hay tự
 phê duyệt capability, không tạo cấu hình RAG giả. Mặc định tắt tiếp nhận job cho
-đến khi máy chủ có worker và các điều kiện thật. Chưa áp migration Cloud/chạy
-API thật/bật cấu hình. 548 kiểm tra backend liên quan, 285 kiểm tra Admin, Ruff,
-Dart analyzer và build local PASS; lượt toàn bộ backend đã dừng, không tính PASS.
+đến khi máy chủ có worker và các điều kiện thật. Ngày 2026-12-28 đã áp hai migration
+Cloud, thiết lập login/worker riêng và kiểm tra hàng đợi trống; dữ liệu giữ nguyên.
+Chưa gọi API thật/bật cấu hình: quyền ký budget còn chờ duyệt cụ thể, chưa có
+cấu hình vận hành/RAG index. Toàn bộ CI commit `717ce85` PASS; kiểm tra cục bộ
+bổ sung gồm 79 database, 8 staging inspection và 20 setup/API PASS.
 Xem [chi tiết](ai-connection-setup.md).
 
 `style/ai-provider-simple-details` phụ thuộc PR #74 (`1ea4303`), rút gọn chi tiết

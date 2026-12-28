@@ -62,9 +62,19 @@ Không truyền bí mật qua command line hoặc log. Chỉ in status/phase/res
 
 ## Trạng thái triển khai của thay đổi này
 
-Đã kiểm tra migration/guard bằng DB PGlite dùng một lần và UI bằng API fixture.
-Đó không phải kiểm tra API thật hay nghiệm thu AI/RAG. Migration chưa áp dụng lên
-Cloud và chưa bật cờ máy chủ. Kiểm tra chỉ đọc ở môi trường local đang dùng cho
-thấy chưa có cấu hình vận hành, RAG index hay test budget; login provider worker
-chưa bật. Cần duyệt phần provision server trước khi chạy thật, không cần người
-dùng nhập các mã kỹ thuật trên Admin.
+Ngày 2026-12-28, sau khi owner cho phép và CI commit `717ce85` PASS, hai migration
+đã áp dụng lên Cloud với đúng version gốc. Quyền SET/INHERIT/CREATE tạm dùng cho
+owner nội bộ được khôi phục trong cùng transaction và kiểm tra khớp trước commit.
+Đối chiếu sau áp dụng xác nhận FORCE RLS, không có quyền đọc trực tiếp cho client
+và không thiếu index khóa ngoại. Các số lượng dữ liệu được bảo vệ giữ nguyên.
+
+Login provider worker riêng đã thiết lập và chạy một lượt hàng đợi trống thành
+công. Chưa đăng ký test budget, chưa tạo job/gọi API thật, chưa bật cờ tiếp nhận
+job hay kích hoạt AI. Trust hiện tại chỉ cho khóa operator ký SECURITY. Automatic
+approval review chặn mở rộng khóa đó sang BUDGET vì cần phê duyệt cụ thể thay đổi
+quyền lâu dài; lệnh bị chặn chưa thực thi. Phương án tiếp theo là signer riêng chỉ
+cho BUDGET trong môi trường local và một permit đúng provider/admin, tối đa hai
+probe trong một giờ. Không đưa khóa ký vào worker hoặc bỏ qua guard hiện có.
+
+Môi trường local hiện chưa có cấu hình vận hành hay RAG index. Kiểm tra kết nối
+thật không thay thế các điều kiện vận hành này và không phải nghiệm thu AI/RAG.
