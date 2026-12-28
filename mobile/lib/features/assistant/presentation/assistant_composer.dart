@@ -64,18 +64,16 @@ class AssistantComposer extends StatelessWidget {
                     onPressed: busy || value.text.trim().isEmpty
                         ? null
                         : onSend,
-                    child: busy
-                        ? const CupertinoActivityIndicator()
-                        : Icon(
-                            CupertinoIcons.arrow_up_circle_fill,
-                            size: 36,
-                            color: AppColors.resolve(
-                              context,
-                              onSend == null
-                                  ? AppColors.disabledInk
-                                  : AppColors.ink,
-                            ),
-                          ),
+                    child: Icon(
+                      CupertinoIcons.arrow_up_circle_fill,
+                      size: 36,
+                      color: AppColors.resolve(
+                        context,
+                        busy || onSend == null || value.text.trim().isEmpty
+                            ? AppColors.disabledInk
+                            : AppColors.ink,
+                      ),
+                    ),
                   ),
                 ),
               ),
