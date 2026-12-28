@@ -11,6 +11,10 @@ Mobile dùng Google Sans đóng gói offline cho toàn bộ chữ, gồm tiêu �
 nút, thanh tab và AI Agent; Admin Web cũng dùng Google Sans đóng gói offline.
 `AppTypography.family` và `AdminTypography.family` là nguồn font chung của mỗi app;
 Admin dùng cùng font cho theme Kite/Shadcn và màn tải HTML ban đầu.
+Thanh điều hướng chính Mobile là thanh phẳng Cupertino sát đáy, nền theo theme,
+đường phân cách mảnh và 5 tab cố định. Tab đang chọn dùng icon đặc cùng chữ đậm
+màu nâu; không có khung viên nang nổi. Thanh nằm ngoài vùng cuộn, tự giãn theo
+cỡ chữ và giữ safe area. Khi nhập chat AI, thanh ẩn và giữ vị trí đọc hội thoại.
 Onboarding thuộc feature `career`:
 controller giữ bản nháp ba bước trong bộ nhớ theo tài khoản; lưu qua `goalProvider`
 và repository hiện có. `/start` chọn trang theo mục tiêu đọc từ API, không đánh

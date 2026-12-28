@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:iterprep/features/assistant/presentation/assistant_composer.dart';
 import 'package:iterprep/features/assistant/assistant_providers.dart';
 import 'package:iterprep/features/assistant/domain/assistant_repository.dart';
@@ -11,6 +10,7 @@ import 'package:iterprep/app/app.dart';
 import 'package:iterprep/features/home/presentation/home_screen.dart';
 import 'package:iterprep/app/router.dart';
 import 'package:iterprep/core/storage/preferences_provider.dart';
+import 'package:iterprep/core/theme/app_theme.dart';
 import 'package:iterprep/features/career/career.dart';
 
 class HistoryAssistant extends AssistantController {
@@ -172,24 +172,13 @@ void main() {
           draft,
         );
         if (keyboard > 0) {
-          expect(find.byKey(const ValueKey('main-glass-tabs')), findsNothing);
-          expect(
-            find.byKey(const ValueKey('main-accessible-tabs')),
-            findsNothing,
-          );
+          expect(find.byKey(const ValueKey('main-flat-tabs')), findsNothing);
           final rect = tester.getRect(find.byType(AssistantComposer));
           final keyboardTop = config.size.height - keyboard;
           expect(keyboardTop - rect.bottom, inInclusiveRange(0, 20));
           expect(rect.top, greaterThanOrEqualTo(0));
         } else {
-          expect(
-            find.byKey(
-              ValueKey(
-                config.scale > 1 ? 'main-accessible-tabs' : 'main-glass-tabs',
-              ),
-            ),
-            findsOneWidget,
-          );
+          expect(find.byKey(const ValueKey('main-flat-tabs')), findsOneWidget);
         }
       }
       // A touch inside the editor keeps IME open; a background touch closes it.
@@ -229,15 +218,19 @@ void main() {
 
   for (final dark in [false, true]) {
     testWidgets(
-      'Glass tabs switch routes and retain scroll state (dark=$dark)',
+      'Flat tabs switch routes and retain scroll state (dark=$dark)',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         final container = await mountApp(tester, dark: dark);
-        final tabs = find.byType(GlassTabBar);
+        final tabs = find.byKey(const ValueKey('main-flat-tabs'));
         expect(tabs, findsOneWidget);
+        final tabBounds = tester.getRect(tabs);
+        expect(tabBounds.left, 0);
+        expect(tabBounds.right, 390);
+        expect(tabBounds.bottom, 844);
         final scroll = tester.state<ScrollableState>(
           find.byType(Scrollable).first,
         );
@@ -268,9 +261,30 @@ void main() {
             paths[i],
           );
           expect(tester.takeException(), isNull);
+          final selectedIndex = (i + 1) % 5;
+          final selectedTab = find.byKey(ValueKey('main-tab-$selectedIndex'));
+          expect(
+            tester.widget<Semantics>(selectedTab).properties.selected,
+            isTrue,
+          );
+          expect(tester.getSize(selectedTab).height, greaterThanOrEqualTo(48));
+          final selectedLabel = tester.widget<Text>(
+            find.descendant(of: selectedTab, matching: find.text(labels[i])),
+          );
+          expect(selectedLabel.style?.fontWeight, FontWeight.w700);
+          expect(
+            selectedLabel.style?.color,
+            AppColors.resolve(tester.element(tabs), AppColors.primary),
+          );
         }
         expect(scroll.position.pixels, offset);
-        expect(tester.widget<GlassTabBar>(tabs).selectedIndex, 0);
+        expect(
+          tester
+              .widget<Semantics>(find.byKey(const ValueKey('main-tab-0')))
+              .properties
+              .selected,
+          isTrue,
+        );
       },
     );
   }

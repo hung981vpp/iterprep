@@ -261,7 +261,7 @@ void main() {
     expect(
       t.getRect(find.text('Phiên bản 0.1.0')).bottom,
       lessThanOrEqualTo(
-        t.getTopLeft(find.byKey(const ValueKey('main-glass-tabs'))).dy,
+        t.getTopLeft(find.byKey(const ValueKey('main-flat-tabs'))).dy,
       ),
     );
   });
