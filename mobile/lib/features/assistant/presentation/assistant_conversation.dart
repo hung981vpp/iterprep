@@ -292,7 +292,8 @@ class AssistantMessage extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    // Balance the avatar (28) and its gap (6) on the other side.
+                    padding: const EdgeInsetsDirectional.only(end: 34),
                     child: content,
                   ),
                 ),
