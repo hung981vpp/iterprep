@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -12,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:iterprep/core/theme/app_theme.dart';
 import 'package:iterprep/features/assistant/presentation/assistant_screen.dart';
+import 'package:iterprep/features/assistant/assistant_providers.dart';
+import 'package:iterprep/features/assistant/domain/assistant_repository.dart';
 import 'package:iterprep/features/auth/auth.dart';
 import 'package:iterprep/features/auth/auth_providers.dart';
 import 'package:iterprep/features/auth/domain/auth_repository.dart';
@@ -19,6 +22,16 @@ import 'package:iterprep/features/auth/domain/auth_repository.dart';
 import '../../support/fake_auth_repository.dart';
 
 const captureKey = ValueKey('assistant-capture');
+
+class ChatFixture implements AssistantRepository {
+  final ids = <String>[];
+  Completer<String>? pending;
+  @override
+  Future<String> send(String id, List<ChatMessage> messages) {
+    ids.add(id);
+    return pending?.future ?? Future.value('SYNTHETIC answer');
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -37,6 +50,8 @@ void main() {
     bool dark = false,
     Size size = const Size(390, 844),
     double scale = 1,
+    bool disableAnimations = true,
+    AssistantRepository? repository,
   }) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
@@ -58,14 +73,19 @@ void main() {
     });
     await t.pumpWidget(
       ProviderScope(
-        overrides: [authRepositoryProvider.overrideWithValue(auth)],
+        overrides: [
+          authRepositoryProvider.overrideWithValue(auth),
+          assistantRepositoryProvider.overrideWithValue(
+            repository ?? ChatFixture(),
+          ),
+        ],
         child: CupertinoApp.router(
           theme: appTheme(dark ? Brightness.dark : Brightness.light),
           routerConfig: router,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
-              disableAnimations: true,
+              disableAnimations: disableAnimations,
               padding: const EdgeInsets.only(top: 24, bottom: 104),
             ),
             child: RepaintBoundary(key: captureKey, child: child!),
@@ -76,6 +96,144 @@ void main() {
     await t.pumpAndSettle();
     return auth;
   }
+
+  testWidgets(
+    'Sending shows only a user message until the real repository replies',
+    (t) async {
+      final repository = ChatFixture()..pending = Completer<String>();
+      await mount(t, repository: repository);
+      await t.enterText(find.byType(CupertinoTextField), 'SYNTHETIC question');
+      await t.pump();
+      final input = t.state<EditableTextState>(find.byType(EditableText));
+      await t.tap(find.byIcon(CupertinoIcons.arrow_up_circle_fill));
+      await t.pump();
+      final waiting = t.widget<AssistantConversation>(
+        find.byType(AssistantConversation),
+      );
+      expect(waiting.responding, isTrue);
+      expect(waiting.messages.length, 1);
+      expect(waiting.messages.single.role, AiRole.user);
+      expect(
+        t
+            .widget<CupertinoTextField>(find.byType(CupertinoTextField))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      await t.enterText(
+        find.byType(CupertinoTextField),
+        'SYNTHETIC next draft',
+      );
+      t.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(t.view.resetViewInsets);
+      await t.pump();
+      expect(
+        t.state<EditableTextState>(find.byType(EditableText)),
+        same(input),
+      );
+      repository.pending!.complete('SYNTHETIC actual repository answer');
+      await t.pumpAndSettle();
+      final done = t.widget<AssistantConversation>(
+        find.byType(AssistantConversation),
+      );
+      expect(done.messages.last.text, 'SYNTHETIC actual repository answer');
+      expect(done.responding, isFalse);
+      expect(repository.ids.length, 1);
+      expect(
+        t
+            .widget<CupertinoTextField>(find.byType(CupertinoTextField))
+            .controller!
+            .text,
+        'SYNTHETIC next draft',
+      );
+    },
+  );
+
+  for (final alreadyFocused in [false, true]) {
+    testWidgets('tapping input stops scrolling focused=$alreadyFocused', (
+      t,
+    ) async {
+      final repository = ChatFixture()..pending = Completer<String>();
+      await mount(t, repository: repository, disableAnimations: false);
+      AssistantComposer composer() =>
+          t.widget<AssistantComposer>(find.byType(AssistantComposer));
+      ScrollPosition position() => t
+          .widget<AiConversationView>(find.byType(AiConversationView))
+          .scrollController!
+          .position;
+      composer().controller.text = 'SYNTHETIC first question';
+      await t.pump();
+      await t.tap(find.byIcon(CupertinoIcons.arrow_up_circle_fill));
+      await t.pump();
+      repository.pending!.complete(
+        List.filled(50, 'SYNTHETIC long answer.\n').join(),
+      );
+      await t.pumpAndSettle();
+      position().jumpTo(0);
+      await t.pumpAndSettle();
+      repository.pending = Completer<String>();
+      if (alreadyFocused) {
+        await t.tap(find.byType(CupertinoTextField));
+        await t.pumpAndSettle();
+      }
+      composer().controller.text = 'SYNTHETIC next question';
+      await t.pump();
+      await t.tap(find.byIcon(CupertinoIcons.arrow_up_circle_fill));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      await t.tap(find.byType(CupertinoTextField));
+      await t.pump();
+      final readingOffset = position().pixels;
+      t.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(t.view.resetViewInsets);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(composer().focusNode.hasFocus, isTrue);
+      expect(position().pixels, closeTo(readingOffset, 1));
+      await t.enterText(find.byType(CupertinoTextField), 'SYNTHETIC new draft');
+      await t.pump(const Duration(milliseconds: 300));
+      expect(position().pixels, closeTo(readingOffset, 1));
+      repository.pending!.complete('SYNTHETIC next reply');
+      await t.pumpAndSettle();
+      expect(position().extentAfter, lessThanOrEqualTo(1));
+      expect(composer().controller.text, 'SYNTHETIC new draft');
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'Logout discards a late private reply and clears the conversation',
+    (t) async {
+      final repository = ChatFixture()..pending = Completer<String>();
+      final auth = await mount(t, repository: repository);
+      await t.enterText(
+        find.byType(CupertinoTextField),
+        'SYNTHETIC private draft',
+      );
+      await t.pump();
+      await t.tap(find.byIcon(CupertinoIcons.arrow_up_circle_fill));
+      await t.pump();
+      await auth.signOut();
+      expect(repository.ids.length, 1);
+      await t.pumpAndSettle();
+      repository.pending!.complete('SYNTHETIC_PRIVATE_RESPONSE');
+      await t.pumpAndSettle();
+      expect(
+        t
+            .widget<AssistantConversation>(find.byType(AssistantConversation))
+            .messages,
+        isEmpty,
+      );
+      expect(
+        t
+            .widget<CupertinoTextField>(find.byType(CupertinoTextField))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
 
   for (final dark in [false, true]) {
     for (final size in [
@@ -123,7 +281,7 @@ void main() {
   }
 
   testWidgets(
-    'suggestions fill a private draft and sending remains unavailable',
+    'suggestions fill a private draft and enable sending for signed-in users',
     (t) async {
       await mount(t);
       await t.tap(find.text('Giải thích kiến thức'));
@@ -141,7 +299,7 @@ void main() {
               ),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
       final chat = t.widget<AssistantConversation>(
         find.byType(AssistantConversation),

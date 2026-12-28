@@ -55,7 +55,17 @@ class AppShell extends StatelessWidget {
       body: MediaQuery(
         data: media.copyWith(
           padding: media.padding.copyWith(
-            bottom: media.padding.bottom + (hideTabs ? 0 : barHeight + 24),
+            // Do not briefly enlarge the transcript when the tabs disappear
+            // before the IME has grown past their reserved space.
+            bottom: assistant
+                ? math.max(
+                    0,
+                    media.viewPadding.bottom +
+                        barHeight +
+                        24 -
+                        media.viewInsets.bottom,
+                  )
+                : media.padding.bottom + barHeight + 24,
           ),
         ),
         child: shell,
@@ -106,7 +116,23 @@ class AppShell extends StatelessWidget {
     resizeToAvoidBottomInset: shell.currentIndex != 3,
     child: Column(
       children: [
-        Expanded(child: shell),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            // The separate tab row already owns the bottom system safe area.
+            removeBottom: shell.currentIndex == 3,
+            child: shell,
+          ),
+        ),
+        if (hideTabs)
+          SizedBox(
+            height: math.max(
+              0,
+              _tabBarHeight(context) +
+                  MediaQuery.viewPaddingOf(context).bottom -
+                  MediaQuery.viewInsetsOf(context).bottom,
+            ),
+          ),
         if (!hideTabs)
           DecoratedBox(
             decoration: BoxDecoration(

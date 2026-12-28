@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.agents.chat.router import router as chat_router
 from app.agents.provider_configuration.router import router as provider_configuration_router
 from app.agents.router import router as ai_router
 from app.assessment.router import router as assessment_router
@@ -14,6 +15,7 @@ from app.rag.router import router as rag_router
 
 # No placeholder business endpoint returns a successful measurement or AI result.
 router = APIRouter(prefix="/v1")
+router.include_router(chat_router)
 router.include_router(identity_router)
 router.include_router(career_router)
 router.include_router(content_router)

@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.agents.chat.service import ChatService
 from app.agents.provider import OpenAIProvider
 from app.agents.provider_configuration.crypto import Keyrings
 from app.agents.provider_configuration.policies import PolicyTrust
@@ -124,6 +125,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 content_database.close()
 
     application = FastAPI(title=config.app_name, version=__version__, lifespan=lifespan)
+    application.state.chat_service = ChatService(
+        agents_database,
+        config.ai_configuration_environment,
+        Keyrings(config.ai_keyring_directory),
+        PolicyTrust(config.ai_policy_trust_directory, config.ai_configuration_environment),
+        config.ai_chat_provider_id,
+        enabled=config.ai_chat_enabled,
+    )
     application.state.provider_configuration_service = ConfigurationService(
         operations_database,
         config.ai_configuration_environment,

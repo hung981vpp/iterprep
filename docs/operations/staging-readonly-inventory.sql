@@ -39,7 +39,8 @@ with expected(version) as (values
  ('20261226160000'),
  ('20261227000000'),
  ('20261228052736'),
- ('20261228054750')
+ ('20261228054750'),
+ ('20261228055724')
 ), actual as (select version::text from supabase_migrations.schema_migrations)
 select coalesce(e.version,a.version) as version,
  case when e.version is null then 'UNEXPECTED_REMOTE'
@@ -84,6 +85,7 @@ with expected(name) as (values
  ('app_private.ai_security_policies'),('app_private.ai_budget_policies'),
  ('app_private.ai_admin_jobs'),('app_private.ai_runtime_calls'),
  ('app_private.ai_connection_setups'),
+ ('app_private.assistant_chat_requests'),
  ('app_private.rag_indexes'),('app_private.rag_chunk_embeddings'),
  ('app_private.ai_provider_verifications')
 )

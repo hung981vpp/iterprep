@@ -4,20 +4,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:iterprep/features/assistant/presentation/assistant_composer.dart';
+import 'package:iterprep/features/assistant/assistant_providers.dart';
+import 'package:iterprep/features/assistant/domain/assistant_repository.dart';
+import 'package:flutter_ai_elements/flutter_ai_elements.dart';
 import 'package:iterprep/app/app.dart';
 import 'package:iterprep/features/home/presentation/home_screen.dart';
 import 'package:iterprep/app/router.dart';
 import 'package:iterprep/core/storage/preferences_provider.dart';
 import 'package:iterprep/features/career/career.dart';
 
+class HistoryAssistant extends AssistantController {
+  HistoryAssistant(this.history);
+  final List<ChatMessage> history;
+  @override
+  AssistantState build() => AssistantState(messages: history);
+}
+
 Future<ProviderContainer> mountApp(
   WidgetTester tester, {
   bool dark = false,
+  List<ChatMessage> chatHistory = const [],
 }) async {
   SharedPreferences.setMockInitialValues({'dark': dark});
   final preferences = await SharedPreferences.getInstance();
   final container = ProviderContainer(
-    overrides: [preferencesProvider.overrideWithValue(preferences)],
+    overrides: [
+      preferencesProvider.overrideWithValue(preferences),
+      if (chatHistory.isNotEmpty)
+        assistantControllerProvider.overrideWith(
+          () => HistoryAssistant(chatHistory),
+        ),
+    ],
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
@@ -29,6 +46,79 @@ Future<ProviderContainer> mountApp(
 }
 
 void main() {
+  for (final textScale in [1.0, 2.0]) {
+    testWidgets(
+      'opening keyboard preserves transcript position scale=$textScale',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 851) * 2.75;
+        tester.view.devicePixelRatio = 2.75;
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        const safePadding = FakeViewPadding(top: 66, bottom: 66);
+        tester.view.viewPadding = safePadding;
+        tester.view.padding = safePadding;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetViewInsets);
+        addTearDown(tester.view.resetViewPadding);
+        addTearDown(tester.view.resetPadding);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final container = await mountApp(
+          tester,
+          chatHistory: [
+            for (var i = 0; i < 2; i++)
+              ChatMessage(
+                'history-$i',
+                i.isEven ? 'user' : 'assistant',
+                List.filled(
+                  i.isEven ? 1 : 40,
+                  'Synthetic chat history $i.\n',
+                ).join(),
+              ),
+          ],
+        );
+        container.read(routerProvider).go('/ai');
+        await tester.pumpAndSettle();
+        final controller = tester
+            .widget<AiConversationView>(find.byType(AiConversationView))
+            .scrollController!;
+        for (final fraction in [0.0, 0.5, 1.0]) {
+          controller.jumpTo(controller.position.maxScrollExtent * fraction);
+          await tester.pumpAndSettle();
+          final offset = controller.offset;
+          final transcriptTop = tester
+              .getTopLeft(find.byType(AiConversationView))
+              .dy;
+          await tester.tap(find.byType(CupertinoTextField));
+          await tester.pump();
+          for (final keyboard in [50.0, 140.0, 280.0, 320.0]) {
+            tester.view.padding = const FakeViewPadding(top: 66);
+            tester.view.viewInsets = FakeViewPadding(bottom: keyboard * 2.75);
+            await tester.pump(const Duration(milliseconds: 50));
+            await tester.pump(const Duration(milliseconds: 200));
+            expect(
+              controller.offset,
+              closeTo(offset, 1),
+              reason: 'fraction=$fraction keyboard=$keyboard',
+            );
+            expect(
+              tester.getTopLeft(find.byType(AiConversationView)).dy,
+              transcriptTop,
+            );
+          }
+          tester
+              .widget<AssistantComposer>(find.byType(AssistantComposer))
+              .focusNode
+              .unfocus();
+          tester.view.viewInsets = const FakeViewPadding();
+          tester.view.padding = safePadding;
+          await tester.pumpAndSettle();
+          expect(controller.offset, closeTo(offset, 1));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final config in [
     (size: const Size(393, 851), ratio: 2.75, scale: 1.0, keyboard: 300.0),
     (size: const Size(390, 844), ratio: 1.0, scale: 2.0, keyboard: 320.0),
