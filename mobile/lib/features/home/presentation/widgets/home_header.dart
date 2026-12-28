@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/auth_providers.dart';
@@ -52,7 +53,7 @@ class HomeHeader extends ConsumerWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 24,
-                MediaQuery.paddingOf(context).top + 12,
+                MediaQuery.paddingOf(context).top + 16,
                 24,
                 40,
               ),
@@ -62,38 +63,66 @@ class HomeHeader extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Semantics(
-                        label: 'IterPrep',
-                        child: ExcludeSemantics(
-                          child: MediaQuery.withClampedTextScaling(
-                            maxScaleFactor: 1.3,
-                            child: Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.asset(
-                                    'assets/branding/app-logo-v1.png',
-                                    width: 36,
-                                    height: 36,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    'IterPrep',
-                                    style: AppTypography.section(context)
-                                        .copyWith(
-                                          color: AppColors.brandCream,
-                                          fontSize: 25,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              label: 'IterPrep',
+                              child: ExcludeSemantics(
+                                child: MediaQuery.withClampedTextScaling(
+                                  maxScaleFactor: 1.3,
+                                  child: Row(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.asset(
+                                          'assets/branding/app-logo-v1.png',
+                                          width: 36,
+                                          height: 36,
                                         ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          'IterPrep',
+                                          style: AppTypography.section(context)
+                                              .copyWith(
+                                                color: AppColors.brandCream,
+                                                fontSize: 25,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Semantics(
+                            label: 'Thông báo',
+                            child: CupertinoButton(
+                              key: const ValueKey('home-notifications'),
+                              padding: EdgeInsets.zero,
+                              onPressed: () => context.push('/notifications'),
+                              child: Container(
+                                width: 48,
+                                height: 48,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColors.brandCream,
+                                ),
+                                child: Icon(
+                                  CupertinoIcons.bell,
+                                  size: 22,
+                                  color: AppColors.homeHeaderSurface.color,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 6),
                       Text(
                         name == null || name.isEmpty
                             ? '$salutation!'
@@ -101,7 +130,7 @@ class HomeHeader extends ConsumerWidget {
                         key: const ValueKey('home-greeting'),
                         style: AppTypography.bodyStrong(
                           context,
-                        ).copyWith(color: AppColors.brandCream, fontSize: 16),
+                        ).copyWith(color: AppColors.brandCream, fontSize: 18),
                       ),
                     ],
                   ),

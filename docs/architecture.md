@@ -30,8 +30,12 @@ Header tràn ngang, họa tiết chéo và cạnh dưới cong theo ảnh tham k
 palette kem/navy/nâu và logo IterPrep. Lời chào lấy displayName từ Auth, không gọi
 profile API, đổi theo giờ địa phương: sáng 05–10h, trưa 11–13h, chiều 14–17h,
 tối ở các giờ còn lại. Provider thời gian cập nhật mỗi phút khi header đang dùng.
-Header không có nút tròn hoặc mô tả phụ. Header và nền status bar dùng nâu
-thương hiệu, giữ biểu tượng sáng rõ khi header cuộn đi.
+Header chỉ có nút chuông bên phải, không có mô tả phụ. Nút mở `/notifications`
+ngoài shell; Back trở về màn trước và deep link có đường về Trang chủ.
+Feature `notifications` mới có presentation/route và minh họa, hiển thị trạng thái
+đang hoàn thiện vì chưa có inbox API. Không có dữ liệu mẫu, số chưa đọc hay quyền
+push giả; không đọc API/storage. Header và nền status bar dùng nâu thương hiệu,
+giữ biểu tượng sáng rõ khi header cuộn đi.
 Nền kéo giãn phía trên header nối liền màu nâu; scroll controller chỉ cập nhật
 lớp nền này. Kéo đủ ngưỡng dùng CupertinoSliverRefreshControl, chỉ báo màu kem
 chờ Future tải lại mục tiêu hiện có đồng thời giữ tối thiểu 1,5 giây. Chỉ báo thu

@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+`feat/mobile-notifications-screen` phụ thuộc PR #65 (`1f4df75`), hạ cụm logo/tên,
+thêm nút chuông 48px bên phải và route `/notifications` ngoài shell. Lời chào
+dùng cỡ 18px, cách cụm logo 6px. Màn mới có minh họa vector, Back/Về Trang chủ
+hoạt động; trạng thái “Thông báo sắp có mặt” nêu rõ phần dữ liệu chưa kết nối.
+Chưa có inbox API/push, badge chưa đọc hoặc dữ liệu thông báo thật.
+Full Mobile 705 PASS cho tính năng Thông báo; 40 kiểm tra Trang chủ/Thông báo
+PASS lại sau chỉnh khoảng cách/cỡ chữ cuối. Analyzer/format PASS. Preview sáng,
+tối/chữ 2x/xoay ngang đã xem; hot restart nạp route mới lên Pixel, sau đó giữ
+debug và hot reload các chỉnh sửa nhỏ. Chưa nghiệm thu iOS.
+
 Header hiện tại trên `style/mobile-home-greeting` (phụ thuộc PR #64, `5e8fd2f`)
 đã bỏ hai nút tròn và mô tả phụ. Lời chào giữ tên Auth, đổi theo sáng/trưa/chiều/
 tối bằng giờ địa phương, cập nhật mỗi phút. Giữ nguyên nền nâu, logo, font và

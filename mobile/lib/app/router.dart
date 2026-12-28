@@ -14,6 +14,7 @@ import '../features/practice/presentation/practice_routes.dart';
 import '../features/history/presentation/history_routes.dart';
 import '../features/auth/presentation/auth_routes.dart';
 import '../features/auth/auth_providers.dart';
+import '../features/notifications/presentation/notifications_routes.dart';
 import '../shared/widgets/feature_placeholder.dart';
 import 'shell.dart';
 
@@ -40,6 +41,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...reassessmentRoutes(),
       ...historyRoutes(),
       ...authRoutes(),
+      ...notificationsRoutes(),
     ],
     errorBuilder: (context, state) => const FeaturePlaceholder(
       title: 'Không tìm thấy trang.',
