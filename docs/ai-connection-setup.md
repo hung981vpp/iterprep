@@ -65,7 +65,11 @@ python scripts/connection_setup_worker.py --config <private-worker-env> --allow-
 Quyền và hạn mức được provision qua công cụ operator hiện có, độc lập với worker.
 Không truyền bí mật qua command line hoặc log. Chỉ in status/phase/result code.
 
-## Trạng thái triển khai của thay đổi này
+## Trạng thái triển khai của luồng cũ
+
+Phần ngân sách/kích hoạt bên dưới là lịch sử của phạm vi cũ. Với yêu cầu rút gọn
+sau đó, không cần tiếp tục xin quyền ký budget: [luồng kiểm tra kết nối](ai-connection-check.md)
+đã kiểm tra GET `/models` thật thành công và không kích hoạt vận hành.
 
 Ngày 2026-12-28, sau khi owner cho phép và CI commit `717ce85` PASS, hai migration
 đã áp dụng lên Cloud với đúng version gốc. Quyền SET/INHERIT/CREATE tạm dùng cho
