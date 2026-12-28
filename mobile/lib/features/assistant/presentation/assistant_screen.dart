@@ -56,10 +56,12 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
         ref.watch(authRepositoryProvider).current.account != null;
     Future<void> send() async {
       final text = _draft.text;
-      final accepted = await ref
-          .read(assistantControllerProvider.notifier)
-          .send(text);
-      if (mounted && accepted && _draft.text == text) _draft.clear();
+      final sending = ref.read(assistantControllerProvider.notifier).send(text);
+      final submitted = ref.read(assistantControllerProvider);
+      if (submitted.busy && submitted.pending?.text == text.trim()) {
+        _draft.clear();
+      }
+      await sending;
     }
 
     return CupertinoPageScaffold(
@@ -92,17 +94,9 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                         failed: state.error != null,
                         errorMessage: state.error,
                         onRetry: state.canRetry
-                            ? () async {
-                                final text = _draft.text;
-                                final accepted = await ref
-                                    .read(assistantControllerProvider.notifier)
-                                    .retry();
-                                if (mounted &&
-                                    accepted &&
-                                    _draft.text == text) {
-                                  _draft.clear();
-                                }
-                              }
+                            ? () => ref
+                                  .read(assistantControllerProvider.notifier)
+                                  .retry()
                             : null,
                         emptyState: AssistantWelcome(onSuggestion: _suggest),
                       ),

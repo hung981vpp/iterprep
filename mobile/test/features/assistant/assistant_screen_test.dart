@@ -112,6 +112,17 @@ void main() {
       expect(waiting.responding, isTrue);
       expect(waiting.messages.length, 1);
       expect(waiting.messages.single.role, AiRole.user);
+      expect(
+        t
+            .widget<CupertinoTextField>(find.byType(CupertinoTextField))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      await t.enterText(
+        find.byType(CupertinoTextField),
+        'SYNTHETIC next draft',
+      );
       t.view.viewInsets = const FakeViewPadding(bottom: 280);
       addTearDown(t.view.resetViewInsets);
       await t.pump();
@@ -132,7 +143,7 @@ void main() {
             .widget<CupertinoTextField>(find.byType(CupertinoTextField))
             .controller!
             .text,
-        isEmpty,
+        'SYNTHETIC next draft',
       );
     },
   );
