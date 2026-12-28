@@ -18,6 +18,9 @@ import 'package:iterprep/features/competency/presentation/competency_screen.dart
 import 'package:iterprep/features/learning/presentation/learning_screen.dart';
 import 'package:iterprep/features/profile/presentation/appearance_controller.dart';
 import 'package:iterprep/features/auth/auth_providers.dart';
+import 'package:iterprep/features/auth/domain/auth_repository.dart';
+import 'package:iterprep/features/career/career.dart';
+import 'package:iterprep/features/home/presentation/widgets/home_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/api_adapter.dart';
@@ -161,6 +164,162 @@ void main() {
   setUpAll(loadFonts);
 
   group('Home data states', () {
+    for (final dark in [false, true]) {
+      testWidgets(
+        'curved banner reaches screen edges and clears the status bar dark=$dark',
+        (tester) async {
+          tester.view.padding = const FakeViewPadding(top: 44);
+          addTearDown(tester.view.resetPadding);
+          await mountHome(
+            tester,
+            goalServer(),
+            dark: dark,
+            size: const Size(375, 812),
+          );
+          final banner = tester.getRect(find.byType(HomeHeader));
+          expect(banner.left, 0);
+          expect(banner.top, 44);
+          expect(banner.width, 375);
+          final profile = tester.getRect(
+            find.byKey(const ValueKey('home-profile')),
+          );
+          expect(profile.top, greaterThanOrEqualTo(44));
+          expect(profile.width, greaterThanOrEqualTo(44));
+          expect(profile.height, greaterThanOrEqualTo(44));
+          final bars = tester
+              .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+                find.byKey(const ValueKey('home-page-system-bars')),
+              )
+              .value;
+          expect(bars.statusBarIconBrightness, Brightness.light);
+          expect(
+            bars.systemNavigationBarIconBrightness,
+            dark ? Brightness.light : Brightness.dark,
+          );
+          final surface = dark
+              ? AppColors.homeHeaderSurface.darkColor
+              : AppColors.homeHeaderSurface.color;
+          final contrast =
+              (AppColors.brandCream.computeLuminance() + .05) /
+              (surface.computeLuminance() + .05);
+          expect(contrast, greaterThanOrEqualTo(4.5));
+          final backing = find.byKey(const ValueKey('home-status-bar-backing'));
+          expect(tester.getRect(backing), const Rect.fromLTWH(0, 0, 375, 44));
+          await tester.ensureVisible(find.text('Lịch sử đánh giá và học tập'));
+          await tester.pumpAndSettle();
+          expect(tester.getRect(backing), const Rect.fromLTWH(0, 0, 375, 44));
+          expect(
+            tester.widget<ColoredBox>(backing).color.toARGB32(),
+            surface.toARGB32(),
+          );
+          final scroll = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
+          scroll.position.jumpTo(0);
+          await tester.pumpAndSettle();
+          final pull = await tester.startGesture(const Offset(190, 290));
+          await pull.moveBy(const Offset(0, 240));
+          await tester.pump();
+          final pulledBanner = tester.getRect(find.byType(HomeHeader));
+          expect(pulledBanner.top, greaterThan(44));
+          final refreshSurface = tester.getRect(
+            find.byKey(const ValueKey('home-pull-refresh')),
+          );
+          final backingRect = tester.getRect(backing);
+          expect(refreshSurface.top, lessThanOrEqualTo(backingRect.bottom));
+          expect(
+            refreshSurface.bottom > backingRect.bottom
+                ? refreshSurface.bottom
+                : backingRect.bottom,
+            greaterThanOrEqualTo(pulledBanner.top),
+          );
+          await capture(
+            tester,
+            'fixture-mobile-home-pull-${dark ? "dark" : "light"}',
+          );
+          await pull.up();
+          await tester.pumpAndSettle();
+          expect(tester.getRect(backing).height, closeTo(44, .1));
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+    testWidgets(
+      'the greeting follows Auth without requesting a profile or retaining the prior name',
+      (tester) async {
+        final container = await mountHome(tester, goalServer());
+        expect(find.text('Chào bạn, Người học!'), findsOneWidget);
+        final auth =
+            container.read(authRepositoryProvider) as FakeAuthRepository;
+        auth.emit(const AuthSnapshot());
+        await tester.pumpAndSettle();
+        expect(find.text('Chào bạn!'), findsOneWidget);
+        expect(find.text('Chào bạn, Người học!'), findsNothing);
+        expect(find.byType(CupertinoSliverRefreshControl), findsNothing);
+        expect(requestLog.where((path) => path.contains('/me')), isEmpty);
+      },
+    );
+    for (final fails in [false, true]) {
+      testWidgets(
+        'pull refresh shows loading until the real goal read finishes (fails=$fails)',
+        (tester) async {
+          var reads = 0;
+          final release = Completer<void>();
+          final container = await mountHome(tester, (request) async {
+            if (request.uri.path.endsWith('/goals')) {
+              reads++;
+              if (reads > 1) {
+                await release.future;
+                if (fails) return unavailableServer()(request);
+              }
+            }
+            return goalServer()(request);
+          });
+          expect(reads, 1);
+          final drag = await tester.startGesture(const Offset(190, 300));
+          await drag.moveBy(const Offset(0, 300));
+          await tester.pump();
+          await drag.up();
+          for (var frame = 0; frame < 20 && reads < 2; frame++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(reads, 2);
+          expect(container.read(goalRefreshProvider).isLoading, isTrue);
+          final spinner = find.descendant(
+            of: find.byType(CupertinoSliverRefreshControl),
+            matching: find.byType(CupertinoActivityIndicator),
+          );
+          expect(spinner, findsOneWidget);
+          expect(
+            tester.widget<CupertinoActivityIndicator>(spinner).animating,
+            isTrue,
+          );
+          expect(find.text('Backend Developer'), findsWidgets);
+          await capture(
+            tester,
+            'fixture-mobile-home-refresh-${fails ? "error-pending" : "pending"}',
+          );
+          if (fails) {
+            await tester.pump(const Duration(seconds: 2));
+            expect(spinner, findsOneWidget);
+          }
+          release.complete();
+          await tester.pump();
+          if (!fails) {
+            await tester.pump(const Duration(milliseconds: 700));
+            expect(spinner, findsOneWidget);
+          }
+          await tester.pumpAndSettle();
+          expect(reads, 2);
+          expect(container.read(goalRefreshProvider).hasError, fails);
+          expect(spinner, findsNothing);
+          if (fails) {
+            expect(find.text('Máy chủ tạm ngưng (503)'), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
     void expectNeutralShortcuts() {
       expect(find.byKey(const ValueKey('home-nav-competency')), findsOneWidget);
       expect(find.byKey(const ValueKey('home-nav-learning')), findsOneWidget);
@@ -341,9 +500,17 @@ void main() {
       final container = await mountHome(tester, goalServer());
       for (final entry in {
         'home-nav-assistant': '/ai',
+        'home-header-assistant': '/ai',
         'home-profile': '/profile',
       }.entries) {
         container.read(routerProvider).go('/home');
+        await tester.pumpAndSettle();
+        // The shell restores the previous scroll position. Reveal the banner
+        // before looking up its lazily built actions on the next visit.
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(0);
         await tester.pumpAndSettle();
         final shortcut = find.byKey(ValueKey(entry.key));
         await tester.ensureVisible(shortcut);

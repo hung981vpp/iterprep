@@ -24,8 +24,18 @@ lọc theo `career_role_id` và cấp độ, lưu bằng framework ID; lựa ch�
 được ghi vào cache mục tiêu cũ. Intern/Fresher vẫn là hai cấp độ của onboarding.
 
 Trang chủ Mobile dùng lời chào, thẻ bước tiếp theo và lối tắt tới hồ sơ năng lực,
-lộ trình, AI Agent, mục tiêu và lịch sử. Trang tái sử dụng goal/learning projection;
+lộ trình, AI Agent, mục tiêu và lịch sử. Trang tái sử dụng goal/learning projection,
 ưu tiên thao tác học đang chờ xác minh và giữ nguyên route của nhiệm vụ cụ thể.
+Header tràn ngang, họa tiết chéo và cạnh dưới cong theo ảnh tham khảo, giữ nguyên
+palette kem/navy/nâu và logo IterPrep. Lời chào lấy displayName từ Auth, không gọi
+profile API. Header và nền status bar dùng nâu thương hiệu, giữ biểu tượng sáng
+rõ khi header cuộn đi. Hai nút header mở AI Agent/Cá nhân hiện có, không thêm
+thông báo hoặc chat giả.
+Nền kéo giãn phía trên header nối liền màu nâu; scroll controller chỉ cập nhật
+lớp nền này. Kéo đủ ngưỡng dùng CupertinoSliverRefreshControl, chỉ báo màu kem
+chờ Future tải lại mục tiêu hiện có đồng thời giữ tối thiểu 1,5 giây. Chỉ báo thu
+lại sau khi cả hai hoàn tất; lỗi vẫn do provider hiển thị. Khách không có thao tác
+làm mới. Thả tay trả header về vị trí ban đầu.
 Không suy ra điểm năng lực hoặc tiến độ từ mục tiêu; lỗi đồng bộ khác với mục tiêu
 trống. Họa tiết vòng tròn trên thẻ chỉ để trang trí, không biểu diễn kết quả đo.
 
