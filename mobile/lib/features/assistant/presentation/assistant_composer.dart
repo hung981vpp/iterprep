@@ -2,19 +2,22 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 
-/// Local editor until a real chat transport exists. The package's AiComposer
-/// clears on submission and cannot disable send independently of text entry.
+/// Keep text/focus stable across IME changes and while awaiting a real reply.
 class AssistantComposer extends StatelessWidget {
   const AssistantComposer({
     super.key,
     required this.controller,
     required this.focusNode,
     this.compact = false,
+    this.onSend,
+    this.busy = false,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final bool compact;
+  final VoidCallback? onSend;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -51,16 +54,28 @@ class AssistantComposer extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Semantics(
-                label: 'Gửi tin nhắn, chưa khả dụng',
-                child: CupertinoButton(
-                  padding: const EdgeInsets.all(6),
-                  minimumSize: const Size(48, 48),
-                  onPressed: null,
-                  child: Icon(
-                    CupertinoIcons.arrow_up_circle_fill,
-                    size: 36,
-                    color: AppColors.resolve(context, AppColors.disabledInk),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: controller,
+                builder: (_, value, _) => Semantics(
+                  label: busy ? 'Đang trả lời' : 'Gửi tin nhắn',
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.all(6),
+                    minimumSize: const Size(48, 48),
+                    onPressed: busy || value.text.trim().isEmpty
+                        ? null
+                        : onSend,
+                    child: busy
+                        ? const CupertinoActivityIndicator()
+                        : Icon(
+                            CupertinoIcons.arrow_up_circle_fill,
+                            size: 36,
+                            color: AppColors.resolve(
+                              context,
+                              onSend == null
+                                  ? AppColors.disabledInk
+                                  : AppColors.ink,
+                            ),
+                          ),
                   ),
                 ),
               ),

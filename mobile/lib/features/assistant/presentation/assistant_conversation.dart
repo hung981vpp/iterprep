@@ -13,12 +13,14 @@ class AssistantConversation extends StatelessWidget {
     this.failed = false,
     this.onRetry,
     this.onSourceTap,
+    this.errorMessage,
   });
 
   final List<AiMessage> messages;
   final Widget emptyState;
   final bool responding, failed;
   final VoidCallback? onRetry;
+  final String? errorMessage;
   final ValueChanged<SourcePart>? onSourceTap;
 
   @override
@@ -58,6 +60,7 @@ class AssistantConversation extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: AiErrorBanner(
               message:
+                  errorMessage ??
                   'Chưa nhận được câu trả lời. Nội dung của bạn vẫn được giữ.',
               onRetry: onRetry,
             ),

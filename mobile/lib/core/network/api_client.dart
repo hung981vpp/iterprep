@@ -64,6 +64,7 @@ class ApiClient {
     Object? data,
     Map<String, dynamic>? query,
     String? idempotencyKey,
+    Duration? receiveTimeout,
   }) async {
     _checkUser();
     try {
@@ -80,6 +81,7 @@ class ApiClient {
         queryParameters: query,
         options: Options(
           method: method,
+          receiveTimeout: receiveTimeout,
           headers: {
             'Authorization': 'Bearer $token',
             'Idempotency-Key': ?idempotencyKey,

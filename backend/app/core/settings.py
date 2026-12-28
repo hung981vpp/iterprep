@@ -1,5 +1,6 @@
 from functools import lru_cache
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 from pydantic import SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,8 @@ class Settings(BaseSettings):
     provider_worker_database_url: SecretStr = SecretStr("")
     ai_configuration_environment: str = "unconfigured"
     ai_connection_setup_enabled: bool = False
+    ai_chat_enabled: bool = False
+    ai_chat_provider_id: UUID | None = None
     ai_keyring_directory: str = ""
     ai_policy_trust_directory: str = ""
     r2_endpoint: str = ""
@@ -32,6 +35,11 @@ class Settings(BaseSettings):
     r2_access_key: SecretStr = SecretStr("")
     r2_secret_key: SecretStr = SecretStr("")
     openai_api_key: SecretStr = SecretStr("")
+
+    @field_validator("ai_chat_provider_id", mode="before")
+    @classmethod
+    def optional_chat_provider(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator(
         "database_url",

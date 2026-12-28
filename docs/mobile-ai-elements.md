@@ -14,10 +14,12 @@ gói trong notices. Không sao chép hoặc sửa source thư viện.
 | `AiMessageActions` | Sao chép câu trả lời đã hoàn tất |
 | `AiLoader`, `AiErrorBanner` | Chỉ xuất hiện theo trạng thái/callback được truyền vào |
 
-Màn runtime hiện truyền danh sách trống, không có dữ liệu hội thoại mẫu. Soạn
-draft/gợi ý vẫn dùng được; gửi và phím bàn phím không tạo tin, không gọi mạng,
-không xóa draft. Backend chat, streaming thật, RAG citations thật, lưu lịch sử,
-thử lại generation, đánh giá phản hồi và voice chưa được nối ở đợt UI này.
+Màn runtime nhận message từ controller/repository chat thật; không có dữ liệu
+hội thoại mẫu. Khi gửi, hiện tin người dùng và loader; chỉ tạo message assistant
+sau phản hồi backend thật. Draft giữ khi lỗi, chỉ xóa nếu còn khớp nội dung đã
+gửi thành công. Retry khi mất phản hồi dùng lại request ID. Logout xóa hội thoại
+và bỏ phản hồi đến muộn. Chat hiện trả trọn câu trả lời, chưa stream token,
+không có RAG citations thật, lịch sử đa thiết bị, đánh giá phản hồi hoặc voice.
 Các trạng thái đó được xem bằng fixture synthetic trong widget tests; không có
 chế độ giả phản hồi ẩn trong app.
 
@@ -27,8 +29,8 @@ màn hẹp/chữ lớn; không patch source thư viện.
 
 `AiComposer` 0.5.1 xóa controller ngay khi submit và chỉ có `enabled` chung cho
 cả editor/gửi. Vì cần giữ soạn nháp trong khi chưa gửi được, editor dùng
-`CupertinoTextField` và nút gửi disabled, không patch package hoặc giả callback.
-Khi mở API chat thật cần đánh giá lại chính sách submit/receipt/draft.
+`CupertinoTextField`, nút gửi riêng và loader, không patch package hoặc giả callback.
+Receipt server có RLS/idempotency, repository chỉ gọi backend, không giữ key model.
 
 Theme/l10n SDK Material nằm riêng trong `AssistantElementsTheme`. Flutter SDK
 hiện tại deprecated SDK Material; tuy nhiên package 0.5.1 dùng lớp đó, không

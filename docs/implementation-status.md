@@ -1,5 +1,13 @@
 # Trạng thái khung phát triển
 
+`feat/mobile-live-assistant` xếp trên PR #77 (`f5b8dfc`), nối AI Agent với backend
+chat riêng và provider đã lưu. Có gửi/nhận thật qua repository, loader/error,
+giữ draft và chống nhận phản hồi sau logout. Key chỉ ở backend, không ghi kết
+quả đánh giá hoặc tự hiệu chuẩn. Đã PASS 305 test backend/transport liên quan,
+79 schema check, 31 test Mobile liên quan, toàn bộ 713 test Mobile và analyzer.
+Cấu hình server, kiểm tra provider thật và Pixel còn đang xác minh.
+Xem [chi tiết](assistant-live-chat.md).
+
 `feat/ai-connection-test` xếp trên PR #76 (`803db7c`), rút phạm vi form/drawer về
 **Kiểm tra kết nối** theo yêu cầu owner. Gọi `/models`, kiểm tra model đã chọn,
 toast kết quả ngay; không poll, không tạo job, không cần worker/budget/RAG và

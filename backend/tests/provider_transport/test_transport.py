@@ -83,6 +83,58 @@ def post(monkeypatch, data, *, s=None, p=None, c=None, b=None):
     )
 
 
+def test_plain_chat_is_bounded_and_does_not_return_reasoning_or_tools(monkeypatch):
+    s = spec("OPENAI_CHAT_COMPLETIONS_V1")
+    stream = Stream(
+        wire(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "content": "SYNTHETIC answer",
+                            "reasoning_content": "SYNTHETIC hidden",
+                        }
+                    }
+                ]
+            }
+        )
+    )
+    backend = Backend(stream)
+    monkeypatch.setattr(transport, "PinnedBackend", lambda *a: backend)
+    reply = SecureTransport(policy()).chat(
+        s,
+        credentials(s),
+        [{"role": "user", "content": "SYNTHETIC question"}],
+        max_output_tokens=512,
+    )
+    assert reply == "SYNTHETIC answer"
+    request = b"".join(stream.sent)
+    assert b"POST /v1/chat/completions" in request
+    body = json.loads(request.split(b"\r\n\r\n", 1)[1])
+    assert (
+        body["max_completion_tokens"] == 512 and body["stream"] is False and body["store"] is False
+    )
+    assert "tools" not in body and "response_format" not in body
+
+
+@pytest.mark.parametrize("kind", ["secret", "reasoning_only", "tool_call"])
+def test_plain_chat_rejects_secret_reflections_and_non_answers(monkeypatch, kind):
+    s = spec("OPENAI_CHAT_COMPLETIONS_V1")
+    c = credentials(s)
+    message = {"role": "assistant", "content": "SYNTHETIC answer"}
+    if kind == "secret":
+        message["content"] = c.bearer.get_secret_value()
+    if kind == "reasoning_only":
+        message = {"role": "assistant", "content": None, "reasoning_content": "SYNTHETIC hidden"}
+    if kind == "tool_call":
+        message["tool_calls"] = [{"type": "function", "function": {"name": "unsafe"}}]
+    backend = Backend(Stream(wire({"choices": [{"message": message}]})))
+    monkeypatch.setattr(transport, "PinnedBackend", lambda *a: backend)
+    with pytest.raises(ProviderError, match="provider_invalid_structure"):
+        SecureTransport(policy()).chat(s, c, [{"role": "user", "content": "SYNTHETIC"}])
+
+
 def test_model_catalog_is_one_bounded_get_with_only_names_and_no_secret_logs(monkeypatch, caplog):
     data = {
         "data": [

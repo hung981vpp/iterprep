@@ -233,6 +233,67 @@ class SecureTransport:
             endpoint=private_endpoint(spec.base_url, spec.purpose, (self.policy,)),
         )
 
+    def chat(self, spec, credentials, messages, *, max_output_tokens=1024):
+        """Bounded plain conversation; separate from structured AI/RAG execution."""
+        validate_context(self.context)
+        if (
+            spec.security_ref != self.policy.ref
+            or spec.base_url not in self.policy.allowed_base_urls
+            or spec.adapter != "OPENAI_CHAT_COMPLETIONS_V1"
+            or spec.profile != "STANDARD_V1"
+            or spec.purpose != "GENERATION"
+            or not 1 <= max_output_tokens <= 2048
+        ):
+            raise ProviderError("provider_policy_mismatch")
+        body = {
+            "model": spec.model,
+            "messages": messages,
+            "stream": False,
+            "store": False,
+            spec.chat_token_parameter: max_output_tokens,
+        }
+        data = encode_json(body, self.policy.limits)
+        headers = [
+            (b"Content-Type", b"application/json"),
+            (b"Accept", b"application/json"),
+            (b"Accept-Encoding", b"identity"),
+            (b"Connection", b"close"),
+            (b"Host", urlsplit(spec.base_url).hostname.encode("ascii")),
+            (b"Content-Length", str(len(data)).encode("ascii")),
+            *credentials.headers(spec),
+        ]
+        with protected_trace_scope():
+            result = self._exchange(
+                spec.base_url,
+                headers,
+                data,
+                Deadline(time.monotonic() + 45),
+                method="POST",
+                path="chat/completions",
+                credentials=credentials,
+            )
+        choices = result.body.get("choices")
+        if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+            raise ProviderError("provider_invalid_structure")
+        message = choices[0].get("message")
+        text = (
+            message.get("content")
+            if isinstance(message, dict) and message.get("role") == "assistant"
+            else None
+        )
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or len(text) > 20000
+            or message.get("tool_calls")
+        ):
+            raise ProviderError("provider_invalid_structure")
+        if any(
+            s and s.get_secret_value() in text for s in (credentials.bearer, credentials.vendor)
+        ):
+            raise ProviderError("provider_invalid_structure")
+        return text.strip()
+
     def models(self, base_url: str, bearer: SecretStr) -> list[str]:
         """Read only /models; not inference, capability evidence or provider activation."""
         from .urls import canonical_url

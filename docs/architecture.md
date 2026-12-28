@@ -103,8 +103,16 @@ dùng palette hiện có và Google Sans. Xem [phạm vi tích hợp](mobile-ai-
 Gợi ý dùng tile Cupertino gọn với icon theo nội dung; tự xếp một cột khi chữ lớn.
 Theme/localization Material chỉ ở feature `assistant`; ứng dụng vẫn Cupertino/
 Riverpod. Editor Cupertino giữ draft theo tài khoản, đóng IME khi chạm ngoài và
-khóa gửi khi chưa có chat API. Không tạo chat controller/transport, không gọi
-provider, không giả câu trả lời hoặc lưu hội thoại. Fixture phong phú chỉ ở test.
+gửi qua repository Dio tới `POST /v1/assistant/chat`. Controller Riverpod chỉ giữ
+hội thoại trong bộ nhớ theo tài khoản, giữ draft khi lỗi và bỏ phản hồi sau logout.
+API key/địa chỉ/model không nằm trong Mobile; máy chủ pin provider đã lưu bằng
+`AI_CHAT_PROVIDER_ID`, bật riêng `AI_CHAT_ENABLED`. Chat thông thường tách khỏi
+AI/RAG PLAN/GENERATE, không có quyền đo/ghi kết quả, tạo ticket hoặc chạy tool.
+Backend dùng transport DNS/TLS hiện có, policy đích gốc/hiện tại, tối đa 1.024
+token đầu ra, 45 giây, 6 request/phút/user và một request đang chạy/user. Receipt
+riêng có RLS chống gọi trùng; retry cùng key không gọi model lần hai. Không lưu
+prompt trong receipt. Hội thoại trên máy giữ trong phiên; chưa có lịch sử chat
+đa thiết bị hay streaming. Xem [chat thật](assistant-live-chat.md).
 Riêng nhánh AI Agent, page chat chịu trách nhiệm resize theo bàn phím một lần;
 shell ngoài không trừ lại inset. Khi IME mở, ẩn thanh tab và bỏ phần padding dự
 phòng của tab ở cả giao diện Glass lẫn chữ lớn. Composer thu về một dòng khi
