@@ -134,19 +134,17 @@ void main() {
     expect(r.commands, isEmpty);
     expect(r.writes, isEmpty);
   });
-  testWidgets(
-    'AI summary links to active tasks without duplicating or invoking AI',
-    (t) async {
-      final r = LearningFake()..active = planFixture(state: 'ACTIVE');
-      await mount(t, r, route: '/ai');
-      await t.pumpAndSettle();
-      expect(find.text('Lộ trình phiên bản 1'), findsOneWidget);
-      expect(find.text('Hiểu phạm vi biến Python'), findsNothing);
-      await tap(t, 'Lộ trình phiên bản 1');
-      expect(find.text('Hiểu phạm vi biến Python'), findsOneWidget);
-      expect(r.commands, isEmpty);
-    },
-  );
+  testWidgets('assistant links to active learning without invoking AI', (
+    t,
+  ) async {
+    final r = LearningFake()..active = planFixture(state: 'ACTIVE');
+    await mount(t, r, route: '/ai');
+    await t.pumpAndSettle();
+    expect(find.text('Hiểu phạm vi biến Python'), findsNothing);
+    await tap(t, 'Lộ trình của tôi');
+    expect(find.text('Hiểu phạm vi biến Python'), findsOneWidget);
+    expect(r.commands, isEmpty);
+  });
 
   testWidgets(
     'generation is explicit; opening or refreshing performs no mutation',
@@ -364,6 +362,7 @@ void main() {
       m.router.go('/ai');
       await t.pumpAndSettle();
       expect(r.commands.length, 1);
+      await tap(t, 'Lộ trình của tôi');
       await tap(t, 'Thử lại yêu cầu đang chờ');
       expect(r.commands.last.key, key);
     },
@@ -418,20 +417,15 @@ void main() {
       expect(r.commands, isEmpty);
     });
   }
-  testWidgets('AI screen is scoped learning workflow, not generic chat', (
+  testWidgets('AI screen presents chat without issuing learning commands', (
     t,
   ) async {
     final r = LearningFake();
     await mount(t, r, route: '/ai');
     await t.pumpAndSettle();
-    expect(find.text('Trợ lý học tập'), findsNothing);
-    expect(
-      find.text(
-        'Đề xuất việc học từ bằng chứng và nguồn tham khảo. Bạn luôn là người xác nhận lộ trình.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byType(CupertinoTextField), findsNothing);
+    expect(find.byKey(const ValueKey('assistant-composer')), findsOneWidget);
+    expect(find.text('Trò chuyện đang được chuẩn bị'), findsOneWidget);
+    expect(find.text('Lộ trình của tôi'), findsOneWidget);
     expect(r.commands, isEmpty);
   });
 

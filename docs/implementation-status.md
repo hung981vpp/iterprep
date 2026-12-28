@@ -1,5 +1,16 @@
 # Trạng thái khung phát triển
 
+UI AI Agent được tách khỏi màn Learning trên nhánh `feat/mobile-assistant-chat-ui`,
+phụ thuộc PR #55 (`beb2284`). Dùng Flyer Chat 2.12.0/Core 2.9.1, gồm lời chào,
+gợi ý học tập/hỗ trợ, composer và liên kết lộ trình hiện có. Giữ palette,
+thử Google Sans riêng màn này theo owner, không thêm tiêu đề navigation. Bản nháp
+chỉ ở bộ nhớ, đổi tài khoản sẽ xóa; chưa có chat endpoint nên không gửi tin hoặc
+giả phản hồi AI.
+Không đổi backend, database, provider hoặc điều kiện công bố kết quả đo.
+Regression Mobile 656 PASS, analyzer/format PASS; 47 kiểm tra liên quan bao gồm
+bàn phím, đổi tài khoản, điều hướng và bố cục sáng/tối/chữ lớn. Pixel debug đã
+hot reload UI và hot restart để nạp font; chưa nghiệm thu chat backend hoặc iOS.
+
 Nhánh `feat/exploratory-assessment-flow` tiếp nối PR #53 hoàn thiện đường thăm dò
 Backend Python/Fresher qua chọn mục tiêu, làm bài, khôi phục/tạm dừng và thống kê
 đúng/đã làm theo 6 kỹ năng. Dùng API/DTO/controller hiện có; ngân hàng được pin bằng
