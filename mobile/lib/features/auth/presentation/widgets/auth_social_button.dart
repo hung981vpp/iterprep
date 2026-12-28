@@ -74,7 +74,7 @@ class AuthSocialButton extends StatelessWidget {
                   google ? 'Đăng nhập với Google' : 'Đăng nhập với GitHub',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontFamily: 'BeVietnamPro',
+                    fontFamily: AppTypography.family,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     height: 1.4,

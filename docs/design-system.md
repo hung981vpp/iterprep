@@ -1,6 +1,6 @@
 # Warm Editorial × Midnight Navy
 
-Hệ thống thiết kế thống nhất cho `mobile/` (`AppColors`, `AppTypography`, `AppSpacing`, `AppRadius`, `AppMotion`) và `admin_web/` (`AdminColors`, `AdminTypography`, `AdminSpacing`, `AdminRadius`, `AdminMotion`). Hai app vẫn build độc lập, giữ bản font riêng, dùng Cupertino UI và **Be Vietnam Pro** cho mọi chữ (kể cả tiêu đề). Nguồn giá trị là `mobile/lib/core/theme/app_theme.dart` và `admin_web/lib/core/theme/admin_theme.dart`.
+Hệ thống thiết kế thống nhất cho `mobile/` (`AppColors`, `AppTypography`, `AppSpacing`, `AppRadius`, `AppMotion`) và `admin_web/` (`AdminColors`, `AdminTypography`, `AdminSpacing`, `AdminRadius`, `AdminMotion`). Mobile dùng Cupertino UI và **Google Sans** cho mọi chữ (kể cả tiêu đề); Admin Web dùng Kite và giữ **Be Vietnam Pro**. Hai app vẫn build độc lập với assets font riêng. Nguồn giá trị là `mobile/lib/core/theme/app_theme.dart` và `admin_web/lib/core/theme/admin_theme.dart`.
 
 ## Token (Stage 1)
 
@@ -100,7 +100,7 @@ profile để kết luận FPS hoặc mức dùng GPU.
 Nền kem `#F5F0E7` nối từ launch screen native sang Flutter. Logo app đã duyệt
 hiện dần, scale từ 82% về 100% với một nhịp nảy nhẹ; vòng viền đất nung tan dần.
 Tên **IterPrep** và mô tả **Luyện phỏng vấn IT** xuất hiện nối tiếp, dùng
-Be Vietnam Pro như màn đăng nhập. Intro dài 1.1 giây, sau đó lớp mở đầu (logo,
+Google Sans như màn đăng nhập. Intro dài 1.1 giây, sau đó lớp mở đầu (logo,
 chữ và nền) mờ dần trong 800 ms để lộ màn kế tiếp đã tải sẵn phía sau. Giữ app
 đích được mount trong lúc intro chạy để giảm khựng ở frame đầu của chuyển cảnh.
 
@@ -122,8 +122,8 @@ Theo ảnh tham chiếu người dùng cung cấp, màn `/login` có bố cục 
 `#F5F0E7`, minh họa lập trình viên với laptop và màn hình code trong căn phòng
 có cửa sổ, ánh nắng, tường kem và cây xanh, tiêu đề sans đậm và mô tả căn giữa,
 hai nút Google/GitHub dạng pill ở phía dưới. Không đưa viền chọn/dotted grid của
-công cụ thiết kế trong ảnh mẫu vào app. Heading dùng Be Vietnam Pro 28; các màn
-khác cũng thống nhất dùng Be Vietnam Pro.
+công cụ thiết kế trong ảnh mẫu vào app. Heading dùng Google Sans 28; các màn
+khác cũng thống nhất dùng Google Sans.
 
 Minh họa và logo đóng gói tại `mobile/assets/auth/` để dùng offline. Nguồn logo và
 prompt imagegen được ghi ở README trong thư mục asset. Đây là tài nguyên giao diện
@@ -140,7 +140,7 @@ tài khoản mới.
 ## Thiết lập mục tiêu lần đầu
 
 `/onboarding` gồm ba bước: vị trí, cấp độ và công nghệ. Dùng cùng nền kem và
-Be Vietnam Pro với màn chào mừng, lựa chọn xanh sage, nút navy. Không có logo
+Google Sans với màn chào mừng, lựa chọn xanh sage, nút navy. Không có logo
 hoặc nút “Để sau”. Tiến trình, tiêu đề, minh họa và cặp nút “Trước / Tiếp tục”
 cố định; bước đầu vô hiệu hóa “Trước”, bước cuối đổi “Tiếp tục” thành “Hoàn tất”.
 Chỉ vùng lựa chọn ở giữa cuộn dọc. Màn thấp/chữ lớn dùng tiêu đề gọn

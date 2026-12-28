@@ -1,7 +1,7 @@
 # IterPrep Mobile
 
 Ứng dụng người học dùng Flutter Cupertino, Riverpod, GoRouter, Warm Editorial /
-Liquid Glass và Be Vietnam Pro. Các màn Auth, mục tiêu, Assessment, hồ sơ năng lực,
+Liquid Glass và Google Sans đóng gói offline. Các màn Auth, mục tiêu, Assessment, hồ sơ năng lực,
 Learning/AI Agent, Practice, Reassessment và History đã có authenticated API clients.
 Backend production hiện tại: **https://api.tracnghiem247.click/v1**.
 

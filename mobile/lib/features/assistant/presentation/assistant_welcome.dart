@@ -2,7 +2,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
-import 'assistant_typography.dart';
 
 class AssistantWelcome extends StatelessWidget {
   const AssistantWelcome({super.key, required this.onSuggestion});
@@ -32,7 +31,7 @@ class AssistantWelcome extends StatelessWidget {
                   Flexible(
                     child: Text(
                       'Lộ trình của tôi',
-                      style: AssistantTypography.caption(context),
+                      style: AppTypography.caption(context),
                     ),
                   ),
                 ],
@@ -49,13 +48,13 @@ class AssistantWelcome extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(
             'Mình có thể giúp gì?',
-            style: AssistantTypography.section(context)
+            style: AppTypography.section(context)
                 .copyWith(fontSize: 26, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             'Cùng gỡ một câu khó, tìm cách ôn tập\nhay khám phá IterPrep.',
-            style: AssistantTypography.body(context)
+            style: AppTypography.body(context)
                 .copyWith(color: muted, fontSize: 14),
           ),
           const SizedBox(height: 28),
@@ -140,7 +139,7 @@ class _Suggestion extends StatelessWidget {
           Flexible(
             child: Text(
               title,
-              style: AssistantTypography.caption(context).copyWith(
+              style: AppTypography.caption(context).copyWith(
                 fontSize: 12,
                 color: AppColors.resolve(context, AppColors.ink),
               ),

@@ -482,8 +482,8 @@ void main() {
   testWidgets('review captures are labeled synthetic fixture renders', (
     t,
   ) async {
-    final loader = FontLoader('BeVietnamPro')
-      ..addFont(rootBundle.load('assets/fonts/BeVietnamPro-Regular.ttf'));
+    final loader = FontLoader('GoogleSans')
+      ..addFont(rootBundle.load('assets/fonts/GoogleSans-Variable.ttf'));
     await loader.load();
     final output = Directory('../tmp/9b1-screenshots');
     await t.runAsync(() => output.create(recursive: true));
