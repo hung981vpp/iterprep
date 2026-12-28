@@ -53,6 +53,7 @@ void main() {
     Size size = const Size(390, 844),
     double scale = 1,
     bool responding = false,
+    String partialReply = '',
     bool disableAnimations = true,
     bool failed = false,
     VoidCallback? onRetry,
@@ -81,6 +82,7 @@ void main() {
                     child: AssistantConversation(
                       messages: messages,
                       responding: responding,
+                      partialReply: partialReply,
                       failed: failed,
                       emptyState: const Text('Chưa có hội thoại'),
                       onRetry: onRetry,
@@ -104,7 +106,138 @@ void main() {
     }
   }
 
+  for (final dark in [false, true]) {
+    testWidgets('waiting dots share the assistant bubble dark=$dark', (
+      t,
+    ) async {
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        dark: dark,
+        size: const Size(320, 740),
+        scale: 1.5,
+      );
+      final bubble = find.byType(AiMessageBubble);
+      final loader = find.byType(AiLoader);
+      expect(bubble, findsOneWidget);
+      expect(find.descendant(of: bubble, matching: loader), findsOneWidget);
+      expect(find.text('Trợ lý AI IterPrep'), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.sparkles), findsOneWidget);
+      expect(t.widget<AiLoader>(loader).dotSize, 5);
+      expect(find.byType(AiMessageActions), findsNothing);
+      final waitingBounds = t.getRect(bubble);
+      expect(waitingBounds.left, closeTo(46, 0.01));
+      expect(waitingBounds.right, closeTo(274, 0.01));
+      expect(t.takeException(), isNull);
+
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        partialReply: 'Nội dung trả lời thật',
+        dark: dark,
+        size: const Size(320, 740),
+        scale: 1.5,
+      );
+      expect(find.byType(AiLoader), findsNothing);
+      expect(find.byType(AiMessageBubble), findsOneWidget);
+      expect(find.text('Trợ lý AI IterPrep'), findsOneWidget);
+      expect(t.getRect(bubble).left, waitingBounds.left);
+      expect(t.getRect(bubble).right, waitingBounds.right);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'assistant bubble renders real partial text immediately without copy actions',
+    (t) async {
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        partialReply: '**Chào** bạn',
+      );
+      final bubble = t.widget<AiMessageBubble>(find.byType(AiMessageBubble));
+      expect(bubble.message.status, AiMessageStatus.streaming);
+      expect(bubble.message.text, '**Chào** bạn');
+      expect(find.byType(AiResponse), findsOneWidget);
+      expect(find.byType(AiAnimatedResponse), findsNothing);
+      expect(find.byType(AiLoader), findsNothing);
+      expect(find.byType(AiMessageActions), findsNothing);
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        partialReply: '**Chào** bạn, mình có thể giúp gì?',
+      );
+      expect(
+        t.widget<AiMessageBubble>(find.byType(AiMessageBubble)).message.text,
+        '**Chào** bạn, mình có thể giúp gì?',
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+
   for (final reduceMotion in [false, true]) {
+    testWidgets(
+      'centered latest button scrolls to the end reduced=$reduceMotion',
+      (t) async {
+        final semantics = t.ensureSemantics();
+        try {
+          const buttonKey = ValueKey('assistant-scroll-latest');
+          final button = find.byKey(buttonKey);
+          await mount(t, messages: const []);
+          expect(button, findsNothing);
+          final history = [
+            for (var i = 0; i < 16; i++)
+              AiMessage(
+                id: 'scroll-history-$i',
+                role: i.isEven ? AiRole.user : AiRole.assistant,
+                parts: [
+                  TextPart(List.filled(3, 'Synthetic history $i.\n').join()),
+                ],
+              ),
+          ];
+          await mount(
+            t,
+            messages: history,
+            dark: reduceMotion,
+            size: const Size(320, 740),
+            disableAnimations: reduceMotion,
+          );
+          final position = t
+              .widget<AiConversationView>(find.byType(AiConversationView))
+              .scrollController!
+              .position;
+          expect(position.extentAfter, lessThanOrEqualTo(1));
+          expect(button, findsNothing);
+          position.jumpTo(0);
+          await t.pumpAndSettle();
+          expect(button, findsOneWidget);
+          expect(
+            find.bySemanticsLabel('Đến tin nhắn mới nhất'),
+            findsOneWidget,
+          );
+          expect(t.getCenter(button).dx, closeTo(160, 0.01));
+          expect(t.getSize(button).height, greaterThanOrEqualTo(48));
+          expect(
+            t.getTopLeft(button).dy,
+            greaterThanOrEqualTo(
+              t.getBottomRight(find.byType(AiConversationView)).dy,
+            ),
+          );
+          await t.tap(button);
+          await t.pumpAndSettle();
+          expect(position.extentAfter, lessThanOrEqualTo(1));
+          expect(button, findsNothing);
+          expect(t.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+
     testWidgets(
       'new sends and replies reveal the bottom reduced=$reduceMotion',
       (t) async {
@@ -225,6 +358,42 @@ void main() {
     }
   }
 
+  testWidgets(
+    'copy sits directly beneath its bubble with an accessible target',
+    (t) async {
+      await mount(
+        t,
+        messages: const [
+          AiMessage(
+            id: 'compact',
+            role: AiRole.assistant,
+            parts: [TextPart('Synthetic short reply.')],
+          ),
+        ],
+      );
+      final surface = find
+          .descendant(
+            of: find.byType(AiMessageBubble),
+            matching: find.byWidgetPredicate(
+              (w) => w is Container && w.decoration is BoxDecoration,
+            ),
+          )
+          .first;
+      final copy = find.descendant(
+        of: find.byType(AiMessageActions),
+        matching: find.byTooltip('Sao chép'),
+      );
+      expect(
+        t.getTopLeft(copy).dy - t.getBottomRight(surface).dy,
+        inInclusiveRange(0, 4),
+      );
+      expect(
+        (t.getBottomRight(copy) - t.getTopLeft(copy)).dy,
+        greaterThanOrEqualTo(44),
+      );
+    },
+  );
+
   testWidgets('copy uses the completed public text only', (t) async {
     String? copied;
     final messenger =
@@ -263,7 +432,8 @@ void main() {
       responding: true,
     );
     expect(find.byType(AiLoader), findsOneWidget);
-    expect(find.byType(AiAnimatedResponse), findsOneWidget);
+    expect(find.byType(AiAnimatedResponse), findsNothing);
+    expect(find.byType(AiResponse), findsOneWidget);
     expect(find.byType(AiSources), findsNothing);
     expect(find.byType(AiMessageActions), findsNothing);
     expect(t.takeException(), isNull);

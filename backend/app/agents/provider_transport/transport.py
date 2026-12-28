@@ -235,33 +235,7 @@ class SecureTransport:
 
     def chat(self, spec, credentials, messages, *, max_output_tokens=1024):
         """Bounded plain conversation; separate from structured AI/RAG execution."""
-        validate_context(self.context)
-        if (
-            spec.security_ref != self.policy.ref
-            or spec.base_url not in self.policy.allowed_base_urls
-            or spec.adapter != "OPENAI_CHAT_COMPLETIONS_V1"
-            or spec.profile != "STANDARD_V1"
-            or spec.purpose != "GENERATION"
-            or not 1 <= max_output_tokens <= 2048
-        ):
-            raise ProviderError("provider_policy_mismatch")
-        body = {
-            "model": spec.model,
-            "messages": messages,
-            "stream": False,
-            "store": False,
-            spec.chat_token_parameter: max_output_tokens,
-        }
-        data = encode_json(body, self.policy.limits)
-        headers = [
-            (b"Content-Type", b"application/json"),
-            (b"Accept", b"application/json"),
-            (b"Accept-Encoding", b"identity"),
-            (b"Connection", b"close"),
-            (b"Host", urlsplit(spec.base_url).hostname.encode("ascii")),
-            (b"Content-Length", str(len(data)).encode("ascii")),
-            *credentials.headers(spec),
-        ]
+        data, headers = self._chat_request(spec, credentials, messages, max_output_tokens, False)
         with protected_trace_scope():
             result = self._exchange(
                 spec.base_url,
@@ -293,6 +267,54 @@ class SecureTransport:
         ):
             raise ProviderError("provider_invalid_structure")
         return text.strip()
+
+    def stream_chat(self, spec, credentials, messages, *, max_output_tokens=1024):
+        from .chat_stream import stream_chat
+
+        # A generator may resume on different worker threads. Keep trace-scope
+        # tokens local to each next/close, never across a yield.
+        source = stream_chat(self, spec, credentials, messages, max_output_tokens)
+        try:
+            while True:
+                with protected_trace_scope():
+                    try:
+                        part = next(source)
+                    except StopIteration:
+                        return
+                yield part
+        finally:
+            with protected_trace_scope():
+                source.close()
+
+    def _chat_request(self, spec, credentials, messages, max_output_tokens, streaming):
+        validate_context(self.context)
+        if (
+            spec.security_ref != self.policy.ref
+            or spec.base_url not in self.policy.allowed_base_urls
+            or spec.adapter != "OPENAI_CHAT_COMPLETIONS_V1"
+            or spec.profile != "STANDARD_V1"
+            or spec.purpose != "GENERATION"
+            or not 1 <= max_output_tokens <= 2048
+        ):
+            raise ProviderError("provider_policy_mismatch")
+        body = {
+            "model": spec.model,
+            "messages": messages,
+            "stream": streaming,
+            "store": False,
+            spec.chat_token_parameter: max_output_tokens,
+        }
+        data = encode_json(body, self.policy.limits)
+        headers = [
+            (b"Content-Type", b"application/json"),
+            (b"Accept", b"text/event-stream" if streaming else b"application/json"),
+            (b"Accept-Encoding", b"identity"),
+            (b"Connection", b"close"),
+            (b"Host", urlsplit(spec.base_url).hostname.encode("ascii")),
+            (b"Content-Length", str(len(data)).encode("ascii")),
+            *credentials.headers(spec),
+        ]
+        return data, headers
 
     def models(self, base_url: str, bearer: SecretStr) -> list[str]:
         """Read only /models; not inference, capability evidence or provider activation."""

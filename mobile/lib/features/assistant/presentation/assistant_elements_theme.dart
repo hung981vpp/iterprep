@@ -31,7 +31,7 @@ class AssistantElementsTheme extends StatelessWidget {
       ),
       extensions: [
         AiThemeExtension.fallback().copyWith(
-          assistantMessageStyle: AiMessageStyle.plain,
+          assistantMessageStyle: AiMessageStyle.bubble,
           userBubbleColor: AppColors.resolve(context, AppColors.tint),
           userTextColor: ink,
           assistantBubbleColor: AppColors.resolve(context, AppColors.surface),
@@ -58,7 +58,9 @@ class AssistantElementsTheme extends StatelessWidget {
             height: 1.5,
           ),
           maxContentWidth: 680,
-          messageSpacing: 24,
+          maxBubbleWidthFraction: 1,
+          // AssistantMessage owns spacing after the bubble and its actions.
+          messageSpacing: 0,
           bubbleRadius: BorderRadius.circular(22),
           loaderColor: AppColors.resolve(context, AppColors.muted),
           motionDuration: AppMotion.resolve(context, AppMotion.regular),

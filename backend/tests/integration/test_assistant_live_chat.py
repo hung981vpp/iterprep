@@ -44,12 +44,134 @@ def chat(f):
             calls.append(True)
             return "SYNTHETIC reply, no measured result."
 
+        def stream_chat(self, spec, credentials, messages, **limits):
+            text = self.chat(spec, credentials, messages, **limits)
+            yield text[:10]
+            yield text[10:]
+
     s.transport = Transport
     return s, calls
 
 
 def body(text="SYNTHETIC user message"):
     return ChatBody.model_validate({"messages": [{"role": "user", "content": text}]})
+
+
+def test_stream_deltas_precede_receipt_completion_and_replay_never_reissues(f):
+    service, calls = chat(f)
+    session, key = uuid4(), uuid4()
+    source = service.stream_reply(f.admin, session, key, body())
+    first = next(source)
+    assert first["type"] == "delta" and len(calls) == 1
+    assert (
+        f.db.scalar("select status id from app_private.assistant_chat_requests where id=%s", (key,))
+        == "RUNNING"
+    )
+    remaining = list(source)
+    assert remaining[-1]["type"] == "done" and remaining[-1]["status"] == "SUCCEEDED"
+    assert first["text"] + remaining[0]["text"] == remaining[-1]["reply"]
+    replay = list(service.stream_reply(f.admin, session, key, body()))
+    assert len(replay) == 1 and replay[0] == remaining[-1] and len(calls) == 1
+
+
+def test_stream_close_fails_receipt_and_releases_concurrency(f):
+    service, calls = chat(f)
+    session, key = uuid4(), uuid4()
+    source = service.stream_reply(f.admin, session, key, body())
+    assert next(source)["type"] == "delta"
+    source.close()
+    replay = list(service.stream_reply(f.admin, session, key, body()))
+    assert replay[0]["status"] == "FAILED" and len(calls) == 1
+    assert replay[0]["error_code"] == "chat_interrupted"
+    assert service.slots.acquire(blocking=False)
+    service.slots.release()
+
+
+def test_stream_rechecks_account_before_success_and_sanitizes_error(f):
+    service, calls = chat(f)
+    source = service.stream_reply(f.admin, uuid4(), uuid4(), body())
+    assert next(source)["type"] == "delta"
+    f.db.execute("update public.profiles set account_status='LOCKED' where id=%s", (f.admin,))
+    result = list(source)
+    assert result[-1]["type"] == "error" and result[-1]["code"] == "forbidden"
+    assert not any(e["type"] == "done" for e in result) and len(calls) == 1
+
+
+def test_stream_http_is_authenticated_sse_and_does_not_buffer_the_result(f):
+    import json
+
+    service, calls = chat(f)
+    app = create_app(Settings(_env_file=None))
+    app.state.chat_service = service
+    app.state.token_verifier = SimpleNamespace(
+        verify=lambda _: SimpleNamespace(user_id=f.admin, session_id=uuid4())
+    )
+    with TestClient(app) as client:
+        path = "/v1/assistant/chat/stream"
+        assert client.post(path, json=body().model_dump()).status_code == 401
+        response = client.post(
+            path,
+            headers={"Authorization": "Bearer synthetic", "Idempotency-Key": str(uuid4())},
+            json=body().model_dump(),
+        )
+        assert response.status_code == 200 and response.headers["content-type"].startswith(
+            "text/event-stream"
+        )
+        assert (
+            response.headers["cache-control"] == "no-store"
+            and response.headers["x-accel-buffering"] == "no"
+        )
+        frames = [
+            json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")
+        ]
+        assert [e["type"] for e in frames] == ["delta", "delta", "done"] and len(calls) == 1
+
+
+def test_asgi_disconnect_closes_stream_and_never_retries_provider(f):
+    import asyncio
+
+    from starlette.requests import ClientDisconnect
+
+    from app.agents.chat.router import stream_chat
+
+    service, calls = chat(f)
+    session, key = uuid4(), uuid4()
+
+    async def run():
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(chat_service=service)))
+        response = await stream_chat(
+            body(), SimpleNamespace(user_id=f.admin, session_id=session), request, key
+        )
+
+        async def send(message):
+            if message["type"] == "http.response.body":
+                raise OSError("SYNTHETIC disconnected client")
+
+        with pytest.raises(ClientDisconnect):
+            await response({"type": "http", "asgi": {"spec_version": "2.4"}}, None, send)
+
+    asyncio.run(run())
+    assert len(calls) == 1
+    replay = list(service.stream_reply(f.admin, session, key, body()))
+    assert replay[0]["status"] == "FAILED" and replay[0]["error_code"] == "chat_interrupted"
+
+
+def test_unexpected_stream_error_has_no_raw_diagnostics(f):
+    service, _ = chat(f)
+
+    class Failure:
+        def __init__(self, policy):
+            pass
+
+        def stream_chat(self, *a, **kw):
+            raise RuntimeError("SYNTHETIC_SECRET_DIAGNOSTIC")
+            yield  # pragma: no cover
+
+    service.transport = Failure
+    result = list(service.stream_reply(f.admin, uuid4(), uuid4(), body()))
+    assert result[-1]["type"] == "error"
+    assert result[-1]["code"] == "chat_provider_unavailable"
+    assert "SYNTHETIC_SECRET_DIAGNOSTIC" not in str(result)
 
 
 def test_chat_reply_and_idempotent_replay_are_not_assessment_or_activation(f):

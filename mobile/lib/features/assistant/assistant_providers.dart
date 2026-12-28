@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,11 +18,16 @@ class AssistantState {
     this.busy = false,
     this.error,
     this.canRetry = false,
+    this.partialReply = '',
+    this.stopped = false,
   });
   final List<ChatMessage> messages;
   final ChatMessage? pending;
   final bool busy, canRetry;
   final String? error;
+  final String partialReply;
+  // Existing in-memory snapshots can predate this field after hot reload.
+  final bool? stopped;
 }
 
 final assistantControllerProvider =
@@ -33,6 +39,8 @@ class AssistantController extends Notifier<AssistantState> {
   String? _requestId;
   List<ChatMessage>? _request;
   int _generation = 0;
+  StreamIterator<ChatUpdate>? _activeStream;
+  Completer<void>? _cancelRequest;
 
   @override
   AssistantState build() {
@@ -40,7 +48,11 @@ class AssistantController extends Notifier<AssistantState> {
     ref.watch(apiUserIdProvider);
     _requestId = null;
     _request = null;
-    ref.onDispose(() => _generation++);
+    ref.onDispose(() {
+      _generation++;
+      if (_cancelRequest?.isCompleted == false) _cancelRequest!.complete();
+      _activeStream?.cancel();
+    });
     return const AssistantState();
   }
 
@@ -90,6 +102,23 @@ class AssistantController extends Notifier<AssistantState> {
     return _submit(_request!.last);
   }
 
+  Future<void> stop() async {
+    if (!state.busy) return;
+    _generation++;
+    final source = _activeStream;
+    _activeStream = null;
+    if (_cancelRequest?.isCompleted == false) _cancelRequest!.complete();
+    _requestId = null;
+    _request = null;
+    state = AssistantState(
+      messages: state.messages,
+      pending: state.pending,
+      partialReply: state.partialReply,
+      stopped: true,
+    );
+    await source?.cancel();
+  }
+
   Future<bool> _submit(ChatMessage user) async {
     final generation = ++_generation;
     final repository = ref.read(assistantRepositoryProvider);
@@ -100,11 +129,44 @@ class AssistantController extends Notifier<AssistantState> {
         generation == _generation &&
         identical(repository, ref.read(assistantRepositoryProvider));
     try {
-      final reply = await repository.send(
-        _requestId!,
-        List.unmodifiable(_request!),
+      final cancellation = Completer<void>();
+      _cancelRequest = cancellation;
+      final iterator = StreamIterator(
+        repository.stream(
+          _requestId!,
+          List.unmodifiable(_request!),
+          cancelled: cancellation.future,
+        ),
       );
+      _activeStream = iterator;
+      String? reply;
+      var partial = '';
+      try {
+        while (await iterator.moveNext()) {
+          if (!current()) return false;
+          final update = iterator.current;
+          if (update.complete) {
+            reply = update.text;
+            break;
+          }
+          partial += update.text;
+          state = AssistantState(
+            messages: completed,
+            pending: user,
+            busy: true,
+            partialReply: partial,
+          );
+        }
+      } finally {
+        await iterator.cancel();
+        if (identical(_activeStream, iterator)) _activeStream = null;
+      }
       if (!current()) return false;
+      if (reply == null) {
+        throw const AssistantFailure(
+          'Câu trả lời chưa hoàn tất. Bạn có thể kiểm tra lại.',
+        );
+      }
       final messages = [
         ...completed,
         user,
@@ -132,6 +194,7 @@ class AssistantController extends Notifier<AssistantState> {
         state = AssistantState(
           messages: completed,
           pending: user,
+          partialReply: state.partialReply,
           error: failure.message,
           canRetry: _requestId != null,
         );
