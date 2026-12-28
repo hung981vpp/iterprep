@@ -37,7 +37,8 @@ là bằng chứng vận hành. Provider TEST không hiện `enabled_for_app=tru
 Mặc định `AI_CONNECTION_SETUP_ENABLED=false`: máy chủ từ chối nhận job thay vì
 để người dùng đợi một worker chưa được thiết lập. Chỉ bật cờ sau khi:
 
-- Migration `20261226160000_ai_connection_setup.sql` đã được duyệt/áp dụng.
+- Migration `20261226160000_ai_connection_setup.sql` và
+  `20261227000000_ai_connection_setup_indexes.sql` đã được duyệt/áp dụng.
 - Login worker riêng và file cấu hình riêng được operator thiết lập; không đưa
   DSN operator hoặc khóa ký vào tiến trình API. Mẫu không chứa bí mật nằm ở
   `deploy/ai-connection-worker.env.example`. Worker không cần khóa ký chính sách.
