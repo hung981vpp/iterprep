@@ -212,6 +212,7 @@ void main() {
               .position;
           expect(position.extentAfter, lessThanOrEqualTo(1));
           expect(button, findsNothing);
+          final viewport = t.getRect(find.byType(AiConversationView));
           position.jumpTo(0);
           await t.pumpAndSettle();
           expect(button, findsOneWidget);
@@ -221,16 +222,14 @@ void main() {
           );
           expect(t.getCenter(button).dx, closeTo(160, 0.01));
           expect(t.getSize(button).height, greaterThanOrEqualTo(48));
-          expect(
-            t.getTopLeft(button).dy,
-            greaterThanOrEqualTo(
-              t.getBottomRight(find.byType(AiConversationView)).dy,
-            ),
-          );
+          expect(t.getRect(find.byType(AiConversationView)), viewport);
+          expect(t.getTopLeft(button).dy, greaterThan(viewport.top));
+          expect(t.getBottomRight(button).dy, lessThan(viewport.bottom));
           await t.tap(button);
           await t.pumpAndSettle();
           expect(position.extentAfter, lessThanOrEqualTo(1));
           expect(button, findsNothing);
+          expect(t.getRect(find.byType(AiConversationView)), viewport);
           expect(t.takeException(), isNull);
         } finally {
           semantics.dispose();

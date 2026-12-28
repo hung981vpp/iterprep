@@ -158,90 +158,100 @@ class _AssistantConversationState extends State<AssistantConversation> {
             ),
           ),
         Expanded(
-          child: NotificationListener<ScrollMetricsNotification>(
-            onNotification: _refreshScrollMetrics,
-            child: visible.isEmpty && !widget.responding
-                ? SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    child: widget.emptyState,
-                  )
-                : NotificationListener<ScrollStartNotification>(
-                    onNotification: (notification) {
-                      if (notification.dragDetails != null) {
-                        _scrollGeneration++;
-                      }
-                      return false;
-                    },
-                    child: AiConversationView(
-                      messages: visible,
-                      scrollController: _scroll,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: AppSpacing.xxl,
-                      ),
-                      showLoader:
-                          widget.responding && widget.partialReply.isEmpty,
-                      loadingBuilder: (_) => Semantics(
-                        label: 'Đang soạn câu trả lời',
-                        child: const ExcludeSemantics(
-                          child: AssistantMessage.waiting(),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              NotificationListener<ScrollMetricsNotification>(
+                onNotification: _refreshScrollMetrics,
+                child: visible.isEmpty && !widget.responding
+                    ? SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: widget.emptyState,
+                      )
+                    : NotificationListener<ScrollStartNotification>(
+                        onNotification: (notification) {
+                          if (notification.dragDetails != null) {
+                            _scrollGeneration++;
+                          }
+                          return false;
+                        },
+                        child: AiConversationView(
+                          messages: visible,
+                          scrollController: _scroll,
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: AppSpacing.xxl,
+                          ),
+                          showLoader:
+                              widget.responding && widget.partialReply.isEmpty,
+                          loadingBuilder: (_) => Semantics(
+                            label: 'Đang soạn câu trả lời',
+                            child: const ExcludeSemantics(
+                              child: AssistantMessage.waiting(),
+                            ),
+                          ),
+                          messageBuilder: (_, message) => AssistantMessage(
+                            key: ValueKey(message.id),
+                            message: message,
+                            onSourceTap: widget.onSourceTap,
+                          ),
                         ),
                       ),
-                      messageBuilder: (_, message) => AssistantMessage(
-                        key: ValueKey(message.id),
-                        message: message,
-                        onSourceTap: widget.onSourceTap,
-                      ),
-                    ),
-                  ),
-          ),
-        ),
-        AnimatedBuilder(
-          animation: _scroll,
-          builder: (context, _) {
-            final position = _position;
-            if (visible.isEmpty ||
-                position == null ||
-                !position.hasContentDimensions ||
-                position.extentAfter <= 48) {
-              return const SizedBox.shrink();
-            }
-            // A separate row keeps the button clear of message text.
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Center(
-                child: Semantics(
-                  label: AiLocalizations.of(context).scrollToLatest,
-                  button: true,
-                  child: CupertinoButton(
-                    key: const ValueKey('assistant-scroll-latest'),
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(48, 48),
-                    onPressed: _scheduleLatest,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.resolve(
-                          context,
-                          AppColors.homeHeaderSurface,
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 4,
+                child: AnimatedBuilder(
+                  animation: _scroll,
+                  builder: (context, _) {
+                    final position = _position;
+                    if (visible.isEmpty ||
+                        position == null ||
+                        !position.hasContentDimensions ||
+                        position.extentAfter <= 48) {
+                      return const SizedBox.shrink();
+                    }
+                    // Float above the transcript without changing its viewport height.
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Center(
+                        child: Semantics(
+                          label: AiLocalizations.of(context).scrollToLatest,
+                          button: true,
+                          child: CupertinoButton(
+                            key: const ValueKey('assistant-scroll-latest'),
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(48, 48),
+                            onPressed: _scheduleLatest,
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.resolve(
+                                  context,
+                                  AppColors.homeHeaderSurface,
+                                ),
+                              ),
+                              child: const Icon(
+                                CupertinoIcons.arrow_down,
+                                size: 20,
+                                color: AppColors.brandCream,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                      child: const Icon(
-                        CupertinoIcons.arrow_down,
-                        size: 20,
-                        color: AppColors.brandCream,
-                      ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
-            );
-          },
+            ],
+          ),
         ),
         if (widget.stopped)
           Padding(
