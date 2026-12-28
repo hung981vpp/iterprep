@@ -9,6 +9,7 @@ kiểm tra quyền trước FINISH. Không đổi migration/quyền/production.
 SUCCEEDED qua 14 delta (đầu 6,223 s, hoàn tất 6,858 s); các lần thử bị lỗi
 định dạng kết thúc được giữ nguyên trong lịch sử. Pixel đang tắt; launcher
 QEMU thoát với 0xc0000135 nên chưa cập nhật/xác minh UI streaming trên máy.
+APK debug cấu hình development đã build PASS; backend local health 200.
 Xem [chat và streaming](assistant-live-chat.md).
 
 `feat/mobile-live-assistant` xếp trên PR #77 (`f5b8dfc`), nối AI Agent với backend

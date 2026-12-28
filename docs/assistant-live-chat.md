@@ -116,3 +116,6 @@ replay, frame/UTF-8/secret split/truncation), 728 test Mobile và analyzer PASS;
 Ruff check/format PASS. Schema không đổi, không cần migration mới. Backend local
 đã khởi động lại, health 200 và route SSE thiếu Auth trả 401. Pixel hiện tắt;
 QEMU thoát 0xc0000135 trước khi khởi động nên chưa xác minh UI trên thiết bị.
+`flutter build apk --debug --no-pub --dart-define-from-file=config/development.json`
+đã PASS (assembleDebug 222,6 giây), tạo `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+APK này dùng API local; chưa cài trên Pixel và không thay build/config production.

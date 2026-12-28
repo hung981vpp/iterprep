@@ -20,8 +20,8 @@ bong bóng AI nền surface cập nhật ngay bằng `AiResponse`, không timer/
 reveal. Bỏ loader khi có nội dung, chỉ hiện sao chép sau receipt thành công.
 Ô nhập xóa ngay khi submit hợp lệ, giữ draft mới khi reply về. Tin/partial
 giữ khi lỗi; retry dùng lại request ID. Logout xóa hội thoại và bỏ phản hồi muộn.
-Chat dùng streaming thật qua backend; chưa có
-không có RAG citations thật, lịch sử đa thiết bị, đánh giá phản hồi hoặc voice.
+Chat dùng streaming thật qua backend; chưa có RAG citations thật, lịch sử đa
+thiết bị, đánh giá phản hồi hoặc voice.
 Các trạng thái đó được xem bằng fixture synthetic trong widget tests; không có
 chế độ giả phản hồi ẩn trong app.
 
