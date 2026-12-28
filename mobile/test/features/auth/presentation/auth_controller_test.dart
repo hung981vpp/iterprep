@@ -104,7 +104,7 @@ void main() {
       repository.signedIn();
       await Future<void>.delayed(Duration.zero);
       repository.failure = const AuthFailure('Chưa đăng xuất được.');
-      await controller.signOut();
+      expect(await controller.signOut(), isFalse);
       expect(
         container.read(authSessionProvider).asData!.value.account,
         isNotNull,
@@ -114,7 +114,7 @@ void main() {
         'Chưa đăng xuất được.',
       );
       repository.failure = null;
-      await controller.signOut();
+      expect(await controller.signOut(), isTrue);
       await Future<void>.delayed(Duration.zero);
       expect(container.read(authSessionProvider).asData!.value.account, isNull);
     },

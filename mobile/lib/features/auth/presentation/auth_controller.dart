@@ -53,14 +53,16 @@ class AuthController extends Notifier<AuthActionState> {
     if (!state.busy) state = const AuthActionState();
   }
 
-  Future<void> signOut() async {
-    if (state.busy) return;
+  Future<bool> signOut() async {
+    if (state.busy) return false;
     state = const AuthActionState(busy: true);
     try {
       await ref.read(authRepositoryProvider).signOut();
       if (ref.mounted) state = const AuthActionState();
+      return true;
     } catch (error) {
       if (ref.mounted) state = AuthActionState(message: _message(error));
+      return false;
     }
   }
 
