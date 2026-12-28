@@ -1,9 +1,24 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/auth_providers.dart';
+
+String homeSalutation(int hour) => switch (hour) {
+  >= 5 && < 11 => 'Chào buổi sáng',
+  >= 11 && < 14 => 'Chào buổi trưa',
+  >= 14 && < 18 => 'Chào buổi chiều',
+  _ => 'Chào buổi tối',
+};
+
+// Read device-local time again each minute, including after a background pause.
+final homeSalutationProvider = StreamProvider.autoDispose<String>((ref) async* {
+  yield homeSalutation(DateTime.now().hour);
+  yield* Stream<String>.periodic(
+    const Duration(minutes: 1),
+    (_) => homeSalutation(DateTime.now().hour),
+  ).distinct();
+});
 
 /// Full-width decorative banner. Home owns safe areas and system-bar contrast.
 class HomeHeader extends ConsumerWidget {
@@ -18,6 +33,9 @@ class HomeHeader extends ConsumerWidget {
         .account
         ?.displayName
         ?.trim();
+    final salutation =
+        ref.watch(homeSalutationProvider).asData?.value ??
+        homeSalutation(DateTime.now().hour);
     return ClipPath(
       clipper: const _BannerCurve(),
       child: ColoredBox(
@@ -44,72 +62,46 @@ class HomeHeader extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              label: 'IterPrep',
-                              child: ExcludeSemantics(
-                                child: MediaQuery.withClampedTextScaling(
-                                  maxScaleFactor: 1.3,
-                                  child: Row(
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: Image.asset(
-                                          'assets/branding/app-logo-v1.png',
-                                          width: 36,
-                                          height: 36,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Flexible(
-                                        child: Text(
-                                          'IterPrep',
-                                          style: AppTypography.section(context)
-                                              .copyWith(
-                                                color: AppColors.brandCream,
-                                                fontSize: 25,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
+                      Semantics(
+                        label: 'IterPrep',
+                        child: ExcludeSemantics(
+                          child: MediaQuery.withClampedTextScaling(
+                            maxScaleFactor: 1.3,
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.asset(
+                                    'assets/branding/app-logo-v1.png',
+                                    width: 36,
+                                    height: 36,
                                   ),
                                 ),
-                              ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'IterPrep',
+                                    style: AppTypography.section(context)
+                                        .copyWith(
+                                          color: AppColors.brandCream,
+                                          fontSize: 25,
+                                        ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          _HeaderButton(
-                            key: const ValueKey('home-header-assistant'),
-                            label: 'Mở AI Agent',
-                            icon: CupertinoIcons.chat_bubble_2,
-                            onPressed: () => context.go('/ai'),
-                          ),
-                          const SizedBox(width: 8),
-                          _HeaderButton(
-                            key: const ValueKey('home-profile'),
-                            label: 'Mở trang cá nhân',
-                            icon: CupertinoIcons.person,
-                            onPressed: () => context.go('/profile'),
-                          ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         name == null || name.isEmpty
-                            ? 'Chào bạn!'
-                            : 'Chào bạn, $name!',
+                            ? '$salutation!'
+                            : '$salutation, $name!',
                         key: const ValueKey('home-greeting'),
                         style: AppTypography.bodyStrong(
                           context,
                         ).copyWith(color: AppColors.brandCream, fontSize: 16),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Một bước nhỏ, gần hơn với mục tiêu.',
-                        style: AppTypography.caption(context)
-                            .copyWith(color: AppColors.brandCream),
                       ),
                     ],
                   ),
@@ -121,36 +113,6 @@ class HomeHeader extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    child: CupertinoButton(
-      padding: EdgeInsets.zero,
-      onPressed: onPressed,
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppColors.brandCream,
-        ),
-        child: Icon(icon, size: 22, color: AppColors.homeHeaderSurface.color),
-      ),
-    ),
-  );
 }
 
 class _BannerCurve extends CustomClipper<Path> {

@@ -28,9 +28,10 @@ lộ trình, AI Agent, mục tiêu và lịch sử. Trang tái sử dụng goal/
 ưu tiên thao tác học đang chờ xác minh và giữ nguyên route của nhiệm vụ cụ thể.
 Header tràn ngang, họa tiết chéo và cạnh dưới cong theo ảnh tham khảo, giữ nguyên
 palette kem/navy/nâu và logo IterPrep. Lời chào lấy displayName từ Auth, không gọi
-profile API. Header và nền status bar dùng nâu thương hiệu, giữ biểu tượng sáng
-rõ khi header cuộn đi. Hai nút header mở AI Agent/Cá nhân hiện có, không thêm
-thông báo hoặc chat giả.
+profile API, đổi theo giờ địa phương: sáng 05–10h, trưa 11–13h, chiều 14–17h,
+tối ở các giờ còn lại. Provider thời gian cập nhật mỗi phút khi header đang dùng.
+Header không có nút tròn hoặc mô tả phụ. Header và nền status bar dùng nâu
+thương hiệu, giữ biểu tượng sáng rõ khi header cuộn đi.
 Nền kéo giãn phía trên header nối liền màu nâu; scroll controller chỉ cập nhật
 lớp nền này. Kéo đủ ngưỡng dùng CupertinoSliverRefreshControl, chỉ báo màu kem
 chờ Future tải lại mục tiêu hiện có đồng thời giữ tối thiểu 1,5 giây. Chỉ báo thu
