@@ -221,7 +221,10 @@ class AssistantMessage extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: SizedBox.square(
                 dimension: 48,
-                child: FittedBox(child: AiMessageActions(message: message)),
+                child: FittedBox(
+                  alignment: Alignment.topLeft,
+                  child: AiMessageActions(message: message, iconSize: 14),
+                ),
               ),
             ),
         ],

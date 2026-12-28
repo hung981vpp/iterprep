@@ -257,6 +257,42 @@ void main() {
     }
   }
 
+  testWidgets(
+    'copy sits directly beneath its bubble with an accessible target',
+    (t) async {
+      await mount(
+        t,
+        messages: const [
+          AiMessage(
+            id: 'compact',
+            role: AiRole.assistant,
+            parts: [TextPart('Synthetic short reply.')],
+          ),
+        ],
+      );
+      final surface = find
+          .descendant(
+            of: find.byType(AiMessageBubble),
+            matching: find.byWidgetPredicate(
+              (w) => w is Container && w.decoration is BoxDecoration,
+            ),
+          )
+          .first;
+      final copy = find.descendant(
+        of: find.byType(AiMessageActions),
+        matching: find.byTooltip('Sao chép'),
+      );
+      expect(
+        t.getTopLeft(copy).dy - t.getBottomRight(surface).dy,
+        inInclusiveRange(0, 4),
+      );
+      expect(
+        (t.getBottomRight(copy) - t.getTopLeft(copy)).dy,
+        greaterThanOrEqualTo(44),
+      );
+    },
+  );
+
   testWidgets('copy uses the completed public text only', (t) async {
     String? copied;
     final messenger =
