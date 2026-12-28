@@ -134,17 +134,20 @@ void main() {
     expect(r.commands, isEmpty);
     expect(r.writes, isEmpty);
   });
-  testWidgets('assistant links to active learning without invoking AI', (
-    t,
-  ) async {
-    final r = LearningFake()..active = planFixture(state: 'ACTIVE');
-    await mount(t, r, route: '/ai');
-    await t.pumpAndSettle();
-    expect(find.text('Hiểu phạm vi biến Python'), findsNothing);
-    await tap(t, 'Lộ trình của tôi');
-    expect(find.text('Hiểu phạm vi biến Python'), findsOneWidget);
-    expect(r.commands, isEmpty);
-  });
+  testWidgets(
+    'assistant stays separate from active learning without invoking AI',
+    (t) async {
+      final r = LearningFake()..active = planFixture(state: 'ACTIVE');
+      final m = await mount(t, r, route: '/ai');
+      await t.pumpAndSettle();
+      expect(find.text('Hiểu phạm vi biến Python'), findsNothing);
+      expect(find.text('Lộ trình của tôi'), findsNothing);
+      m.router.go('/learning');
+      await t.pumpAndSettle();
+      expect(find.text('Hiểu phạm vi biến Python'), findsOneWidget);
+      expect(r.commands, isEmpty);
+    },
+  );
 
   testWidgets(
     'generation is explicit; opening or refreshing performs no mutation',
@@ -362,7 +365,8 @@ void main() {
       m.router.go('/ai');
       await t.pumpAndSettle();
       expect(r.commands.length, 1);
-      await tap(t, 'Lộ trình của tôi');
+      m.router.go('/learning');
+      await t.pumpAndSettle();
       await tap(t, 'Thử lại yêu cầu đang chờ');
       expect(r.commands.last.key, key);
     },
@@ -424,8 +428,8 @@ void main() {
     await mount(t, r, route: '/ai');
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('assistant-composer')), findsOneWidget);
-    expect(find.text('Trò chuyện đang được chuẩn bị'), findsOneWidget);
-    expect(find.text('Lộ trình của tôi'), findsOneWidget);
+    expect(find.text('Trò chuyện đang được chuẩn bị'), findsNothing);
+    expect(find.text('Lộ trình của tôi'), findsNothing);
     expect(r.commands, isEmpty);
   });
 

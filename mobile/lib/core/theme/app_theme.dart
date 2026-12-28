@@ -312,7 +312,7 @@ abstract final class AppTypography {
   static TextStyle tabLabel(Color color, {bool selected = false}) => TextStyle(
     fontFamily: family,
     fontSize: 11,
-    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
     color: color,
   );
 }

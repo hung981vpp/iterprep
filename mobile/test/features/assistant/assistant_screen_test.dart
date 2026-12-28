@@ -143,7 +143,7 @@ void main() {
     },
   );
 
-  testWidgets('support suggestions and learning navigation work', (t) async {
+  testWidgets('support suggestions fill the draft', (t) async {
     await mount(t);
     await t.tap(find.text('Chọn mục tiêu'));
     await t.pumpAndSettle();
@@ -151,10 +151,6 @@ void main() {
       t.widget<Composer>(find.byType(Composer)).textEditingController!.text,
       contains('mục tiêu nghề nghiệp'),
     );
-    await t.ensureVisible(find.text('Lộ trình của tôi'));
-    await t.tap(find.text('Lộ trình của tôi'));
-    await t.pumpAndSettle();
-    expect(find.text('Lộ trình'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

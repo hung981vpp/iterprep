@@ -1,5 +1,4 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 
@@ -17,27 +16,6 @@ class AssistantWelcome extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: CupertinoButton(
-              key: const ValueKey('assistant-learning-link'),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-              onPressed: () => context.go('/learning'),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(CupertinoIcons.book, size: 16, color: muted),
-                  const SizedBox(width: AppSpacing.sm),
-                  Flexible(
-                    child: Text(
-                      'Lộ trình của tôi',
-                      style: AppTypography.caption(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
           const SizedBox(height: 52),
           ExcludeSemantics(
             child: Align(
