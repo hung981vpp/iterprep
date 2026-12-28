@@ -132,6 +132,16 @@ class _AssistantConversationState extends State<AssistantConversation> {
             .toList(growable: false);
     return Column(
       children: [
+        if (widget.failed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: AiErrorBanner(
+              message:
+                  widget.errorMessage ??
+                  'Chưa nhận được câu trả lời. Nội dung của bạn vẫn được giữ.',
+              onRetry: widget.onRetry,
+            ),
+          ),
         Expanded(
           child: visible.isEmpty && !widget.responding
               ? SingleChildScrollView(
@@ -183,16 +193,6 @@ class _AssistantConversationState extends State<AssistantConversation> {
                   context,
                 ).copyWith(color: AppColors.resolve(context, AppColors.muted)),
               ),
-            ),
-          ),
-        if (widget.failed)
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: AiErrorBanner(
-              message:
-                  widget.errorMessage ??
-                  'Chưa nhận được câu trả lời. Nội dung của bạn vẫn được giữ.',
-              onRetry: widget.onRetry,
             ),
           ),
       ],
