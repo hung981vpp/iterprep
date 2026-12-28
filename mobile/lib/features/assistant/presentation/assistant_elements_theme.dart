@@ -31,7 +31,7 @@ class AssistantElementsTheme extends StatelessWidget {
       ),
       extensions: [
         AiThemeExtension.fallback().copyWith(
-          assistantMessageStyle: AiMessageStyle.plain,
+          assistantMessageStyle: AiMessageStyle.bubble,
           userBubbleColor: AppColors.resolve(context, AppColors.tint),
           userTextColor: ink,
           assistantBubbleColor: AppColors.resolve(context, AppColors.surface),

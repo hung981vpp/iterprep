@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,56 @@ import '../../support/api_adapter.dart';
 import '../../support/fake_auth_repository.dart';
 
 void main() {
+  test(
+    'Streaming rejects late private chunks after logout and closes response',
+    () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      var closed = false;
+      final wire = StreamController<Uint8List>(
+        onCancel: () {
+          closed = true;
+        },
+      );
+      final adapter = ApiAdapter(
+        (_) => ResponseBody(
+          wire.stream,
+          200,
+          headers: {
+            'content-type': ['text/event-stream'],
+          },
+        ),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final stream = StreamIterator(
+        ApiClient(dio, auth, 'learner-1').stream(
+          'assistant/chat/stream',
+          data: {},
+          idempotencyKey: 'synthetic',
+        ),
+      );
+      addTearDown(stream.cancel);
+      final first = stream.moveNext();
+      wire.add(Uint8List.fromList([1]));
+      expect(await first, isTrue);
+      await auth.signOut();
+      final assertion = expectLater(
+        stream.moveNext(),
+        throwsA(
+          isA<ApiFailure>().having((e) => e.code, 'code', 'session_changed'),
+        ),
+      );
+      wire.add(Uint8List.fromList([2]));
+      await assertion;
+      await stream.cancel();
+      await Future<void>.delayed(Duration.zero);
+      expect(closed, isTrue);
+      await wire.close();
+    },
+  );
+
   test(
     'Uses latest Supabase access token for every request and preserves /v1',
     () async {

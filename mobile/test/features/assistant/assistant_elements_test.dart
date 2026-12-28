@@ -53,6 +53,7 @@ void main() {
     Size size = const Size(390, 844),
     double scale = 1,
     bool responding = false,
+    String partialReply = '',
     bool disableAnimations = true,
     bool failed = false,
     VoidCallback? onRetry,
@@ -81,6 +82,7 @@ void main() {
                     child: AssistantConversation(
                       messages: messages,
                       responding: responding,
+                      partialReply: partialReply,
                       failed: failed,
                       emptyState: const Text('Chưa có hội thoại'),
                       onRetry: onRetry,
@@ -103,6 +105,36 @@ void main() {
       await t.pumpAndSettle();
     }
   }
+
+  testWidgets(
+    'assistant bubble renders real partial text immediately without copy actions',
+    (t) async {
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        partialReply: '**Chào** bạn',
+      );
+      final bubble = t.widget<AiMessageBubble>(find.byType(AiMessageBubble));
+      expect(bubble.message.status, AiMessageStatus.streaming);
+      expect(bubble.message.text, '**Chào** bạn');
+      expect(find.byType(AiResponse), findsOneWidget);
+      expect(find.byType(AiAnimatedResponse), findsNothing);
+      expect(find.byType(AiLoader), findsNothing);
+      expect(find.byType(AiMessageActions), findsNothing);
+      await mount(
+        t,
+        messages: const [],
+        responding: true,
+        partialReply: '**Chào** bạn, mình có thể giúp gì?',
+      );
+      expect(
+        t.widget<AiMessageBubble>(find.byType(AiMessageBubble)).message.text,
+        '**Chào** bạn, mình có thể giúp gì?',
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
 
   for (final reduceMotion in [false, true]) {
     testWidgets(
@@ -263,7 +295,8 @@ void main() {
       responding: true,
     );
     expect(find.byType(AiLoader), findsOneWidget);
-    expect(find.byType(AiAnimatedResponse), findsOneWidget);
+    expect(find.byType(AiAnimatedResponse), findsNothing);
+    expect(find.byType(AiResponse), findsOneWidget);
     expect(find.byType(AiSources), findsNothing);
     expect(find.byType(AiMessageActions), findsNothing);
     expect(t.takeException(), isNull);

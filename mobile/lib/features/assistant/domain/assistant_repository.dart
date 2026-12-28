@@ -12,4 +12,12 @@ class AssistantFailure implements Exception {
 
 abstract interface class AssistantRepository {
   Future<String> send(String requestId, List<ChatMessage> messages);
+  Stream<ChatUpdate> stream(String requestId, List<ChatMessage> messages);
+}
+
+class ChatUpdate {
+  const ChatUpdate.delta(this.text) : complete = false;
+  const ChatUpdate.complete(this.text) : complete = true;
+  final String text;
+  final bool complete;
 }

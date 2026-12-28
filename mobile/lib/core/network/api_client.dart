@@ -116,4 +116,73 @@ class ApiClient {
       );
     }
   }
+
+  /// Authenticated bounded byte stream; canceled when its consumer stops.
+  Stream<List<int>> stream(
+    String path, {
+    required Object data,
+    required String idempotencyKey,
+  }) async* {
+    final cancel = CancelToken();
+    _checkUser();
+    try {
+      final token = await _auth.accessToken();
+      _checkUser();
+      if (token == null || token.isEmpty) {
+        throw const ApiFailure('Vui lòng đăng nhập lại.');
+      }
+      final response = await _dio.request<ResponseBody>(
+        path,
+        data: data,
+        cancelToken: cancel,
+        options: Options(
+          method: 'POST',
+          responseType: ResponseType.stream,
+          receiveTimeout: const Duration(seconds: 65),
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Idempotency-Key': idempotencyKey,
+            'Accept': 'text/event-stream',
+          },
+        ),
+      );
+      _checkUser();
+      if (response.headers.value('content-type')?.split(';').first.trim() !=
+              'text/event-stream' ||
+          response.data == null) {
+        throw const ApiFailure('Phản hồi chưa hợp lệ. Hãy thử lại.');
+      }
+      var bytes = 0;
+      await for (final part in response.data!.stream.timeout(
+        const Duration(seconds: 65),
+      )) {
+        _checkUser();
+        bytes += part.length;
+        if (bytes > 1024 * 1024) {
+          throw const ApiFailure('Câu trả lời vượt giới hạn.');
+        }
+        yield part;
+      }
+      _checkUser();
+    } on DioException catch (error) {
+      _checkUser();
+      throw ApiFailure(
+        error.response?.statusCode == 401
+            ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+            : error.response?.statusCode == 403
+            ? 'Tài khoản hiện không có quyền thực hiện thao tác này.'
+            : 'Chưa nhận được câu trả lời. Vui lòng thử lại.',
+        statusCode: error.response?.statusCode,
+      );
+    } on ApiFailure {
+      rethrow;
+    } catch (_) {
+      _checkUser();
+      throw const ApiFailure(
+        'Kết nối bị gián đoạn. Bạn có thể kiểm tra lại tin nhắn.',
+      );
+    } finally {
+      cancel.cancel();
+    }
+  }
 }

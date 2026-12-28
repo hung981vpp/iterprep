@@ -24,6 +24,11 @@ import '../../support/fake_auth_repository.dart';
 const captureKey = ValueKey('assistant-capture');
 
 class ChatFixture implements AssistantRepository {
+  @override
+  Stream<ChatUpdate> stream(String id, List<ChatMessage> messages) async* {
+    yield ChatUpdate.complete(await send(id, messages));
+  }
+
   final ids = <String>[];
   Completer<String>? pending;
   @override

@@ -201,6 +201,11 @@ class ChatService:
         finally:
             self.slots.release()
 
+    def stream_reply(self, user, session, request_id, body):
+        from .streaming import stream_reply
+
+        yield from stream_reply(self, user, session, request_id, body)
+
     def _reply(self, user, session, request_id, body):
         context = self.command(user, session, "CONTEXT")
         spec, credentials, policy = self.resolve(context)

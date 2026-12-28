@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep/core/network/api_client.dart';
@@ -8,6 +12,110 @@ import '../../../support/api_adapter.dart';
 import '../../../support/fake_auth_repository.dart';
 
 void main() {
+  test(
+    'SSE yields real deltas before completion, including split Vietnamese UTF8',
+    () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      const id = '11111111-1111-4111-8111-111111111111';
+      final wire = StreamController<Uint8List>();
+      final adapter = ApiAdapter(
+        (_) => ResponseBody(
+          wire.stream,
+          200,
+          headers: {
+            'content-type': ['text/event-stream; charset=utf-8'],
+          },
+        ),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final repository = RemoteAssistantRepository(
+        ApiClient(dio, auth, 'learner-1'),
+      );
+      final events = StreamIterator(
+        repository.stream(id, [const ChatMessage('user', 'user', 'Synthetic')]),
+      );
+      addTearDown(events.cancel);
+      Future<void> emit(Map<String, Object?> event) async {
+        final data = utf8.encode(
+          'data: ${jsonEncode({'request_id': id, ...event})}\n\n',
+        );
+        for (final byte in data) {
+          wire.add(Uint8List.fromList([byte]));
+        }
+      }
+
+      final first = events.moveNext();
+      await emit({'type': 'delta', 'text': 'Chào '});
+      expect(await first, isTrue);
+      expect(events.current.text, 'Chào ');
+      expect(events.current.complete, isFalse);
+      final second = events.moveNext();
+      await emit({'type': 'delta', 'text': 'bạn'});
+      expect(await second, isTrue);
+      expect(events.current.text, 'bạn');
+      final finalEvent = events.moveNext();
+      await emit({'type': 'done', 'status': 'SUCCEEDED', 'reply': 'Chào bạn'});
+      expect(await finalEvent, isTrue);
+      expect(events.current.complete, isTrue);
+      expect(events.current.text, 'Chào bạn');
+      expect(await events.moveNext(), isFalse);
+      await wire.close();
+      expect(adapter.requests.single.uri.path, '/v1/assistant/chat/stream');
+      expect(adapter.requests.single.headers['Idempotency-Key'], id);
+      expect(
+        adapter.requests.single.headers['Authorization'],
+        'Bearer test-access-token',
+      );
+    },
+  );
+
+  for (final ending in ['truncated', 'mismatch', 'wrong_id', 'error']) {
+    test('SSE rejects $ending without claiming a completed answer', () async {
+      final auth = FakeAuthRepository()..signedIn();
+      addTearDown(auth.dispose);
+      const id = '11111111-1111-4111-8111-111111111111';
+      final frames = [
+        {'request_id': id, 'type': 'delta', 'text': 'Synthetic partial'},
+        if (ending != 'truncated')
+          {
+            'request_id': ending == 'wrong_id' ? 'another' : id,
+            'type': ending == 'error' ? 'error' : 'done',
+            'code': 'upstream_secret',
+            'status': 'SUCCEEDED',
+            'reply': 'Mismatched final',
+          },
+      ];
+      final adapter = ApiAdapter(
+        (_) => ResponseBody.fromString(
+          frames.map((f) => 'data: ${jsonEncode(f)}\n\n').join(),
+          200,
+          headers: {
+            'content-type': ['text/event-stream'],
+          },
+        ),
+      );
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+        ..httpClientAdapter = adapter;
+      addTearDown(dio.close);
+      final updates = <ChatUpdate>[];
+      final result = RemoteAssistantRepository(
+        ApiClient(dio, auth, 'learner-1'),
+      ).stream(id, [const ChatMessage('user', 'user', 'Synthetic')]);
+      await expectLater(
+        result.map((u) {
+          updates.add(u);
+          return u;
+        }).drain<void>(),
+        throwsA(isA<AssistantFailure>()),
+      );
+      expect(updates.length, 1);
+      expect(updates.single.complete, isFalse);
+    });
+  }
+
   test('Chat uses backend bearer auth and stable request key, never provider settings', () async {
     final auth = FakeAuthRepository()..signedIn();
     addTearDown(auth.dispose);

@@ -93,6 +93,8 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
                               parts: [TextPart(m.text)],
                             ),
                         ],
+                        partialReply: state.partialReply,
+                        partialReplyId: '${state.pending?.id}-reply',
                         responding: state.busy,
                         failed: state.error != null,
                         errorMessage: state.error,

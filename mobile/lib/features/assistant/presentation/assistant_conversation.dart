@@ -15,6 +15,8 @@ class AssistantConversation extends StatefulWidget {
     this.onSourceTap,
     this.errorMessage,
     this.scrollInterruptions,
+    this.partialReply = '',
+    this.partialReplyId = 'pending-reply',
   });
 
   final List<AiMessage> messages;
@@ -24,6 +26,7 @@ class AssistantConversation extends StatefulWidget {
   final String? errorMessage;
   final ValueChanged<SourcePart>? onSourceTap;
   final Listenable? scrollInterruptions;
+  final String partialReply, partialReplyId;
 
   @override
   State<AssistantConversation> createState() => _AssistantConversationState();
@@ -48,7 +51,8 @@ class _AssistantConversationState extends State<AssistantConversation> {
     }
     if (oldWidget.messages.lastOrNull?.id != widget.messages.lastOrNull?.id ||
         oldWidget.messages.lastOrNull?.text !=
-            widget.messages.lastOrNull?.text) {
+            widget.messages.lastOrNull?.text ||
+        oldWidget.partialReply != widget.partialReply) {
       _scheduleLatest();
     }
   }
@@ -105,13 +109,25 @@ class _AssistantConversationState extends State<AssistantConversation> {
   @override
   Widget build(BuildContext context) {
     // Only public user/assistant content is supported in this learning surface.
-    final visible = widget.messages
-        .where(
-          (m) =>
-              (m.role == AiRole.user || m.role == AiRole.assistant) &&
-              m.parts.any((part) => part is TextPart || part is SourcePart),
-        )
-        .toList(growable: false);
+    final visible =
+        [
+              ...widget.messages,
+              if (widget.partialReply.isNotEmpty)
+                AiMessage(
+                  id: widget.partialReplyId,
+                  role: AiRole.assistant,
+                  status: widget.responding
+                      ? AiMessageStatus.streaming
+                      : AiMessageStatus.error,
+                  parts: [TextPart(widget.partialReply)],
+                ),
+            ]
+            .where(
+              (m) =>
+                  (m.role == AiRole.user || m.role == AiRole.assistant) &&
+                  m.parts.any((part) => part is TextPart || part is SourcePart),
+            )
+            .toList(growable: false);
     return Column(
       children: [
         Expanded(
@@ -132,7 +148,8 @@ class _AssistantConversationState extends State<AssistantConversation> {
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.all(AppSpacing.xxl),
-                    showLoader: widget.responding,
+                    showLoader:
+                        widget.responding && widget.partialReply.isEmpty,
                     messageBuilder: (_, message) => AssistantMessage(
                       key: ValueKey(message.id),
                       message: message,
@@ -182,8 +199,9 @@ class AssistantMessage extends StatelessWidget {
             message: message,
             // Sources are grouped below; internal reasoning, tool payloads,
             // files and unknown data are never rendered by default.
-            partBuilder: (_, part, _) =>
-                part is TextPart ? null : const SizedBox.shrink(),
+            partBuilder: (_, part, _) => part is TextPart
+                ? (!complete ? AiResponse(text: part.text) : null)
+                : const SizedBox.shrink(),
           ),
           if (assistant && complete && sources.isNotEmpty) ...[
             Text(

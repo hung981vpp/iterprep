@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iterprep/core/network/api_client.dart';
@@ -5,6 +7,11 @@ import 'package:iterprep/features/assistant/assistant_providers.dart';
 import 'package:iterprep/features/assistant/domain/assistant_repository.dart';
 
 class RepositoryFixture implements AssistantRepository {
+  @override
+  Stream<ChatUpdate> stream(String id, List<ChatMessage> messages) async* {
+    yield ChatUpdate.complete(await send(id, messages));
+  }
+
   final ids = <String>[];
   bool fail = true;
   @override
@@ -15,7 +22,91 @@ class RepositoryFixture implements AssistantRepository {
   }
 }
 
+class StreamingFixture implements AssistantRepository {
+  final updates = StreamController<ChatUpdate>();
+  @override
+  Future<String> send(String id, List<ChatMessage> messages) =>
+      throw UnimplementedError();
+  @override
+  Stream<ChatUpdate> stream(String id, List<ChatMessage> messages) =>
+      updates.stream;
+}
+
 void main() {
+  test(
+    'real deltas update a partial bubble without becoming conversation history',
+    () async {
+      final repository = StreamingFixture();
+      final container = ProviderContainer(
+        overrides: [
+          assistantRepositoryProvider.overrideWithValue(repository),
+          apiUserIdProvider.overrideWithValue('synthetic-user'),
+        ],
+      );
+      final subscription = container.listen(
+        assistantControllerProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      addTearDown(container.dispose);
+      final pending = container
+          .read(assistantControllerProvider.notifier)
+          .send('Synthetic question');
+      repository.updates.add(const ChatUpdate.delta('Xin '));
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(assistantControllerProvider).partialReply, 'Xin ');
+      expect(container.read(assistantControllerProvider).busy, isTrue);
+      expect(container.read(assistantControllerProvider).messages, isEmpty);
+      repository.updates.add(const ChatUpdate.delta('chào'));
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(assistantControllerProvider).partialReply,
+        'Xin chào',
+      );
+      repository.updates.add(const ChatUpdate.complete('Xin chào'));
+      expect(await pending, isTrue);
+      expect(
+        container.read(assistantControllerProvider).messages.last.text,
+        'Xin chào',
+      );
+      expect(container.read(assistantControllerProvider).partialReply, isEmpty);
+      await repository.updates.close();
+    },
+  );
+
+  test(
+    'interrupted streaming retains partial text but never adds it to history',
+    () async {
+      final repository = StreamingFixture();
+      final container = ProviderContainer(
+        overrides: [
+          assistantRepositoryProvider.overrideWithValue(repository),
+          apiUserIdProvider.overrideWithValue('synthetic-user'),
+        ],
+      );
+      final subscription = container.listen(
+        assistantControllerProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      addTearDown(container.dispose);
+      final pending = container
+          .read(assistantControllerProvider.notifier)
+          .send('Synthetic question');
+      repository.updates.add(const ChatUpdate.delta('Incomplete'));
+      repository.updates.addError(
+        const AssistantFailure('Synthetic interruption'),
+      );
+      expect(await pending, isFalse);
+      final state = container.read(assistantControllerProvider);
+      expect(state.messages, isEmpty);
+      expect(state.partialReply, 'Incomplete');
+      expect(state.busy, isFalse);
+      expect(state.canRetry, isTrue);
+      await repository.updates.close();
+    },
+  );
+
   test('Resubmission reuses the request ID after an unknown outcome', () async {
     final repository = RepositoryFixture();
     final container = ProviderContainer(

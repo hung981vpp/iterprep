@@ -15,10 +15,12 @@ gói trong notices. Không sao chép hoặc sửa source thư viện.
 | `AiLoader`, `AiErrorBanner` | Chỉ xuất hiện theo trạng thái/callback được truyền vào |
 
 Màn runtime nhận message từ controller/repository chat thật; không có dữ liệu
-hội thoại mẫu. Khi gửi, hiện tin người dùng và loader; chỉ tạo message assistant
-sau phản hồi backend thật. Draft giữ khi lỗi, chỉ xóa nếu còn khớp nội dung đã
-gửi thành công. Retry khi mất phản hồi dùng lại request ID. Logout xóa hội thoại
-và bỏ phản hồi đến muộn. Chat hiện trả trọn câu trả lời, chưa stream token,
+hội thoại mẫu. Khi gửi, hiện tin người dùng và loader; khi có delta SSE thật,
+bong bóng AI nền surface cập nhật ngay bằng `AiResponse`, không timer/blur
+reveal. Bỏ loader khi có nội dung, chỉ hiện sao chép sau receipt thành công.
+Ô nhập xóa ngay khi submit hợp lệ, giữ draft mới khi reply về. Tin/partial
+giữ khi lỗi; retry dùng lại request ID. Logout xóa hội thoại và bỏ phản hồi muộn.
+Chat dùng streaming thật qua backend; chưa có
 không có RAG citations thật, lịch sử đa thiết bị, đánh giá phản hồi hoặc voice.
 Các trạng thái đó được xem bằng fixture synthetic trong widget tests; không có
 chế độ giả phản hồi ẩn trong app.
@@ -29,7 +31,8 @@ màn hẹp/chữ lớn; không patch source thư viện.
 
 `AiComposer` 0.5.1 xóa controller ngay khi submit và chỉ có `enabled` chung cho
 cả editor/gửi. Vì cần giữ soạn nháp trong khi chưa gửi được, editor dùng
-`CupertinoTextField`, nút gửi riêng và loader, không patch package hoặc giả callback.
+`CupertinoTextField` và nút gửi riêng (mờ/khóa khi busy), không patch package
+hoặc giả callback. Loader nằm trong hội thoại khi chờ delta đầu.
 Receipt server có RLS/idempotency, repository chỉ gọi backend, không giữ key model.
 
 Theme/l10n SDK Material nằm riêng trong `AssistantElementsTheme`. Flutter SDK
@@ -47,5 +50,5 @@ nguồn do UI hiển thị là bằng chứng RAG đã kiểm chứng.
 Kiểm tra giữ cùng EditableTextState/focus/draft khi IME đổi chiều cao, đóng/mở,
 chạm ngoài và chữ lớn. Component preview sáng/tối dùng fixture `example.test`;
 font monospace Windows chỉ được đọc khi xuất preview local, không tái phân phối.
-Ảnh/output/debug log không vào Git. Không có thay đổi backend, gateway, model,
-quyền provider, quota, database hoặc kết quả đánh giá năng lực.
+Ảnh/output/debug log không vào Git. Streaming chỉ đổi route/transport hội thoại;
+không đổi gateway/model, quyền provider, quota, schema hoặc kết quả đánh giá năng lực.

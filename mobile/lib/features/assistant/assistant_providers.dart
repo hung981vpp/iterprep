@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,11 +18,13 @@ class AssistantState {
     this.busy = false,
     this.error,
     this.canRetry = false,
+    this.partialReply = '',
   });
   final List<ChatMessage> messages;
   final ChatMessage? pending;
   final bool busy, canRetry;
   final String? error;
+  final String partialReply;
 }
 
 final assistantControllerProvider =
@@ -33,6 +36,7 @@ class AssistantController extends Notifier<AssistantState> {
   String? _requestId;
   List<ChatMessage>? _request;
   int _generation = 0;
+  StreamIterator<ChatUpdate>? _activeStream;
 
   @override
   AssistantState build() {
@@ -40,7 +44,10 @@ class AssistantController extends Notifier<AssistantState> {
     ref.watch(apiUserIdProvider);
     _requestId = null;
     _request = null;
-    ref.onDispose(() => _generation++);
+    ref.onDispose(() {
+      _generation++;
+      _activeStream?.cancel();
+    });
     return const AssistantState();
   }
 
@@ -100,11 +107,38 @@ class AssistantController extends Notifier<AssistantState> {
         generation == _generation &&
         identical(repository, ref.read(assistantRepositoryProvider));
     try {
-      final reply = await repository.send(
-        _requestId!,
-        List.unmodifiable(_request!),
+      final iterator = StreamIterator(
+        repository.stream(_requestId!, List.unmodifiable(_request!)),
       );
+      _activeStream = iterator;
+      String? reply;
+      var partial = '';
+      try {
+        while (await iterator.moveNext()) {
+          if (!current()) return false;
+          final update = iterator.current;
+          if (update.complete) {
+            reply = update.text;
+            break;
+          }
+          partial += update.text;
+          state = AssistantState(
+            messages: completed,
+            pending: user,
+            busy: true,
+            partialReply: partial,
+          );
+        }
+      } finally {
+        await iterator.cancel();
+        if (identical(_activeStream, iterator)) _activeStream = null;
+      }
       if (!current()) return false;
+      if (reply == null) {
+        throw const AssistantFailure(
+          'Câu trả lời chưa hoàn tất. Bạn có thể kiểm tra lại.',
+        );
+      }
       final messages = [
         ...completed,
         user,
@@ -132,6 +166,7 @@ class AssistantController extends Notifier<AssistantState> {
         state = AssistantState(
           messages: completed,
           pending: user,
+          partialReply: state.partialReply,
           error: failure.message,
           canRetry: _requestId != null,
         );
