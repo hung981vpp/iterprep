@@ -407,7 +407,7 @@ void main() {
     ('indexes', iId),
   ]) {
     testWidgets(
-      'Desktop AI $resource opens exact server record and preserves activation warning',
+      'Desktop AI $resource opens exact server record with scoped guidance',
       (tester) async {
         desktop(tester);
         final api = AiFixtureApi();
@@ -423,7 +423,7 @@ void main() {
         expect(find.text('1 bản ghi trên trang này'), findsOneWidget);
         expect(
           find.textContaining('Cần xác minh đầy đủ trước khi kích hoạt'),
-          findsOneWidget,
+          resource == 'providers' ? findsNothing : findsOneWidget,
         );
         await press(
           tester,

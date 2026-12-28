@@ -185,7 +185,7 @@ class AiProviderDetail extends StatelessWidget {
                           ? item.flag('enabled_for_app')
                                 ? 'Dịch vụ đang được dùng trong ứng dụng.'
                                 : 'Đã xác minh API; chưa được bật trong ứng dụng.'
-                          : 'Cần hoàn tất kiểm tra trước khi dùng trong ứng dụng.',
+                          : 'Bạn có thể kiểm tra lại kết nối bất cứ lúc nào.',
                       style: KiteText.of(context).muted,
                     ),
                   ],

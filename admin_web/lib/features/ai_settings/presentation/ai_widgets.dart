@@ -223,28 +223,30 @@ class AiPageFrame extends ConsumerWidget {
           ),
       ],
     );
-    final safetyNotice = KiteTooltip(
-      message: 'Chỉ được kích hoạt khi có quyền đã xác thực, bằng chứng khớp đúng phiên bản và dữ liệu tìm kiếm đủ điều kiện. Thử nghiệm mô phỏng chưa chứng minh dịch vụ thật hoạt động hay nội dung AI có chất lượng.',
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            LucideIcons.lockKeyhole,
-            size: 15,
-            color: KiteColors.of(context).mutedForeground,
-          ),
-          const SizedBox(width: KiteSpace.sm),
-          Expanded(
-            child: Text(
-              currentPath == '/settings/ai'
-                  ? 'Cần xác minh đầy đủ trước khi kích hoạt. Thử nghiệm mô phỏng chưa xác nhận dịch vụ thật.'
-                  : 'Cần xác minh đầy đủ trước khi kích hoạt. Kết quả thử nghiệm mô phỏng chưa chứng minh chất lượng AI hoặc khả năng hoạt động với dịch vụ thật.',
-              style: KiteText.of(context).muted.copyWith(fontSize: 12),
+    final safetyNotice = currentPath.startsWith('/settings/ai/providers')
+        ? const SizedBox.shrink()
+        : KiteTooltip(
+            message: 'Chỉ được kích hoạt khi có quyền đã xác thực, bằng chứng khớp đúng phiên bản và dữ liệu tìm kiếm đủ điều kiện. Thử nghiệm mô phỏng chưa chứng minh dịch vụ thật hoạt động hay nội dung AI có chất lượng.',
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  LucideIcons.lockKeyhole,
+                  size: 15,
+                  color: KiteColors.of(context).mutedForeground,
+                ),
+                const SizedBox(width: KiteSpace.sm),
+                Expanded(
+                  child: Text(
+                    currentPath == '/settings/ai'
+                        ? 'Cần xác minh đầy đủ trước khi kích hoạt. Thử nghiệm mô phỏng chưa xác nhận dịch vụ thật.'
+                        : 'Cần xác minh đầy đủ trước khi kích hoạt. Kết quả thử nghiệm mô phỏng chưa chứng minh chất lượng AI hoặc khả năng hoạt động với dịch vụ thật.',
+                    style: KiteText.of(context).muted.copyWith(fontSize: 12),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
-    );
+          );
     if (currentPath == '/settings/ai') {
       return AdminScrollView(
         padding: const EdgeInsets.all(KiteSpace.xl),
@@ -289,7 +291,7 @@ class AiPageFrame extends ConsumerWidget {
         summary: 'Thiết lập dịch vụ AI bằng thông tin và quyền đã được người vận hành cấp.',
         notes: const [
           'Khóa truy cập chỉ gửi tới máy chủ và không hiển thị lại sau khi lưu.',
-          'Kiểm tra kết nối không tự kích hoạt dịch vụ. Giữ đúng phạm vi và hạn mức được phép.',
+          'Nhấn Kiểm tra kết nối để kiểm tra địa chỉ và model đã chọn.',
         ],
         title: title,
         actions: actions,

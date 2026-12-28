@@ -1,6 +1,20 @@
 # Trạng thái khung phát triển
 
-`feat/ai-one-click-activation` phụ thuộc PR #75 (`92ce8be`). Form/drawer có một
+`feat/ai-connection-test` xếp trên PR #76 (`803db7c`), rút phạm vi form/drawer về
+**Kiểm tra kết nối** theo yêu cầu owner. Gọi `/models`, kiểm tra model đã chọn,
+toast kết quả ngay; không poll, không tạo job, không cần worker/budget/RAG và
+không kích hoạt AI. Khóa đã lưu chỉ được dùng ở backend qua helper kiểm tra Admin.
+Đã PASS 26 test backend liên quan, 67 hồi quy, 79 database, toàn bộ 286 test
+Admin, Flutter analyzer và build web-local. CI code `eef2f2e` PASS. Hai migration
+helper đã áp Cloud; bản sửa tương thích không cần USAGE Auth có thêm 15 test
+đúng điều kiện Cloud và 79 schema check PASS, CI commit `328d5b6` đang chạy.
+Kiểm tra thật ngày 2026-12-28 trả CONNECTED, có model đã chọn trong 484 model.
+Đối chiếu số lượng dữ liệu được bảo vệ khớp trước/sau; không có job, budget,
+inference hay activation mới. Admin 8081 phục vụ đúng hash build mới, backend
+8000 trả 200. Không mở rộng trust ký chính sách hoặc cấp quyền schema Auth.
+Xem [chi tiết](ai-connection-check.md).
+
+Giai đoạn cũ `feat/ai-one-click-activation` phụ thuộc PR #75 (`92ce8be`). Form/drawer từng có một
 thao tác Kiểm tra và bật; job theo admin/session, poll chỉ đọc, claim đúng probe,
 guarded verification/activation và thông báo thiếu cấu hình bằng ngôn ngữ dễ hiểu.
 Coordinator chỉ dùng các quyền đã được operator cấp; không ký chính sách hay tự

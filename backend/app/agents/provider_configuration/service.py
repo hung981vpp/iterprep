@@ -91,6 +91,99 @@ class ConfigurationService:
             ).fetchone()["r"]
             return value(result)
 
+    def check_connection(self, user, identity):
+        """Read /models only: no inference, job, permit, proof or activation."""
+        from pydantic import SecretStr
+
+        from app.agents.provider_transport.contracts import Limits
+
+        with self.transaction(user) as c:
+            provider = self.provider(c, identity)
+            cfg = provider["config"]
+            if cfg["profile"] != "STANDARD_V1":
+                raise ControlError("provider_unsupported_capability", 422)
+            heads = self.heads(c)
+            if not heads or not heads["security_id"]:
+                raise ControlError("operator_policy_unavailable", 503)
+            pinned_row, pinned = self.policy(c, provider["security_id"], "SECURITY")
+            _, current = self.policy(c, heads["security_id"], "SECURITY")
+            if ref(pinned_row) != cfg["security_policy_ref"]:
+                raise ControlError("policy_reference_mismatch")
+            if any(
+                cfg["base_url"] not in p.allowed_base_urls
+                or "STANDARD_V1" not in p.allowed_profiles
+                for p in (pinned, current)
+            ):
+                raise ControlError("provider_destination_not_allowed", 422)
+            encrypted = c.execute(
+                "select app_private.ai_connection_check_context(%s,%s) as v",
+                (identity, self.environment),
+            ).fetchone()["v"]
+            secret = self.keys.decrypt(
+                encrypted,
+                {
+                    "credential_id": str(provider["credential_id"]),
+                    "provider_key": str(provider["provider_key"]),
+                    "purpose": provider["purpose"],
+                    "base_url": cfg["base_url"],
+                    "environment": self.environment,
+                    "format": 1,
+                },
+            )
+            policy = pinned.model_copy(
+                update={
+                    "allowed_base_urls": (cfg["base_url"],),
+                    "limits": Limits.model_validate_json(
+                        __import__("json").dumps(
+                            {
+                                k: min(
+                                    v, current.limits.model_dump()[k], pinned.limits.model_dump()[k]
+                                )
+                                for k, v in cfg["limits"].items()
+                            }
+                        )
+                    ),
+                    "denied_networks": tuple(
+                        sorted(set(pinned.denied_networks) | set(current.denied_networks))
+                    ),
+                }
+            )
+            guard = heads["security_id"]
+        try:
+            models = self.catalog_reader(
+                policy,
+                {
+                    "base_url": cfg["base_url"],
+                    "bearer": SecretStr(secret["bearer"] or ""),
+                    "policy_sha256": pinned_row["sha256"],
+                },
+            )
+        finally:
+            secret.clear()
+            encrypted.clear()
+        # Ignore an in-flight result if authorization or the saved connection changed.
+        with self.transaction(user) as c:
+            latest = self.provider(c, identity)
+            credential = self.credential(c, latest["credential_id"])
+            if (
+                latest["state"] not in ("DRAFT", "VERIFIED")
+                or credential["state"] == "REVOKED"
+                or self.heads(c)["security_id"] != guard
+            ):
+                raise ControlError("configuration_conflict")
+            self.policy(c, guard, "SECURITY")
+            self.policy(c, provider["security_id"], "SECURITY")
+            checked = c.execute("select clock_timestamp() as t").fetchone()["t"]
+        if cfg["model"] not in models:
+            raise ControlError("provider_model_unavailable", 422)
+        return {
+            "provider_id": str(identity),
+            "status": "CONNECTED",
+            "model": cfg["model"],
+            "model_count": len(models),
+            "checked_at": stamp(checked),
+        }
+
     @contextmanager
     def transaction(self, user, *, write=False):
         if self.database is None:

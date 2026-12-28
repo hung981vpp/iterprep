@@ -13,6 +13,28 @@ import '../support/ai_fixtures.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  test('Saved connection check sends no key or activation request', () async {
+    final auth = FakeAuth()..login();
+    addTearDown(auth.close);
+    final adapter = Adapter(
+      (r) => jsonResponse({
+        'provider_id': pId,
+        'status': 'CONNECTED',
+        'model': 'fixture-model',
+        'model_count': 1,
+        'checked_at': '2026-12-28T00:00:00Z',
+      }),
+    );
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+      ..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    final repo = ApiAiSettingsRepository(AdminApi(dio, auth, 'user-1'));
+    final result = await repo.checkConnection(pId);
+    expect(result.model, 'fixture-model');
+    expect(adapter.requests.single.path, endsWith('/$pId/check-connection'));
+    expect(adapter.requests.single.method, 'POST');
+    expect(adapter.requests.single.data, isEmpty);
+  });
   test('Setup rejects claimed success without an active configuration', () {
     expect(
       () => AiConnectionSetup({

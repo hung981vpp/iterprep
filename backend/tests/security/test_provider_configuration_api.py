@@ -38,7 +38,10 @@ def test_unconfigured_control_plane_is_503_not_fake_success(client):
     "body",
     [{"credential": {"bearer": "SYNTHETIC_SECRET_CANARY"}}, {"unknown": "SYNTHETIC_SECRET_CANARY"}],
 )
-@pytest.mark.parametrize("path", ["provider-versions", "models/discover"])
+@pytest.mark.parametrize(
+    "path",
+    ["provider-versions", "models/discover", f"provider-versions/{uuid4()}/check-connection"],
+)
 def test_validation_never_echoes_secret_input(client, body, path):
     r = client.post(
         f"/v1/admin/ai/{path}",

@@ -286,14 +286,17 @@ void main() {
             final drawer = find.byType(AdminDetailDrawer);
             final warning = find.textContaining(
               route == '/settings/ai/providers/$pId'
-                  ? 'Cần hoàn tất kiểm tra trước khi dùng trong ứng dụng.'
+                  ? 'Bạn có thể kiểm tra lại kết nối bất cứ lúc nào.'
                   : 'Cần xác minh đầy đủ trước khi kích hoạt',
             );
             expect(
               drawer.evaluate().isEmpty
                   ? warning
                   : find.descendant(of: drawer, matching: warning),
-              findsOneWidget,
+              route.startsWith('/settings/ai/providers') &&
+                      route != '/settings/ai/providers/$pId'
+                  ? findsNothing
+                  : findsOneWidget,
             );
           }
           expect(adapter.requests.where((r) => r.method != 'GET'), isEmpty);
@@ -1082,142 +1085,111 @@ void main() {
       },
     );
   }
-  testWidgets(
-    'Form saves then checks with no technical inputs or second confirmation',
-    (tester) async {
-      final api = AiFixtureApi()..providerPolicyReady = true;
-      final writes = <String>[];
-      final adapter = Adapter((r) {
-        if (r.method == 'POST' && !r.path.endsWith('models/discover')) {
-          writes.add(r.path);
-        }
-        if (r.path.endsWith('/check-and-enable') ||
-            r.path.endsWith('/connection-setups/$jId')) {
-          return jsonResponse({
-            'id': jId,
-            'provider_id': pId,
-            'status': 'FAILED',
-            'phase': 'DONE',
-            'result_code': 'setup_application_config_missing',
-            'active_config_id': null,
-          }, status: r.method == 'POST' ? 202 : 200);
-        }
-        return api.aiRespond(r);
-      });
-      final c = await mountAdmin(
-        tester,
-        auth: FakeAuth()..login(),
-        adapter: adapter,
-      );
-      c.read(routerProvider).go('/settings/ai/providers/new');
-      await tester.pumpAndSettle();
-      for (final e in {
-        'base_url': 'https://provider.example/v1',
-        'model': 'SYNTHETIC-generation',
-        'bearer': 'SYNTHETIC_KEY',
-      }.entries) {
-        final field = find.byKey(ValueKey('ai-field-${e.key}'));
-        await tester.ensureVisible(field);
-        await tester.enterText(field, e.value);
+  testWidgets('Form checks connectivity without saving, jobs or activation', (
+    tester,
+  ) async {
+    final api = AiFixtureApi()..providerPolicyReady = true;
+    final writes = <String>[];
+    final adapter = Adapter((r) {
+      if (r.path.endsWith('/models/discover')) {
+        return jsonResponse({
+          'models': ['SYNTHETIC-generation'],
+        });
       }
-      await tester.ensureVisible(find.text('Kiểm tra và bật'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Kiểm tra và bật'));
-      await tester.pumpAndSettle();
-      expect(writes, [
-        'admin/ai/provider-versions',
-        'admin/ai/provider-versions/$pId/check-and-enable',
-      ]);
-      expect(find.byType(ShadDialog), findsNothing);
-      expect(find.byType(AiProviderDetail), findsOneWidget);
-      expect(
-        find.textContaining('Máy chủ chưa có đủ cấu hình AI'),
-        findsWidgets,
-      );
-      expect(find.text('Đang dùng trong ứng dụng'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+      if (r.method == 'POST') writes.add(r.path);
+      return api.aiRespond(r);
+    });
+    final c = await mountAdmin(
+      tester,
+      auth: FakeAuth()..login(),
+      adapter: adapter,
+    );
+    c.read(routerProvider).go('/settings/ai/providers/new');
+    await tester.pumpAndSettle();
+    for (final e in {
+      'base_url': 'https://provider.example/v1',
+      'model': 'SYNTHETIC-generation',
+      'bearer': 'SYNTHETIC_KEY',
+    }.entries) {
+      final field = find.byKey(ValueKey('ai-field-${e.key}'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, e.value);
+    }
+    await tester.ensureVisible(find.text('Kiểm tra kết nối'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kiểm tra kết nối'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    expect(find.text('Kết nối thành công.'), findsWidgets);
+    expect(find.text('Lưu kết nối'), findsOneWidget);
+    expect(find.text('Kiểm tra và bật'), findsNothing);
+    expect(find.byType(ShadDialog), findsNothing);
+    expect(find.byType(AiProviderDetail), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
-  testWidgets(
-    'Logout discards an in-flight setup response and never starts polling',
-    (tester) async {
-      final api = AiFixtureApi();
-      final auth = FakeAuth()..login();
-      final pending = Completer<ResponseBody>();
-      var polls = 0;
-      final adapter = Adapter((r) {
-        if (r.path.endsWith('/check-and-enable')) return pending.future;
-        if (r.path.contains('/connection-setups/')) polls++;
-        return api.aiRespond(r);
-      });
-      final c = await mountAdmin(tester, auth: auth, adapter: adapter);
-      c.read(routerProvider).go('/settings/ai/providers/$pId');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Kiểm tra và bật'));
-      await tester.pump();
-      await auth.signOut();
-      await tester.pumpAndSettle();
-      pending.complete(
-        jsonResponse({
-          'id': jId,
-          'provider_id': pId,
-          'status': 'RUNNING',
-          'phase': 'TESTING',
-          'result_code': null,
-          'active_config_id': null,
-        }, status: 202),
-      );
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5));
-      expect(polls, 0);
-      expect(find.text('Đang kiểm tra API…'), findsNothing);
-      expect(find.text('Đang dùng trong ứng dụng'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  testWidgets('Logout discards an in-flight connection check without polling', (
+    tester,
+  ) async {
+    final api = AiFixtureApi();
+    final auth = FakeAuth()..login();
+    final pending = Completer<ResponseBody>();
+    var polls = 0;
+    final adapter = Adapter((r) {
+      if (r.path.endsWith('/check-connection')) return pending.future;
+      if (r.path.contains('/connection-setups/')) polls++;
+      return api.aiRespond(r);
+    });
+    final c = await mountAdmin(tester, auth: auth, adapter: adapter);
+    c.read(routerProvider).go('/settings/ai/providers/$pId');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kiểm tra kết nối'));
+    await tester.pump();
+    await auth.signOut();
+    await tester.pumpAndSettle();
+    pending.complete(
+      jsonResponse({
+        'provider_id': pId,
+        'status': 'CONNECTED',
+        'model': 'SYNTHETIC-generation',
+        'model_count': 1,
+        'checked_at': '2026-12-28T00:00:00Z',
+      }),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    expect(polls, 0);
+    expect(find.text('Kết nối thành công.'), findsNothing);
+    expect(find.text('Đang dùng trong ứng dụng'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final succeeds in [true, false]) {
     testWidgets(
-      'One click polls without extra POSTs; fixture success=$succeeds',
+      'Saved connection makes one request, no activation; success=$succeeds',
       (tester) async {
         final api = AiFixtureApi();
-        var complete = false;
-        var posts = 0;
+        var checks = 0;
         var polls = 0;
-        Map<String, dynamic> result() => {
-          'id': jId,
-          'provider_id': pId,
-          'status': complete ? (succeeds ? 'SUCCEEDED' : 'FAILED') : 'RUNNING',
-          'phase': complete ? 'DONE' : 'TESTING',
-          'result_code': complete
-              ? (succeeds
-                    ? 'setup_enabled'
-                    : 'setup_test_authorization_missing')
-              : null,
-          'active_config_id': complete && succeeds ? cId : null,
-        };
         final adapter = Adapter((r) {
-          if (r.path.endsWith('/check-and-enable')) {
-            posts++;
+          if (r.path.endsWith('/check-connection')) {
+            checks++;
             expect(r.data, isEmpty);
-            expect(r.headers['Idempotency-Key'], isNotEmpty);
-            return jsonResponse(result(), status: 202);
+            return succeeds
+                ? jsonResponse({
+                    'provider_id': pId,
+                    'status': 'CONNECTED',
+                    'model': 'SYNTHETIC-generation',
+                    'model_count': 1,
+                    'checked_at': '2026-12-28T00:00:00Z',
+                  })
+                : jsonResponse({
+                    'detail': {'code': 'provider_model_unavailable'},
+                  }, status: 422);
           }
-          if (r.path.endsWith('/connection-setups/$jId')) {
+          if (r.path.contains('/connection-setups/') ||
+              r.path.endsWith('/check-and-enable')) {
             polls++;
-            expect(r.method, 'GET');
-            return jsonResponse(result());
-          }
-          if (r.path.endsWith('/provider-versions/$pId')) {
-            return jsonResponse(
-              envelope({
-                'provider': {
-                  ...providerJson,
-                  'enabled_for_app': complete && succeeds,
-                },
-              }),
-            );
           }
           return api.aiRespond(r);
         });
@@ -1228,51 +1200,33 @@ void main() {
         );
         c.read(routerProvider).go('/settings/ai/providers/$pId');
         await tester.pumpAndSettle();
-        expect(posts, 0);
-        await tester.tap(find.text('Kiểm tra và bật'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('Đang kiểm tra API…'), findsOneWidget);
+        expect(checks, 0);
+        await tester.tap(find.text('Kiểm tra kết nối'));
+        await tester.pumpAndSettle();
+        expect(checks, 1);
+        expect(polls, 0);
         expect(find.text('Đang dùng trong ứng dụng'), findsNothing);
-        expect(posts, 1);
-        complete = true;
-        await tester.pump(const Duration(seconds: 2));
-        await tester.pumpAndSettle();
-        expect(polls, 1);
-        expect(posts, 1);
-        if (succeeds) {
-          expect(find.text('Đang dùng trong ứng dụng'), findsOneWidget);
-        } else {
-          expect(
-            find.textContaining('Máy chủ chưa được cấp hạn mức'),
-            findsWidgets,
-          );
-          expect(find.text('Đang dùng trong ứng dụng'), findsNothing);
-        }
-        await tester.pump(const Duration(seconds: 5));
-        expect(polls, 1);
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            succeeds
+                ? 'Kết nối thành công.'
+                : 'Đã kết nối nhưng không tìm thấy model đã chọn.',
+          ),
+          findsWidgets,
+        );
+        await tester.pump(const Duration(seconds: 6));
+        expect(checks, 1);
+        expect(polls, 0);
         expect(tester.takeException(), isNull);
       },
     );
   }
 
-  testWidgets('Closing the provider drawer stops polling', (tester) async {
+  testWidgets('Legacy setup URL never resumes background jobs', (tester) async {
     final api = AiFixtureApi();
     var polls = 0;
     final adapter = Adapter((r) {
-      if (r.path.endsWith('/connection-setups/$jId')) {
-        polls++;
-        return jsonResponse({
-          'id': jId,
-          'provider_id': pId,
-          'status': 'RUNNING',
-          'phase': 'TESTING',
-          'result_code': null,
-          'active_config_id': null,
-        });
-      }
+      if (r.path.contains('/connection-setups/')) polls++;
       return api.aiRespond(r);
     });
     final c = await mountAdmin(
@@ -1281,14 +1235,11 @@ void main() {
       adapter: adapter,
     );
     c.read(routerProvider).go('/settings/ai/providers/$pId?setup=$jId');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(polls, 1);
-    c.read(routerProvider).go('/frameworks');
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 6));
-    expect(polls, 1);
+    expect(polls, 0);
+    c.read(routerProvider).go('/frameworks');
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 

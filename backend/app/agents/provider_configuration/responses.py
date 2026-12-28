@@ -21,6 +21,14 @@ class ModelCatalog(Safe):
     models: list[str] = Field(max_length=2000)
 
 
+class ConnectionCheck(Safe):
+    provider_id: str
+    status: Literal["CONNECTED"]
+    model: str
+    model_count: int = Field(ge=1, le=2000)
+    checked_at: str
+
+
 class ConnectionSetup(Safe):
     id: str
     provider_id: str

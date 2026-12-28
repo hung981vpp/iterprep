@@ -172,6 +172,7 @@ class AiImpact {
 }
 
 abstract interface class AiSettingsRepository {
+  Future<AiConnectionCheck> checkConnection(String providerId);
   Future<AiConnectionSetup> startSetup(String providerId, String key);
   Future<AiConnectionSetup> setupStatus(String id);
   Future<List<String>> discoverModels(String baseUrl, String apiKey);
@@ -193,6 +194,24 @@ abstract interface class AiSettingsRepository {
     AiImpact? impact,
   });
   Future<Map<String, dynamic>> preview(Map<String, dynamic> body);
+}
+
+class AiConnectionCheck {
+  AiConnectionCheck(Map source)
+    : providerId = source['provider_id'] as String,
+      model = source['model'] as String,
+      checkedAt = DateTime.parse(source['checked_at'] as String) {
+    if (source['status'] != 'CONNECTED' ||
+        model.isEmpty ||
+        model.length > 200 ||
+        source['model_count'] is! int ||
+        source['model_count'] < 1 ||
+        source['model_count'] > 2000) {
+      throw const FormatException('Kết quả kiểm tra chưa hợp lệ.');
+    }
+  }
+  final String providerId, model;
+  final DateTime checkedAt;
 }
 
 class AiConnectionSetup {

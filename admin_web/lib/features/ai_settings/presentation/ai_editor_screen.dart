@@ -5,6 +5,7 @@ import 'package:kite_ui/shadcn.dart';
 import 'package:kite_ui/kite_ui.dart';
 
 import '../../../core/theme/admin_theme.dart';
+import '../../../core/network/admin_api.dart';
 import '../../../shared/widgets/admin_widgets.dart';
 import '../../auth/auth_providers.dart';
 import '../ai_settings_providers.dart';
@@ -35,6 +36,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
   final providerKey = aiUuid(), indexKey = aiUuid();
   String key = aiUuid();
   String? error;
+  String? connectionMessage;
   Map<String, dynamic>? preview;
   final advanced = ShadAccordionController<String>();
 
@@ -72,6 +74,13 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     if (controllers.containsKey('source_id') && widget.target != null) {
       controllers['source_id']!.text = widget.target!.id;
     }
+    for (final name in ['base_url', 'model', 'bearer']) {
+      controllers[name]?.addListener(() {
+        if (mounted && connectionMessage != null) {
+          setState(() => connectionMessage = null);
+        }
+      });
+    }
   }
 
   void clearSecrets() {
@@ -105,6 +114,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
 
   @override
   void dispose() {
+    connectionMessage = null;
     advanced.dispose();
     for (final c in controllers.values) {
       c.clear();
@@ -242,7 +252,42 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     return input;
   }
 
-  Future<void> submit({bool previewOnly = false, bool enable = false}) async {
+  Future<void> checkConnection() async {
+    final actor = ref.read(adminUserIdProvider);
+    final session = ref.read(adminSessionProvider);
+    final url = controllers['base_url']!.text.trim();
+    final model = controllers['model']!.text.trim();
+    final secret = controllers['bearer']!.text.trim();
+    if (url.isEmpty || model.isEmpty || secret.isEmpty) {
+      setState(() => error = 'Nhập địa chỉ API, model và API key để kiểm tra.');
+      return;
+    }
+    setState(() {
+      error = null;
+      connectionMessage = null;
+    });
+    final result = await ref.read(aiCommandsProvider.notifier).run((r) async {
+      final models = await r.discoverModels(url, secret);
+      if (!models.contains(model)) {
+        throw const ApiFailure(
+          'Đã kết nối nhưng không tìm thấy model đã chọn.',
+        );
+      }
+      return true;
+    });
+    if (!mounted ||
+        actor != ref.read(adminUserIdProvider) ||
+        !identical(session, ref.read(adminSessionProvider))) {
+      return;
+    }
+    if (result == true) {
+      setState(() => connectionMessage = 'Kết nối thành công.');
+    } else {
+      clearSecrets();
+    }
+  }
+
+  Future<void> submit({bool previewOnly = false}) async {
     final actor = ref.read(adminUserIdProvider);
     final session = ref.read(adminSessionProvider);
     final repository = ref.read(aiSettingsRepositoryProvider);
@@ -301,23 +346,6 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
       setState(() => preview = result);
     }
     if (result is AiRecord) {
-      String? setupId;
-      if (enable &&
-          widget.mode == 'create-provider' &&
-          actor == ref.read(adminUserIdProvider) &&
-          identical(session, ref.read(adminSessionProvider)) &&
-          identical(repository, ref.read(aiSettingsRepositoryProvider))) {
-        final setup = await ref
-            .read(aiCommandsProvider.notifier)
-            .run((r) => r.startSetup(result.id, aiUuid()));
-        if (!mounted ||
-            actor != ref.read(adminUserIdProvider) ||
-            !identical(session, ref.read(adminSessionProvider)) ||
-            !identical(repository, ref.read(aiSettingsRepositoryProvider))) {
-          return;
-        }
-        setupId = setup?.id;
-      }
       final path = switch (widget.mode) {
         'create-provider' => 'providers',
         'verify' => 'providers',
@@ -326,9 +354,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         'validate-index' => 'indexes',
         _ => 'configs',
       };
-      context.go(
-        '/settings/ai/$path/${result.id}${setupId == null ? '' : '?setup=$setupId'}',
-      );
+      context.go('/settings/ai/$path/${result.id}');
     }
   }
 
@@ -570,7 +596,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
         ),
         const SizedBox(height: KiteSpace.sm),
         Text(
-          'Kiểm tra API thật bằng dữ liệu mẫu; chỉ bật khi đủ điều kiện. Bạn cũng có thể lưu nháp.',
+          'Kiểm tra kết nối trước khi lưu để chắc chắn có model bạn cần.',
           style: KiteText.of(context).muted,
         ),
       ],
@@ -640,6 +666,8 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                 AdminToastNotice(error!, tone: AdminNoticeTone.error),
               if (command.error != null)
                 AdminToastNotice(command.error!, tone: AdminNoticeTone.error),
+              if (connectionMessage case final message?)
+                AdminToastNotice(message, tone: AdminNoticeTone.success),
               if (command.busy)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AdminSpacing.md),
@@ -676,14 +704,14 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                     ),
                   if (widget.mode == 'create-provider')
                     AiButton(
-                      'Lưu kết nối',
-                      onPressed: command.busy || !serverReady ? null : submit,
+                      'Kiểm tra kết nối',
+                      onPressed: command.busy ? null : checkConnection,
                     ),
                   AiButton(
                     widget.mode == 'test'
                         ? 'Gửi yêu cầu kiểm tra'
                         : widget.mode == 'create-provider'
-                        ? 'Kiểm tra và bật'
+                        ? 'Lưu kết nối'
                         : 'Xác nhận',
                     primary: true,
                     onPressed:
@@ -691,8 +719,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                             !serverReady ||
                             widget.mode == 'build' && preview == null
                         ? null
-                        : () =>
-                              submit(enable: widget.mode == 'create-provider'),
+                        : submit,
                   ),
                 ],
               ),

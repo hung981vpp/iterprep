@@ -22,7 +22,7 @@ from .contracts import (
     VerificationRequest,
 )
 from .crypto import ControlError
-from .responses import ConnectionSetup, ModelCatalog, Mutation, Read
+from .responses import ConnectionCheck, ConnectionSetup, ModelCatalog, Mutation, Read
 from .service import ConfigurationService
 
 
@@ -111,6 +111,14 @@ Match = Annotated[str, Header(alias="If-Match")]
 @router.post("/models/discover", response_model=ModelCatalog)
 def discover_models(body: ModelCatalogRequest, user: CurrentUser, s: Service):
     return s.models(user.user_id, body)
+
+
+@router.post(
+    "/provider-versions/{identity}/check-connection",
+    response_model=ConnectionCheck,
+)
+def check_connection(identity: UUID, body: ConnectionSetupRequest, user: CurrentUser, s: Service):
+    return s.check_connection(user.user_id, identity)
 
 
 @router.post(

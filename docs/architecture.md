@@ -79,11 +79,15 @@ hướng, gọi suy luận hoặc tự kích hoạt AI. Ô Model có tìm kiếm
 được; đổi kết nối hoặc phiên đăng nhập loại bỏ phản hồi cũ. Cấu hình dùng lại khóa
 và giao thức vendor riêng tiếp tục nhập tên model thủ công.
 
-Kết nối AI có nút **Kiểm tra và bật** điều phối qua job riêng theo admin/session.
-Coordinator dùng quyền/hạn mức đã cấp, chạy probe thật qua transport hiện có,
-xác minh rồi guarded activation; không giữ khóa ký hay tự cấp acceptance. Chưa
-đủ cấu hình máy chủ trả lỗi cụ thể. GET chỉ đọc và không gọi provider. Xem
-[luồng kết nối AI](ai-connection-setup.md) về điều kiện và trạng thái triển khai.
+Theo phạm vi owner rút gọn, form/drawer AI có nút **Kiểm tra kết nối**, chỉ gọi
+`GET /models` qua transport hiện có. Form dùng khóa đang nhập; drawer dùng khóa
+đã mã hóa trên máy chủ qua helper chỉ cho Admin. Không trả context mã hóa/khóa ra
+HTTP, không thêm quyền đọc trực tiếp bảng credential. Kiểm tra cả policy gốc và
+hiện tại, giữ DNS/TLS/SSRF/giới hạn, kiểm tra lại quyền sau khi mạng phản hồi.
+Không tạo job, ký/cấp ngân sách, suy luận hoặc kích hoạt AI. Kết quả là toast,
+không phải bằng chứng mô hình hoạt động hay cấu hình vận hành đủ điều kiện.
+Luồng worker cũ giữ để tương thích/lịch sử, mặc định tắt và không còn gắn vào
+form/drawer. Xem [kiểm tra kết nối](ai-connection-check.md).
 
 Chi tiết dịch vụ AI dùng drawer gọn: model, địa chỉ, giao thức, khóa đã lưu và
 thao tác chỉnh sửa. Mã kỹ thuật và công cụ vận hành nằm trong phần mở rộng;

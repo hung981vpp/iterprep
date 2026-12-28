@@ -37,7 +37,9 @@ with expected(version) as (values
  ('20261224193000'),
  ('20261226033723'),
  ('20261226160000'),
- ('20261227000000')
+ ('20261227000000'),
+ ('20261228052736'),
+ ('20261228054750')
 ), actual as (select version::text from supabase_migrations.schema_migrations)
 select coalesce(e.version,a.version) as version,
  case when e.version is null then 'UNEXPECTED_REMOTE'
