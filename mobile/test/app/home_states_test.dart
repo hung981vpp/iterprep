@@ -78,6 +78,9 @@ ResponseBody Function(RequestOptions) emptyServer() =>
     (request) => jsonResponse({'items': [], 'next_cursor': null});
 
 ResponseBody Function(RequestOptions) goalServer() => (request) {
+  if (request.uri.path.endsWith('/goals/g1/assessments')) {
+    return jsonResponse([]);
+  }
   if (request.uri.path.endsWith('/assessments/current')) {
     return jsonResponse(null);
   }
@@ -231,10 +234,7 @@ void main() {
           );
           if (foreign) expect(find.text('Phiên khác'), findsOneWidget);
           expect(find.textContaining('Hoàn thành ·'), findsOneWidget);
-          expect(
-            find.text('Chưa ghi nhận phiên đánh giá cho mục tiêu này.'),
-            findsNothing,
-          );
+          expect(find.text('Chưa có phiên đánh giá'), findsNothing);
           await capture(
             tester,
             'fixture-dashboard-${foreign ? "foreign" : "exploratory"}',
@@ -256,10 +256,7 @@ void main() {
         expect(find.text('Chưa mở'), findsNothing);
         expect(find.text('0'), findsNothing);
         expect(find.text('Chưa tải được hoạt động.'), findsOneWidget);
-        expect(
-          find.text('Chưa ghi nhận phiên đánh giá cho mục tiêu này.'),
-          findsNothing,
-        );
+        expect(find.text('Chưa có phiên đánh giá'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -488,7 +485,7 @@ void main() {
       testWidgets(
         'a saved goal keeps neutral shortcuts when optional learning reads fail ($mode)',
         (tester) async {
-          await mountHome(tester, goalServer(), dark: dark);
+          final container = await mountHome(tester, goalServer(), dark: dark);
           expect(find.text('Backend Developer'), findsWidgets);
           expect(find.text('Intern · Python'), findsOneWidget);
           expect(find.text('Xem điều kiện đánh giá'), findsOneWidget);
@@ -507,6 +504,18 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           await capture(tester, 'fixture-mobile-home-goal-$mode');
+          final emptyAction = find.byKey(
+            const ValueKey('home-activity-assessment'),
+          );
+          await tester.ensureVisible(emptyAction);
+          await tester.pumpAndSettle();
+          expect(find.text('Chưa có phiên đánh giá'), findsOneWidget);
+          expect(emptyAction.hitTestable(), findsOneWidget);
+          await capture(tester, 'fixture-home-activity-empty-$mode');
+          await tester.tap(emptyAction);
+          await tester.pumpAndSettle();
+          expect(container.read(routerProvider).state.uri.path, '/assessment');
+          expect(tester.takeException(), isNull);
         },
       );
 
