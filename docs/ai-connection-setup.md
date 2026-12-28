@@ -1,5 +1,10 @@
 # Kiểm tra và bật kết nối AI
 
+**Luồng cũ, được thay trên form/drawer bởi [Kiểm tra kết nối](ai-connection-check.md)**
+theo phạm vi owner rút gọn ngày 2026-12-28. Giữ API/job/migration đã có để tương
+thích và bảo toàn lịch sử; không tiếp tục mở rộng quyền ký ngân sách cho thao tác
+kiểm tra kết nối. Cờ nhận setup job vẫn tắt.
+
 Admin có một thao tác chính **Kiểm tra và bật** trên form và drawer kết nối.
 Form lưu một phiên bản nháp trước; lỗi kiểm tra không xóa phiên bản hay khóa đã
 lưu. Người dùng không nhập budget ID, permit ID, acceptance ID, hash hoặc mã tác

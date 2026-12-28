@@ -105,6 +105,8 @@ class AdminApi {
         'provider_destination_not_allowed' =>
           'Địa chỉ API chưa có trong cấu hình được máy chủ cho phép.',
         'provider_unsupported_capability' => 'API không hỗ trợ lấy danh sách model. Bạn vẫn có thể nhập tên model.',
+        'provider_model_unavailable' =>
+          'Đã kết nối nhưng không tìm thấy model đã chọn.',
         'provider_timeout' =>
           'API phản hồi quá lâu. Bạn có thể thử lại hoặc nhập tên model.',
         'provider_busy' => 'Đang kiểm tra kết nối khác. Bạn thử lại sau nhé.',

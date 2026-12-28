@@ -5,6 +5,15 @@ class ApiAiSettingsRepository implements AiSettingsRepository {
   ApiAiSettingsRepository(this.api);
   final AdminApi api;
   @override
+  Future<AiConnectionCheck> checkConnection(String providerId) async =>
+      AiConnectionCheck(
+        await api.request(
+          '$base/provider-versions/${_id(providerId)}/check-connection',
+          method: 'POST',
+          data: const <String, dynamic>{},
+        ) as Map,
+      );
+  @override
   Future<AiConnectionSetup> startSetup(String providerId, String key) async =>
       AiConnectionSetup(
         await api.request(

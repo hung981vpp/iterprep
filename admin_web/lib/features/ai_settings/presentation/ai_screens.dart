@@ -14,7 +14,7 @@ import '../domain/ai_forms.dart';
 import '../domain/ai_models.dart';
 import 'ai_editor_screen.dart';
 import 'ai_provider_detail.dart';
-import 'ai_connection_setup_action.dart';
+import 'ai_connection_check_action.dart';
 import 'ai_widgets.dart';
 
 class AiOverviewScreen extends ConsumerWidget {
@@ -813,12 +813,9 @@ class AiDetailScreen extends ConsumerWidget {
               data: (item) => AiProviderDetail(
                 item: item,
                 busy: command.busy,
-                setupAction: AiConnectionSetupAction(
-                  key: ValueKey('setup-$id'),
+                setupAction: AiConnectionCheckAction(
+                  key: ValueKey('connection-check-$id'),
                   item: item,
-                  initialId: GoRouterState.of(context)
-                      .uri
-                      .queryParameters['setup'],
                 ),
                 onEdit: () =>
                     editor(context, 'create-provider', item, parent: true),
