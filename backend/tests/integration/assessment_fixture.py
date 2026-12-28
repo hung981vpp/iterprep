@@ -19,6 +19,7 @@ def build_fixture(
     parameter_kind="CALIBRATED",
     parameter_scale="synthetic-test-scale",
     question_scope="OPERATIONAL",
+    question_origin="EXPERT",
     measurement_mode="CALIBRATED",
     publication_fixture=False,
 ):
@@ -123,6 +124,7 @@ def build_fixture(
         parameter_kind=parameter_kind,
         parameter_scale=parameter_scale,
         question_scope=question_scope,
+        question_origin=question_origin,
     )
     db.execute("select set_config('request.jwt.claim.sub','',false)")
     database = database_factory(db)
@@ -152,23 +154,40 @@ def add_synthetic_questions(
     parameter_kind="CALIBRATED",
     parameter_scale="synthetic-test-scale",
     question_scope="OPERATIONAL",
+    question_origin="EXPERT",
 ):
     """Guarded writes ONLY to disposable fixtures, never a research/production importer."""
+    batch = None
+    if question_origin == "AI":
+        assert question_scope == "RESEARCH"
+        batch = db.execute(
+            """insert into app_private.question_import_batches
+            (package_name,package_version,artifact_sha256,data_class,provenance,created_by)
+            values(%s,'1',%s,'AI_AUTHORED_CANDIDATE',%s,%s) returning id""",
+            (
+                "SYNTHETIC-only-" + str(uuid4()),
+                uuid4().hex + uuid4().hex,
+                Jsonb({"fixture_only": True}),
+                expert,
+            ),
+        ).fetchone()["id"]
     questions = []
     for i in range(8):
         q = db.execute(
             """insert into app_private.question_versions(version,family_key,skill_id,
-            level,technologies,kind,origin,stem,options,correct_option,explanation,content_hash,created_by,data_scope)
-            values(1,%s,%s,'FRESHER',array['python'],'SINGLE_CHOICE','EXPERT',%s,%s,'A',
-            'SYNTHETIC explanation only',%s,%s,%s) returning id""",
+            level,technologies,kind,origin,stem,options,correct_option,explanation,content_hash,created_by,data_scope,external_batch_id)
+            values(1,%s,%s,'FRESHER',array['python'],'SINGLE_CHOICE',%s,%s,%s,'A',
+            'SYNTHETIC explanation only',%s,%s,%s,%s) returning id""",
             (
                 uuid4(),
                 skills[i % 2],
+                question_origin,
                 "SYNTHETIC fixture question " + str(i),
                 Jsonb([{"id": "A", "text": "Fixture alpha"}, {"id": "B", "text": "Fixture beta"}]),
                 str(i) * 64,
                 expert,
                 question_scope,
+                batch,
             ),
         ).fetchone()["id"]
         db.execute(

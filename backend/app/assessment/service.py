@@ -58,6 +58,7 @@ class AssessmentService:
             technology=scope["technology"],
             scale_key=scope["scale_key"],
             parameter_kind=policy.parameter_kind,
+            measurement_mode=scope.get("measurement_mode", "CALIBRATED"),
             now=now,
             exposed_families=exposed,
         )
