@@ -58,6 +58,7 @@ class AssistantElementsTheme extends StatelessWidget {
             height: 1.5,
           ),
           maxContentWidth: 680,
+          maxBubbleWidthFraction: 1,
           // AssistantMessage owns spacing after the bubble and its actions.
           messageSpacing: 0,
           bubbleRadius: BorderRadius.circular(22),

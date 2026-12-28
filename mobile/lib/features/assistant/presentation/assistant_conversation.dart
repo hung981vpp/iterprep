@@ -149,7 +149,10 @@ class _AssistantConversationState extends State<AssistantConversation> {
                     scrollController: _scroll,
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.all(AppSpacing.xxl),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: AppSpacing.xxl,
+                    ),
                     showLoader:
                         widget.responding && widget.partialReply.isEmpty,
                     messageBuilder: (_, message) => AssistantMessage(
@@ -286,7 +289,7 @@ class AssistantMessage extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 6),
                 Expanded(child: content),
               ],
             )
