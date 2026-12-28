@@ -23,6 +23,12 @@ Lỗi/trống không có danh sách thay thế cố định. Công nghệ/khung 
 lọc theo `career_role_id` và cấp độ, lưu bằng framework ID; lựa chọn nháp không
 được ghi vào cache mục tiêu cũ. Intern/Fresher vẫn là hai cấp độ của onboarding.
 
+Trang chủ Mobile dùng lời chào, thẻ bước tiếp theo và lối tắt tới hồ sơ năng lực,
+lộ trình, AI Agent, mục tiêu và lịch sử. Trang tái sử dụng goal/learning projection;
+ưu tiên thao tác học đang chờ xác minh và giữ nguyên route của nhiệm vụ cụ thể.
+Không suy ra điểm năng lực hoặc tiến độ từ mục tiêu; lỗi đồng bộ khác với mục tiêu
+trống. Họa tiết vòng tròn trên thẻ chỉ để trang trí, không biểu diễn kết quả đo.
+
 Màn Cá nhân không đọc/hiển thị mục tiêu. Menu mở hồ sơ năng lực, lịch sử đánh giá
 và chỉnh tên qua các route/điều kiện đã có; khách được đưa đến đăng nhập khi mở
 mục cá nhân. `/profile/help` tìm kiếm FAQ cục bộ, mở câu trả lời và liên kết tới

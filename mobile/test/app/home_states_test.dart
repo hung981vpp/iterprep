@@ -45,7 +45,7 @@ Future<void> capture(WidgetTester tester, String name) async {
     find.byKey(captureKey),
   );
   await tester.runAsync(() async {
-    final out = Directory('../tmp/stage1-screenshots/after');
+    final out = Directory('../output/research/home-refresh');
     await out.create(recursive: true);
     final image = await boundary.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -94,6 +94,7 @@ Future<ProviderContainer> mountHome(
   FutureOr<ResponseBody> Function(RequestOptions) respond, {
   bool dark = false,
   bool signedIn = true,
+  bool settle = true,
   Size size = const Size(390, 844),
 }) async {
   tester.view.physicalSize = size;
@@ -140,7 +141,19 @@ Future<ProviderContainer> mountHome(
     ),
   );
   container.read(routerProvider).go('/home');
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    // A pending request intentionally keeps the loading indicator animating.
+    // Wait for Auth/router microtasks without waiting for that spinner to stop.
+    for (
+      var frame = 0;
+      frame < 20 && find.text('Đang tải mục tiêu…').evaluate().isEmpty;
+      frame++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
   return container;
 }
 
@@ -215,10 +228,15 @@ void main() {
         tester,
       ) async {
         final release = Completer<void>();
-        await mountHome(tester, (request) async {
-          await release.future;
-          return jsonResponse({'items': [], 'next_cursor': null});
-        }, dark: dark);
+        await mountHome(
+          tester,
+          (request) async {
+            await release.future;
+            return jsonResponse({'items': [], 'next_cursor': null});
+          },
+          dark: dark,
+          settle: false,
+        );
         expect(find.text('Đang đồng bộ mục tiêu'), findsOneWidget);
         expect(find.text('Đang tải mục tiêu…'), findsOneWidget);
         expect(find.text('Đang kiểm tra…'), findsOneWidget);
@@ -291,6 +309,51 @@ void main() {
         },
       );
     }
+    for (final size in [const Size(375, 812), const Size(812, 375)]) {
+      for (final dark in [false, true]) {
+        testWidgets(
+          'Home fits $size dark=$dark with large text and reduced motion',
+          (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = 2;
+            tester.platformDispatcher.accessibilityFeaturesTestValue =
+                const FakeAccessibilityFeatures(disableAnimations: true);
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            addTearDown(
+              tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+            );
+            await mountHome(tester, goalServer(), dark: dark, size: size);
+            expectNeutralShortcuts();
+            expect(find.text('Xem điều kiện đánh giá'), findsOneWidget);
+            final lastLink = find.text('Lịch sử đánh giá và học tập');
+            await tester.ensureVisible(lastLink);
+            await tester.pumpAndSettle();
+            expect(lastLink.hitTestable(), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+    testWidgets('new Home shortcuts open existing AI and profile routes', (
+      tester,
+    ) async {
+      final container = await mountHome(tester, goalServer());
+      for (final entry in {
+        'home-nav-assistant': '/ai',
+        'home-profile': '/profile',
+      }.entries) {
+        container.read(routerProvider).go('/home');
+        await tester.pumpAndSettle();
+        final shortcut = find.byKey(ValueKey(entry.key));
+        await tester.ensureVisible(shortcut);
+        await tester.pumpAndSettle();
+        await tester.tap(shortcut);
+        await tester.pumpAndSettle();
+        expect(container.read(routerProvider).state.uri.path, entry.value);
+        expect(tester.takeException(), isNull);
+      }
+    });
   });
   group('login fixture screenshots', () {
     for (final dark in [false, true]) {
