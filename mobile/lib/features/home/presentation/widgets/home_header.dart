@@ -103,18 +103,18 @@ class HomeHeader extends ConsumerWidget {
                             label: 'Thông báo',
                             child: CupertinoButton(
                               key: const ValueKey('home-notifications'),
-                              padding: EdgeInsets.zero,
+                              padding: const EdgeInsets.all(4),
                               onPressed: () => context.push('/notifications'),
                               child: Container(
-                                width: 48,
-                                height: 48,
+                                width: 36,
+                                height: 36,
                                 decoration: const BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: AppColors.brandCream,
                                 ),
                                 child: Icon(
                                   CupertinoIcons.bell,
-                                  size: 22,
+                                  size: 18,
                                   color: AppColors.homeHeaderSurface.color,
                                 ),
                               ),
