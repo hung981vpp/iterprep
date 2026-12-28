@@ -32,12 +32,13 @@ flutter:
   uses-material-design: true
   assets:
     - assets/third_party/kite-LICENSE.txt
+    - assets/fonts/GoogleSans-OFL.txt
     - ../mobile/assets/branding/app-logo-v1.png
   fonts:
-    - family: BeVietnamPro
+    - family: GoogleSans
       fonts:
-        - asset: assets/fonts/BeVietnamPro-Regular.ttf
-        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
+        - asset: assets/fonts/GoogleSans-Variable.ttf
+        - asset: assets/fonts/GoogleSans-Variable.ttf
           weight: 600
-        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+        - asset: assets/fonts/GoogleSans-Variable.ttf
           weight: 700

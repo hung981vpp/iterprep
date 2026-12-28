@@ -286,7 +286,7 @@ class AdminPageTransitionsBuilder extends PageTransitionsBuilder {
 }
 
 abstract final class AdminTypography {
-  static const family = 'BeVietnamPro';
+  static const family = 'GoogleSans';
 
   static TextStyle display(BuildContext c) => TextStyle(
     fontFamily: family,

@@ -8,8 +8,10 @@ callback native `click.hwungg.iterprep://login-callback`. Supabase Cloud tên
 Các prefix lưu phiên cũ và namespace UUID không đổi khi đổi thương hiệu.
 
 Mobile dùng Google Sans đóng gói offline cho toàn bộ chữ, gồm tiêu đề, ô nhập,
-nút, thanh tab và AI Agent; Admin Web giữ Be Vietnam Pro. `AppTypography.family`
-là nguồn font chung của Mobile. Onboarding thuộc feature `career`:
+nút, thanh tab và AI Agent; Admin Web cũng dùng Google Sans đóng gói offline.
+`AppTypography.family` và `AdminTypography.family` là nguồn font chung của mỗi app;
+Admin dùng cùng font cho theme Kite/Shadcn và màn tải HTML ban đầu.
+Onboarding thuộc feature `career`:
 controller giữ bản nháp ba bước trong bộ nhớ theo tài khoản; lưu qua `goalProvider`
 và repository hiện có. `/start` chọn trang theo mục tiêu đọc từ API, không đánh
 dấu hoàn tất bằng cờ local. `/onboarding` có header/footer cố định và chỉ cuộn

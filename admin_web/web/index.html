@@ -53,8 +53,7 @@
     } catch (_) { /* Use system appearance when browser storage is unavailable. */ }
   </script>
   <style>
-    @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
-    @font-face { font-family: BeVietnamPro; src: url('assets/assets/fonts/BeVietnamPro-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+    @font-face { font-family: GoogleSans; src: url('assets/assets/fonts/GoogleSans-Variable.ttf') format('truetype'); font-weight: 400 700; font-style: normal; font-display: swap; }
     :root {
       color-scheme: light dark;
       --loading-background: #ffffff;
@@ -92,7 +91,7 @@
       padding: 32px 24px;
       background: var(--loading-background);
       color: var(--loading-foreground);
-      font-family: BeVietnamPro, sans-serif;
+      font-family: GoogleSans, sans-serif;
       text-align: center;
     }
     .loading-logo {

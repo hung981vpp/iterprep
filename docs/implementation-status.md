@@ -1,5 +1,11 @@
 # Trạng thái khung phát triển
 
+Admin Web dùng Google Sans đóng gói offline, gồm typography chung, component
+Kite/Shadcn, biểu mẫu và màn tải HTML ban đầu. Font variable và giấy phép OFL
+được giữ trong asset riêng của Admin. Nhánh `style/admin-google-sans` phụ thuộc
+PR #61 (`7b2c9a9`); không thay đổi backend, Auth hoặc dữ liệu.
+Full Admin 262 PASS; analyzer và format PASS.
+
 Theo yêu cầu owner, `feat/mobile-profile-actions` (phụ thuộc PR #60, `7a5ca81`)
 bỏ thẻ mục tiêu và lượt đọc mục tiêu khỏi Cá nhân. Menu thêm lối vào hồ sơ năng
 lực, lịch sử đánh giá, chỉnh thông tin cá nhân, trợ giúp và giới thiệu ứng dụng.
@@ -68,7 +74,8 @@ Theo yêu cầu owner, toàn bộ Mobile dùng Google Sans từ `AppTypography.f
 gồm Auth/onboarding, Home, đánh giá, hồ sơ năng lực, lộ trình, luyện tập,
 AI Agent và Cá nhân. Các chỗ đặt Be Vietnam Pro trực tiếp đã dùng font chung;
 helper font riêng AI Agent được bỏ. Pubspec chỉ đóng gói Google Sans cho chữ,
-kèm giấy phép OFL; font/icon hệ thống không đổi. Admin Web giữ Be Vietnam Pro.
+kèm giấy phép OFL; font/icon hệ thống không đổi. Admin Web cũng dùng Google Sans
+theo yêu cầu mới của owner.
 Nhánh `style/mobile-google-sans` phụ thuộc PR #56 (`3261209`); không đổi backend,
 dữ liệu, màu sắc, kích thước chữ hoặc logic nghiệp vụ.
 Full Mobile 656 PASS, analyzer/format PASS; preview Cá nhân light/dark đã xem.
