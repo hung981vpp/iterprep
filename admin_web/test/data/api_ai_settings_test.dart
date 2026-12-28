@@ -13,6 +13,39 @@ import '../support/ai_fixtures.dart';
 import '../support/fixtures.dart';
 
 void main() {
+  test('Model discovery uses one backend POST and no inference or credential storage', () async {
+    final auth = FakeAuth()..login();
+    addTearDown(auth.close);
+    final calls = <Map<String, dynamic>>[];
+    final adapter = Adapter((r) {
+      calls.add({
+        'path': r.uri.toString(),
+        'method': r.method,
+        'body': {...r.data as Map},
+      });
+      return jsonResponse({
+        'models': ['cx/gpt-5.6-luna(max)'],
+        'ignored': 'SYNTHETIC_METADATA',
+      });
+    });
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example.test/v1/'))
+      ..httpClientAdapter = adapter;
+    addTearDown(dio.close);
+    final repo = ApiAiSettingsRepository(AdminApi(dio, auth, 'user-1'));
+    expect(
+      await repo.discoverModels('https://provider.example/v1', 'SYNTHETIC_KEY'),
+      ['cx/gpt-5.6-luna(max)'],
+    );
+    expect(calls.single, {
+      'path': 'https://api.example.test/v1/admin/ai/models/discover',
+      'method': 'POST',
+      'body': {
+        'base_url': 'https://provider.example/v1',
+        'bearer': 'SYNTHETIC_KEY',
+      },
+    });
+    expect(adapter.requests.single.data, isEmpty);
+  });
   test(
     'Model validation identifies the field without exposing server details',
     () async {

@@ -71,6 +71,14 @@ Form thêm dịch vụ AI lấy policy ref và giới hạn vận chuyển đã 
 cấu hình máy chủ thì chặn lưu và cho tải lại. POST giữ nguyên ref/limits chính xác
 để backend kiểm tra lại; không tự cấp quyền, hiệu lực hoặc kết quả kiểm tra AI.
 
+Form tự tải tên model sau khi nhập địa chỉ và API key mới (chuẩn OpenAI-compatible),
+chờ ngừng nhập 800 ms. `POST /admin/ai/models/discover` chỉ cho Admin, lấy policy
+hiện tại đã xác minh và gọi đúng `GET /models` qua transport pin DNS/TLS hiện có.
+Chỉ trả tên model, không lưu khóa, provider hay bằng chứng kiểm tra. Không chuyển
+hướng, gọi suy luận hoặc tự kích hoạt AI. Ô Model có tìm kiếm/chọn và vẫn nhập tay
+được; đổi kết nối hoặc phiên đăng nhập loại bỏ phản hồi cũ. Cấu hình dùng lại khóa
+và giao thức vendor riêng tiếp tục nhập tên model thủ công.
+
 Màn AI Agent Mobile dùng `flutter_ai_elements` 0.5.1, bản Flutter cộng đồng theo
 vocabulary AI Elements (không phải bộ React của Vercel). Các widget presentation
 `AiEmptyState`, `AiConversationView`, `AiMessageBubble`,

@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+`feat/ai-provider-model-catalog` phụ thuộc PR #73 (`a84cc0d`), thêm tự tải danh
+sách model khi nhập địa chỉ/API key mới: debounce 800 ms, ô nhập có tìm kiếm/chọn
+và luôn cho nhập tay. Backend chỉ gọi `GET /models` tại địa chỉ được policy hiện
+tại cho phép, dùng transport pin DNS/TLS/giới hạn có sẵn; không lưu khóa hay tạo
+bằng chứng kiểm tra. Đổi kết nối/phiên loại bỏ phản hồi cũ. 441 kiểm tra backend,
+275 kiểm tra Admin, Ruff, analyzer và build local PASS. Test expiry dùng DB chung
+được sửa để kiểm tra đúng job và audit một lần, không giả định batch chỉ có một
+job. Local 8081 đã phục vụ đúng hash build mới, backend 8000 trả 200. Chưa thử
+bằng khóa thật, không triển khai production hoặc kích hoạt dịch vụ AI.
+
 `fix/ai-provider-model-alias` phụ thuộc PR #72 (`3d56cf4`), cho phép tên model
 gateway có dấu ngoặc như `cx/gpt-5.6-luna(max)` qua draft, permit và runtime.
 Tên vẫn giữ nguyên trong JSON, tối đa 200 ký tự; không mở rộng URL hay quyền gọi

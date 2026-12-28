@@ -649,17 +649,28 @@ def test_expiration_and_old_window_do_not_reset_authorization(f):
             with f.operator.database.transaction(None) as c:
                 assert (
                     c.execute("select app_private.ai_expire_admin_jobs(100) as n").fetchone()["n"]
-                    == 1
+                    >= 1
                 )
             row = f.db.execute(
                 "select details from app_private.audit_events where action='ai_admin_expiry' "
                 "order by created_at desc limit 1"
             ).fetchone()["details"]
-            assert row["reason_code"] == "DEADLINE_EXPIRED" and row["before"][0]["id"] == str(
-                job_id
+            # The module shares its DB: the batch may also expire earlier fixtures.
+            # Verify our own job rather than assuming it is the batch's only member.
+            assert row["reason_code"] == "DEADLINE_EXPIRED"
+            assert any(job["id"] == str(job_id) for job in row["before"])
+            assert any(
+                job["id"] == str(job_id) and job["status"] == "EXPIRED" for job in row["after"]
             )
-            assert row["after"][0]["status"] == "EXPIRED"
         with pytest.raises(ControlError, match="admin_test_quota_exceeded"):
             f.service.mutate(f.admin, "QUEUE_TEST", uuid4(), request(budget, permit), identity=pid)
     with f.operator.database.transaction(None) as c:
-        assert c.execute("select app_private.ai_expire_admin_jobs(100) as n").fetchone()["n"] == 0
+        c.execute("select app_private.ai_expire_admin_jobs(100)")
+    assert (
+        f.db.execute(
+            "select count(*) as n from app_private.audit_events where action='ai_admin_expiry' "
+            "and details->'after' @> %s",
+            (Jsonb([{"id": str(job_id), "status": "EXPIRED"}]),),
+        ).fetchone()["n"]
+        == 1
+    )

@@ -4,6 +4,29 @@ import '../domain/ai_models.dart';
 class ApiAiSettingsRepository implements AiSettingsRepository {
   ApiAiSettingsRepository(this.api);
   final AdminApi api;
+  @override
+  Future<List<String>> discoverModels(String baseUrl, String apiKey) async {
+    final body = <String, dynamic>{'base_url': baseUrl, 'bearer': apiKey};
+    try {
+      final data = await api.request(
+        '$base/models/discover',
+        method: 'POST',
+        data: body,
+      ) as Map;
+      final models = data['models'];
+      if (models is! List ||
+          models.length > 2000 ||
+          models.any((m) => m is! String || m.isEmpty || m.length > 200)) {
+        throw const ApiFailure(
+          'Danh sách model chưa hợp lệ. Bạn có thể nhập tên model.',
+        );
+      }
+      return List<String>.unmodifiable(models.cast<String>());
+    } finally {
+      body.clear();
+    }
+  }
+
   static const base = 'admin/ai';
   static const resources = {
     'providers': 'provider-versions',

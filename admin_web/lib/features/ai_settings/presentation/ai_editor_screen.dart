@@ -11,6 +11,7 @@ import '../ai_settings_providers.dart';
 import '../domain/ai_forms.dart';
 import '../domain/ai_models.dart';
 import 'ai_widgets.dart';
+import 'ai_model_input.dart';
 
 class AiEditorScreen extends ConsumerStatefulWidget {
   const AiEditorScreen({
@@ -74,9 +75,32 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
   }
 
   void clearSecrets() {
+    if (widget.mode == 'create-provider') {
+      ref.read(aiModelCatalogProvider.notifier).reset();
+    }
     for (final f in fields.where((f) => f.type == 'secret')) {
       controllers[f.key]!.clear();
     }
+  }
+
+  void scheduleCatalog({bool immediate = false}) {
+    if (widget.mode != 'create-provider') return;
+    ref
+        .read(aiModelCatalogProvider.notifier)
+        .schedule(
+          controllers['base_url']!.text.trim(),
+          controllers['bearer']!.text.trim(),
+          enabled:
+              controllers['profile']!.text == 'STANDARD_V1' &&
+              controllers['credential_mode']!.text == 'replace' &&
+              ref
+                      .read(aiObservationProvider(('policies', null)))
+                      .asData
+                      ?.value
+                      .providerDefaults !=
+                  null,
+          immediate: immediate,
+        );
   }
 
   @override
@@ -326,6 +350,13 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
                         preview = null;
                         key = aiUuid();
                       });
+                      if ({
+                        'profile',
+                        'credential_mode',
+                        'bearer_mode',
+                      }.contains(f.key)) {
+                        scheduleCatalog();
+                      }
                     },
             ),
           )
@@ -347,6 +378,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
             maxLength: f.type == 'secret' ? 8192 : 2048,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             onChanged: (_) {
+              if (f.key == 'base_url' || f.key == 'bearer') scheduleCatalog();
               if (preview != null) setState(() => preview = null);
             },
           ),
@@ -374,6 +406,7 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
     final reuse = controllers['credential_mode']!.text == 'reuse';
     final vendor = controllers['profile']!.text == 'XINGCHI_RESPONSES_V1';
     final adapter = fields.firstWhere((f) => f.key == 'adapter');
+    final catalog = ref.watch(aiModelCatalogProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -388,11 +421,15 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
               label: 'Địa chỉ API',
               hint: 'Địa chỉ HTTPS, thường kết thúc bằng /v1.',
             ),
-            field(
-              fields.firstWhere((f) => f.key == 'model'),
-              busy,
+            KiteField(
               label: 'Model',
-              hint: 'Nhập đúng tên model từ nhà cung cấp.',
+              hint: 'Chọn từ API hoặc nhập đúng tên model bạn muốn dùng.',
+              child: AiModelInput(
+                controller: controllers['model']!,
+                models: catalog.models,
+                loading: catalog.loading,
+                enabled: !busy,
+              ),
             ),
           ],
         ),
@@ -407,6 +444,39 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
           Text(
             'Đang dùng lại khóa đã lưu. Đổi trong thiết lập nâng cao.',
             style: KiteText.of(context).muted,
+          ),
+        if (!reuse && controllers['profile']!.text == 'STANDARD_V1')
+          Padding(
+            padding: const EdgeInsets.only(bottom: KiteSpace.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    catalog.loading
+                        ? 'Đang lấy danh sách model…'
+                        : catalog.message ??
+                              (catalog.models.isEmpty
+                                  ? 'Nhập địa chỉ API và API key để tự lấy danh sách model.'
+                                  : '${catalog.models.length} model từ API. Bạn có thể tìm trong ô chọn.'),
+                    style: KiteText.of(context).muted,
+                  ),
+                ),
+                KiteTooltip(
+                  message: 'Tải lại danh sách model',
+                  child: ShadButton.ghost(
+                    key: const ValueKey('ai-model-refresh'),
+                    size: ShadButtonSize.sm,
+                    onPressed:
+                        busy ||
+                            catalog.loading ||
+                            controllers['bearer']!.text.isEmpty
+                        ? null
+                        : () => scheduleCatalog(immediate: true),
+                    child: const Icon(LucideIcons.refreshCw, size: 15),
+                  ),
+                ),
+              ],
+            ),
           ),
         if (configuration.isLoading)
           const Padding(
@@ -489,6 +559,14 @@ class _AiEditorState extends ConsumerState<AiEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mode == 'create-provider') {
+      ref.listen(aiObservationProvider(('policies', null)), (old, next) {
+        if (next.asData?.value.providerDefaults != null &&
+            old?.asData?.value.providerDefaults == null) {
+          scheduleCatalog();
+        }
+      });
+    }
     ref.listen(adminUserIdProvider, (old, next) {
       if (old != next) {
         clearSecrets();

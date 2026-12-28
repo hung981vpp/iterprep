@@ -101,6 +101,27 @@ class AdminApi {
           : null;
       final status = e.response?.statusCode;
       final message = switch (code) {
+        'provider_auth' => 'API chưa chấp nhận khóa này. Kiểm tra lại API key.',
+        'provider_destination_not_allowed' =>
+          'Địa chỉ API chưa có trong cấu hình được máy chủ cho phép.',
+        'provider_unsupported_capability' => 'API không hỗ trợ lấy danh sách model. Bạn vẫn có thể nhập tên model.',
+        'provider_timeout' =>
+          'API phản hồi quá lâu. Bạn có thể thử lại hoặc nhập tên model.',
+        'provider_busy' => 'Đang kiểm tra kết nối khác. Bạn thử lại sau nhé.',
+        'provider_tls' || 'provider_tls_policy' || 'provider_dns_rejected' => 'Địa chỉ API chưa đáp ứng yêu cầu kết nối an toàn. Bạn có thể kiểm tra lại địa chỉ.',
+        'provider_server' ||
+        'provider_request' ||
+        'provider_redirect' ||
+        'provider_compressed_response' ||
+        'provider_protocol' ||
+        'provider_response_too_large' ||
+        'provider_headers_too_large' => 'API chưa trả được danh sách model. Bạn có thể thử lại hoặc nhập tên model.',
+        'provider_rate_limit' =>
+          'API đang giới hạn yêu cầu. Bạn thử lại sau nhé.',
+        'provider_connection' || 'provider_dns_error' =>
+          'Chưa kết nối được API. Kiểm tra địa chỉ hoặc nhập tên model.',
+        'provider_invalid_structure' || 'provider_content_type' =>
+          'API chưa trả danh sách model phù hợp. Bạn có thể nhập tên model.',
         'invalid_provider_model' => 'Tên model chưa hợp lệ. Nhập đúng tên từ nhà cung cấp, tối đa 200 ký tự và không có khoảng trắng.',
         'revision_conflict' =>
           'Bản nháp đã thay đổi. Tải lại trước khi sửa tiếp.',

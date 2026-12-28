@@ -98,6 +98,11 @@ class AiFixtureApi extends FixtureApi {
       }, status: aiStatus!);
     }
     if (r.method == 'POST') {
+      if (path.endsWith('models/discover')) {
+        return jsonResponse({
+          'models': ['SYNTHETIC-generation', 'cx/gpt-5.6-luna(max)'],
+        });
+      }
       if (path.endsWith('reindexes/preview')) {
         return jsonResponse({
           'corpus_sha256': hash,

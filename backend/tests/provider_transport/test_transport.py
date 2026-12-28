@@ -8,6 +8,7 @@ from dataclasses import replace
 
 import httpcore
 import pytest
+from pydantic import SecretStr
 
 from app.agents.provider import ProviderError
 from app.agents.provider_transport import network, transport
@@ -80,6 +81,65 @@ def post(monkeypatch, data, *, s=None, p=None, c=None, b=None):
             b or budget(),
         ),
     )
+
+
+def test_model_catalog_is_one_bounded_get_with_only_names_and_no_secret_logs(monkeypatch, caplog):
+    data = {
+        "data": [
+            {"id": "cx/gpt-5.6-luna(max)", "owner": "SYNTHETIC_PRIVATE_METADATA"},
+            {"id": "SYNTHETIC-model"},
+            {"id": "cx/gpt-5.6-luna(max)"},
+            {"id": "SYNTHETIC-canary-token"},
+            {"id": "invalid model"},
+            {"id": "model\n"},
+            {"id": 42},
+            {},
+        ],
+        "untrusted_metadata": "SYNTHETIC_MUST_DROP",
+    }
+    client, backend, _ = post(monkeypatch, wire(data))
+    with caplog.at_level(logging.DEBUG):
+        result = client.models("https://provider.example/v1", SecretStr("SYNTHETIC-canary-token"))
+    assert result == ["cx/gpt-5.6-luna(max)", "SYNTHETIC-model"]
+    outgoing = b"".join(backend.stream.sent)
+    assert outgoing.startswith(b"GET /v1/models HTTP/1.1\r\n")
+    assert b"Authorization: Bearer SYNTHETIC-canary-token\r\n" in outgoing
+    assert outgoing.endswith(b"\r\n\r\n") and len(backend.connections) == 1
+    assert backend.stream.tls_names == ["provider.example"]
+    assert "SYNTHETIC-canary-token" not in caplog.text
+    assert "SYNTHETIC_PRIVATE_METADATA" not in json.dumps(result)
+
+
+@pytest.mark.parametrize(
+    ("status", "value", "code"),
+    [
+        (401, {"error": {"message": "SYNTHETIC_PRIVATE"}}, "provider_auth"),
+        (302, {}, "provider_redirect"),
+        (404, {}, "provider_unsupported_capability"),
+        (200, {"data": "not a list"}, "provider_invalid_structure"),
+        (200, {"data": [{}] * 2001}, "provider_invalid_structure"),
+    ],
+)
+def test_model_catalog_errors_do_not_retry_or_return_provider_body(
+    monkeypatch, status, value, code
+):
+    client, backend, _ = post(monkeypatch, wire(value, status=status))
+    with pytest.raises(ProviderError, match=code) as e:
+        client.models("https://provider.example/v1", SecretStr("SYNTHETIC-canary-token"))
+    assert len(backend.connections) == 1
+    assert "SYNTHETIC_PRIVATE" not in str(e.value)
+
+
+def test_model_catalog_destination_is_checked_before_network(monkeypatch):
+    client, backend, _ = post(monkeypatch, wire({"data": []}))
+    with pytest.raises(ProviderError, match="provider_policy_mismatch"):
+        client.models("https://elsewhere.example/v1", SecretStr("SYNTHETIC-only"))
+    assert not backend.connections
+
+
+def test_model_catalog_can_return_confirmed_empty_list(monkeypatch):
+    client, _, _ = post(monkeypatch, wire({"data": []}))
+    assert client.models("https://provider.example/v1", SecretStr("SYNTHETIC-only")) == []
 
 
 def test_no_proxy_cookie_redirect_or_header_environment_and_safe_logs(monkeypatch, caplog):
@@ -207,6 +267,19 @@ class DNS:
     def resolve(self, host, timeout):
         self.calls.append(host)
         return self.values
+
+
+@pytest.mark.parametrize(
+    "addresses", [("127.0.0.1",), ("169.254.169.254",), ("93.184.216.34", "10.0.0.1")]
+)
+def test_model_catalog_rejects_private_or_mixed_dns_before_sending_key(monkeypatch, addresses):
+    dns = DNS(addresses)
+    sockets = []
+    monkeypatch.setattr(network.socket, "socket", lambda *a: sockets.append(a))
+    client = SecureTransport(policy(), resolver=dns)
+    with pytest.raises(ProviderError, match="provider_dns_rejected"):
+        client.models("https://provider.example/v1", SecretStr("SYNTHETIC_KEY"))
+    assert dns.calls == ["provider.example"] and not sockets
 
 
 class Socket:

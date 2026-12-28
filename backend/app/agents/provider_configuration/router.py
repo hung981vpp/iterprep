@@ -14,13 +14,14 @@ from app.identity.dependencies import CurrentUser
 from .contracts import (
     ConfigDraft,
     ImpactMutation,
+    ModelCatalogRequest,
     ProviderDraft,
     Reason,
     TestRequest,
     VerificationRequest,
 )
 from .crypto import ControlError
-from .responses import Mutation, Read
+from .responses import ModelCatalog, Mutation, Read
 from .service import ConfigurationService
 
 
@@ -104,6 +105,11 @@ def service(request: Request) -> ConfigurationService:
 Service = Annotated[ConfigurationService, Depends(service)]
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 Match = Annotated[str, Header(alias="If-Match")]
+
+
+@router.post("/models/discover", response_model=ModelCatalog)
+def discover_models(body: ModelCatalogRequest, user: CurrentUser, s: Service):
+    return s.models(user.user_id, body)
 
 
 @router.get("/readiness", response_model=Read, response_model_exclude_unset=True)
