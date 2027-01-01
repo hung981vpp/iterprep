@@ -33,14 +33,14 @@ class _AssessmentIntroCardState extends State<AssessmentIntroCard> {
     final ready = widget.readiness?.ready == true;
     final exploratory = widget.readiness?.exploratory == true;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final showStatus =
+        widget.loading || widget.failed || !ready || !exploratory;
     final status = widget.loading
         ? 'Đang kiểm tra'
         : widget.failed
         ? 'Chưa kết nối'
         : !ready
         ? 'Chưa mở'
-        : exploratory
-        ? 'Đánh giá thăm dò'
         : 'Sẵn sàng';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,15 +101,17 @@ class _AssessmentIntroCardState extends State<AssessmentIntroCard> {
               AssessmentIntroIllustration(
                 height: MediaQuery.sizeOf(context).height < 500 ? 100 : 140,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Center(
-                child: StatusBadge(
-                  status,
-                  tone: widget.loading || widget.failed || !ready
-                      ? StatusTone.neutral
-                      : StatusTone.accent,
+              if (showStatus) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Center(
+                  child: StatusBadge(
+                    status,
+                    tone: widget.loading || widget.failed || !ready
+                        ? StatusTone.neutral
+                        : StatusTone.accent,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Semantics(
                 header: true,

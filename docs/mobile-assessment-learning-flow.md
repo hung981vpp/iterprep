@@ -16,7 +16,8 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   opacity/translate trong 280 ms một lần; giảm chuyển động tắt hiệu ứng này
   và xoay chevron. Google Sans/palette sáng tối giữ theo theme chung.
 - Adapter giữ lại `code` của readiness trong model nội bộ, không thay contract
-  HTTP. Chỉ `exploratory_ready` mới gắn nhãn bài thăm dò trước khi bắt đầu.
+  HTTP. Chỉ `exploratory_ready` mới hiện lưu ý thăm dò trước khi bắt đầu;
+  không hiện badge tên chế độ.
 - Nút bắt đầu vẫn cần xác minh phiên hiện tại và readiness. Loading, lỗi hoặc
   yêu cầu chưa đồng bộ không được coi là chưa có phiên hay sẵn sàng bắt đầu.
 - Chỉ thao tác bắt đầu của người dùng mới tạo bài làm. Giữ nguyên xử lý gửi lại

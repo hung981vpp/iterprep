@@ -140,7 +140,7 @@ void main() {
           textScale: 2,
           reduceMotion: true,
         );
-        expect(find.text('Đánh giá thăm dò'), findsOneWidget);
+        expect(find.text('Đánh giá thăm dò'), findsNothing);
         expect(repo.starts, 0);
         await t.ensureVisible(find.text('Bắt đầu đánh giá'));
         await t.pumpAndSettle();
