@@ -17,6 +17,7 @@ import 'package:iterprep/features/auth/auth_providers.dart';
 import 'package:iterprep/features/auth/domain/auth_repository.dart';
 import 'package:iterprep/features/career/career.dart';
 import 'package:iterprep/features/learning/domain/learning_plan.dart';
+import 'package:iterprep/features/learning/data/api_learning_repository.dart';
 import 'package:iterprep/features/learning/learning_providers.dart';
 import 'package:iterprep/features/learning/presentation/learning_routes.dart';
 import 'package:iterprep/features/assistant/presentation/assistant_routes.dart';
@@ -121,6 +122,37 @@ Future<void> expandTask(WidgetTester t, String id) async {
 }
 
 void main() {
+  testWidgets('skipped tasks are not counted as completed learning', (t) async {
+    final raw = Map<String, dynamic>.from(learningFixture()['active'] as Map);
+    (raw['tasks'] as List).first['status'] = 'SKIPPED';
+    final repo = LearningFake()..active = ApiLearningRepository.parsePlan(raw);
+    await mount(t, repo);
+    await t.pumpAndSettle();
+    expect(find.text('Đã hoàn thành 0/2 nhiệm vụ'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    expect(repo.commands, isEmpty);
+  });
+
+  for (final state in ['draft', 'unusable']) {
+    testWidgets('$state plan does not advertise active task progress', (
+      t,
+    ) async {
+      final repo = LearningFake();
+      if (state == 'draft') {
+        repo.selected = planFixture();
+      } else {
+        repo.active = planFixture(state: 'ACTIVE', usable: false);
+      }
+      await mount(t, repo);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining(RegExp(r'Đã hoàn thành \d+/\d+ nhiệm vụ')),
+        findsNothing,
+      );
+      expect(repo.commands, isEmpty);
+    });
+  }
+
   testWidgets('missing assessment offers a route without generating a plan', (
     t,
   ) async {
@@ -288,6 +320,7 @@ void main() {
       expect(r.commands.last.command, LearningCommand.confirm);
       expect(r.active?.status, 'ACTIVE');
       expect(find.text('Đang học'), findsOneWidget);
+      expect(find.text('Đã hoàn thành 1/2 nhiệm vụ'), findsOneWidget);
     },
   );
   testWidgets('reject requires confirmation and preserves historical draft', (
@@ -354,6 +387,7 @@ void main() {
       await mount(t, r);
       await t.pumpAndSettle();
       expect(find.text('Đang học'), findsOneWidget);
+      expect(find.text('Đã hoàn thành 1/2 nhiệm vụ'), findsOneWidget);
       expect(find.text('SQL quan hệ · Luyện tập'), findsOneWidget);
       expect(
         find.text(

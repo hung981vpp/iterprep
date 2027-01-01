@@ -1,5 +1,14 @@
 # Trạng thái khung phát triển
 
+`style/mobile-learning-refresh` xếp trên PR #86 (`cdea0b3`): Ôn tập có minh họa
+sách mở, mục tiêu nhỏ căn trái, nội dung mở đầu gọn và thao tác chính rõ hơn.
+Tổng quan plan ACTIVE/còn hiệu lực đếm nhiệm vụ COMPLETED; SKIPPED không tính,
+bản nháp/plan hết hiệu lực không hiện tiến độ đang học. Chi tiết dùng disclosure
+màu theme; giữ đúng nguồn, scope, consent, readiness và controller hiện có.
+253 regression Learning/luồng người học/App và full analyzer PASS. Đã xem
+preview synthetic sáng/tối, chữ lớn/xoay ngang/giảm chuyển động có regression.
+Xem [thiết kế Ôn tập](mobile-learning-refresh.md); chưa nghiệm thu native iOS/FPS.
+
 `feat/mobile-assessment-pull-refresh` xếp trên PR #85 (`25f7b22`): kéo xuống ở
 đầu màn Đánh giá dùng CupertinoSliverRefreshControl hiện có để tải lại điều
 kiện và phiên. Nút reload dùng cùng callback; chờ cả hai lượt đọc hoàn tất.

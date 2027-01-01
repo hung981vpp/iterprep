@@ -172,6 +172,9 @@ tiêu hiện tại; assessment ID chỉ truyền khi kết quả hiệu chuẩn 
 Ôn tập chỉ đọc điều kiện/lộ trình, không tự gọi AI. Bài làm thuộc mục tiêu cũ vẫn
 được giữ nhưng không dùng để chuyển tiếp như kết quả của mục tiêu hiện tại.
 Xem [luồng đánh giá–ôn tập](mobile-assessment-learning-flow.md).
+Learning tự sở hữu widget presentation, không nhập UI của Assessment. Tổng quan
+tiến độ chỉ đếm nhiệm vụ COMPLETED của plan ACTIVE/còn hiệu lực; không suy ra
+năng lực từ tiến độ. Xem [thiết kế Ôn tập](mobile-learning-refresh.md).
 
 Đánh giá thăm dò chưa hiệu chuẩn nằm trong module Assessment và dùng các endpoint
 `/assessments` hiện có. `exploratory_releases` mở rõ phạm vi khung nháp/câu nghiên

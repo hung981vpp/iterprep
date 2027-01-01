@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
+import 'learning_journey_illustration.dart';
 
 /// Explains the next step without generating or activating a plan on entry.
 class LearningIntroCard extends StatelessWidget {
@@ -12,98 +13,151 @@ class LearningIntroCard extends StatelessWidget {
     required this.onGenerate,
     this.onAssessment,
   });
-
   final bool ready;
   final String message;
   final VoidCallback? onGenerate, onAssessment;
 
   @override
-  Widget build(BuildContext context) => PaperCard(
-    child: Column(
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Kicker('Bước học tiếp theo'),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          ready ? 'Lộ trình bắt đầu từ bạn' : 'Chuẩn bị lộ trình ôn tập',
-          style: heading(24, context: context),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        const MutedText(
-          'Từ kết quả đánh giá phù hợp, AI đề xuất nội dung và tài liệu để bạn ôn tập từng bước.',
-        ),
-        const Hairline(space: AppSpacing.xl),
-        const _LearningStep(
-          number: '1',
-          title: 'Đánh giá kiến thức',
-          description: 'Cần kết quả đủ dữ liệu để lập lộ trình cá nhân hóa.',
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: reduceMotion ? 1 : 0, end: 1),
+          duration: Duration(milliseconds: reduceMotion ? 0 : 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, child) => Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, 10 * (1 - value)),
+              child: child,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const LearningJourneyIllustration(),
+              const SizedBox(height: AppSpacing.md),
+              Semantics(
+                header: true,
+                child: Text(
+                  ready
+                      ? 'Lộ trình bắt đầu từ bạn'
+                      : 'Chuẩn bị lộ trình ôn tập',
+                  textAlign: TextAlign.center,
+                  style: heading(28, context: context),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Ôn đúng chủ đề, học từng bước.\nAI gợi ý từ kết quả đánh giá phù hợp.',
+                textAlign: TextAlign.center,
+                style: AppTypography.body(
+                  context,
+                ).copyWith(color: AppColors.resolve(context, AppColors.muted)),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const _LearningStep(
-          number: '2',
-          title: 'Xem đề xuất của AI',
-          description: 'Kiểm tra chủ đề, nhiệm vụ và nguồn tham khảo.',
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        const _LearningStep(
-          number: '3',
-          title: 'Xác nhận rồi bắt đầu học',
-          description: 'Lộ trình chỉ bắt đầu khi bạn đồng ý.',
-        ),
-        const SizedBox(height: AppSpacing.xl),
         if (!ready) ...[
-          Notice(message, tone: NoticeTone.warning),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.resolve(context, AppColors.paper),
+              borderRadius: BorderRadius.circular(AppRadius.input),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  CupertinoIcons.info_circle,
+                  size: 17,
+                  color: AppColors.resolve(context, AppColors.kickerInk),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(message, style: AppTypography.caption(context)),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
         ],
         if (onAssessment != null) ...[
           ActionButton('Tới màn Đánh giá', onPressed: onAssessment),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
         ],
-        ActionButton('Yêu cầu tạo lộ trình AI', onPressed: onGenerate),
-        if (ready) ...[
-          const SizedBox(height: AppSpacing.md),
-          const MutedText(
-            'Yêu cầu này tạo bản nháp để bạn xem trước, chưa tự bắt đầu lộ trình.',
-          ),
-        ],
-      ],
-    ),
-  );
-}
-
-class _LearningStep extends StatelessWidget {
-  const _LearningStep({
-    required this.number,
-    required this.title,
-    required this.description,
-  });
-  final String number, title, description;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Container(
-        width: 32,
-        height: 32,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.resolve(context, AppColors.paper),
-          shape: BoxShape.circle,
+        ActionButton(
+          'Yêu cầu tạo lộ trình AI',
+          onPressed: onGenerate,
+          secondary: onAssessment != null,
         ),
-        child: Text(number, style: AppTypography.bodyStrong(context)),
-      ),
-      const SizedBox(width: AppSpacing.md),
-      Expanded(
-        child: Column(
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          'Bạn xem bản nháp và xác nhận trước khi bắt đầu học.',
+          textAlign: TextAlign.center,
+          style: AppTypography.caption(context),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: AppTypography.bodyStrong(context)),
-            const SizedBox(height: AppSpacing.xs),
-            MutedText(description),
+            Expanded(
+              child: _LearningHint(
+                CupertinoIcons.doc_checkmark,
+                'Đánh giá\nkiến thức',
+              ),
+            ),
+            Expanded(
+              child: _LearningHint(
+                CupertinoIcons.sparkles,
+                'Xem đề xuất\ncủa AI',
+              ),
+            ),
+            Expanded(
+              child: _LearningHint(CupertinoIcons.book, 'Xác nhận\nrồi học'),
+            ),
           ],
         ),
-      ),
-    ],
+        const SizedBox(height: AppSpacing.lg),
+      ],
+    );
+  }
+}
+
+class _LearningHint extends StatelessWidget {
+  const _LearningHint(this.icon, this.label);
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+    child: Column(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: AppColors.resolve(context, AppColors.paper),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(
+            icon,
+            size: 19,
+            color: AppColors.resolve(context, AppColors.kickerInk),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.caption(context)
+              .copyWith(color: AppColors.resolve(context, AppColors.ink)),
+        ),
+      ],
+    ),
   );
 }
