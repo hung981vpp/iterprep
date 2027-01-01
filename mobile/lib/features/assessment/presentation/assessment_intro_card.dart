@@ -4,9 +4,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../career/career.dart';
 import '../domain/assessment_readiness.dart';
+import 'assessment_intro_illustration.dart';
 
 /// Presentation only: readiness and the start action remain server-controlled.
-class AssessmentIntroCard extends StatelessWidget {
+class AssessmentIntroCard extends StatefulWidget {
   const AssessmentIntroCard({
     super.key,
     required this.goal,
@@ -15,170 +16,256 @@ class AssessmentIntroCard extends StatelessWidget {
     required this.failed,
     required this.onStart,
   });
-
   final CareerGoal goal;
   final AssessmentReadiness? readiness;
   final bool loading, failed;
   final VoidCallback? onStart;
 
   @override
+  State<AssessmentIntroCard> createState() => _AssessmentIntroCardState();
+}
+
+class _AssessmentIntroCardState extends State<AssessmentIntroCard> {
+  bool _showDetails = false;
+
+  @override
   Widget build(BuildContext context) {
-    final ready = readiness?.ready == true;
-    final exploratory = readiness?.exploratory == true;
+    final ready = widget.readiness?.ready == true;
+    final exploratory = widget.readiness?.exploratory == true;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final showStatus =
+        widget.loading || widget.failed || !ready || !exploratory;
+    final status = widget.loading
+        ? 'Đang kiểm tra'
+        : widget.failed
+        ? 'Chưa kết nối'
+        : !ready
+        ? 'Chưa mở'
+        : 'Sẵn sàng';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PaperCard(
-          child: Column(
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.resolve(context, AppColors.surface),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+              color: AppColors.resolve(context, AppColors.line),
+            ),
+          ),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              const _AssessmentIcon(CupertinoIcons.flag),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mục tiêu của bạn',
+                      style: AppTypography.caption(context),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      widget.goal.role,
+                      style: AppTypography.cardTitle(context),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    MutedText(
+                      '${widget.goal.level} · ${widget.goal.technology}',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        TweenAnimationBuilder<double>(
+          key: ValueKey('assessment-welcome-${widget.goal.id}-$reducedMotion'),
+          tween: Tween(begin: reducedMotion ? 1 : 0, end: 1),
+          duration: Duration(milliseconds: reducedMotion ? 0 : 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, child) => Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, 10 * (1 - value)),
+              child: child,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AssessmentIntroIllustration(
+                height: MediaQuery.sizeOf(context).height < 500 ? 100 : 140,
+              ),
+              if (showStatus) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Center(
+                  child: StatusBadge(
+                    status,
+                    tone: widget.loading || widget.failed || !ready
+                        ? StatusTone.neutral
+                        : StatusTone.accent,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Hiểu mình hơn,\nhọc đúng hướng.',
+                  textAlign: TextAlign.center,
+                  style: heading(28, context: context),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Bắt đầu từ những gì bạn biết.\nKhông cần ôn tập trước.',
+                textAlign: TextAlign.center,
+                style: AppTypography.body(
+                  context,
+                ).copyWith(color: AppColors.resolve(context, AppColors.muted)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        if (widget.loading) ...[
+          const Center(child: CupertinoActivityIndicator()),
+          const SizedBox(height: AppSpacing.md),
+        ] else if (widget.failed) ...[
+          const Notice(
+            'Chưa kiểm tra được điều kiện đánh giá. Vui lòng tải lại.',
+            tone: NoticeTone.error,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ] else if (!ready) ...[
+          Notice(
+            widget.readiness?.reason ?? 'Chưa có thông tin điều kiện đánh giá.',
+            tone: NoticeTone.warning,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        ActionButton(
+          ready ? 'Bắt đầu đánh giá' : 'Đánh giá chưa mở',
+          onPressed: widget.onStart,
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Expanded(
+              child: _QuickGuide(CupertinoIcons.doc_text, 'Từng câu một'),
+            ),
+            const Expanded(
+              child: _QuickGuide(
+                CupertinoIcons.pause_circle,
+                'Có thể tạm dừng',
+              ),
+            ),
+            Expanded(
+              child: _QuickGuide(
+                CupertinoIcons.chart_bar,
+                exploratory ? 'Phản hồi kỹ năng' : 'Xem kết quả',
+              ),
+            ),
+          ],
+        ),
+        if (exploratory) ...[
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'Bài thăm dò ghi nhận câu đúng theo kỹ năng, chưa kết luận mức năng lực.',
+            textAlign: TextAlign.center,
+            style: AppTypography.caption(context),
+          ),
+        ],
+        if (ready) ...[
+          const SizedBox(height: AppSpacing.lg),
+          Container(
+            height: 1,
+            color: AppColors.resolve(context, AppColors.line),
+          ),
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            minimumSize: const Size(48, 48),
+            onPressed: () => setState(() => _showDetails = !_showDetails),
+            child: Semantics(
+              expanded: _showDetails,
+              child: Row(
                 children: [
-                  const _AssessmentIcon(CupertinoIcons.flag),
-                  const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Kicker('Mục tiêu đánh giá'),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          goal.role,
-                          style: AppTypography.cardTitle(context),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        MutedText('${goal.level} · ${goal.technology}'),
-                      ],
+                    child: Text(
+                      'Về bài đánh giá',
+                      style: AppTypography.bodyStrong(context),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _showDetails ? .5 : 0,
+                    duration: Duration(milliseconds: reducedMotion ? 0 : 180),
+                    child: Icon(
+                      CupertinoIcons.chevron_down,
+                      size: 16,
+                      color: AppColors.resolve(context, AppColors.kickerInk),
                     ),
                   ),
                 ],
               ),
-              const Hairline(space: AppSpacing.xl),
-              StatusBadge(
-                loading
-                    ? 'Đang kiểm tra'
-                    : failed
-                    ? 'Chưa kết nối'
-                    : !ready
-                    ? 'Chưa mở'
-                    : exploratory
-                    ? 'Đánh giá thăm dò'
-                    : 'Sẵn sàng',
-                tone: loading || failed || !ready
-                    ? StatusTone.neutral
-                    : StatusTone.accent,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Hiểu kiến thức của bạn',
-                style: heading(24, context: context),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              const MutedText(
-                'Trả lời theo hiểu biết hiện tại. Bạn không cần ôn trước khi bắt đầu.',
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              const AssessmentGuideRow(
-                icon: CupertinoIcons.doc_text,
-                title: 'Mỗi lần một câu',
-                description: 'Chọn phương án rồi nhấn gửi để xác nhận.',
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const AssessmentGuideRow(
-                icon: CupertinoIcons.pause_circle,
-                title: 'Có thể tạm dừng',
-                description:
-                    'Bài làm được lưu; thời hạn của phiên vẫn giữ nguyên.',
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              AssessmentGuideRow(
-                icon: CupertinoIcons.chart_bar,
-                title: exploratory
-                    ? 'Phản hồi theo kỹ năng'
-                    : 'Xem kết quả sau bài làm',
-                description: exploratory
-                    ? 'Ghi nhận câu đúng, chưa kết luận mức năng lực.'
-                    : 'Chỉ hiển thị kết luận khi có đủ dữ liệu phù hợp.',
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              if (loading)
-                const Center(child: CupertinoActivityIndicator())
-              else if (failed)
-                const Notice(
-                  'Chưa kiểm tra được điều kiện đánh giá. Vui lòng tải lại.',
-                  tone: NoticeTone.error,
-                )
-              else if (!ready)
-                Notice(
-                  readiness?.reason ?? 'Chưa có thông tin điều kiện đánh giá.',
-                  tone: NoticeTone.warning,
-                ),
-              if (loading || failed || !ready)
-                const SizedBox(height: AppSpacing.lg),
-              ActionButton(
-                ready ? 'Bắt đầu đánh giá' : 'Đánh giá chưa mở',
-                onPressed: onStart,
-              ),
-              if (ready) ...[
-                const SizedBox(height: AppSpacing.md),
-                CupertinoExpansionTile(
-                  title: Text(
-                    'Về bài đánh giá',
-                    style: AppTypography.bodyStrong(context),
-                  ),
-                  child: MutedText(readiness!.reason),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
+          if (_showDetails) ...[
+            MutedText(widget.readiness!.reason),
+            const SizedBox(height: AppSpacing.md),
+            const MutedText(
+              'Chọn phương án rồi nhấn gửi để xác nhận câu trả lời.',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const MutedText(
+              'Bài làm được lưu khi tạm dừng; thời hạn của phiên vẫn giữ nguyên.',
+            ),
+          ],
+        ],
       ],
     );
   }
 }
 
-class AssessmentGuideRow extends StatelessWidget {
-  const AssessmentGuideRow({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.description,
-  });
+class _QuickGuide extends StatelessWidget {
+  const _QuickGuide(this.icon, this.label);
   final IconData icon;
-  final String title, description;
-
+  final String label;
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      _AssessmentIcon(icon),
-      const SizedBox(width: AppSpacing.md),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: AppTypography.bodyStrong(context)),
-            const SizedBox(height: AppSpacing.xs),
-            MutedText(description),
-          ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+    child: Column(
+      children: [
+        _AssessmentIcon(icon),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.caption(context).copyWith(
+            color: AppColors.resolve(context, AppColors.ink),
+            fontWeight: FontWeight.w500,
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 
 class _AssessmentIcon extends StatelessWidget {
   const _AssessmentIcon(this.icon);
   final IconData icon;
-
   @override
   Widget build(BuildContext context) => Container(
     width: 40,
     height: 40,
     decoration: BoxDecoration(
       color: AppColors.resolve(context, AppColors.paper),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Icon(
       icon,
