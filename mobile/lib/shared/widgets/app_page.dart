@@ -16,6 +16,7 @@ class AppPage extends StatelessWidget {
     this.back = false,
     this.compact = false,
     this.onRefresh,
+    this.navigationBar,
   });
   final String title;
   final String? eyebrow, subtitle;
@@ -23,24 +24,31 @@ class AppPage extends StatelessWidget {
   final bool back;
   final bool compact;
   final Future<void> Function()? onRefresh;
+  final ObstructingPreferredSizeWidget? navigationBar;
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
-    navigationBar: compact && back
-        ? CupertinoNavigationBar(
-            backgroundColor: AppColors.resolve(context, AppColors.background),
-            border: null,
-            automaticallyImplyLeading: false,
-            middle: const SizedBox.shrink(),
-            leading: back
-                ? CupertinoNavigationBarBackButton(
-                    previousPageTitle: 'Quay lại',
-                    color: AppColors.resolve(context, AppColors.ink),
-                    onPressed: () =>
-                        context.canPop() ? context.pop() : context.go('/home'),
-                  )
-                : null,
-          )
-        : null,
+    navigationBar:
+        navigationBar ??
+        (compact && back
+            ? CupertinoNavigationBar(
+                backgroundColor: AppColors.resolve(
+                  context,
+                  AppColors.background,
+                ),
+                border: null,
+                automaticallyImplyLeading: false,
+                middle: const SizedBox.shrink(),
+                leading: back
+                    ? CupertinoNavigationBarBackButton(
+                        previousPageTitle: 'Quay lại',
+                        color: AppColors.resolve(context, AppColors.ink),
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go('/home'),
+                      )
+                    : null,
+              )
+            : null),
     child: Semantics(
       container: true,
       explicitChildNodes: true,

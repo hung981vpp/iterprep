@@ -16,8 +16,9 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   yêu cầu chưa đồng bộ không được coi là chưa có phiên hay sẵn sàng bắt đầu.
 - Chỉ thao tác bắt đầu của người dùng mới tạo bài làm. Giữ nguyên xử lý gửi lại
   cùng yêu cầu, xác nhận hủy/kết thúc, tạm dừng và khôi phục phiên.
-- Lịch sử và tải lại là hai nút icon nhỏ ở góc trên bên phải nội dung, có nhãn
-  trợ năng và vùng chạm 48px; không còn hai nút chữ chiếm toàn bộ chiều ngang.
+- Màn Đánh giá có app bar cố định: tên màn bên trái, icon lịch sử/tải lại bên
+  phải. App bar không cuộn cùng nội dung, có safe area, màu sáng/tối và font
+  Google Sans; giữ nhãn trợ năng và vùng chạm 48px cho hai thao tác.
 
 ## Khi có kết quả
 
@@ -52,6 +53,8 @@ synthetic; có kiểm tra màn nhỏ, xoay ngang, chữ 2x và giảm chuyển �
 Giao diện ban đầu: toàn bộ Mobile **755 test PASS**; `flutter analyze --no-pub`: **PASS**.
 Bản rút gọn hai nút tiện ích thành icon: **42 test Assessment PASS**, gồm thao tác
 tải lại qua nhãn trợ năng và các preview sáng/tối, màn nhỏ/chữ lớn đã có.
+App bar cố định: **199 test Assessment/App/luồng người học PASS**, gồm kiểm tra
+thanh không cuộn cùng kết quả và vùng chạm; full analyzer **PASS**.
 Đây là kiểm tra phần mềm/fixture, không thay cho nghiệm thu AI/RAG thật hoặc iOS.
 
 ```powershell

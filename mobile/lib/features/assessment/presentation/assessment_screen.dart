@@ -81,6 +81,31 @@ class AssessmentScreen extends ConsumerWidget {
     final readiness = ref.watch(readinessProvider);
     final controller = ref.read(assessmentSessionProvider.notifier);
     final session = view.session;
+    final navigationBar = AppNavigationBar(
+      title: 'Đánh giá',
+      textScaler: MediaQuery.textScalerOf(context),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _AssessmentUtilityButton(
+            label: 'Lịch sử đánh giá',
+            icon: CupertinoIcons.clock,
+            onPressed: () => context.push('/history'),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _AssessmentUtilityButton(
+            label: 'Tải lại trạng thái',
+            icon: CupertinoIcons.refresh,
+            onPressed: view.busy || view.loading
+                ? null
+                : () {
+                    ref.invalidate(readinessProvider);
+                    controller.refresh();
+                  },
+          ),
+        ],
+      ),
+    );
     if (session != null && view.identity?.mode == 'REASSESS') {
       return SessionGateway(key: ValueKey(session.id), session: session);
     }
@@ -88,6 +113,7 @@ class AssessmentScreen extends ConsumerWidget {
       return AppPage(
         title: 'Đang xác minh loại phiên.',
         compact: true,
+        navigationBar: navigationBar,
         children: [
           const Notice(
             'Tải lại để xác minh phiên trước khi tiếp tục.',
@@ -117,29 +143,8 @@ class AssessmentScreen extends ConsumerWidget {
     return AppPage(
       title: 'Đánh giá',
       compact: true,
+      navigationBar: navigationBar,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            _AssessmentUtilityButton(
-              label: 'Lịch sử đánh giá',
-              icon: CupertinoIcons.clock,
-              onPressed: () => context.push('/history'),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            _AssessmentUtilityButton(
-              label: 'Tải lại trạng thái',
-              icon: CupertinoIcons.refresh,
-              onPressed: view.busy || view.loading
-                  ? null
-                  : () {
-                      ref.invalidate(readinessProvider);
-                      controller.refresh();
-                    },
-            ),
-          ],
-        ),
-        _gap,
         if (goal != null && session != null) ...[
           GoalContextCard(kicker: 'Mục tiêu đánh giá', goal: goal),
           _gapLg,

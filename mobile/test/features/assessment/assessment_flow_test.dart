@@ -67,6 +67,23 @@ Future<GoRouter> mountRouter(
 }
 
 void main() {
+  testWidgets('app bar and actions stay available while reading results', (
+    t,
+  ) async {
+    await fixture.mount(t, fixture.FixtureRepository()..value = completed());
+    final history = find.bySemanticsLabel('Lịch sử đánh giá');
+    final refresh = find.bySemanticsLabel('Tải lại trạng thái');
+    final top = t.getCenter(history).dy;
+    expect(find.text('Đánh giá'), findsOneWidget);
+    expect(t.getSize(history).height, greaterThanOrEqualTo(48));
+    expect(t.getSize(refresh).height, greaterThanOrEqualTo(48));
+    await t.ensureVisible(find.text('Xem bước ôn tập'));
+    await t.pumpAndSettle();
+    expect(t.getCenter(history).dy, top);
+    expect(t.getCenter(refresh).dy, top);
+    expect(t.takeException(), isNull);
+  });
+
   for (final exploratory in [true, false]) {
     testWidgets('learning link preserves scope, exploratory=$exploratory', (
       t,
