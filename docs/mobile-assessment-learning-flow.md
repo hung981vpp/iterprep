@@ -26,6 +26,12 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   phải. App bar không cuộn cùng nội dung, có safe area, màu sáng/tối và font
   Google Sans; giữ nhãn trợ năng và vùng chạm 48px cho hai thao tác.
 
+- Kéo xuống ở đầu màn để tải lại bằng CupertinoSliverRefreshControl. Kéo làm
+  mới và nút reload cùng đọc lại readiness/phiên và chờ cả hai hoàn tất. Giữ
+  chặn khi đang gửi/tải; lỗi được hiển thị và chỉ báo kéo luôn kết thúc.
+  Không tự bắt đầu hoặc gửi đáp án khi làm mới. Màn gateway đánh giá lại
+  tiếp tục dùng luồng riêng.
+
 ## Khi có kết quả
 
 - Tách thẻ hoàn tất, phản hồi theo kỹ năng và bước tiếp theo. Thăm dò chỉ hiện
@@ -51,6 +57,10 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   này không biến kết quả thăm dò thành năng lực đã hiệu chuẩn.
 
 ## Kiểm tra
+
+Kéo làm mới trên `feat/mobile-assessment-pull-refresh` phụ thuộc PR #85 (`25f7b22`).
+61 regression Assessment/điều hướng và full analyzer PASS. Kiểm tra gesture sáng/tối,
+chờ hai lượt đọc, chặn refresh khi đang gửi và kết thúc loading khi mạng lỗi.
 
 Màn mở đầu mới trên style/mobile-assessment-welcome phụ thuộc PR #84 (284ed62).
 57 regression Assessment/điều hướng PASS; full analyzer PASS. Nút bắt đầu được

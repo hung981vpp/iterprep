@@ -81,6 +81,22 @@ class AssessmentScreen extends ConsumerWidget {
     final readiness = ref.watch(readinessProvider);
     final controller = ref.read(assessmentSessionProvider.notifier);
     final session = view.session;
+    Future<void> refresh() async {
+      final current = ref.read(assessmentSessionProvider);
+      if (current.busy ||
+          current.loading ||
+          ref.read(readinessProvider).isLoading) {
+        return;
+      }
+      await Future.wait<void>([
+        ref.read(assessmentSessionProvider.notifier).refresh(),
+        // The provider exposes failures in the page; always finish the gesture.
+        ref
+            .refresh(readinessProvider.future)
+            .then<void>((_) {}, onError: (Object error, StackTrace stack) {}),
+      ]);
+    }
+
     final navigationBar = AppNavigationBar(
       title: 'Đánh giá',
       textScaler: MediaQuery.textScalerOf(context),
@@ -96,12 +112,9 @@ class AssessmentScreen extends ConsumerWidget {
           _AssessmentUtilityButton(
             label: 'Tải lại trạng thái',
             icon: CupertinoIcons.refresh,
-            onPressed: view.busy || view.loading
+            onPressed: view.busy || view.loading || readiness.isLoading
                 ? null
-                : () {
-                    ref.invalidate(readinessProvider);
-                    controller.refresh();
-                  },
+                : refresh,
           ),
         ],
       ),
@@ -114,6 +127,7 @@ class AssessmentScreen extends ConsumerWidget {
         title: 'Đang xác minh loại phiên.',
         compact: true,
         navigationBar: navigationBar,
+        onRefresh: refresh,
         children: [
           const Notice(
             'Tải lại để xác minh phiên trước khi tiếp tục.',
@@ -122,7 +136,9 @@ class AssessmentScreen extends ConsumerWidget {
           _gapLg,
           ActionButton(
             'Tải lại trạng thái',
-            onPressed: view.loading || view.busy ? null : controller.refresh,
+            onPressed: view.loading || view.busy || readiness.isLoading
+                ? null
+                : refresh,
           ),
         ],
       );
@@ -144,6 +160,7 @@ class AssessmentScreen extends ConsumerWidget {
       title: 'Đánh giá',
       compact: true,
       navigationBar: navigationBar,
+      onRefresh: refresh,
       children: [
         if (goal != null && session != null) ...[
           GoalContextCard(kicker: 'Mục tiêu đánh giá', goal: goal),

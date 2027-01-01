@@ -1,5 +1,14 @@
 # Trạng thái khung phát triển
 
+`feat/mobile-assessment-pull-refresh` xếp trên PR #85 (`25f7b22`): kéo xuống ở
+đầu màn Đánh giá dùng CupertinoSliverRefreshControl hiện có để tải lại điều
+kiện và phiên. Nút reload dùng cùng callback; chờ cả hai lượt đọc hoàn tất.
+Đang gửi thao tác/tải dữ liệu thì không tạo lượt đọc khác. Lỗi vẫn hiển thị
+qua provider; spinner kết thúc để người dùng thử lại. Không tự bắt đầu, gửi
+đáp án hoặc đổi trạng thái bài làm. Gateway đánh giá lại giữ luồng riêng.
+61 regression Assessment/điều hướng và full analyzer PASS, gồm gesture sáng/tối,
+hai lượt đọc hoàn tất lệch nhau, chặn gửi lặp và hồi phục khi tải lỗi.
+
 `style/mobile-assessment-welcome` xếp trên PR #84 (`284ed62`): màn mở đầu
 Đánh giá có mục tiêu gọn, minh họa vector sổ tay/la bàn, lời dẫn ngắn và nút
 bắt đầu trước phần hướng dẫn. Ba lợi ích dùng icon; lưu ý thăm dò vẫn hiện,
