@@ -16,6 +16,8 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   yêu cầu chưa đồng bộ không được coi là chưa có phiên hay sẵn sàng bắt đầu.
 - Chỉ thao tác bắt đầu của người dùng mới tạo bài làm. Giữ nguyên xử lý gửi lại
   cùng yêu cầu, xác nhận hủy/kết thúc, tạm dừng và khôi phục phiên.
+- Lịch sử và tải lại là hai nút icon nhỏ ở cuối nội dung, có nhãn trợ năng và
+  vùng chạm 48px; không còn hai nút chữ chiếm toàn bộ chiều ngang.
 
 ## Khi có kết quả
 
@@ -47,7 +49,9 @@ Regression bao gồm readiness, gửi lại đáp án, pause/resume/cancel, scop
 điều hướng sang Ôn tập và việc không tự tạo lộ trình. Preview sáng/tối dùng fixture
 synthetic; có kiểm tra màn nhỏ, xoay ngang, chữ 2x và giảm chuyển động.
 
-Toàn bộ Mobile: **755 test PASS**; `flutter analyze --no-pub`: **PASS**.
+Giao diện ban đầu: toàn bộ Mobile **755 test PASS**; `flutter analyze --no-pub`: **PASS**.
+Bản rút gọn hai nút tiện ích thành icon: **42 test Assessment PASS**, gồm thao tác
+tải lại qua nhãn trợ năng và các preview sáng/tối, màn nhỏ/chữ lớn đã có.
 Đây là kiểm tra phần mềm/fixture, không thay cho nghiệm thu AI/RAG thật hoặc iOS.
 
 ```powershell

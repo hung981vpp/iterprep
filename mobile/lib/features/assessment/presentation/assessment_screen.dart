@@ -316,22 +316,27 @@ class AssessmentScreen extends ConsumerWidget {
                 : () => controller.start(goal.id!),
           ),
         ],
-        const Hairline(space: AppSpacing.xl),
-        ActionButton(
-          'Lịch sử đánh giá',
-          secondary: true,
-          onPressed: () => context.push('/history'),
-        ),
         _gap,
-        ActionButton(
-          'Tải lại trạng thái',
-          secondary: true,
-          onPressed: view.busy || view.loading
-              ? null
-              : () {
-                  ref.invalidate(readinessProvider);
-                  controller.refresh();
-                },
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            _AssessmentUtilityButton(
+              label: 'Lịch sử đánh giá',
+              icon: CupertinoIcons.clock,
+              onPressed: () => context.push('/history'),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            _AssessmentUtilityButton(
+              label: 'Tải lại trạng thái',
+              icon: CupertinoIcons.refresh,
+              onPressed: view.busy || view.loading
+                  ? null
+                  : () {
+                      ref.invalidate(readinessProvider);
+                      controller.refresh();
+                    },
+            ),
+          ],
         ),
       ],
     );
@@ -378,6 +383,47 @@ class AssessmentScreen extends ConsumerWidget {
     }
     await ref.read(assessmentSessionProvider.notifier).transition(action);
   }
+}
+
+class _AssessmentUtilityButton extends StatelessWidget {
+  const _AssessmentUtilityButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    button: true,
+    enabled: onPressed != null,
+    child: CupertinoButton(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.all(6),
+      onPressed: onPressed,
+      child: ExcludeSemantics(
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.resolve(context, AppColors.paper),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            size: 20,
+            color: AppColors.resolve(
+              context,
+              onPressed == null ? AppColors.disabledInk : AppColors.kickerInk,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class AssessmentQuestionCard extends StatefulWidget {
