@@ -45,41 +45,47 @@ class _AssessmentIntroCardState extends State<AssessmentIntroCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.resolve(context, AppColors.surface),
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(
-              color: AppColors.resolve(context, AppColors.line),
-            ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _AssessmentIcon(CupertinoIcons.flag),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Mục tiêu của bạn',
-                      style: AppTypography.caption(context),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 260),
+            child: Semantics(
+              container: true,
+              label: 'Mục tiêu đánh giá',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      CupertinoIcons.flag,
+                      size: 16,
+                      color: AppColors.resolve(context, AppColors.kickerInk),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      widget.goal.role,
-                      style: AppTypography.cardTitle(context),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.goal.role,
+                          style: AppTypography.bodyStrong(context)
+                              .copyWith(fontSize: 14),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${widget.goal.level} · ${widget.goal.technology}',
+                          style: AppTypography.caption(context),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    MutedText(
-                      '${widget.goal.level} · ${widget.goal.technology}',
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.md),

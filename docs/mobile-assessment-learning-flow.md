@@ -7,7 +7,8 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
 
 ## Trước khi làm bài
 
-- Mục tiêu nằm trong thẻ gọn phía trên. Minh họa vector sổ tay/la bàn và lời
+- Mục tiêu là nhãn hai dòng kèm icon cờ nhỏ ở góc trái phía trên, không có
+  nền/viền thẻ rộng. Minh họa vector sổ tay/la bàn và lời
   dẫn ngắn mở đầu bài làm; nút bắt đầu xuất hiện trước ba gợi ý bằng icon.
   Lưu ý thăm dò vẫn hiện; phần Về bài đánh giá mở thêm thông tin máy chủ,
   cách gửi đáp án và việc tạm dừng không gia hạn phiên. Không hứa số câu,
