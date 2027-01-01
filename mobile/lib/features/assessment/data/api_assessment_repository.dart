@@ -86,6 +86,7 @@ class ApiAssessmentRepository implements AssessmentRepository {
     return AssessmentReadiness(
       ready: json['ready'] as bool,
       reason: assessmentMessage(json['code'] as String),
+      code: json['code'] as String,
     );
   }
 

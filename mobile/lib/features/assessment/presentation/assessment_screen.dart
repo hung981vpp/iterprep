@@ -9,6 +9,7 @@ import '../../competency/competency_providers.dart';
 import '../../auth/auth_providers.dart';
 import '../assessment.dart';
 import '../domain/assessment_session.dart';
+import 'assessment_intro_card.dart';
 import 'session_controller.dart';
 import 'session_gateway.dart';
 
@@ -80,6 +81,31 @@ class AssessmentScreen extends ConsumerWidget {
     final readiness = ref.watch(readinessProvider);
     final controller = ref.read(assessmentSessionProvider.notifier);
     final session = view.session;
+    final navigationBar = AppNavigationBar(
+      title: 'Đánh giá',
+      textScaler: MediaQuery.textScalerOf(context),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _AssessmentUtilityButton(
+            label: 'Lịch sử đánh giá',
+            icon: CupertinoIcons.clock,
+            onPressed: () => context.push('/history'),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _AssessmentUtilityButton(
+            label: 'Tải lại trạng thái',
+            icon: CupertinoIcons.refresh,
+            onPressed: view.busy || view.loading
+                ? null
+                : () {
+                    ref.invalidate(readinessProvider);
+                    controller.refresh();
+                  },
+          ),
+        ],
+      ),
+    );
     if (session != null && view.identity?.mode == 'REASSESS') {
       return SessionGateway(key: ValueKey(session.id), session: session);
     }
@@ -87,6 +113,7 @@ class AssessmentScreen extends ConsumerWidget {
       return AppPage(
         title: 'Đang xác minh loại phiên.',
         compact: true,
+        navigationBar: navigationBar,
         children: [
           const Notice(
             'Tải lại để xác minh phiên trước khi tiếp tục.',
@@ -116,9 +143,9 @@ class AssessmentScreen extends ConsumerWidget {
     return AppPage(
       title: 'Đánh giá',
       compact: true,
-      subtitle: 'Chọn phương án phù hợp nhất.',
+      navigationBar: navigationBar,
       children: [
-        if (goal != null) ...[
+        if (goal != null && session != null) ...[
           GoalContextCard(kicker: 'Mục tiêu đánh giá', goal: goal),
           _gapLg,
         ],
@@ -143,9 +170,10 @@ class AssessmentScreen extends ConsumerWidget {
           _gap,
         ],
         if (session != null) ...[
-          if (session.measurementMode == 'EXPLORATORY') ...[
+          if (session.measurementMode == 'EXPLORATORY' &&
+              !session.terminal) ...[
             const Notice(
-              'Đánh giá thăm dò · chưa hiệu chuẩn. Bài làm ghi nhận phản hồi theo kỹ năng, không tính điểm năng lực chính thức.',
+              'Bài thăm dò ghi nhận phản hồi theo kỹ năng, chưa kết luận mức năng lực.',
             ),
             _gap,
           ],
@@ -158,7 +186,7 @@ class AssessmentScreen extends ConsumerWidget {
           ],
           if (!session.terminal) ...[
             SessionHeader(
-              openLabel: 'Phiên đang mở',
+              openLabel: 'Đang làm bài',
               paused: paused,
               answered: session.answeredCount,
             ),
@@ -193,7 +221,7 @@ class AssessmentScreen extends ConsumerWidget {
               ),
             ],
             const Hairline(space: AppSpacing.xl),
-            const Kicker('Điều khiển phiên'),
+            const Kicker('Tùy chọn bài làm'),
             _gap,
             if (!paused && session.question != null) ...[
               ActionButton(
@@ -226,6 +254,8 @@ class AssessmentScreen extends ConsumerWidget {
             AssessmentResultsCard(session: session, names: names),
             _gapLg,
             if (session.status == 'COMPLETED' &&
+                session.goalId == goal?.id &&
+                session.resultAvailable &&
                 session.measurementMode == 'CALIBRATED') ...[
               ActionButton(
                 'Xem hồ sơ năng lực',
@@ -244,6 +274,46 @@ class AssessmentScreen extends ConsumerWidget {
               ),
               _gap,
             ],
+            if (session.status == 'COMPLETED' &&
+                session.goalId == goal?.id) ...[
+              PaperCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Kicker('Bước tiếp theo'),
+                    _gap,
+                    Text(
+                      'Tiếp tục với ôn tập',
+                      style: AppTypography.cardTitle(context),
+                    ),
+                    _gap,
+                    MutedText(
+                      session.measurementMode == 'EXPLORATORY'
+                          ? 'Bài thăm dò chưa dùng để tạo lộ trình cá nhân hóa. Xem bước ôn tập phù hợp với dữ liệu hiện có.'
+                          : 'Xem điều kiện và lộ trình cho mục tiêu này. Bạn sẽ xem và xác nhận trước khi bắt đầu học.',
+                    ),
+                    _gapLg,
+                    ActionButton(
+                      'Xem bước ôn tập',
+                      onPressed: disabled
+                          ? null
+                          : () => context.push(
+                              Uri(
+                                path: '/learning',
+                                queryParameters: {
+                                  'goal': session.goalId,
+                                  if (session.resultAvailable &&
+                                      session.measurementMode == 'CALIBRATED')
+                                    'assessment': session.id,
+                                },
+                              ).toString(),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              _gapLg,
+            ],
             ActionButton(
               'Về phiên hiện tại',
               secondary: true,
@@ -256,49 +326,23 @@ class AssessmentScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.xxl),
           ActionButton('Chọn mục tiêu', onPressed: () => context.push('/goal')),
-        ] else ...[
-          readiness.when(
-            loading: () => const Center(child: CupertinoActivityIndicator()),
-            error: (e, s) => const Notice(
-              'Chưa kiểm tra được điều kiện đánh giá. Vui lòng tải lại.',
-              tone: NoticeTone.error,
-            ),
-            data: (v) => Notice(
-              v?.reason ?? 'Chưa có thông tin điều kiện đánh giá.',
-              tone: v?.ready == true ? NoticeTone.info : NoticeTone.warning,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          ActionButton(
-            readiness.asData?.value?.ready == true
-                ? 'Bắt đầu đánh giá'
-                : 'Đánh giá chưa mở',
-            onPressed:
+        ] else if (!view.loading) ...[
+          AssessmentIntroCard(
+            goal: goal,
+            readiness: readiness.asData?.value,
+            loading: readiness.isLoading,
+            failed: readiness.hasError,
+            onStart:
                 disabled ||
                     view.error != null ||
+                    readiness.isLoading ||
+                    readiness.hasError ||
                     goal.id == null ||
                     readiness.asData?.value?.ready != true
                 ? null
                 : () => controller.start(goal.id!),
           ),
         ],
-        const Hairline(space: AppSpacing.xl),
-        ActionButton(
-          'Lịch sử đánh giá',
-          secondary: true,
-          onPressed: () => context.push('/history'),
-        ),
-        _gap,
-        ActionButton(
-          'Tải lại trạng thái',
-          secondary: true,
-          onPressed: view.busy || view.loading
-              ? null
-              : () {
-                  ref.invalidate(readinessProvider);
-                  controller.refresh();
-                },
-        ),
       ],
     );
   }
@@ -346,6 +390,47 @@ class AssessmentScreen extends ConsumerWidget {
   }
 }
 
+class _AssessmentUtilityButton extends StatelessWidget {
+  const _AssessmentUtilityButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    button: true,
+    enabled: onPressed != null,
+    child: CupertinoButton(
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.all(6),
+      onPressed: onPressed,
+      child: ExcludeSemantics(
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.resolve(context, AppColors.paper),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            size: 20,
+            color: AppColors.resolve(
+              context,
+              onPressed == null ? AppColors.disabledInk : AppColors.kickerInk,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 class AssessmentQuestionCard extends StatefulWidget {
   const AssessmentQuestionCard({
     super.key,
@@ -380,7 +465,7 @@ class _AssessmentQuestionCardState extends State<AssessmentQuestionCard> {
             children: [
               Text('Câu ${q.number}', style: AppTypography.kicker(context)),
               Text(
-                'Hạn trả lời: ${two(due.hour)}:${two(due.minute)} · Máy chủ kiểm tra thời hạn.',
+                'Trả lời trước ${two(due.hour)}:${two(due.minute)}',
                 style: AppTypography.tabular(AppTypography.caption(context)),
               ),
             ],
@@ -430,20 +515,44 @@ class AssessmentResultsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cancelled = session.status == 'CANCELLED';
+    final exploratory = session.measurementMode == 'EXPLORATORY';
+    final published =
+        session.status == 'COMPLETED' &&
+        session.resultAvailable &&
+        session.measurementMode == 'CALIBRATED';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PaperCard(
-          color: AppColors.paper,
-          padding: AppSpacing.lg,
+          padding: AppSpacing.xl,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.resolve(context, AppColors.paper),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  cancelled ? CupertinoIcons.doc : CupertinoIcons.doc_checkmark,
+                  color: AppColors.resolve(context, AppColors.kickerInk),
+                  size: 26,
+                ),
+              ),
+              _gapLg,
               Align(
                 alignment: Alignment.centerLeft,
                 child: StatusBadge(
-                  cancelled ? 'Không tính kết quả' : 'Phiên kết thúc',
-                  tone: cancelled ? StatusTone.warning : StatusTone.info,
+                  cancelled
+                      ? 'Không tính kết quả'
+                      : exploratory
+                      ? 'Kết quả thăm dò'
+                      : published
+                      ? 'Kết quả đã công bố'
+                      : 'Chưa có kết luận năng lực',
+                  tone: cancelled ? StatusTone.neutral : StatusTone.accent,
                 ),
               ),
               _gap,
@@ -453,45 +562,55 @@ class AssessmentResultsCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               MutedText('Đã ghi nhận ${session.answeredCount} câu trả lời.'),
+              _gap,
+              MutedText(
+                cancelled
+                    ? 'Bài làm đã dừng và không có kết quả năng lực từ phiên này.'
+                    : exploratory
+                    ? 'Cảm ơn bạn đã tham gia. Xem phản hồi của bài làm bên dưới.'
+                    : published
+                    ? 'Xem từng kỹ năng để hiểu kết quả so với mục tiêu của bạn.'
+                    : 'Bài làm đã được lưu. Cần thêm dữ liệu phù hợp trước khi kết luận mức năng lực.',
+              ),
             ],
           ),
         ),
         _gapLg,
-        if (session.measurementMode == 'EXPLORATORY' && !cancelled) ...[
+        if (exploratory && !cancelled) ...[
           const Notice(
             'Đây là kết quả của bài thăm dò, không phải mức năng lực hay kết luận đạt/chưa đạt.',
           ),
-          _gap,
-          for (final observation in session.exploratorySummary)
+          const SectionTitle('Phản hồi theo kỹ năng'),
+          if (session.exploratorySummary.isEmpty)
+            const MutedText('Chưa có phản hồi theo kỹ năng cho bài làm này.'),
+          for (final observation in session.exploratorySummary.indexed) ...[
             PaperCard(
               padding: AppSpacing.lg,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    names[observation.skillId] ?? 'Kỹ năng',
+                    names[observation.$2.skillId] ??
+                        'Kỹ năng ${observation.$1 + 1}',
                     style: AppTypography.cardTitle(context),
                   ),
                   _gap,
                   Text(
-                    '${observation.correct}/${observation.answered} câu đúng trong bài thăm dò',
+                    '${observation.$2.correct}/${observation.$2.answered} câu đúng trong bài thăm dò',
+                    style: AppTypography.bodyStrong(context),
                   ),
                 ],
               ),
             ),
-        ] else if (!session.resultAvailable ||
-            session.status != 'COMPLETED' ||
-            session.measurementMode != 'CALIBRATED')
+            _gap,
+          ],
+        ] else if (!published && !cancelled)
           const Notice(
             'Chưa đủ điều kiện công bố kết quả năng lực. Không suy ra đạt hoặc chưa đạt từ số câu đã trả lời.',
             tone: NoticeTone.warning,
           )
-        else ...[
-          if (session.measurementMode == 'EXPLORATORY')
-            const Notice(
-              'Kết quả thăm dò; không coi là kết luận năng lực chính thức.',
-              tone: NoticeTone.warning,
-            ),
+        else if (published) ...[
+          const SectionTitle('Kết quả theo kỹ năng'),
           for (final r in session.results) ...[
             PaperCard(
               padding: AppSpacing.lg,
@@ -525,7 +644,7 @@ class AssessmentResultsCard extends StatelessWidget {
                   ),
                   if (r.theta != null && r.sd != null)
                     Text(
-                      'Ước lượng: ${r.theta!.toStringAsFixed(2)} · Độ bất định SD: ${r.sd!.toStringAsFixed(2)}',
+                      'Ước lượng năng lực: ${r.theta!.toStringAsFixed(2)} · Độ chưa chắc chắn (SD): ${r.sd!.toStringAsFixed(2)}',
                       style: AppTypography.tabular(
                         AppTypography.caption(context),
                       ),

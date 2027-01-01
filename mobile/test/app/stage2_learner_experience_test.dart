@@ -487,7 +487,7 @@ void main() {
       t,
     ) async {
       await mount(t, named('assessment-active'), const Env());
-      expect(find.text('ĐIỀU KHIỂN PHIÊN'), findsOneWidget);
+      expect(find.text('TÙY CHỌN BÀI LÀM'), findsOneWidget);
       final submitY = t.getTopLeft(find.text('Gửi câu trả lời')).dy;
       expect(t.getTopLeft(find.text('Tạm dừng')).dy, greaterThan(submitY));
       expect(t.getTopLeft(find.text('Hủy phiên')).dy, greaterThan(submitY));

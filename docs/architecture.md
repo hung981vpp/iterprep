@@ -15,6 +15,10 @@ Thanh điều hướng chính Mobile là thanh phẳng Cupertino sát đáy, n�
 đường phân cách mảnh và 5 tab cố định. Tab đang chọn dùng icon đặc cùng chữ đậm
 màu nâu; không có khung viên nang nổi. Thanh nằm ngoài vùng cuộn, tự giãn theo
 cỡ chữ và giữ safe area. Khi nhập chat AI, thanh ẩn và giữ vị trí đọc hội thoại.
+AppPage nhận navigationBar tùy chọn; mặc định giữ cách hiển thị của các màn cũ.
+Màn Đánh giá dùng AppNavigationBar cố định với tên màn và icon lịch sử/tải lại,
+nền đặc, phân cách mảnh và safe area. Chiều cao tăng theo cỡ chữ, icon giữ vùng
+chạm 48px. Status bar đổi tương phản theo giao diện sáng/tối.
 Onboarding thuộc feature `career`:
 controller giữ bản nháp ba bước trong bộ nhớ theo tài khoản; lưu qua `goalProvider`
 và repository hiện có. `/start` chọn trang theo mục tiêu đọc từ API, không đánh
@@ -155,6 +159,14 @@ không tự động cấp quyền thực thi. Auth, tài khoản và career mobi
 nghiệp vụ đánh giá, luyện tập và AI còn là thiết kế, chưa hoạt động.
 
 ## Cấp repository
+
+Mobile Assessment tách phần giới thiệu, đang làm và kết quả trong route hiện có.
+Readiness giữ `code` từ backend để phân biệt bài thăm dò trước khi bắt đầu; không
+suy ra loại đánh giá từ tên mục tiêu. Kết quả chỉ chuyển sang Ôn tập khi cùng mục
+tiêu hiện tại; assessment ID chỉ truyền khi kết quả hiệu chuẩn đã công bố. Mở
+Ôn tập chỉ đọc điều kiện/lộ trình, không tự gọi AI. Bài làm thuộc mục tiêu cũ vẫn
+được giữ nhưng không dùng để chuyển tiếp như kết quả của mục tiêu hiện tại.
+Xem [luồng đánh giá–ôn tập](mobile-assessment-learning-flow.md).
 
 Đánh giá thăm dò chưa hiệu chuẩn nằm trong module Assessment và dùng các endpoint
 `/assessments` hiện có. `exploratory_releases` mở rõ phạm vi khung nháp/câu nghiên

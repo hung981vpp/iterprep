@@ -1,4 +1,5 @@
 export 'app_page.dart';
+export 'app_navigation_bar.dart';
 export 'preview_label.dart';
 export 'kicker.dart';
 export 'muted_text.dart';
