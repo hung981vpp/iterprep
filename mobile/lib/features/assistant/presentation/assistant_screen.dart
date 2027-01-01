@@ -2,6 +2,8 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_ai_elements/flutter_ai_elements.dart';
 
+import '../../../shared/widgets/widgets.dart';
+
 import '../assistant_providers.dart';
 
 import '../../auth/auth_providers.dart';
@@ -71,6 +73,10 @@ class _AssistantChatState extends ConsumerState<_AssistantChat> {
     }
 
     return CupertinoPageScaffold(
+      navigationBar: AppNavigationBar(
+        title: 'Trợ lý AI',
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
       child: SafeArea(
         child: Semantics(
           container: true,

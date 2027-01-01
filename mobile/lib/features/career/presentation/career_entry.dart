@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/widgets.dart';
 import '../career_providers.dart';
 
 final careerEntryRouteProvider = FutureProvider<String>((ref) async {
@@ -32,6 +33,10 @@ class CareerEntryScreen extends ConsumerWidget {
     }
     return CupertinoPageScaffold(
       backgroundColor: AppColors.resolve(context, AppColors.paper),
+      navigationBar: AppNavigationBar(
+        title: 'Mục tiêu học tập',
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(

@@ -482,7 +482,7 @@ class LearningScreen extends ConsumerWidget {
       ]);
     }
     return AppPage(
-      title: agent ? 'Trợ lý học tập' : 'Lộ trình học',
+      title: agent ? 'Trợ lý học tập' : 'Ôn tập',
       onRefresh: sync.isLoading || view.busy || view.loading ? null : refresh,
       compact: true,
       subtitle: agent

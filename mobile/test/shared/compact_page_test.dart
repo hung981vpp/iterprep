@@ -83,8 +83,8 @@ void main() {
             ),
           ),
         );
-        expect(find.byType(CupertinoNavigationBar), findsNothing);
-        expect(find.text('Đánh giá'), findsNothing);
+        expect(find.byType(AppNavigationBar), findsOneWidget);
+        expect(find.text('Đánh giá'), findsOneWidget);
         expect(find.text('IterPrep'), findsNothing);
         expect(
           t.getBottomRight(find.text('Gửi câu trả lời')).dy,

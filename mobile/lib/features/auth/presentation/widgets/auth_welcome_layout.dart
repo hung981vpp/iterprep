@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/widgets.dart';
 import 'auth_colors.dart';
 
 class AuthWelcomeLayout extends StatelessWidget {
@@ -21,38 +22,30 @@ class AuthWelcomeLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
     backgroundColor: AppColors.resolve(context, AuthColors.background),
+    navigationBar: AppNavigationBar(
+      title: 'Đăng nhập',
+      textScaler: MediaQuery.textScalerOf(context),
+      onBack: context.canPop() ? () => context.pop() : null,
+    ),
     child: SafeArea(
       child: LayoutBuilder(
         builder: (context, viewport) {
+          final compact = viewport.maxHeight < 650;
           final imageSize = math.min(
             320.0,
-            math.min(viewport.maxWidth - 48, viewport.maxHeight * 0.4),
+            math.min(
+              viewport.maxWidth - 48,
+              viewport.maxHeight * (compact ? 0.18 : 0.4),
+            ),
           );
-          final topSpace = math.max(
-            24.0,
-            (viewport.maxHeight - imageSize - 290) / 2,
-          );
+          final topSpace = compact
+              ? 12.0
+              : math.max(24.0, (viewport.maxHeight - imageSize - 290) / 2);
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: CustomScrollView(
                 slivers: [
-                  if (context.canPop())
-                    SliverToBoxAdapter(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: CupertinoButton(
-                          padding: const EdgeInsets.all(16),
-                          onPressed: () => context.pop(),
-                          child: Icon(
-                            CupertinoIcons.chevron_left,
-                            size: 20,
-                            semanticLabel: 'Quay lại',
-                            color: AppColors.resolve(context, AuthColors.ink),
-                          ),
-                        ),
-                      ),
-                    ),
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(24, topSpace, 24, 32),
                     sliver: SliverToBoxAdapter(
@@ -70,14 +63,14 @@ class AuthWelcomeLayout extends StatelessWidget {
                                   fit: BoxFit.contain,
                                 ),
                               ),
-                              const SizedBox(height: 28),
+                              SizedBox(height: compact ? 12 : 28),
                               Semantics(
                                 header: true,
                                 child: Text(
                                   title,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontSize: 28,
+                                    fontSize: compact ? 24 : 28,
                                     height: 1.25,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.resolve(

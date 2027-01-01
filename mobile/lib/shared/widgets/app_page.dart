@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import 'kicker.dart';
 import 'muted_text.dart';
 import 'preview_label.dart';
+import 'app_navigation_bar.dart';
 
 class AppPage extends StatelessWidget {
   const AppPage({
@@ -29,26 +30,13 @@ class AppPage extends StatelessWidget {
   Widget build(BuildContext context) => CupertinoPageScaffold(
     navigationBar:
         navigationBar ??
-        (compact && back
-            ? CupertinoNavigationBar(
-                backgroundColor: AppColors.resolve(
-                  context,
-                  AppColors.background,
-                ),
-                border: null,
-                automaticallyImplyLeading: false,
-                middle: const SizedBox.shrink(),
-                leading: back
-                    ? CupertinoNavigationBarBackButton(
-                        previousPageTitle: 'Quay lại',
-                        color: AppColors.resolve(context, AppColors.ink),
-                        onPressed: () => context.canPop()
-                            ? context.pop()
-                            : context.go('/home'),
-                      )
-                    : null,
-              )
-            : null),
+        AppNavigationBar(
+          title: title,
+          textScaler: MediaQuery.textScalerOf(context),
+          onBack: back
+              ? () => context.canPop() ? context.pop() : context.go('/home')
+              : null,
+        ),
     child: Semantics(
       container: true,
       explicitChildNodes: true,
@@ -72,70 +60,6 @@ class AppPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (back && !compact)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.md,
-                              ),
-                              child: CupertinoButton(
-                                padding: EdgeInsets.zero,
-                                onPressed: () => context.canPop()
-                                    ? context.pop()
-                                    : context.go('/home'),
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: AppColors.resolve(
-                                      context,
-                                      AppColors.tint,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.pill,
-                                    ),
-                                    border: Border.all(
-                                      color: AppColors.resolve(
-                                        context,
-                                        AppColors.line,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.lg,
-                                      vertical: 11,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          CupertinoIcons.chevron_left,
-                                          size: 16,
-                                          color: AppColors.resolve(
-                                            context,
-                                            AppColors.headingInk,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'Quay lại',
-                                          style:
-                                              AppTypography.bodyStrong(context)
-                                                  .copyWith(
-                                                    fontSize: 14,
-                                                    color: AppColors.resolve(
-                                                      context,
-                                                      AppColors.headingInk,
-                                                    ),
-                                                  ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                         if (!compact) ...[
                           const PreviewLabel(),
                           const SizedBox(height: 22),
