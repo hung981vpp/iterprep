@@ -11,6 +11,7 @@ import '../../career/career.dart';
 import '../domain/learning_plan.dart';
 import '../learning_providers.dart';
 import 'learning_controller.dart';
+import 'learning_intro_card.dart';
 
 const _gap = SizedBox(height: AppSpacing.md);
 const _gapLg = SizedBox(height: AppSpacing.lg);
@@ -153,10 +154,8 @@ class LearningScreen extends ConsumerWidget {
       if (b != null) {
         final ready = b.readiness.ready;
         children.addAll([
-          if (!ready)
-            Notice(learningMessage(b.readiness.code), tone: NoticeTone.warning)
-          else if (b.active == null && b.selected?.status != 'DRAFT')
-            MutedText(learningMessage(b.readiness.code)),
+          if (!ready && (b.active != null || b.selected?.status == 'DRAFT'))
+            Notice(learningMessage(b.readiness.code), tone: NoticeTone.warning),
           _gap,
         ]);
         if (b.job != null) {
@@ -370,14 +369,20 @@ class LearningScreen extends ConsumerWidget {
         }
         if (active == null && selected?.status != 'DRAFT') {
           children.addAll([
-            const SectionTitle('Bước học tiếp theo'),
-            const Notice(
-              'AI đề xuất mục tiêu học, nhiệm vụ và nguồn tham khảo từ bằng chứng đủ điều kiện. Bạn xem và xác nhận trước khi học.',
-            ),
-            _gapLg,
-            ActionButton(
-              'Yêu cầu tạo lộ trình AI',
-              onPressed:
+            LearningIntroCard(
+              ready: b.readiness.ready,
+              message: learningMessage(b.readiness.code),
+              onAssessment:
+                  !disabled &&
+                      !b.readiness.ready &&
+                      const {
+                        'assessment_required',
+                        'assessment_evidence_unavailable',
+                        'new_assessment_required',
+                      }.contains(b.readiness.code)
+                  ? () => context.go('/assessment')
+                  : null,
+              onGenerate:
                   disabled ||
                       !b.readiness.ready ||
                       b.job?.running == true ||

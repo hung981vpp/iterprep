@@ -1,5 +1,13 @@
 # Trạng thái khung phát triển
 
+`style/mobile-assessment-learning-flow` xếp trên PR #82 (`50af855`): Mobile có
+thẻ giới thiệu đánh giá theo mục tiêu, kết quả tách phản hồi thăm dò/kết quả đã
+công bố và lối sang Ôn tập giữ đúng scope. Màn chưa có lộ trình giải thích bước
+tiếp theo và dẫn về Đánh giá khi thiếu bằng chứng. Không đổi engine, migration,
+tham số, quyền hoặc tự gọi AI. Xem [phạm vi và kiểm tra](mobile-assessment-learning-flow.md).
+Toàn bộ Mobile 755 test PASS; analyzer PASS. Preview synthetic sáng/tối, màn nhỏ,
+xoay ngang và chữ 2x đã kiểm tra; AI/RAG thật và iOS không nằm trong nghiệm thu này.
+
 `feat/mobile-streaming-assistant` xếp trên PR #78 (`4b49ad4`): Mobile nhận
 SSE delta từ provider thật qua backend, AI có bong bóng surface/Markdown,
 không giả typewriter, không đưa partial bị ngắt vào context hoàn chỉnh.

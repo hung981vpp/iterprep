@@ -47,6 +47,7 @@ class FixtureRepository implements AssessmentRepository {
       );
   AssessmentSession? value;
   bool ready = true, failCurrent = false, failAnswer = false;
+  String readinessCode = 'ready';
   String? rejection, startRejection, transitionRejection;
   int? answerFailureStatus;
   int currentReads = 0, readinessReads = 0;
@@ -59,6 +60,7 @@ class FixtureRepository implements AssessmentRepository {
     return AssessmentReadiness(
       ready: ready,
       reason: ready ? 'Sẵn sàng' : 'Chưa đủ câu hỏi độc lập.',
+      code: readinessCode,
     );
   }
 
@@ -149,6 +151,8 @@ Future<ProviderContainer> mount(
   FixtureRepository repo, {
   bool dark = false,
   Size size = const Size(390, 844),
+  double textScale = 1,
+  bool reduceMotion = false,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
@@ -167,6 +171,13 @@ Future<ProviderContainer> mount(
       container: c,
       child: CupertinoApp(
         theme: appTheme(dark ? Brightness.dark : Brightness.light),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: reduceMotion,
+          ),
+          child: child!,
+        ),
         home: const RepaintBoundary(
           key: ValueKey('assessment-capture'),
           child: AssessmentScreen(),

@@ -64,6 +64,10 @@ mount(
       ...assistantRoutes(),
       GoRoute(path: '/goal', builder: (_, _) => const Text('Chọn vị trí')),
       GoRoute(
+        path: '/assessment',
+        builder: (_, _) => const Text('Bài đánh giá'),
+      ),
+      GoRoute(
         path: '/competency',
         builder: (_, _) => const Text('Hồ sơ năng lực'),
       ),
@@ -117,6 +121,40 @@ Future<void> expandTask(WidgetTester t, String id) async {
 }
 
 void main() {
+  testWidgets('missing assessment offers a route without generating a plan', (
+    t,
+  ) async {
+    final repo = LearningFake()
+      ..ready = const LearningReadiness(false, 'assessment_required');
+    await mount(t, repo);
+    await t.pumpAndSettle();
+    expect(find.text('Chuẩn bị lộ trình ôn tập'), findsOneWidget);
+    expect(
+      t
+          .widget<CupertinoButton>(
+            find.widgetWithText(CupertinoButton, 'Yêu cầu tạo lộ trình AI'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tap(t, 'Tới màn Đánh giá');
+    expect(find.text('Bài đánh giá'), findsOneWidget);
+    expect(repo.commands, isEmpty);
+  });
+
+  testWidgets(
+    'provider problem does not send learner back for another assessment',
+    (t) async {
+      final repo = LearningFake()
+        ..ready = const LearningReadiness(false, 'ai_provider_unavailable');
+      await mount(t, repo);
+      await t.pumpAndSettle();
+      expect(find.text('Tới màn Đánh giá'), findsNothing);
+      expect(find.textContaining('Dịch vụ AI chưa sẵn sàng'), findsOneWidget);
+      expect(repo.commands, isEmpty);
+    },
+  );
+
   testWidgets('provenance disclosure preserves exact IDs without mutations', (
     t,
   ) async {
@@ -475,8 +513,20 @@ void main() {
       await tap(t, 'Tải lại trạng thái học');
       expect(t.takeException(), isNull);
     });
+    for (final dark in [false, true]) {
+      testWidgets('learning preparation at $size 2x dark=$dark', (t) async {
+        final repo = LearningFake()
+          ..ready = const LearningReadiness(false, 'assessment_required');
+        await mount(t, repo, size: size, textScale: 2, dark: dark);
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('Tới màn Đánh giá'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(repo.commands, isEmpty);
+      });
+    }
   }
-  testWidgets('synthetic draft and active review screenshots light and dark', (
+  testWidgets('synthetic learning review screenshots light and dark', (
     t,
   ) async {
     await (FontLoader(
@@ -486,17 +536,26 @@ void main() {
           rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf'),
         ))
         .load();
-    final output = Directory('../tmp/9b3-screenshots');
+    final output = Directory('../output/research/learning-flow');
     await t.runAsync(() => output.create(recursive: true));
     for (final dark in [false, true]) {
-      for (final active in [false, true]) {
+      for (final state in ['intro', 'blocked', 'draft', 'active']) {
         final r = LearningFake();
-        if (active) {
+        if (state == 'active') {
           r.active = planFixture(state: 'ACTIVE');
-        } else {
+        } else if (state == 'draft') {
           r.selected = planFixture();
+        } else if (state == 'blocked') {
+          r.ready = const LearningReadiness(false, 'assessment_required');
         }
-        await mount(t, r, dark: dark, size: const Size(430, 2600));
+        await mount(
+          t,
+          r,
+          dark: dark,
+          size: state == 'draft' || state == 'active'
+              ? const Size(430, 2600)
+              : const Size(390, 1000),
+        );
         await t.pumpAndSettle();
         final boundary = t.renderObject<RenderRepaintBoundary>(
           find.byKey(const ValueKey('learning-capture')),
@@ -506,7 +565,7 @@ void main() {
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           expect(bytes!.lengthInBytes, greaterThan(1000));
           await File(
-            '${output.path}/${active ? "active" : "draft"}-${dark ? "dark" : "light"}.png',
+            '${output.path}/synthetic-$state-${dark ? "dark" : "light"}.png',
           ).writeAsBytes(bytes.buffer.asUint8List());
           image.dispose();
         });

@@ -383,7 +383,7 @@ void main() {
     },
   );
   testWidgets(
-    'completed old-goal assessment opens a stale profile and never starts a new assessment',
+    'completed old-goal assessment remains readable without current-goal handoff',
     (t) async {
       final raw = fixture()['result'];
       raw['goal_id'] = 'old-goal';
@@ -392,14 +392,14 @@ void main() {
       final r = ProfileFixture();
       final m = await mount(t, r, route: '/assessment', assessment: a);
       await t.pumpAndSettle();
-      await tap(t, 'Xem hồ sơ năng lực');
-      expect(m.router.state.uri.queryParameters['goal'], 'old-goal');
+      expect(find.text('Đã hoàn tất phiên'), findsOneWidget);
+      expect(find.text('Xem hồ sơ năng lực'), findsNothing);
+      expect(find.text('Xem bước ôn tập'), findsNothing);
+      expect(m.router.state.uri.path, '/assessment');
       expect(find.textContaining('Ước lượng hiện tại:'), findsNothing);
       expect(r.goals, isEmpty);
       expect(a.starts, 0);
-      await tap(t, 'Xem hồ sơ mục tiêu hiện tại');
-      expect(find.text('Đạt mục tiêu'), findsOneWidget);
-      expect(a.starts, 0);
+      expect(a.value!.goalId, 'old-goal');
     },
   );
   testWidgets(
