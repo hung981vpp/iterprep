@@ -118,6 +118,28 @@ class AssessmentScreen extends ConsumerWidget {
       title: 'Đánh giá',
       compact: true,
       children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            _AssessmentUtilityButton(
+              label: 'Lịch sử đánh giá',
+              icon: CupertinoIcons.clock,
+              onPressed: () => context.push('/history'),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            _AssessmentUtilityButton(
+              label: 'Tải lại trạng thái',
+              icon: CupertinoIcons.refresh,
+              onPressed: view.busy || view.loading
+                  ? null
+                  : () {
+                      ref.invalidate(readinessProvider);
+                      controller.refresh();
+                    },
+            ),
+          ],
+        ),
+        _gap,
         if (goal != null && session != null) ...[
           GoalContextCard(kicker: 'Mục tiêu đánh giá', goal: goal),
           _gapLg,
@@ -316,28 +338,6 @@ class AssessmentScreen extends ConsumerWidget {
                 : () => controller.start(goal.id!),
           ),
         ],
-        _gap,
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            _AssessmentUtilityButton(
-              label: 'Lịch sử đánh giá',
-              icon: CupertinoIcons.clock,
-              onPressed: () => context.push('/history'),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            _AssessmentUtilityButton(
-              label: 'Tải lại trạng thái',
-              icon: CupertinoIcons.refresh,
-              onPressed: view.busy || view.loading
-                  ? null
-                  : () {
-                      ref.invalidate(readinessProvider);
-                      controller.refresh();
-                    },
-            ),
-          ],
-        ),
       ],
     );
   }

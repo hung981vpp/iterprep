@@ -16,8 +16,8 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   yêu cầu chưa đồng bộ không được coi là chưa có phiên hay sẵn sàng bắt đầu.
 - Chỉ thao tác bắt đầu của người dùng mới tạo bài làm. Giữ nguyên xử lý gửi lại
   cùng yêu cầu, xác nhận hủy/kết thúc, tạm dừng và khôi phục phiên.
-- Lịch sử và tải lại là hai nút icon nhỏ ở cuối nội dung, có nhãn trợ năng và
-  vùng chạm 48px; không còn hai nút chữ chiếm toàn bộ chiều ngang.
+- Lịch sử và tải lại là hai nút icon nhỏ ở góc trên bên phải nội dung, có nhãn
+  trợ năng và vùng chạm 48px; không còn hai nút chữ chiếm toàn bộ chiều ngang.
 
 ## Khi có kết quả
 
