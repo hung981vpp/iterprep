@@ -31,6 +31,9 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   chặn khi đang gửi/tải; lỗi được hiển thị và chỉ báo kéo luôn kết thúc.
   Không tự bắt đầu hoặc gửi đáp án khi làm mới. Màn gateway đánh giá lại
   tiếp tục dùng luồng riêng.
+- Loading khi chưa có phiên nằm giữa viewport nội dung, phía dưới app bar
+  và phía trên thanh tab. Khi đã có bài làm, giữ nội dung và chỉ báo tại chỗ.
+  Loading toàn vùng không thay scroll view hoặc hủy thao tác kéo reload.
 
 ## Khi có kết quả
 
@@ -57,6 +60,10 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   này không biến kết quả thăm dò thành năng lực đã hiệu chuẩn.
 
 ## Kiểm tra
+
+Căn giữa loading: 68 regression Assessment/shared page/điều hướng PASS; full
+analyzer PASS. Kiểm tra đo tâm spinner theo viewport trong AppShell thật ở
+cả sáng/tối; đã xem preview loading synthetic. Gesture refresh vẫn có regression.
 
 Kéo làm mới trên `feat/mobile-assessment-pull-refresh` phụ thuộc PR #85 (`25f7b22`).
 61 regression Assessment/điều hướng và full analyzer PASS. Kiểm tra gesture sáng/tối,

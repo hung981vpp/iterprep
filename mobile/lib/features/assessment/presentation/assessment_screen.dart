@@ -159,6 +159,8 @@ class AssessmentScreen extends ConsumerWidget {
     return AppPage(
       title: 'Đánh giá',
       compact: true,
+      loading:
+          session == null && (view.loading || view.busy || readiness.isLoading),
       navigationBar: navigationBar,
       onRefresh: refresh,
       children: [
@@ -166,7 +168,7 @@ class AssessmentScreen extends ConsumerWidget {
           GoalContextCard(kicker: 'Mục tiêu đánh giá', goal: goal),
           _gapLg,
         ],
-        if (view.loading || view.busy) ...[
+        if (session != null && (view.loading || view.busy)) ...[
           const Center(child: CupertinoActivityIndicator()),
           _gapLg,
         ],
