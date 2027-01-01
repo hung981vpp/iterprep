@@ -1,5 +1,13 @@
 # Trạng thái khung phát triển
 
+`feat/mobile-consistent-app-bars` xếp trên PR #83 (`ba0a40d`): AppPage mặc định
+có app bar tên màn/Back; AI Agent, login và onboarding được tích hợp riêng.
+Home giữ app bar thương hiệu nâu cố định và banner chào cong bên dưới. Bổ sung
+regression tab/header, safe area/pull-to-refresh và viewport thấp; không đổi
+API, controller nghiệp vụ hay dữ liệu. Xem [phạm vi](mobile-navigation-bars.md).
+Full Mobile 756 test và analyzer PASS; kiểm tra preview sáng/tối và hành vi
+bàn phím chat, back, safe area, cỡ chữ lớn. Android release build PASS.
+
 `style/mobile-assessment-learning-flow` xếp trên PR #82 (`50af855`): Mobile có
 thẻ giới thiệu đánh giá theo mục tiêu, kết quả tách phản hồi thăm dò/kết quả đã
 công bố và lối sang Ôn tập giữ đúng scope. Màn chưa có lộ trình giải thích bước

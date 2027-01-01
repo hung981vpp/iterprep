@@ -12,11 +12,13 @@ class AppNavigationBar extends StatelessWidget
     super.key,
     required this.title,
     this.trailing,
+    this.onBack,
     this.textScaler = TextScaler.noScaling,
   });
 
   final String title;
   final Widget? trailing;
+  final VoidCallback? onBack;
   final TextScaler textScaler;
 
   @override
@@ -53,6 +55,28 @@ class AppNavigationBar extends StatelessWidget
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: Row(
               children: [
+                if (onBack != null) ...[
+                  Semantics(
+                    label: 'Quay lại',
+                    button: true,
+                    onTap: onBack,
+                    child: ExcludeSemantics(
+                      child: SizedBox(
+                        width: 56,
+                        height: 48,
+                        child: CupertinoNavigationBarBackButton(
+                          previousPageTitle: '',
+                          color: AppColors.resolve(
+                            context,
+                            AppColors.headingInk,
+                          ),
+                          onPressed: onBack,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                ],
                 Expanded(
                   child: Semantics(
                     header: true,

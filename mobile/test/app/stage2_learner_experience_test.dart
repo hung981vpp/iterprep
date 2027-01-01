@@ -146,7 +146,7 @@ Future<void> capture(WidgetTester t, String name) async {
     find.byKey(captureKey),
   );
   await t.runAsync(() async {
-    final out = Directory('../tmp/stage2-screenshots/fixtures');
+    final out = Directory('../output/research/mobile-app-bars');
     await out.create(recursive: true);
     final image = await boundary.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);

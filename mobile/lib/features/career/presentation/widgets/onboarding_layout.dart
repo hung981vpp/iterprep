@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/widgets.dart';
 import 'onboarding_heading.dart';
 import 'onboarding_progress.dart';
 import 'onboarding_step_transition.dart';
@@ -30,8 +31,17 @@ class OnboardingLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paper = AppColors.resolve(context, AppColors.paper);
+    final navigationBar = AppNavigationBar(
+      title: 'Chọn mục tiêu',
+      textScaler: MediaQuery.textScalerOf(context),
+      onBack: step > 0 && !saving ? onPrevious : null,
+    );
+    final availableHeight =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.paddingOf(context).top -
+        navigationBar.preferredSize.height;
     final compact =
-        MediaQuery.sizeOf(context).height < 500 ||
+        availableHeight < 600 ||
         MediaQuery.textScalerOf(context).scale(14) > 23;
     final nextLabel = step == 2 ? 'Hoàn tất' : 'Tiếp tục';
     final showArrows = MediaQuery.textScalerOf(context).scale(14) <= 21;
@@ -62,89 +72,92 @@ class OnboardingLayout extends StatelessWidget {
       math.max(labelHeight('Trước', 1), labelHeight(nextLabel, nextFlex)) + 28,
     );
 
-    return GlassScaffold(
-      key: const ValueKey('career-onboarding'),
-      backgroundColor: paper,
-      edgeFade: false,
-      extendBody: false,
-      bottomBarHeight: buttonHeight + 24,
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    compact ? 6 : 12,
-                    24,
-                    compact ? 12 : 24,
-                  ),
-                  child: OnboardingProgress(step: step),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: OnboardingHeading(
-                    step: step,
-                    title: title,
-                    subtitle: subtitle,
-                    compact: compact,
-                  ),
-                ),
-                Expanded(
-                  child: OnboardingStepTransition(
-                    step: step,
-                    child: ListView(
-                      key: ValueKey('onboarding-options-$step'),
-                      padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
-                      children: children,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      bottomBar: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
-              child: Row(
+    return CupertinoPageScaffold(
+      navigationBar: navigationBar,
+      child: GlassScaffold(
+        key: const ValueKey('career-onboarding'),
+        backgroundColor: paper,
+        edgeFade: false,
+        extendBody: false,
+        bottomBarHeight: buttonHeight + 24,
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: _StepButton(
-                      buttonKey: const ValueKey('onboarding-previous'),
-                      label: 'Trước',
-                      height: buttonHeight,
-                      primary: false,
-                      enabled: step > 0 && !saving,
-                      showArrow: showArrows,
-                      onTap: onPrevious,
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      24,
+                      compact ? 6 : 12,
+                      24,
+                      compact ? 12 : 24,
+                    ),
+                    child: OnboardingProgress(step: step),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: OnboardingHeading(
+                      step: step,
+                      title: title,
+                      subtitle: subtitle,
+                      compact: compact,
                     ),
                   ),
-                  const SizedBox(width: 12),
                   Expanded(
-                    flex: nextFlex,
-                    child: _StepButton(
-                      buttonKey: const ValueKey('onboarding-continue'),
-                      label: nextLabel,
-                      height: buttonHeight,
-                      primary: true,
-                      enabled: canContinue && !saving,
-                      showArrow: showArrows,
-                      onTap: onContinue,
-                      saving: saving,
+                    child: OnboardingStepTransition(
+                      step: step,
+                      child: ListView(
+                        key: ValueKey('onboarding-options-$step'),
+                        padding: const EdgeInsets.fromLTRB(24, 2, 24, 16),
+                        children: children,
+                      ),
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+        bottomBar: SafeArea(
+          top: false,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _StepButton(
+                        buttonKey: const ValueKey('onboarding-previous'),
+                        label: 'Trước',
+                        height: buttonHeight,
+                        primary: false,
+                        enabled: step > 0 && !saving,
+                        showArrow: showArrows,
+                        onTap: onPrevious,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: nextFlex,
+                      child: _StepButton(
+                        buttonKey: const ValueKey('onboarding-continue'),
+                        label: nextLabel,
+                        height: buttonHeight,
+                        primary: true,
+                        enabled: canContinue && !saving,
+                        showArrow: showArrows,
+                        onTap: onContinue,
+                        saving: saving,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

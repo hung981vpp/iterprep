@@ -279,6 +279,10 @@ void main() {
   testWidgets(
     'Options slide, only text fades down then up; artwork and three tracks stay fixed',
     (tester) async {
+      tester.view.physicalSize = const Size(375, 812);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       await mount(tester, FakeOnboardingRepository());
       await tapChoice(tester, 'Frontend Developer');
       final next = find.byKey(const ValueKey('onboarding-continue'));

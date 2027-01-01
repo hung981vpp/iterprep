@@ -19,7 +19,6 @@ class NotificationsScreen extends StatelessWidget {
       compact: true,
       back: true,
       children: [
-        Text('Thông báo', style: AppTypography.display(context)),
         SizedBox(height: compact ? 16 : 40),
         Center(
           child: ConstrainedBox(

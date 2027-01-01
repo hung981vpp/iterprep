@@ -8,6 +8,8 @@ import 'package:iterprep/features/assistant/domain/assistant_repository.dart';
 import 'package:flutter_ai_elements/flutter_ai_elements.dart';
 import 'package:iterprep/app/app.dart';
 import 'package:iterprep/features/home/presentation/home_screen.dart';
+import 'package:iterprep/features/home/presentation/widgets/home_header.dart';
+import 'package:iterprep/shared/widgets/app_navigation_bar.dart';
 import 'package:iterprep/app/router.dart';
 import 'package:iterprep/core/storage/preferences_provider.dart';
 import 'package:iterprep/core/theme/app_theme.dart';
@@ -261,6 +263,21 @@ void main() {
             paths[i],
           );
           expect(tester.takeException(), isNull);
+          if (paths[i] == '/home') {
+            expect(find.byType(HomeNavigationBar), findsOneWidget);
+            expect(tester.getTopLeft(find.byType(HomeNavigationBar)).dy, 0);
+          } else {
+            final header = find.byType(AppNavigationBar);
+            expect(header, findsOneWidget);
+            final title = switch (paths[i]) {
+              '/ai' => 'Trợ lý AI',
+              _ => labels[i],
+            };
+            expect(
+              find.descendant(of: header, matching: find.text(title)),
+              findsOneWidget,
+            );
+          }
           final selectedIndex = (i + 1) % 5;
           final selectedTab = find.byKey(ValueKey('main-tab-$selectedIndex'));
           expect(

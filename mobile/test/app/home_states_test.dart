@@ -273,8 +273,10 @@ void main() {
             size: const Size(375, 812),
           );
           final banner = tester.getRect(find.byType(HomeHeader));
+          final appBar = tester.getRect(find.byType(HomeNavigationBar));
           expect(banner.left, 0);
-          expect(banner.top, 44);
+          expect(appBar.top, 0);
+          expect(banner.top, appBar.bottom);
           expect(banner.width, 375);
           expect(find.byKey(const ValueKey('home-profile')), findsNothing);
           expect(
@@ -336,12 +338,13 @@ void main() {
           await pull.moveBy(const Offset(0, 240));
           await tester.pump();
           final pulledBanner = tester.getRect(find.byType(HomeHeader));
-          expect(pulledBanner.top, greaterThan(44));
+          expect(pulledBanner.top, greaterThan(appBar.bottom));
+          expect(tester.getRect(find.byType(HomeNavigationBar)), appBar);
           final refreshSurface = tester.getRect(
             find.byKey(const ValueKey('home-pull-refresh')),
           );
           final backingRect = tester.getRect(backing);
-          expect(refreshSurface.top, lessThanOrEqualTo(backingRect.bottom));
+          expect(refreshSurface.top, lessThanOrEqualTo(appBar.bottom));
           expect(
             refreshSurface.bottom > backingRect.bottom
                 ? refreshSurface.bottom

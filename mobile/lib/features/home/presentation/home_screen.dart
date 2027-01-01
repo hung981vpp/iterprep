@@ -280,6 +280,7 @@ class _HomePageState extends State<_HomePage> {
 
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
+    navigationBar: const HomeNavigationBar(key: ValueKey('home-app-bar')),
     child: Semantics(
       container: true,
       explicitChildNodes: true,
@@ -309,7 +310,7 @@ class _HomePageState extends State<_HomePage> {
                   );
                 },
                 child: ColoredBox(
-                  key: const ValueKey('home-status-bar-backing'),
+                  key: const ValueKey('home-overscroll-backing'),
                   color: AppColors.resolve(
                     context,
                     AppColors.homeHeaderSurface,
