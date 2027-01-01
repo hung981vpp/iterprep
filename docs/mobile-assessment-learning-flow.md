@@ -7,7 +7,8 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
 
 ## Trước khi làm bài
 
-- Mục tiêu nằm trong thẻ gọn phía trên. Minh họa vector sổ tay/la bàn và lời
+- Mục tiêu là nhãn hai dòng kèm icon cờ nhỏ ở góc trái phía trên, không có
+  nền/viền thẻ rộng. Minh họa vector sổ tay/la bàn và lời
   dẫn ngắn mở đầu bài làm; nút bắt đầu xuất hiện trước ba gợi ý bằng icon.
   Lưu ý thăm dò vẫn hiện; phần Về bài đánh giá mở thêm thông tin máy chủ,
   cách gửi đáp án và việc tạm dừng không gia hạn phiên. Không hứa số câu,
@@ -25,6 +26,15 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
 - Màn Đánh giá có app bar cố định: tên màn bên trái, icon lịch sử/tải lại bên
   phải. App bar không cuộn cùng nội dung, có safe area, màu sáng/tối và font
   Google Sans; giữ nhãn trợ năng và vùng chạm 48px cho hai thao tác.
+
+- Kéo xuống ở đầu màn để tải lại bằng CupertinoSliverRefreshControl. Kéo làm
+  mới và nút reload cùng đọc lại readiness/phiên và chờ cả hai hoàn tất. Giữ
+  chặn khi đang gửi/tải; lỗi được hiển thị và chỉ báo kéo luôn kết thúc.
+  Không tự bắt đầu hoặc gửi đáp án khi làm mới. Màn gateway đánh giá lại
+  tiếp tục dùng luồng riêng.
+- Loading khi chưa có phiên nằm giữa viewport nội dung, phía dưới app bar
+  và phía trên thanh tab. Khi đã có bài làm, giữ nội dung và chỉ báo tại chỗ.
+  Loading toàn vùng không thay scroll view hoặc hủy thao tác kéo reload.
 
 ## Khi có kết quả
 
@@ -51,6 +61,14 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   này không biến kết quả thăm dò thành năng lực đã hiệu chuẩn.
 
 ## Kiểm tra
+
+Căn giữa loading: 68 regression Assessment/shared page/điều hướng PASS; full
+analyzer PASS. Kiểm tra đo tâm spinner theo viewport trong AppShell thật ở
+cả sáng/tối; đã xem preview loading synthetic. Gesture refresh vẫn có regression.
+
+Kéo làm mới trên `feat/mobile-assessment-pull-refresh` phụ thuộc PR #85 (`25f7b22`).
+61 regression Assessment/điều hướng và full analyzer PASS. Kiểm tra gesture sáng/tối,
+chờ hai lượt đọc, chặn refresh khi đang gửi và kết thúc loading khi mạng lỗi.
 
 Màn mở đầu mới trên style/mobile-assessment-welcome phụ thuộc PR #84 (284ed62).
 57 regression Assessment/điều hướng PASS; full analyzer PASS. Nút bắt đầu được

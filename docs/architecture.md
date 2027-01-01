@@ -20,6 +20,9 @@ cho màn con; vẫn nhận navigationBar tùy chỉnh. AI Agent, login và onboa
 dùng cùng thanh qua scaffold riêng. Nền đặc, phân cách mảnh, Google Sans và safe
 area nhất quán; chiều cao tăng theo cỡ chữ, vùng chạm tối thiểu 48px. Status bar
 đổi tương phản theo nền. Xem [app bar toàn Mobile](mobile-navigation-bars.md).
+AppPage có trạng thái loading tùy chọn, dùng SliverFillRemaining để đặt chỉ báo
+giữa vùng nội dung sau safe area/app bar. Refresh control vẫn ở cùng scroll view;
+Đánh giá chỉ dùng loading toàn vùng khi chưa có phiên để giữ nội dung bài đang làm.
 Onboarding thuộc feature `career`:
 controller giữ bản nháp ba bước trong bộ nhớ theo tài khoản; lưu qua `goalProvider`
 và repository hiện có. `/start` chọn trang theo mục tiêu đọc từ API, không đánh
