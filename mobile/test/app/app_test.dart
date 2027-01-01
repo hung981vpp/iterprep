@@ -264,8 +264,8 @@ void main() {
           );
           expect(tester.takeException(), isNull);
           if (paths[i] == '/home') {
-            expect(find.byType(HomeNavigationBar), findsOneWidget);
-            expect(tester.getTopLeft(find.byType(HomeNavigationBar)).dy, 0);
+            expect(find.byType(AppNavigationBar), findsNothing);
+            expect(find.byType(HomeHeader), findsOneWidget);
           } else {
             final header = find.byType(AppNavigationBar);
             expect(header, findsOneWidget);

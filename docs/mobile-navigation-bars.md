@@ -7,7 +7,7 @@ Chỉ thay trình bày và điều hướng; không đổi dữ liệu, API, quy
 
 | Màn | App bar |
 | --- | --- |
-| Trang chủ | Giữ màu nâu, logo IterPrep và chuông thông báo trên thanh cố định; banner cong bên dưới giữ lời chào |
+| Trang chủ | Không có app bar riêng; logo IterPrep, chuông và lời chào nằm trong banner nâu cong, cuộn cùng nội dung |
 | Đánh giá | Tên màn, lịch sử và tải lại như PR #83 |
 | Ôn tập | Tiêu đề Ôn tập; lộ trình/nhiệm vụ và thao tác giữ trong nội dung |
 | AI Agent | Tiêu đề Trợ lý AI; giữ riêng cách xử lý bàn phím và vị trí hội thoại |
@@ -35,15 +35,17 @@ App bar có nền đặc theo sáng/tối, đường phân cách mảnh, font Go
 area và vùng chạm tối thiểu 48px. Tiêu đề tăng theo cỡ chữ hệ thống; thanh được
 đặt ngoài vùng cuộn. Icon status bar giữ tương phản phù hợp từng nền.
 
-Home dùng app bar riêng để giữ nhận diện nâu. Header lời chào vẫn cuộn/kéo làm
-mới; logo và chuông không trôi khỏi màn hình. Login và onboarding thu gọn phần
+Home giữ banner nâu chứa logo, chuông và lời chào, không thêm app bar cố định.
+Banner cuộn/kéo làm mới cùng nội dung. Login và onboarding thu gọn phần
 minh họa/heading trên viewport thấp để chừa chỗ cho app bar và thao tác chính.
 
 ## Kiểm tra và giới hạn
 
 Regression bao gồm các tab chính, Back/deep link, safe area Home, kéo làm mới,
 onboarding, đăng nhập, giữ vị trí hội thoại khi mở bàn phím và màn nhỏ/chữ lớn.
-Toàn bộ Mobile **756 test PASS**; full Flutter analyzer **PASS**. Có preview
-sáng/tối từ fixture cho Home, login, hồ sơ, ôn tập và các màn nghiệp vụ.
+Toàn bộ Mobile ở bản thêm app bar **756 test PASS**. Sau khi giữ Trang chủ
+không có app bar riêng: **48 regression Home/điều hướng PASS**, full Flutter
+analyzer **PASS**. Đã xem lại preview Home sáng/tối; các preview fixture cho
+login, hồ sơ, ôn tập và các màn nghiệp vụ giữ từ lượt kiểm tra trước.
 Preview chỉ dùng fixture synthetic; bản cài Pixel dùng cấu hình development.
 Không coi ảnh fixture hoặc kiểm tra Android là nghiệm thu native iOS.

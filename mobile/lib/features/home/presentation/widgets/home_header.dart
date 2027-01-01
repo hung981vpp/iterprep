@@ -1,6 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -22,106 +21,7 @@ final homeSalutationProvider = StreamProvider.autoDispose<String>((ref) async* {
   ).distinct();
 });
 
-/// Pinned brand app bar; the greeting remains in the curved banner below it.
-class HomeNavigationBar extends StatelessWidget
-    implements ObstructingPreferredSizeWidget {
-  const HomeNavigationBar({super.key});
-
-  @override
-  Size get preferredSize => const Size.fromHeight(64);
-
-  @override
-  bool shouldFullyObstruct(BuildContext context) => true;
-
-  @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: appSystemOverlayStyle(CupertinoTheme.brightnessOf(context)).copyWith(
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
-    ),
-    child: ColoredBox(
-      color: AppColors.resolve(context, AppColors.homeHeaderSurface),
-      child: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.paddingOf(context).top,
-            child: ColoredBox(
-              key: const ValueKey('home-status-bar-backing'),
-              color: AppColors.resolve(context, AppColors.homeHeaderSurface),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: SizedBox(
-              height: preferredSize.height,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 680),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.asset(
-                            'assets/branding/app-logo-v1.png',
-                            width: 36,
-                            height: 36,
-                            excludeFromSemantics: true,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'IterPrep',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.section(context).copyWith(
-                              color: AppColors.brandCream,
-                              fontSize: 25,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Semantics(
-                          label: 'Thông báo',
-                          child: CupertinoButton(
-                            key: const ValueKey('home-notifications'),
-                            minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.all(6),
-                            onPressed: () => context.push('/notifications'),
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.brandCream,
-                              ),
-                              child: Icon(
-                                CupertinoIcons.bell,
-                                size: 18,
-                                color: AppColors.homeHeaderSurface.color,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// Full-width decorative greeting banner below the fixed brand app bar.
+/// Full-width decorative banner. Home owns safe areas and system-bar contrast.
 class HomeHeader extends ConsumerWidget {
   const HomeHeader({super.key});
 
@@ -151,13 +51,78 @@ class HomeHeader extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 6, 24, 40),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                MediaQuery.paddingOf(context).top + 16,
+                24,
+                40,
+              ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 632),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              label: 'IterPrep',
+                              child: ExcludeSemantics(
+                                child: MediaQuery.withClampedTextScaling(
+                                  maxScaleFactor: 1.3,
+                                  child: Row(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.asset(
+                                          'assets/branding/app-logo-v1.png',
+                                          width: 36,
+                                          height: 36,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          'IterPrep',
+                                          style: AppTypography.section(context)
+                                              .copyWith(
+                                                color: AppColors.brandCream,
+                                                fontSize: 25,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Semantics(
+                            label: 'Thông báo',
+                            child: CupertinoButton(
+                              key: const ValueKey('home-notifications'),
+                              padding: const EdgeInsets.all(4),
+                              onPressed: () => context.push('/notifications'),
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColors.brandCream,
+                                ),
+                                child: Icon(
+                                  CupertinoIcons.bell,
+                                  size: 18,
+                                  color: AppColors.homeHeaderSurface.color,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
                         name == null || name.isEmpty
                             ? '$salutation!'
