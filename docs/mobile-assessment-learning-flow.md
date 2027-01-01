@@ -7,9 +7,14 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
 
 ## Trước khi làm bài
 
-- Một thẻ giới thiệu hiển thị mục tiêu, hướng dẫn chọn/gửi đáp án, tạm dừng và
-  cách đọc kết quả. Không hứa số câu, thời lượng hoặc đánh giá thích ứng khi
-  chưa có dữ liệu từ máy chủ.
+- Mục tiêu nằm trong thẻ gọn phía trên. Minh họa vector sổ tay/la bàn và lời
+  dẫn ngắn mở đầu bài làm; nút bắt đầu xuất hiện trước ba gợi ý bằng icon.
+  Lưu ý thăm dò vẫn hiện; phần Về bài đánh giá mở thêm thông tin máy chủ,
+  cách gửi đáp án và việc tạm dừng không gia hạn phiên. Không hứa số câu,
+  thời lượng hoặc đánh giá thích ứng khi chưa có dữ liệu từ máy chủ.
+- Minh họa chỉ trang trí, không biểu diễn điểm hay tiến độ. Hero hiện nhẹ bằng
+  opacity/translate trong 280 ms một lần; giảm chuyển động tắt hiệu ứng này
+  và xoay chevron. Google Sans/palette sáng tối giữ theo theme chung.
 - Adapter giữ lại `code` của readiness trong model nội bộ, không thay contract
   HTTP. Chỉ `exploratory_ready` mới gắn nhãn bài thăm dò trước khi bắt đầu.
 - Nút bắt đầu vẫn cần xác minh phiên hiện tại và readiness. Loading, lỗi hoặc
@@ -45,6 +50,11 @@ phụ thuộc PR #81; không gộp các giai đoạn thành một commit.
   này không biến kết quả thăm dò thành năng lực đã hiệu chuẩn.
 
 ## Kiểm tra
+
+Màn mở đầu mới trên style/mobile-assessment-welcome phụ thuộc PR #84 (284ed62).
+57 regression Assessment/điều hướng PASS; full analyzer PASS. Nút bắt đầu được
+kiểm tra không bị thanh tab che trên 375px; mở/đóng chi tiết không tạo phiên.
+Preview shell sáng/tối ở output/research/assessment-welcome là fixture synthetic.
 
 Regression bao gồm readiness, gửi lại đáp án, pause/resume/cancel, scope mục tiêu,
 điều hướng sang Ôn tập và việc không tự tạo lộ trình. Preview sáng/tối dùng fixture

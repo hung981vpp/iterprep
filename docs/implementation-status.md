@@ -1,5 +1,15 @@
 # Trạng thái khung phát triển
 
+`style/mobile-assessment-welcome` xếp trên PR #84 (`284ed62`): màn mở đầu
+Đánh giá có mục tiêu gọn, minh họa vector sổ tay/la bàn, lời dẫn ngắn và nút
+bắt đầu trước phần hướng dẫn. Ba lợi ích dùng icon; lưu ý thăm dò vẫn hiện,
+chi tiết cách gửi/tạm dừng mở theo yêu cầu. Chuyển động xuất hiện 280 ms một
+lần, tắt khi hệ thống yêu cầu giảm chuyển động. Giữ app bar, Google Sans và
+palette sáng/tối. Không đổi readiness, controller, API, dữ liệu hoặc chấm điểm.
+57 regression Assessment/điều hướng và full analyzer PASS; đã xem preview
+synthetic sáng/tối, gồm shell thật 375px. Màn nhỏ, xoay ngang và chữ 2x có
+regression. Chưa nghiệm thu native iOS hoặc đo FPS thiết bị.
+
 `feat/mobile-consistent-app-bars` xếp trên PR #83 (`ba0a40d`): AppPage mặc định
 có app bar tên màn/Back; AI Agent, login và onboarding được tích hợp riêng.
 Home không có app bar riêng; logo, chuông và lời chào nằm trong banner nâu
